@@ -950,8 +950,26 @@ Story系
 
 Data系
   Query / Filter / Aggregate / Snapshot
+
+Persistence系
+  Save / Load
 ...  
 ```
+
+Persistence系PrimitiveはRuntime State Persistence (`explicit only`、§32) の明示的なSave / Loadを既存のFunction / Function Bindingで表現する。Function Bindingのexecution / source / targetのみで配線し、Function Bindingへtrigger / operation専用fieldを追加しない (`Editor UI.md` §11 Function Runtime / Persistence Binding)。
+
+```text
+Save
+  = 入力値を registry.current へ UPSERT し Save Event (logs.savedata) を記録する (§32 Save / Load Operation)
+  Parameters: key (text) = registry.current.key
+
+Load
+  = registry.current の key の data を出力する
+  Parameters: key (text) = registry.current.key
+  Output -> Function Bindingのtarget (Runtime State)
+```
+
+Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決め、EditorはSave / Load専用のApplication LogicやAutomatic Persistence Policyを持たない (§32、`Editor UI.md` §11)。
 
 各Primitive：
 
@@ -1058,6 +1076,31 @@ progress
 event
 function_output
 ```
+
+`input` / `event` sourceはApplication定義の入力名・イベント名を`key`で指定する。
+
+```yaml
+inputs:
+  jump:
+    source: input
+    key: jump          # Application定義の入力名 (Debug Viewer Previewのframe inputと同じ名前)
+
+  saved:
+    source: event
+    key: save_requested
+```
+
+```text
+key
+  = Application定義の入力 / イベントの名前 (text)
+  != 物理キー / ボタン割当
+
+物理キー / ボタン / Timerへの割当
+  = Application側の責務
+  != Editor / function_bindingのfield
+```
+
+Runtimeは各frameのinput / eventを`key`で解決する。同じ`key`を複数のFunction Bindingが参照してよい。
 
 ### Human Display
 
@@ -1540,6 +1583,20 @@ Graph / Grid / Detailed Value
 
 Data Editorの下にFunction Binding / Renderer Bindingが記載されることは、Inspectorと競合するBinding Editing Surfaceを意味しない。Inspector概念はRegistry Driven Inspectorの1つだけとする。
 
+Application Editorの各項目は、新しいEditor Surfaceを追加せず以下の既存Surfaceが担う。
+
+```text
+Entity         = Debug Viewer (Entity Selection / Runtime State Projection) + Registry Driven Inspector
+Asset          = Primary Side Bar / Assets (Asset Tree) + Asset Editor Tab + Registry Driven Inspector
+Input          = function_bindingのinput / event source key (§19 Source) の一覧表示 (読取専用のDiscovery)
+Function Graph = Function Graph (§39 Function Graph)
+Preview        = Debug Viewer (Preview)
+Build          = Build / Export Configuration (§31、Editor UI.md §13)
+Map            = 本書では内容を定義しない (未定義。定義されるまでSurfaceを実装しない)
+```
+
+Inputは`key`を新たに定義・保存するSurfaceではない。`key`の作成・変更はFunction Binding (Registry Driven InspectorのBinding Section / Component) で行い、Input一覧はその参照のDiscoveryとする。
+
 ```text
 Editor
   = Generic Authoring
@@ -1587,6 +1644,26 @@ Function
 Renderer
   != Function固有概念
 ```
+
+### Primitive Renderer Catalog
+
+Function Primitive (§16 / §17) と同様に、Editor組込みのCode PrimitiveとしてRenderer実装を提供する。`renderer_registry.executor`はこのCatalogの実装名を参照する。Working Directoryのプログラムから任意のRenderer実装を読み込む経路は設けない。
+
+```text
+Gauge   inputs: value (double)               -> 数値のbar表示
+Sprite  inputs: position_x / position_y / scale / visible (double / bool), asset -> Assetの配置表示
+Text    inputs: value (text)                  -> 文字列表示
+```
+
+```text
+Registry executor
+  -> Primitive Renderer Catalog
+
+Missing executor
+  -> Runtime Load reject (§28)
+```
+
+Debug ViewerのApplication CanvasはこのCatalogのProjection結果をWorkbenchのDOM要素として描画する (画像描画 / canvas要素への描画に限定しない)。GUI自動検証は描画要素をUI Marker / Item Identityで識別する (`Editor UI.md` §19)。
 
 ---
 
@@ -1712,6 +1789,8 @@ Registry executor
 Missing executor
   -> Build / Load reject
 ```
+
+function_registryの登録AuthorityはFunction Scanとする。Editor GUIはfunction_registryを新規作成しない (Discovery / Selection / Inspectionのみ)。
 
 ---
 
@@ -2833,6 +2912,19 @@ Debug Viewer
 ```
 
 Code EditorとDebug Viewerは別Tabとして扱う。
+
+各Tabの責務:
+
+```text
+Registry Editor = Registry定義の構造編集 (Tableの列 / Enumの値 / Relationのjoinの追加・削除・並べ替え)
+Data Editor     = Data Grid (Raw Data行の追加・削除。セル値は表示専用)
+Function Graph  = Function Dependencyの作成・削除と可視化
+Renderer Editor = renderer_registryのinputs構造の表示・編集
+Asset Editor    = Assetのkind / source表示とPreview (Assetの実体はWorking Directoryのfile。Asset Scanが登録する)
+Debug Viewer    = Runtime / Canvas / Preview表示
+```
+
+選択した1件の個別Property (name / label / kind / not_null / writable / Raw Dataの値 / Bindingの詳細値等) はRegistry Driven Inspectorで編集し、Tab側に同じ編集Controlを重複させない (`Editor UI.md` §6)。
 
 #### Views State Consistency
 
