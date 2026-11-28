@@ -7,11 +7,24 @@ css -> justified selector. No image recognition, no coordinates, no positional s
 
 from __future__ import annotations
 
+import os
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
 from .expectations import normalize_text
 from .runner import ConnectionLost, DriverError
+from .workspace import folder_from_uri
+
+# Read-only observation of the window configuration the sandbox preload exposes (`globalThis.vscode.context`):
+# the opened folder (workspace) and the user-data-dir. No Workbench state is changed.
+_CONTEXT_JS = """() => {
+	const c = globalThis.vscode && globalThis.vscode.context && globalThis.vscode.context.configuration && globalThis.vscode.context.configuration();
+	if (!c) { return null; }
+	const w = c.workspace;
+	return { workspace_uri: (w && w.uri) ? w.uri : null, multi_root: !!(w && w.configPath), user_data_dir: c.userDataDir || null };
+}"""
+OPEN_FOLDER_COMMAND = "File: Open Folder..."  # Code OSS workbench.action.files.openFolder (en)
 
 _CONNECTION_HINTS = ("Target closed", "Target page, context or browser has been closed", "Connection closed", "has been disconnected", "Browser has been closed")
 
@@ -86,6 +99,59 @@ class PlaywrightDriver:
 			raise
 		except Exception as e:
 			self._raise(e)
+
+	# ---- workspace (§17 Per-Checkpoint Workspace) ----
+	def workbench_context(self) -> dict:
+		if self.page is None:
+			raise ConnectionLost("no Workbench page selected")
+		try:
+			info = self.page.evaluate(_CONTEXT_JS)
+		except Exception as e:
+			self._raise(e)
+		if not info:
+			return {"folder": None, "user_data_dir": None}
+		folder = None if info.get("multi_root") else folder_from_uri(info.get("workspace_uri"))
+		return {"folder": folder, "user_data_dir": info.get("user_data_dir")}
+
+	def open_folder(self, path: str) -> None:
+		"""Workbench GUI Open Folder: Command Palette -> simple Open Folder dialog -> path -> Enter (the window reloads)."""
+		if self.page is None:
+			raise ConnectionLost("no Workbench page selected")
+		try:
+			kb = self.page.keyboard
+			kb.press("F1")
+			kb.type(OPEN_FOLDER_COMMAND)
+			kb.press("Enter")
+			self.page.wait_for_timeout(500)
+			kb.press("ControlOrMeta+A")
+			kb.insert_text(path.rstrip("/\\") + os.sep)
+			self.page.wait_for_timeout(500)
+			kb.press("Enter")
+		except Exception as e:
+			if "closed" in str(e) or "Navigat" in str(e):
+				return  # the window started reloading for the new folder
+			self._raise(e)
+
+	def reconnect(self, window: str | None, timeout_ms: int) -> None:
+		"""Re-establish CDP after the window reload and select the Workbench page again."""
+		deadline = time.monotonic() + timeout_ms / 1000.0
+		last: Exception | None = None
+		time.sleep(1.0)  # let the reload start before the old target is re-read
+		while True:
+			self.disconnect()
+			try:
+				self.connect(window if window is not None else self.window_filter)
+				if self.page is not None:
+					self.page.wait_for_load_state("domcontentloaded", timeout=max(1000, int((deadline - time.monotonic()) * 1000)))
+					return
+				last = ConnectionLost("no unique Workbench page after reload")
+			except ConnectionLost as e:
+				last = e
+			except Exception as e:  # page navigated / closed while waiting
+				last = e
+			if time.monotonic() >= deadline:
+				raise ConnectionLost(f"CDP reconnect after workspace switch failed: {last}")
+			time.sleep(0.5)
 
 	def _raise(self, e: Exception):
 		if any(h in str(e) for h in _CONNECTION_HINTS):

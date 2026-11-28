@@ -10,6 +10,8 @@ from typing import Any
 
 import yaml
 
+from .workspace import validate_preconditions
+
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 REF_RE = re.compile(r"\{\{\s*(inputs|captures)\.([A-Za-z0-9_]+)\s*\}\}")
 CHECKPOINT_ID_RE = re.compile(r"^cp\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$")
@@ -55,6 +57,7 @@ class GuiMap:
 	bundles: list[str] = field(default_factory=list)
 	require: list[dict[str, Any]] = field(default_factory=list)
 	regression: bool = False
+	writes: str | None = None  # write Checkpoint destination (§17 Per-Checkpoint Workspace)
 	preconditions: dict[str, Any] = field(default_factory=dict)
 	markers: dict[str, dict[str, Any]] = field(default_factory=dict)
 	inputs: dict[str, Any] = field(default_factory=dict)
@@ -181,6 +184,7 @@ def validate_map(data: Any, file_stem: str, known_bundles: set[str] | None) -> l
 	for alias in pre.get("markers") or []:
 		if alias not in markers:
 			problems.append(f"preconditions.markers '{alias}' is not a defined alias")
+	problems.extend(validate_preconditions(cp, pre))
 
 	steps = gm.get("steps")
 	if not isinstance(steps, list) or not steps:
@@ -334,6 +338,7 @@ def load_map(path: str | Path, known_bundles: set[str] | None) -> GuiMap:
 		bundles=list(cp["bundles"]),
 		require=[{"bundle": r["bundle"], "status": list(r.get("status", ["implemented"]))} for r in cp["condition"]["require"]],
 		regression=bool(cp.get("regression", False)),
+		writes=cp.get("writes"),
 		preconditions=gm.get("preconditions") or {},
 		markers=gm.get("markers") or {},
 		inputs=gm.get("inputs") or {},

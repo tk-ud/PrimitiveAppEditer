@@ -13,6 +13,7 @@ never changes Bundle `status` / `evidence` / `remaining`, and writes only `diagn
 | `gui_debugger/applicability.py` | Checkpoint `runnable` / `not_applicable` from Bundle status (§7) |
 | `gui_debugger/expectations.py` | Expectation comparison and `{{ inputs.* }}` / `{{ captures.* }}` substitution (§9) |
 | `gui_debugger/driver.py` | CDP attach (Python Playwright `connect_over_cdp`) and UI Marker resolver (§6 / §8) |
+| `gui_debugger/workspace.py` | Per-Checkpoint Workspace: Fixture manifest / folder / Project Ready / profile checks (§17) |
 | `gui_debugger/runner.py` | Run / Step / Pause / Stop / Retry engine and result kinds (§10 / §11) |
 | `gui_debugger/diagnostics.py`, `roadmap_io.py` | Report + measured merge, write protocol (§12) |
 | `gui_debugger/artifacts.py` | Run Artifacts under `.build/primitive-app-editor/gui-debug/runs/<run id>/` (§13) |
@@ -34,6 +35,40 @@ python -m gui_debugger --port 9222        # run from tools/primitive-app-editor/
 
 `--host` accepts localhost addresses only. Checkpoint selection and Run / Step / Pause / Stop / Retry / Regression Run are operated in the Tool window.
 Checkpoints that save Authoring Data must only be pointed at a disposable Working Directory (`preconditions.workspace`).
+
+## Per-Checkpoint Workspace (§17)
+
+Before the first step of every Checkpoint whose `preconditions.workspace` is `fixture:<name>[ <free text>]`, the Tool
+
+1. reads `<fixtures>/<fixture>/fixture.manifest.json` (`<fixtures>/<fixture>+<profile>/` when `preconditions.profile` is set) and requires
+   `generator: tooling.gui-fixtures` and `fixture: <name>` (and `profile.name: <profile>`),
+2. for `preconditions.profile`, requires the connected Workbench user-data-dir to be `<fixtures>/<fixture>+<profile>.user-data`,
+3. opens the directory through the Workbench GUI when another folder is open (Command Palette `File: Open Folder...` -> path -> Enter),
+   re-establishes the CDP connection after the window reload and requires the Workbench to have exactly that folder open,
+4. waits for the Status Bar entry `status.primitiveAppEditor.project` to read `Project: Ready` (en; pin `preconditions.locale: en`).
+
+Any failed condition is `precondition_failed` (no step runs, no diagnostics; the reason is in the Tool Detail and `run.jsonl`
+`workspace_precondition`). A lost CDP connection during the reconnect is `connection_error`. The opened folder and user-data-dir are read from
+the window configuration the sandbox preload exposes (`globalThis.vscode.context.configuration()`), read only.
+
+A write Checkpoint declares `checkpoint.writes: working-directory | profile` (the §17 Checkpoint Coverage `writes` value) and is loadable only
+with a `fixture:<name>` workspace (`writes: profile` also needs `preconditions.profile: clean | invalid-template`). It runs only with `--fixtures`.
+Without `--fixtures`, a Checkpoint without `writes` keeps the single-fixture operation (the operator opened the fixture before the run).
+
+Prepare the fixtures with the Fixture Generator, then start the Workbench with the Code OSS simple Open Folder dialog (the native OS dialog
+cannot be operated over CDP) and without the workspace trust prompt:
+
+```text
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts empty-project <fixtures>/empty-project
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts empty-project <fixtures>/empty-project+clean \
+    --profile <fixtures>/empty-project+clean.user-data --profile-kind clean
+# user-data-dir User/settings.json: { "files.simpleDialog.enable": true }
+scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust [--user-data-dir <fixtures>/empty-project+clean.user-data]
+python -m gui_debugger --port 9222 --fixtures <fixtures>
+```
+
+The Open Folder keystrokes and the reload / reconnect are covered against a stand-in page only (`tests/test_workspace_driver.py`); the real
+Workbench behavior is observed by the GUI Map Checkpoints (README.md GUI Verification Cycle).
 
 ## Tests (GUI-independent parts need only PyYAML)
 

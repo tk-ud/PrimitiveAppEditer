@@ -2230,8 +2230,17 @@ section:
         depends_on:
           - "tooling.gui-debugger-stop-and-replaced-results"
           - "tooling.gui-fixtures"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/gui_debugger/workspace.py: WorkspaceGate.prepare runs before every Checkpoint's steps (fixture:<name> preconditions.workspace): fixture.manifest.json generator/fixture (and profile.name) check, connected Workbench user-data-dir match for preconditions.profile, Workbench GUI Open Folder when another folder is open, CDP reconnect, folder match, Status Bar 'Project: Ready'; any failure -> precondition_failed (commit 906d8709)"
+          - "gui_debugger/runner.py: CheckpointRun._prepare_workspace before window/marker preconditions for run() and step(); precondition_failed runs no step and records no diagnostics; DriverError -> precondition_failed, ConnectionLost during reconnect -> connection_error; workspace_precondition logged to run.jsonl"
+          - "gui_debugger/driver.py: PlaywrightDriver.workbench_context (read-only globalThis.vscode.context.configuration() workspace / userDataDir), open_folder (Command Palette 'File: Open Folder...' -> path -> Enter), reconnect (disconnect + connect_over_cdp retry until a unique Workbench page)"
+          - "gui_debugger/gui_map.py: checkpoint.writes (working-directory | profile) and preconditions.profile (clean | invalid-template) validated; write Checkpoint requires fixture:<known fixture> workspace; writes: profile requires preconditions.profile; shipped maps still load"
+          - "gui_debugger/session.py / cli.py: --fixtures <root> layout <root>/<fixture>, <root>/<fixture>+<profile>, <root>/<fixture>+<profile>.user-data; --workspace-timeout-ms; write / profile Checkpoints without --fixtures -> precondition_failed"
+          - "tests/test_workspace.py (22 tests): parse/validation, manifest conditions, gate open/skip/no-switch/not-ready/folder-moved/profile mismatch/no fixtures dir, runner precondition_failed with zero steps & records, connection_error on reconnect failure, Regression Run opening a different fixture per Checkpoint"
+          - "tests/test_workspace_driver.py (3 tests, Chromium stand-in page): Regression Run switches empty-project -> seeded-project over navigation reload + CDP reconnect and passes; profile mismatch -> precondition_failed without switching; context read before a folder is open"
+          - "python3 -m unittest discover -s tests -t . : 97 tests OK (PyYAML only: 18 skipped; with Playwright + GUI_DEBUG_TEST_CHROMIUM: 1 skipped, PySide6 smoke)"
+          - "tools/primitive-app-editor/gui-debugger/README.md: Per-Checkpoint Workspace usage (fixture generation, files.simpleDialog.enable, --disable-workspace-trust, --fixtures)"
         remaining: []
 
       - id: "workbench.ui-marker-completion"

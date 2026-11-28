@@ -1,0 +1,202 @@
+"""Per-Checkpoint Workspace (GUI Debug Tool.md §17 Per-Checkpoint Workspace).
+
+Before a Checkpoint's steps run, the Tool opens the `preconditions.workspace` Fixture directory in the connected Workbench
+through the Workbench GUI (Code OSS Open Folder), re-establishes the CDP connection after the window reload and confirms
+`Project: Ready`. A write Checkpoint (`checkpoint.writes`) runs only when
+
+  1. the Working Directory is a Fixture Generator output whose fixture.manifest.json names the `preconditions.workspace` fixture,
+  2. the connected Workbench has exactly that directory open,
+  3. the Status Bar Project state is Ready,
+  (+ `writes: profile`) the connected Workbench user-data-dir is the profile generated together with that fixture.
+
+Any failed condition is `precondition_failed` (no step runs, no diagnostics). The Tool only reads fixture.manifest.json; it
+never creates or changes a Working Directory / project.sqlite / user-data-dir (§14).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Protocol
+
+FIXTURE_GENERATOR = "tooling.gui-fixtures"  # fixture.manifest.json `generator` (gui-fixtures/fixtures.ts FIXTURE_GENERATOR)
+FIXTURE_MANIFEST_FILE = "fixture.manifest.json"
+FIXTURE_NAMES = ("empty-project", "project-open", "registry-duplicate-name", "seeded-project",
+				 "seeded-project-pending-dependency", "seeded-project-b")
+PROFILE_NAMES = ("clean", "invalid-template")
+WRITES = ("working-directory", "profile")
+
+PROJECT_STATUS_CHAIN = [{"kind": "status", "value": "status.primitiveAppEditor.project"}]
+PROJECT_READY_TEXT = "Project: Ready"  # en display text (preconditions.locale: en), same contract as cp.workbench.project-open
+
+_FIXTURE_RE = re.compile(r"^\s*fixture:([a-z0-9][a-z0-9-]*)(?:\s|$)")
+
+
+def fixture_name(workspace: Any) -> str | None:
+	"""`preconditions.workspace` = "fixture:<name>[ <free text>]" -> <name>; anything else -> None."""
+	if not isinstance(workspace, str):
+		return None
+	m = _FIXTURE_RE.match(workspace)
+	return m.group(1) if m else None
+
+
+def validate_preconditions(checkpoint: dict, pre: dict) -> list[str]:
+	"""GUI Map load-time checks for `checkpoint.writes` / `preconditions.workspace` / `preconditions.profile`."""
+	problems: list[str] = []
+	writes = checkpoint.get("writes")
+	profile = pre.get("profile")
+	fixture = fixture_name(pre.get("workspace"))
+	if writes is not None and writes not in WRITES:
+		problems.append(f"checkpoint.writes must be one of {', '.join(WRITES)}")
+	if fixture is not None and fixture not in FIXTURE_NAMES:
+		problems.append(f"preconditions.workspace fixture '{fixture}' is not a Fixture Generator fixture ({', '.join(FIXTURE_NAMES)})")
+	if writes is not None and fixture is None:
+		problems.append("a write Checkpoint (checkpoint.writes) requires preconditions.workspace 'fixture:<name>'")
+	if profile is not None:
+		if profile not in PROFILE_NAMES:
+			problems.append(f"preconditions.profile must be one of {', '.join(PROFILE_NAMES)}")
+		if fixture is None:
+			problems.append("preconditions.profile requires preconditions.workspace 'fixture:<name>'")
+	if writes == "profile" and profile is None:
+		problems.append("checkpoint.writes 'profile' requires preconditions.profile")
+	return problems
+
+
+def normalize_path(path: str | os.PathLike) -> str:
+	return os.path.normcase(os.path.realpath(os.path.abspath(os.fspath(path))))
+
+
+def same_path(a: str | os.PathLike | None, b: str | os.PathLike | None) -> bool:
+	return a is not None and b is not None and normalize_path(a) == normalize_path(b)
+
+
+def folder_from_uri(uri: Any) -> str | None:
+	"""Serialized `file` URI (UriComponents of the window configuration) -> local path; other schemes -> None."""
+	if not isinstance(uri, dict) or uri.get("scheme") != "file":
+		return None
+	if isinstance(uri.get("fsPath"), str) and uri["fsPath"]:
+		return uri["fsPath"]
+	path = uri.get("path")
+	if not isinstance(path, str) or not path:
+		return None
+	if re.match(r"^/[A-Za-z]:", path):  # /c:/x -> c:/x (Windows)
+		path = path[1:]
+	return path
+
+
+@dataclass(frozen=True)
+class FixtureLayout:
+	"""Where the pre-generated fixtures live (Fixture Generator output, created before the run).
+
+	  <root>/<fixture>                      Working Directory (no profile)
+	  <root>/<fixture>+<profile>            Working Directory generated with --profile
+	  <root>/<fixture>+<profile>.user-data  its user-data-dir (Workbench --user-data-dir)
+	"""
+
+	root: str
+
+	def working_directory(self, fixture: str, profile: str | None = None) -> Path:
+		return Path(self.root).resolve() / (f"{fixture}+{profile}" if profile else fixture)
+
+	def profile_directory(self, fixture: str, profile: str) -> Path:
+		return Path(self.root).resolve() / f"{fixture}+{profile}.user-data"
+
+
+def check_manifest(directory: Path, fixture: str, profile: str | None) -> str | None:
+	"""Condition 1: the directory is a Fixture Generator output of `fixture` (and of `profile`). Returns a problem or None."""
+	path = directory / FIXTURE_MANIFEST_FILE
+	if not directory.is_dir():
+		return f"fixture directory {directory} does not exist (generate it with gui-fixtures/generate.ts before the run)"
+	try:
+		manifest = json.loads(path.read_text(encoding="utf-8"))
+	except FileNotFoundError:
+		return f"{path} not found: {directory} is not a Fixture Generator output"
+	except (OSError, ValueError) as e:
+		return f"{path} is not readable: {e}"
+	if not isinstance(manifest, dict) or manifest.get("generator") != FIXTURE_GENERATOR:
+		return f"{path}: generator is not {FIXTURE_GENERATOR}"
+	if manifest.get("fixture") != fixture:
+		return f"{path}: fixture '{manifest.get('fixture')}' does not match preconditions.workspace fixture '{fixture}'"
+	if profile is not None:
+		recorded = (manifest.get("profile") or {}).get("name") if isinstance(manifest.get("profile"), dict) else None
+		if recorded != profile:
+			return f"{path}: profile '{recorded}' does not match preconditions.profile '{profile}'"
+	return None
+
+
+class WorkspaceDriver(Protocol):
+	def workbench_context(self) -> dict: ...  # {"folder": str | None, "user_data_dir": str | None}
+	def open_folder(self, path: str) -> None: ...
+	def reconnect(self, window: str | None, timeout_ms: int) -> None: ...
+	def count(self, chain: list[dict], item: dict | None) -> int: ...
+	def observe(self, chain: list[dict], item: dict | None) -> dict: ...
+
+
+class WorkspaceGate:
+	"""Opens and verifies the Checkpoint's Fixture Working Directory. ConnectionLost propagates (connection_error)."""
+
+	def __init__(self, layout: FixtureLayout | None, *, timeout_ms: int = 30000, poll_interval_s: float = 0.25,
+				 clock: Callable[[], float] | None = None, sleep: Callable[[float], None] | None = None, log: Callable[..., None] | None = None):
+		import time
+		self.layout, self.timeout_ms, self.poll_interval_s = layout, timeout_ms, poll_interval_s
+		self.clock, self.sleep = clock or time.monotonic, sleep or time.sleep
+		self.log = log or (lambda *a, **k: None)
+
+	def _wait(self, probe: Callable[[], bool]) -> bool:
+		deadline = self.clock() + self.timeout_ms / 1000.0
+		while True:
+			if probe():
+				return True
+			if self.clock() >= deadline:
+				return False
+			self.sleep(self.poll_interval_s)
+
+	def prepare(self, checkpoint: dict, pre: dict, driver: WorkspaceDriver) -> str | None:
+		"""Returns None when the steps may run, else the precondition_failed reason."""
+		writes = checkpoint.get("writes")
+		fixture = fixture_name(pre.get("workspace"))
+		profile = pre.get("profile")
+		if fixture is None:
+			# validated maps never reach here with writes; free-text workspace stays the operator's responsibility
+			return "write Checkpoint without a preconditions.workspace fixture" if writes else None
+		if self.layout is None:
+			if writes or profile:
+				return "no fixtures directory configured (--fixtures): a write / profile Checkpoint cannot verify its Fixture Working Directory"
+			return None  # single-fixture operation: the operator opened the fixture before the run
+		directory = self.layout.working_directory(fixture, profile)
+		problem = check_manifest(directory, fixture, profile)
+		if problem:
+			return problem
+		ctx = driver.workbench_context()
+		if profile is not None:
+			expected = self.layout.profile_directory(fixture, profile)
+			if not same_path(ctx.get("user_data_dir"), expected):
+				return (f"connected Workbench user-data-dir {ctx.get('user_data_dir')!r} is not the '{profile}' profile {expected} "
+						f"(start the Workbench with --user-data-dir {expected})")
+		if not same_path(ctx.get("folder"), directory):
+			self.log("workspace_open", checkpoint=checkpoint.get("id"), folder=str(directory), previous=ctx.get("folder"))
+			driver.open_folder(str(directory))
+			driver.reconnect(pre.get("window"), self.timeout_ms)
+			if not self._wait(lambda: same_path(driver.workbench_context().get("folder"), directory)):
+				now = driver.workbench_context().get("folder")
+				return (f"Open Folder did not switch the Workbench to {directory} (open: {now!r}; the Open Folder dialog must be the "
+						f"Workbench simple dialog: files.simpleDialog.enable)")
+			self.log("workspace_opened", checkpoint=checkpoint.get("id"), folder=str(directory))
+		if not self._wait(lambda: self._project_ready(driver)):
+			return f"Status Bar Project state is not '{PROJECT_READY_TEXT}' for {directory}"
+		# Condition 2 again after Ready: the window must not have moved to another folder meanwhile
+		ctx = driver.workbench_context()
+		if not same_path(ctx.get("folder"), directory):
+			return f"connected Workbench folder {ctx.get('folder')!r} is not the fixture directory {directory}"
+		if profile is not None and not same_path(ctx.get("user_data_dir"), self.layout.profile_directory(fixture, profile)):
+			return "connected Workbench user-data-dir changed during the workspace switch"
+		return None
+
+	@staticmethod
+	def _project_ready(driver: WorkspaceDriver) -> bool:
+		if driver.count(PROJECT_STATUS_CHAIN, None) != 1:
+			return False
+		return PROJECT_READY_TEXT in (driver.observe(PROJECT_STATUS_CHAIN, None).get("text") or "")

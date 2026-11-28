@@ -12,6 +12,7 @@ from .artifacts import RunArtifacts
 from .diagnostics import apply_records
 from .gui_map import MapEntry, load_directory
 from .runner import CheckpointResult, CheckpointRun, Driver
+from .workspace import FixtureLayout, WorkspaceGate
 
 
 @dataclass
@@ -22,6 +23,8 @@ class Config:
 	port: int = 9222
 	artifacts_dir: str = ".build/primitive-app-editor/gui-debug/runs"
 	window: str | None = None
+	fixtures_dir: str | None = None  # pre-generated Fixture root (§17 Per-Checkpoint Workspace)
+	workspace_timeout_ms: int = 30000
 
 
 @dataclass
@@ -85,7 +88,10 @@ class Session:
 		if state != "runnable":
 			return CheckpointResult(checkpoint_id, "not_applicable", [], [], reason)
 		artifacts = self.artifacts or self.new_run_artifacts()
-		return CheckpointRun(gm, self.driver, artifacts, self.statuses, repository_commit=self.commit, tool_version=TOOL_VERSION)
+		layout = FixtureLayout(self.config.fixtures_dir) if self.config.fixtures_dir else None
+		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log)
+		return CheckpointRun(gm, self.driver, artifacts, self.statuses, repository_commit=self.commit, tool_version=TOOL_VERSION,
+							 workspace=gate)
 
 	def record(self, run: CheckpointRun) -> str:
 		"""Write diagnostics for a finished/stopped run (observed failures only). Returns write state."""
