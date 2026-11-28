@@ -2107,7 +2107,7 @@ section:
   - name: "GUI Surface Completion"
     bundle:
       - id: "renderer.primitive-catalog"
-        title: "Primitive Renderer Catalog (Gauge / Sprite / Text Editor built-in executors referenced by renderer_registry.executor; missing executor -> Runtime Load reject; DOM projection for the Debug Viewer Application Canvas) - GUI Debug Tool.md §17 designed: cp.debug-viewer.canvas-preview; prerequisite of tooling.gui-fixtures seeded-project Gauge renderer"
+        title: "Primitive Renderer Catalog (Gauge / Sprite / Text Editor built-in executors referenced by renderer_registry.executor; missing executor -> Runtime Load reject); Canvas placement is editor.debug-viewer-surface - GUI Debug Tool.md §17 designed: cp.debug-viewer.canvas-preview; prerequisite of tooling.gui-fixtures seeded-project Gauge renderer"
         reference:
           - source: "./App Editer.md"
             role: "implementation"
@@ -2116,6 +2116,7 @@ section:
           - source: "./App Editer.md"
             role: "boundary"
             sections:
+              - "§27 Application Canvas Projection"
               - "§28 renderer_registry"
               - "§29 Asset"
               - "§34 Boundary Rules"
@@ -2251,29 +2252,28 @@ section:
         remaining: []
 
       - id: "editor.registry-ui-surface"
-        title: "Registry-driven Inspector property controls (Kind-dispatched control per column, writable=false disabled with reachable explanation, inline validation message; markers inspector.property / inspector.property.control / inspector.property.message / inspector.property.help with column uuid Item Identity) - GUI Debug Tool.md §17 designed: cp.inspector.property-edit"
+        title: "Registry-driven property Components in the Inspector (Kind-dispatched control per column via §6 Component Dispatch / §25 Kind Dispatch, writable=false disabled with reachable explanation, inline validation message and invalid state exposed to the Inspector Save action; markers inspector.property / inspector.property.control / inspector.property.message / inspector.property.help with column uuid Item Identity) - GUI Debug Tool.md §17 designed: cp.inspector.property-edit"
         reference:
           - source: "./Editor UI.md"
             role: "implementation"
             sections:
-              - "§6 Component Editing Regulation"
-              - "§16 Explanation / Help and General Workbench Rules"
-              - "§19 UI Marker Regulation"
+              - "§6 Component Dispatch"
           - source: "./App Editer.md"
             role: "implementation"
             sections:
               - "§25 Kind Dispatch"
+              - "§39 Inspector"
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
               - "§2 Core Interaction Model"
               - "§4 Registry Driven Inspector"
+              - "§6 Structural / Property Responsibility"
               - "§7 Inspector Layout"
+              - "§8 Icon Button Regulation"
               - "§15 UI Responsibility Boundary"
-          - source: "./App Editer.md"
-            role: "boundary"
-            sections:
-              - "§39 Inspector"
+              - "§16 Explanation / Help and General Workbench Rules"
+              - "§19 UI Marker Regulation"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
@@ -2286,7 +2286,7 @@ section:
         remaining: []
 
       - id: "editor.inspector-surface"
-        title: "Registry Driven Inspector authoring surface (Empty Selection without Save / Delete, Save / Delete Icon Buttons, Save disabled on invalid, Binding Section add / candidate / initial definition / save / destructive delete for Function and Renderer Binding, Function Binding execution / source / parameter / merge editing; markers inspector.action.save / inspector.action.delete / inspector.binding (+item) / inspector.binding.add / inspector.binding.candidate / inspector.binding.save / inspector.binding.delete / inspector.function-binding.execution / inspector.function-binding.source (input name via item.text) / inspector.function-binding.parameter / inspector.function-binding.merge; reuses inspector.empty) - GUI Debug Tool.md §17 designed: cp.inspector.property-edit / cp.inspector.binding-section / cp.inspector.function-binding-component"
+        title: "Registry Driven Inspector shell and Binding Section (Empty Selection without mutation target or Save / Delete, Header Context Actions Save / Delete as Icon Buttons with Save disabled while a property is invalid, Binding Section select candidate / initial definition / save / destructive delete for Function and Renderer Binding, Registry-driven Component UPDATE of existing Function Binding execution / inputs source / parameters / merge; markers inspector.action.save / inspector.action.delete / inspector.binding (+item) / inspector.binding.add / inspector.binding.candidate (option +item) / inspector.binding.save / inspector.binding.delete (+item) / inspector.function-binding.execution / inspector.function-binding.source (input name via item.text) / inspector.function-binding.parameter / inspector.function-binding.merge; reuses inspector.empty) - GUI Debug Tool.md §17 designed: cp.inspector.property-edit / cp.inspector.binding-section / cp.inspector.function-binding-component"
         reference:
           - source: "./Editor UI.md"
             role: "implementation"
@@ -2295,23 +2295,15 @@ section:
               - "§5 Binding Section"
               - "§7 Inspector Layout"
               - "§8 Icon Button Regulation"
-              - "§11 Function Binding and Function Graph Boundary"
-              - "§12 Renderer and Asset Binding"
-          - source: "./App Editer.md"
-            role: "implementation"
-            sections:
-              - "§39 Inspector"
-          - source: "./Function Graph.md"
-            role: "boundary"
-            sections:
-              - "§6 Node"
-              - "§7 Parameter Editing Boundary"
-              - "§10 Selection and Function Binding Boundary"
+              - "§11 Binding Section Authoring"
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
               - "§2 Core Interaction Model"
-              - "§6 Component Editing Regulation"
+              - "§6 Component Dispatch"
+              - "§11 Function Graph Edge Authoring"
+              - "§11 Function Runtime / Persistence Binding"
+              - "§12 Renderer and Asset Binding"
               - "§15 UI Responsibility Boundary"
               - "§16 Explanation / Help and General Workbench Rules"
               - "§19 UI Marker Regulation"
@@ -2321,6 +2313,13 @@ section:
               - "§19 Function Binding"
               - "§21 Target Merge"
               - "§28 Binding"
+              - "§39 Inspector"
+          - source: "./Function Graph.md"
+            role: "boundary"
+            sections:
+              - "§6 Node"
+              - "§7 Parameter Editing Boundary"
+              - "§10 Selection and Function Binding Boundary"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
@@ -2337,7 +2336,7 @@ section:
         remaining: []
 
       - id: "editor.inspector-runtime-persistence-binding"
-        title: "Function Runtime / Persistence Binding (Persistence Save / Load primitives in the Function Catalog over registry.current / logs.savedata, input / event source key, Inspector editing of the source key; marker inspector.function-binding.key; no trigger / operation field on Function Binding) - GUI Debug Tool.md §17 designed: cp.inspector.function-binding-component"
+        title: "Function Runtime / Persistence Binding (Persistence Save / Load primitives over registry.current / logs.savedata, input / event source key with Inspector editing (marker inspector.function-binding.key), read-only Input Discovery list of referenced input / event keys; no trigger / operation field on Function Binding, no key authoring outside Function Binding) - GUI Debug Tool.md §17 designed: cp.inspector.function-binding-component"
         reference:
           - source: "./Editor UI.md"
             role: "implementation"
@@ -2346,8 +2345,9 @@ section:
           - source: "./App Editer.md"
             role: "implementation"
             sections:
-              - "§17 Function Catalog"
+              - "§17 Persistence Primitive"
               - "§19 Source"
+              - "§26 Input Discovery"
               - "§32 Save / Load Operation"
           - source: "./App Editer.md"
             role: "boundary"
@@ -2361,6 +2361,9 @@ section:
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
+              - "§9 Primary Side Bar Regulation"
+              - "§11 Binding Section Authoring"
+              - "§15 UI Responsibility Boundary"
               - "§19 UI Marker Regulation"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
@@ -2376,27 +2379,30 @@ section:
         remaining: []
 
       - id: "editor.data-grid-structural"
-        title: "Data Grid structural editing (Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on validated Save, Draft discarded on Selection change, Delete Row by Item Identity with destructive confirmation; markers editor.grid.add-row / editor.grid.delete-row (+item) / inspector.draft) - GUI Debug Tool.md §17 designed: cp.data.grid-structural-edit"
+        title: "Data Grid structural editing (Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on validated Save, Draft discarded on Selection change, Delete Row by Item Identity with destructive confirmation, cell values display-only; markers editor.grid.add-row / editor.grid.delete-row (+item) / inspector.draft) - GUI Debug Tool.md §17 designed: cp.data.grid-structural-edit"
         reference:
           - source: "./Editor UI.md"
             role: "implementation"
             sections:
-              - "§6 Structural / Property Responsibility"
+              - "§6 Data Grid Row Draft"
           - source: "./App Editer.md"
             role: "implementation"
             sections:
-              - "§26 Editor"
+              - "§39 Data Editor Tab"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Component Dispatch"
+              - "§6 Structural / Property Responsibility"
+              - "§8 Icon Button Regulation"
+              - "§10 Editor Area Regulation"
+              - "§19 UI Marker Regulation"
           - source: "./App Editer.md"
             role: "boundary"
             sections:
               - "§12 Raw Data"
-              - "§39 Editor Tabs"
-          - source: "./Editor UI.md"
-            role: "boundary"
-            sections:
-              - "§8 Icon Button Regulation"
-              - "§10 Editor Area Regulation"
-              - "§19 UI Marker Regulation"
+              - "§26 Editor"
+              - "§39 Tab / Inspector Property Boundary"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
@@ -2410,20 +2416,20 @@ section:
         remaining: []
 
       - id: "editor.registry-editor"
-        title: "Registry Editor Tab and Registry definition creation (Side Bar Group Context Action New for Table / Relation / Enum / Renderer (Primitive Renderer Catalog executor), no New for Function; column add / remove / reorder, enum values, relation joins, definition delete with confirmation; name / label via Inspector; markers sidebar.registry.new / editor.registry.columns / editor.registry.column (+item) / editor.registry.add-column / editor.registry.remove-column (+item) / editor.registry.move-column (+item) / editor.registry.enum-values / editor.registry.enum-value / editor.registry.relation-joins / editor.registry.delete) - GUI Debug Tool.md §17 designed: cp.registry.definition-edit"
+        title: "Registry Editor Tab and Registry definition creation (Side Bar Registry Group Context Action New for Table / Relation / Enum / Renderer (Primitive Renderer Catalog executor), no New for Function; Registry Editor Tab structural editing of Table columns / Enum values / Relation joins (add / remove / reorder) and definition delete with confirmation; name / label via Inspector; markers sidebar.registry.new / editor.registry.columns / editor.registry.column (+item) / editor.registry.add-column / editor.registry.remove-column (+item) / editor.registry.move-column (+item) / editor.registry.enum-values / editor.registry.enum-value / editor.registry.relation-joins / editor.registry.delete) - GUI Debug Tool.md §17 designed: cp.registry.definition-edit"
         reference:
           - source: "./Editor UI.md"
             role: "implementation"
             sections:
-              - "§9 Primary Side Bar Regulation"
+              - "§9 Registry Definition Creation"
           - source: "./App Editer.md"
             role: "implementation"
             sections:
-              - "§39 Editor Tabs"
+              - "§39 Registry Editor Tab"
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
-              - "§6 Component Editing Regulation"
+              - "§6 Structural / Property Responsibility"
               - "§8 Icon Button Regulation"
               - "§10 Editor Area Regulation"
               - "§19 UI Marker Regulation"
@@ -2435,9 +2441,9 @@ section:
               - "§8 table_registry"
               - "§10 relation_registry"
               - "§11 enum_registry"
-              - "§26 Editor"
               - "§27 Primitive Renderer Catalog"
               - "§30 Function / Program Scan"
+              - "§39 Tab / Inspector Property Boundary"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
@@ -2454,8 +2460,39 @@ section:
         evidence: []
         remaining: []
 
+      - id: "editor.renderer-asset-editor"
+        title: "Renderer Editor Tab (display / structural editing of renderer_registry.inputs) and Asset Editor Tab (kind / source display and Preview of the Working Directory file registered by Asset Scan); individual property values stay in the Inspector. Assigned by AUDIT of PR #174 (App Editer.md §39 Editor Tabs); no GUI Debug Tool.md §17 designed Checkpoint and no designed Marker"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§39 Renderer Editor Tab"
+              - "§39 Asset Editor Tab"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§27 Primitive Renderer Catalog"
+              - "§28 renderer_registry"
+              - "§29 Asset"
+              - "§39 Tab / Inspector Property Boundary"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§10 Editor Area Regulation"
+              - "§12 Renderer and Asset Binding"
+              - "§15 UI Responsibility Boundary"
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "workbench.views"
+          - "renderer.registry"
+          - "renderer.primitive-catalog"
+          - "asset.registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "editor.function-graph-edges"
-        title: "Function Graph edge authoring (unsaved Dependency candidates, connect / edge delete, executable state, cycle diagnostic via editor.graph.diagnostic, Node Input / Parameter / Output / Binding State detail; markers editor.graph.candidate (+item) / editor.graph.connect (+item) / editor.graph.edge.delete (+item) / editor.graph.executable (data-pae-state) / editor.graph.node.detail (+item)) - GUI Debug Tool.md §17 designed: cp.function-graph.edge-edit"
+        title: "Function Graph edge authoring (unsaved Dependency candidates, connect -> INSERT function_dependency, edge delete -> DELETE function_dependency, executable state, cycle diagnostic via editor.graph.diagnostic, Node Input / Parameter / Output / Binding State detail; markers editor.graph.candidate (+item target binding uuid) / editor.graph.connect (+item) / editor.graph.edge.delete (+item) / editor.graph.executable (data-pae-state) / editor.graph.node.detail (+item)) - GUI Debug Tool.md §17 designed: cp.function-graph.edge-edit"
         reference:
           - source: "./Function Graph.md"
             role: "implementation"
@@ -2463,6 +2500,14 @@ section:
               - "§6 Node"
               - "§8 Edge"
               - "§9 Graph Mutation"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§11 Function Graph Edge Authoring"
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§39 Function Graph Tab"
           - source: "./Function Graph.md"
             role: "boundary"
             sections:
@@ -2478,7 +2523,7 @@ section:
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
-              - "§11 Function Binding and Function Graph Boundary"
+              - "§11 Binding Section Authoring"
               - "§19 UI Marker Regulation"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
@@ -2495,21 +2540,21 @@ section:
       - id: "workbench.runtime-output"
         title: "Bottom Panel Runtime State / Function Output / Event Log producers connected from the Runtime Loop frame (Views own no producer) - GUI Debug Tool.md §17 designed: cp.debug-viewer.canvas-preview"
         reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§14 Bottom Panel Output"
           - source: "./App Editer.md"
             role: "implementation"
             sections:
               - "§39 Bottom Panel"
-              - "§39 Views State Consistency"
-          - source: "./Editor UI.md"
-            role: "implementation"
-            sections:
-              - "§14 Debug Viewer and Bottom Panel"
           - source: "./App Editer.md"
             role: "boundary"
             sections:
               - "§22 Loop"
               - "§24 Runtime State"
               - "§33 Runtime Authority"
+              - "§39 Views State Consistency"
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
@@ -2526,16 +2571,14 @@ section:
         remaining: []
 
       - id: "editor.debug-viewer-surface"
-        title: "Debug Viewer Workbench Surface (Application Canvas DOM items from the Primitive Renderer Catalog, canvas item selection to Inspector, Camera pan / zoom / reset, Direct Manipulation of writable Runtime State without Raw Data mutation, Preview step with frame display; markers editor.debug.canvas / editor.debug.canvas.item (+item) / editor.debug.camera (data-pae-state) / editor.debug.camera.pan / editor.debug.camera.zoom / editor.debug.camera.reset / editor.debug.manipulate (+item) / editor.debug.preview.step / editor.debug.frame) - GUI Debug Tool.md §17 designed: cp.debug-viewer.canvas-preview"
+        title: "Debug Viewer Workbench Surface (Application Canvas DOM items from the Primitive Renderer Catalog projection, canvas item selection to Inspector, Camera pan / zoom / reset, Direct Manipulation of writable Runtime State without Raw Data mutation, Preview step with frame display; markers editor.debug.canvas / editor.debug.canvas.item (+item) / editor.debug.camera (data-pae-state) / editor.debug.camera.pan / editor.debug.camera.zoom / editor.debug.camera.reset / editor.debug.manipulate (+item) / editor.debug.preview.step / editor.debug.frame) - GUI Debug Tool.md §17 designed: cp.debug-viewer.canvas-preview"
         reference:
           - source: "./App Editer.md"
             role: "implementation"
             sections:
               - "§39 Debug Viewer"
-          - source: "./Editor UI.md"
-            role: "implementation"
-            sections:
-              - "§19 UI Marker Regulation"
+              - "§39 Debug Viewer Tab"
+              - "§27 Application Canvas Projection"
           - source: "./App Editer.md"
             role: "boundary"
             sections:
@@ -2547,6 +2590,7 @@ section:
             sections:
               - "§14 Debug Viewer and Bottom Panel"
               - "§15 UI Responsibility Boundary"
+              - "§19 UI Marker Regulation"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
@@ -2565,7 +2609,7 @@ section:
           - source: "./Editor UI.md"
             role: "implementation"
             sections:
-              - "§3 Workbench Placement"
+              - "§3 Status Bar Status"
           - source: "./Editor UI.md"
             role: "boundary"
             sections:
