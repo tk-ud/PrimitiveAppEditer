@@ -1,0 +1,115 @@
+# Checkpoint: Build / Export / Scaffold writes the Application Output and never overwrites an existing Scaffold file
+# (Deploy Configuration.md §4 UI operation flow 6-7 / §5 Scaffold rule (file name, no overwrite), Editor UI.md §13 / §14).
+# Scope: the explicit Build / Export / Scaffold action and its Build Log. This Checkpoint WRITES into the Working
+# Directory, so it runs only on the disposable fixture named by preconditions.workspace (GUI Debug Tool.md §14).
+# The second action proves the no-overwrite rule: compose.yml already exists, so the Scaffold adopts compose-001.yml.
+# The generated application itself is verified by the Deploy E2E (completion.end-to-end), not here.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.export-scaffold"
+    title: "Build / Export / Scaffold writes the output, logs it and never overwrites a Scaffold file"
+    bundles:
+      - "build.deploy"
+      - "build.deploy-projection"
+    condition:
+      require:
+        - { bundle: "build.deploy", status: ["implemented"] }
+        - { bundle: "build.deploy-projection", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (new empty disposable Working Directory without build/output; open it in the running editor and wait for Project: Ready before the run; this Checkpoint writes the Build Output into it)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    template: { kind: "marker", value: "build.export.template", within: "surface" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface" }
+    file: { kind: "marker", value: "build.export.file", within: "validation" }
+    start-command: { kind: "marker", value: "build.export.start-command", within: "validation" }
+    action: { kind: "marker", value: "build.export.action", within: "surface" }
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    panel.build-log: { kind: "marker", value: "panel.build_log", within: "view.panel" }
+    build-log.entry: { kind: "marker", value: "panel.entry", within: "panel.build-log" }
+
+  inputs:
+    builtin_template: "Docker Compose (default) · builtin"
+
+  steps:
+    # The view is opened through its View Container command: clicking an already active Activity Bar item would
+    # collapse the Primary Side Bar (Code OSS toggle convention) depending on what the previous Checkpoint left open.
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+      report:
+        summary: "Build / Export Configuration Surface does not open"
+        category: "build-configuration"
+        suspected_bundles: ["build.deploy"]
+    - id: "s03"
+      title: "Select the built-in Template; the Scaffold adopts compose.yml in an empty Working Directory"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "count", target: "file", item: { text: "compose.yml" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "start-command", value: "docker compose -f compose.yml up -d" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "Built-in Deploy Template does not validate before the Scaffold"
+        category: "build-validation"
+        suspected_bundles: ["build.deploy", "build.deploy-projection"]
+    - id: "s04"
+      title: "Build / Export / Scaffold writes the output; the re-validated Scaffold adopts compose-001.yml (no overwrite)"
+      action: "click"
+      target: "action"
+      timeout_ms: 20000
+      expect:
+        - { assert: "count", target: "file", item: { text: "compose-001.yml (compose.yml)" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "start-command", value: "docker compose -f compose-001.yml up -d" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "Build / Export / Scaffold does not write the output or overwrites the existing compose.yml"
+        category: "build-export"
+        suspected_bundles: ["build.deploy", "build.deploy-projection"]
+    - id: "s05"
+      title: "The Build Log in the Bottom Panel shows the generation log"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "panel.build-log" }
+        - { assert: "count", target: "build-log.entry", op: "ge", value: 1 }
+      report:
+        summary: "Build / Export / Scaffold result is not shown in the Build Log"
+        category: "build-log"
+        suspected_bundles: ["build.deploy"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Build / Export / Scaffold check failed"
+    category: "build-export"
+    suspected_bundles: ["build.deploy"]

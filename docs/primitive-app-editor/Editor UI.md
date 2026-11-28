@@ -105,6 +105,16 @@ Observe Logs / Diagnostics
 
 Registry Driven Inspectorは画面幅が許す場合、Active Editor Areaの右側に表示し、Workbench標準のresize / collapse挙動を利用する。
 
+Status BarのProject / Runtime / Build Statusは、それぞれ独立したStatus Bar entryとして以下の状態を表示する。
+
+```text
+Project = Opening / Ready / Incomplete / Failed  (既存。workbench.integration)
+Runtime = Stopped / Running / Paused             (Debug Viewer PreviewのRuntime Loop状態)
+Build   = Not Built / Invalid / Exported / Failed (Build Validation / Build / Export Action結果)
+```
+
+Status Bar entryは状態表示のみとし、Authoring Controlを持たない。表示状態はRuntime / Build結果のprojectionであり、Runtime / Build Authorityではない。
+
 App Editor固有挙動が不要な場合は、既存Workbenchの一般的なInteraction Conventionを再利用する。
 
 ---
@@ -294,6 +304,45 @@ Editor Area
 
 Registry-driven dispatchで表現可能な値をTable固有Hardcoded Formとして重複実装しない。
 
+### Structural / Property Responsibility
+
+Editor AreaのGrid / Registry Editor / Graphは構造的編集、Registry Driven Inspectorは選択した1件の個別Property編集を担当し、同じ値の編集Controlを両方に置かない。
+
+```text
+Data Grid
+  = Raw Data行の追加 (Add Row) / 削除 (Delete Row)
+  = セル値は表示専用 (Kind Dispatchの表示label)
+
+Registry Editor
+  = Tableの列 / Enumの値 / Relationのjoinの追加・削除・並べ替え
+
+Function Graph
+  = Function Dependencyの作成・削除 (§11)
+
+Registry Driven Inspector
+  = 選択した行 / 定義 / Bindingの個別Property値の編集とSave
+```
+
+Data GridのAdd RowはRaw Data行を即時INSERTしない。Add RowはRegistry Driven Inspectorに未保存の行ドラフト (新しいRow identity、全Columnの空値) を開き、Inspector上の値入力とValidation通過後のSaveでINSERTする。not_null等のValidationを迂回する既定値の自動補完は行わない。ドラフトはSave前にSelectionを変更すると破棄する。
+
+```text
+Grid Add Row
+   |
+   v
+Inspector: 未保存Row Draft (Selection)
+   |
+   v
+Edit Values -> Validate
+   |
+   v
+Save
+   |
+   v
+INSERT Raw Data Row
+```
+
+Delete Rowは対象行のItem Identityで行い、Destructive Actionとして確認を経てDELETEする。
+
 ---
 
 ## 7. Inspector Layout
@@ -377,6 +426,41 @@ Tree / List Select
 ```
 
 Side Barを第二の詳細Property Editorにしない。
+
+Registry定義の新規作成は、Primary Side Bar / RegistryのGroup (Table / Relation / Enum / Renderer) 付近のContext Action (§8) を入口とする。Context Actionは新しい定義をRegistry Service経由で作成し、作成した定義をSelectionしてRegistry EditorのEditor Area Tabで開く。名前等の個別Propertyの編集はRegistry Driven Inspectorで行い、Side Bar上でProperty入力Controlを持たない。
+
+```text
+Side Bar / Registry Group
+   |
+   v
+Context Action: New
+   |
+   v
+Registry Service (create)
+   |
+   +--> Selection
+   |
+   +--> Registry Editor Tab (構造編集)
+   |
+   v
+Registry Driven Inspector (name / label等)
+```
+
+```text
+Table / Relation / Enum
+  = GUIから新規作成できる
+
+Renderer
+  = Primitive Renderer Catalog (App Editer.md §27) のexecutorを選択して新規作成できる
+
+Function
+  = GUIから新規作成しない (function_registryの登録AuthorityはFunction Scan、App Editer.md §30)
+
+Column
+  = Registry EditorのTable構造編集で追加する
+```
+
+registry.identity (`App Editer.md` §7) により同名の定義を作成してよい。作成後の識別はItem Identity (§19) で行う。
 
 ---
 
@@ -487,6 +571,17 @@ current value update target
 explicit load
 explicit save
 input / event trigger binding
+```
+
+各対象は既存のFunction / Function Bindingで表現し、Function Bindingへtrigger / operation専用fieldを追加しない (`App Editer.md` §17 Persistence系 / §19 Source)。
+
+```text
+initial value source          = Loadを実行するFunction Binding (Load primitive -> target)
+current value reference       = source: state (Persistent Address)
+current value update target   = target.address + merge
+explicit load                 = Load primitive の Function Binding
+explicit save                 = Save primitive の Function Binding
+input / event trigger binding = execution.kind: input | event + source: input | event の key
 ```
 
 Function実行に関するControlは、既存Definitionから解決した以下の値を明示的に選択・確認できるものとする。
@@ -948,5 +1043,16 @@ Item Identityは以下を満たす。
 ```
 
 同名項目の識別はItem Identityで行う。表示name / labelによる項目特定は、候補内で一意な場合に限る。
+
+項目ごとに操作Control (checkbox / button / select等) を持つList / Tree / Grid Rowでは、操作Control自身が種別Markerと、その項目のItem Identityを持つ。項目要素だけにItem Identityを付与し子Controlを種別Markerのみとする構成にしない (GUI自動検証は項目単位で子Controlを特定できないため)。
+
+```text
+<li data-pae-marker="build.export.rows.item" data-pae-item="<row uuid>">
+  <input type="checkbox" data-pae-marker="build.export.rows.toggle" data-pae-item="<row uuid>">
+  <span data-pae-marker="build.export.rows.state" data-pae-item="<row uuid>" data-pae-state="Excluded">
+</li>
+```
+
+項目やSurfaceの状態 (valid / invalid、Included / Excluded、executable等) をGUI自動検証が判定する場合は`data-pae-state`属性で表す。`data-pae-state`は表示状態の読み取り専用の反映であり、状態のAuthorityではない。Item IdentityがUUIDを持たない項目 (Function Bindingのinput名等) は表示name / labelが候補内で一意な場合に限り表示textで特定する。
 
 Item Identityの解決方法とGUI Mapでの指定は`GUI Debug Tool.md`が定義する。
