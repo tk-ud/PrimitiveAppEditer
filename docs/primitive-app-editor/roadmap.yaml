@@ -2188,8 +2188,20 @@ section:
           - "renderer.primitive-catalog"
           - "asset.registry"
           - "build.deploy-template-registrar"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/generate.ts: separate CLI `generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]` (default profile kind clean); compiles fixtures.ts + the src/ Services it imports into .build/gui-fixtures via compile.ts (repository tsc) and runs main(); GUI Debug Tool itself is unchanged and never writes a Working Directory"
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: fixtures empty-project / project-open / registry-duplicate-name / seeded-project / seeded-project-pending-dependency / seeded-project-b and profiles clean / invalid-template built only through existing Services: openProjectDirectory with the ProjectOpenSession Open steps (ProjectSqliteStorage + EditorDdlMigrator + loadRegistrySnapshot + createFunctionScanStep + createAssetScanStep), RegistryService create / createEnum / createRelation, RawDataService.insert, getFunctionRegistryInsert (Linear, executor checked against Function Primitive Catalog) / getRendererRegistryInsert (Gauge, checked against Primitive Renderer Catalog), FunctionBindingService, FunctionDependencyService, RendererBindingService, DeployTemplateFileStore + DeployTemplateService; no hand-written SQL on project.sqlite"
+          - "Fixed identity: every UUID is 00000000-0000-4000-8000-<n>, every created_at and the Editor DDL applied_at are 2026-11-01T00:00:00.000Z; Services get generateUuid that throws so no random UUID can enter a fixture"
+          - "<dir>/fixture.manifest.json: generator, version, fixture name, timestamp, profile {name, deploy_template_store, templates}, fixed UUIDs of tables (columns / rows), enums, relations, functions, function_bindings, function_dependencies, renderers, renderer_bindings, and written files"
+          - "Directory refusal: an existing <new-empty-dir> or profile dir (also empty dir, file, symlink) and nested fixture/profile dirs are refused with exit 2 before anything is written; a failed generation removes the directories it created"
+          - "seeded-project: player (text / int / double / bool / date / timestamp / json / enum job / uuid team, serial writable=false, 3 rows), team (text name + uuid id join column, 2 rows), enum job (warrior / mage), relation player -> team (left), Linear, B1 (state -> player.fatigue overwrite), B2 (function_output of B1) with saved dependency B1->B2.x, Gauge + renderer_binding value <- player.fatigue, files assets/image/goblin.png (Working Directory image category of App Editer.md §3 so the Asset Scan discovers it; §17 text says assets/images/), functions/player.ts, scripts/setup.ts, config/app.json"
+          - "seeded-project-pending-dependency adds B3 (function_output of B1 without function_dependency): loadFunctionExecutionPlan rejects 'without a function_dependency'; registry-duplicate-name: two tables labelled 'Enemy' (Registry names enemy / enemy_2 because RegistryService rejects two names resolving to the same physical table) with different columns, 1 row each; seeded-project-b: table monster with 4 rows"
+          - "Profiles: clean = empty user-data-dir (DeployTemplateService lists only the builtin Template); invalid-template = fixture-invalid-template.yml (builtin Definition with ui.host_port = api.host_port) written via DeployTemplateFileStore.write to <user-data-dir>/User/globalStorage/primitive-app-editor/deploy-templates (Workbench defaultProfile.globalStorageHome store), listed Invalid by DeployTemplateService"
+          - "Tests: node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts -> 13 pass / 0 fail (each fixture generated and re-opened in Open mode, read back through the same Services; determinism of all fixtures; profile Template Registry; directory refusal; usage errors; generate.ts as a separate process)"
+          - "CI: .github/workflows/gui-fixtures.yml (npm ci --ignore-scripts, npm rebuild @vscode/sqlite3, run tests); npx eslint tools/primitive-app-editor/gui-fixtures/ clean"
+          - "Integration fixes: none required in earlier producer bundles (all Services used as implemented)"
+          - "Commit 4f7dbc9e"
         remaining: []
 
       - id: "tooling.gui-debugger-workspace-switch"
