@@ -15,7 +15,7 @@ import {
 } from './rendererRuntime.js';
 
 /**
- * `Renderer Primitive = Code`. Like the Function Primitives (§16 / §17), the Renderer implementations
+ * `Renderer Primitive = Code`. Like the Function Primitives (App Editer.md 16 / 17), the Renderer implementations
  * are built into the Editor; `renderer_registry.executor` only names one of them. There is no path that
  * loads a Renderer implementation from a program in the Working Directory, so an executor that is not
  * in this Catalog is rejected at Runtime Load by {@link RendererRuntime.build}.
