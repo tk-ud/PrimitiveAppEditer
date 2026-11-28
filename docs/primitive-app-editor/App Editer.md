@@ -956,6 +956,8 @@ Persistence系
 ...  
 ```
 
+### Persistence Primitive
+
 Persistence系PrimitiveはRuntime State Persistence (`explicit only`、§32) の明示的なSave / Loadを既存のFunction / Function Bindingで表現する。Function Bindingのexecution / source / targetのみで配線し、Function Bindingへtrigger / operation専用fieldを追加しない (`Editor UI.md` §11 Function Runtime / Persistence Binding)。
 
 ```text
@@ -970,6 +972,8 @@ Load
 ```
 
 Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決め、EditorはSave / Load専用のApplication LogicやAutomatic Persistence Policyを持たない (§32、`Editor UI.md` §11)。
+
+### Primitive Structure
 
 各Primitive：
 
@@ -1595,7 +1599,11 @@ Build          = Build / Export Configuration (§31、Editor UI.md §13)
 Map            = 本書では内容を定義しない (未定義。定義されるまでSurfaceを実装しない)
 ```
 
+### Input Discovery
+
 Inputは`key`を新たに定義・保存するSurfaceではない。`key`の作成・変更はFunction Binding (Registry Driven InspectorのBinding Section / Component) で行い、Input一覧はその参照のDiscoveryとする。
+
+### Generic Authoring
 
 ```text
 Editor
@@ -1662,6 +1670,8 @@ Registry executor
 Missing executor
   -> Runtime Load reject (§28)
 ```
+
+### Application Canvas Projection
 
 Debug ViewerのApplication CanvasはこのCatalogのProjection結果をWorkbenchのDOM要素として描画する (画像描画 / canvas要素への描画に限定しない)。GUI自動検証は描画要素をUI Marker / Item Identityで識別する (`Editor UI.md` §19)。
 
@@ -2915,14 +2925,43 @@ Code EditorとDebug Viewerは別Tabとして扱う。
 
 各Tabの責務:
 
+#### Registry Editor Tab
+
 ```text
 Registry Editor = Registry定義の構造編集 (Tableの列 / Enumの値 / Relationのjoinの追加・削除・並べ替え)
+```
+
+#### Data Editor Tab
+
+```text
 Data Editor     = Data Grid (Raw Data行の追加・削除。セル値は表示専用)
+```
+
+#### Function Graph Tab
+
+```text
 Function Graph  = Function Dependencyの作成・削除と可視化
+```
+
+#### Renderer Editor Tab
+
+```text
 Renderer Editor = renderer_registryのinputs構造の表示・編集
+```
+
+#### Asset Editor Tab
+
+```text
 Asset Editor    = Assetのkind / source表示とPreview (Assetの実体はWorking Directoryのfile。Asset Scanが登録する)
+```
+
+#### Debug Viewer Tab
+
+```text
 Debug Viewer    = Runtime / Canvas / Preview表示
 ```
+
+#### Tab / Inspector Property Boundary
 
 選択した1件の個別Property (name / label / kind / not_null / writable / Raw Dataの値 / Bindingの詳細値等) はRegistry Driven Inspectorで編集し、Tab側に同じ編集Controlを重複させない (`Editor UI.md` §6)。
 
