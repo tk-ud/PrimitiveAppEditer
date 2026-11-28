@@ -1,0 +1,713 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - GUI Verification Fixture Generator (tooling.gui-fixtures)
+ *  Specification SSOT: docs/primitive-app-editor/GUI Debug Tool.md (17. Verification Fixture)
+ *
+ *  Every Working Directory fixture is built only through the existing App Editor Services:
+ *  openProjectDirectory (Create -> Editor DDL Scan -> Schema Version Resolve -> Migration Apply ->
+ *  Registry Load -> Function / Asset Scan), RegistryService (table / enum / relation), RawDataService,
+ *  the function_registry / renderer_registry statements of the Function / Renderer Primitive Catalog
+ *  modules, FunctionBindingService, FunctionDependencyService and RendererBindingService. A profile's
+ *  Editor-wide Template Registry is read through DeployTemplateService + DeployTemplateFileStore.
+ *  No hand-written SQL touches project.sqlite. UUIDs and timestamps are fixed: the same input yields
+ *  the same fixture. The output directory must not exist yet (no overwrite).
+ *--------------------------------------------------------------------------------------------*/
+
+import { lstatSync, rmSync } from 'fs';
+import { isAbsolute, relative, resolve } from 'path';
+import { VSBuffer } from '../../../src/vs/base/common/buffer.js';
+import { joinPath } from '../../../src/vs/base/common/resources.js';
+import { URI } from '../../../src/vs/base/common/uri.js';
+import { FileService } from '../../../src/vs/platform/files/common/fileService.js';
+import { DiskFileSystemProvider } from '../../../src/vs/platform/files/node/diskFileSystemProvider.js';
+import { NullLogService } from '../../../src/vs/platform/log/common/log.js';
+import { createAssetScanStep, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
+import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
+import { DeployTemplateFileStore } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateFileStore.js';
+import { DeployTemplateService, templateBody } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateService.js';
+import { EditorDdlMigrator } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdl.js';
+import { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
+import { FunctionBindingService, IFunctionBindingEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
+import { FunctionDependencyService, loadFunctionExecutionPlan, readFunctionDependencies } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
+import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
+import { createFunctionScanStep, IFunctionScanResult } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionProgramScan.js';
+import { createFunctionRegistryEntry, getFunctionRegistryInsert } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
+import { IProjectOpenResult, openProjectDirectory, ProjectOpenStatus } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectDirectory.js';
+import { IRegistrySnapshot, loadRegistrySnapshot } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectOpenSession.js';
+import { LogicalNamespace, ProjectSqliteStorage } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
+import { RawDataService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rawData.js';
+import { RegistryService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/registryService.js';
+import { RelationType } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/relationRegistry.js';
+import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, toRendererRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererPrimitive.js';
+import { createRendererRegistryEntry, getRendererRegistryInsert, RendererBindingService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
+import { ITableRegistryColumnInput, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
+import { ProjectSqliteDatabaseFactory } from '../../../src/vs/workbench/contrib/primitiveAppEditor/node/projectSqliteDatabase.js';
+
+// #region Fixed identity
+
+export const FIXTURE_GENERATOR = 'tooling.gui-fixtures';
+export const FIXTURE_MANIFEST_FILE = 'fixture.manifest.json';
+export const FIXTURE_MANIFEST_VERSION = 1;
+
+/** The fixed timestamp of every generated `created_at` / `applied_at`. */
+export const FIXTURE_TIMESTAMP = '2026-11-01T00:00:00.000Z';
+const now = () => new Date(FIXTURE_TIMESTAMP);
+
+/** Every UUID is fixed; a Service that would generate one is a generator defect. */
+const noGeneratedUuid = (): string => {
+	throw new Error('gui-fixtures: every UUID is fixed, a Service tried to generate one');
+};
+
+/** Fixed UUID `00000000-0000-4000-8000-<n as 12 hex digits>`. */
+function fixed(n: number): string {
+	return `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+}
+
+export const enum FixtureName {
+	EmptyProject = 'empty-project',
+	ProjectOpen = 'project-open',
+	RegistryDuplicateName = 'registry-duplicate-name',
+	SeededProject = 'seeded-project',
+	SeededProjectPendingDependency = 'seeded-project-pending-dependency',
+	SeededProjectB = 'seeded-project-b',
+}
+
+export const fixtureNames: readonly FixtureName[] = Object.freeze([
+	FixtureName.EmptyProject,
+	FixtureName.ProjectOpen,
+	FixtureName.RegistryDuplicateName,
+	FixtureName.SeededProject,
+	FixtureName.SeededProjectPendingDependency,
+	FixtureName.SeededProjectB,
+]);
+
+export const enum ProfileName {
+	Clean = 'clean',
+	InvalidTemplate = 'invalid-template',
+}
+
+export const profileNames: readonly ProfileName[] = Object.freeze([ProfileName.Clean, ProfileName.InvalidTemplate]);
+
+/** Where the Workbench keeps the Editor-wide Template Registry inside a user-data-dir (default profile globalStorageHome). */
+export const DEPLOY_TEMPLATE_STORE_PATH = ['User', 'globalStorage', 'primitive-app-editor', 'deploy-templates'] as const;
+
+/** The id / storage name of the schema-violating user Template of profile `invalid-template`. */
+export const INVALID_TEMPLATE_ID = 'fixture-invalid-template';
+
+// #endregion
+
+// #region Manifest
+
+export interface IFixtureTableManifest {
+	readonly uuid: string;
+	readonly name: string;
+	readonly label?: string;
+	readonly columns: Readonly<Record<string, string>>;
+	/** Row identities in insertion order. */
+	readonly rows: readonly string[];
+}
+
+export interface IFixtureManifest {
+	readonly generator: typeof FIXTURE_GENERATOR;
+	readonly version: number;
+	readonly fixture: FixtureName;
+	readonly timestamp: string;
+	readonly profile?: { readonly name: ProfileName; readonly deploy_template_store: string; readonly templates: Readonly<Record<string, string>> };
+	readonly tables: Readonly<Record<string, IFixtureTableManifest>>;
+	readonly enums: Readonly<Record<string, { readonly uuid: string; readonly values: readonly string[] }>>;
+	readonly relations: Readonly<Record<string, string>>;
+	readonly functions: Readonly<Record<string, string>>;
+	readonly function_bindings: Readonly<Record<string, string>>;
+	readonly function_dependencies: Readonly<Record<string, string>>;
+	readonly renderers: Readonly<Record<string, string>>;
+	readonly renderer_bindings: Readonly<Record<string, string>>;
+	/** Working Directory files written by the generator (relative, `/` separated). */
+	readonly files: readonly string[];
+}
+
+class ManifestBuilder {
+	readonly tables: Record<string, IFixtureTableManifest> = {};
+	readonly enums: Record<string, { readonly uuid: string; readonly values: readonly string[] }> = {};
+	readonly relations: Record<string, string> = {};
+	readonly functions: Record<string, string> = {};
+	readonly functionBindings: Record<string, string> = {};
+	readonly functionDependencies: Record<string, string> = {};
+	readonly renderers: Record<string, string> = {};
+	readonly rendererBindings: Record<string, string> = {};
+	readonly files: string[] = [];
+
+	build(fixture: FixtureName, profile: IFixtureManifest['profile']): IFixtureManifest {
+		return {
+			generator: FIXTURE_GENERATOR,
+			version: FIXTURE_MANIFEST_VERSION,
+			fixture,
+			timestamp: FIXTURE_TIMESTAMP,
+			...(profile ? { profile } : {}),
+			tables: this.tables,
+			enums: this.enums,
+			relations: this.relations,
+			functions: this.functions,
+			function_bindings: this.functionBindings,
+			function_dependencies: this.functionDependencies,
+			renderers: this.renderers,
+			renderer_bindings: this.rendererBindings,
+			files: this.files,
+		};
+	}
+}
+
+// #endregion
+
+// #region Project open (existing lifecycle)
+
+export interface IFixtureProject {
+	readonly storage: ProjectSqliteStorage;
+	readonly result: IProjectOpenResult;
+	readonly registry: IRegistrySnapshot | undefined;
+	readonly functionScan: IFunctionScanResult | undefined;
+	readonly assets: readonly IAsset[] | undefined;
+}
+
+const executorCatalog = createFunctionPrimitiveExecutorCatalog();
+const rendererCatalog = createPrimitiveRendererExecutorCatalog();
+
+function createFileService(): FileService {
+	const logService = new NullLogService();
+	const fileService = new FileService(logService);
+	fileService.registerProvider('file', new DiskFileSystemProvider(logService));
+	return fileService;
+}
+
+/**
+ * `Open` of App Editer.md §3 through `openProjectDirectory` with the same steps as the Workbench
+ * ProjectOpenSession; only the Editor DDL migration timestamp is fixed. Rejects unless Editor Ready.
+ */
+async function openFixtureProject(fileService: FileService, root: URI): Promise<IFixtureProject> {
+	const storage = new ProjectSqliteStorage(new ProjectSqliteDatabaseFactory());
+	const migrator = new EditorDdlMigrator(storage, editorDdlResources, now);
+	let registry: IRegistrySnapshot | undefined;
+	let functionScan: IFunctionScanResult | undefined;
+	let assets: readonly IAsset[] | undefined;
+	try {
+		const result = await openProjectDirectory(fileService, root, {
+			createStorage: context => storage.createStorage(context),
+			openStorage: context => storage.openStorage(context),
+			editorDdlScan: context => migrator.editorDdlScan(context),
+			schemaVersionResolve: context => migrator.schemaVersionResolve(context),
+			migrationApply: context => migrator.migrationApply(context),
+			registryLoad: async () => { registry = await loadRegistrySnapshot(storage, executorCatalog); },
+			functionScan: createFunctionScanStep(fileService, executorCatalog, async () => registry!.functions, scanned => { functionScan = scanned; }),
+			assetScan: createAssetScanStep(fileService, async () => [], found => { assets = found; }),
+		});
+		if (result.status !== ProjectOpenStatus.Ready) {
+			throw new Error(`gui-fixtures: project open is ${result.status}`);
+		}
+		return { storage, result, registry, functionScan, assets };
+	} catch (error) {
+		await storage.close();
+		throw error;
+	}
+}
+
+// #endregion
+
+// #region Fixture content
+
+function column(uuid: string, index: number, name: string, label: string, kind: TableColumnKind, extra: Partial<ITableRegistryColumnInput> = {}): ITableRegistryColumnInput {
+	return { uuid, index, name, label, kind, not_null: false, writable: true, searchable: true, ...extra };
+}
+
+/** seeded-project identities (GUI Map inputs are transcribed from the manifest, not from here). */
+const S = Object.freeze({
+	team: fixed(0x100), teamName: fixed(0x101), teamId: fixed(0x102),
+	teamRows: [fixed(0x110), fixed(0x111)],
+	teamKeys: [fixed(0x120), fixed(0x121)],
+	player: fixed(0x200),
+	playerName: fixed(0x201), playerLevel: fixed(0x202), playerFatigue: fixed(0x203), playerActive: fixed(0x204),
+	playerBirthday: fixed(0x205), playerJoinedAt: fixed(0x206), playerProfile: fixed(0x207), playerJob: fixed(0x208),
+	playerTeam: fixed(0x209), playerSerial: fixed(0x20a),
+	playerRows: [fixed(0x210), fixed(0x211), fixed(0x212)],
+	job: fixed(0x300),
+	playerTeamRelation: fixed(0x400),
+	linear: fixed(0x500),
+	b1: fixed(0x600), b2: fixed(0x601), b3: fixed(0x602),
+	d1: fixed(0x700),
+	gauge: fixed(0x800), gaugeBinding: fixed(0x801),
+});
+
+/** A 1x1 PNG (goblin placeholder) so the Asset Scan discovers a real image file. */
+const GOBLIN_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+interface IFixtureWriter {
+	readonly fileService: FileService;
+	readonly root: URI;
+	readonly storage: ProjectSqliteStorage;
+	readonly manifest: ManifestBuilder;
+}
+
+async function writeFile(writer: IFixtureWriter, path: string, content: VSBuffer): Promise<void> {
+	await writer.fileService.writeFile(joinPath(writer.root, ...path.split('/')), content);
+	writer.manifest.files.push(path);
+}
+
+async function seedProject(writer: IFixtureWriter, withPendingDependency: boolean): Promise<void> {
+	const { storage, manifest } = writer;
+	const database = storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+
+	// enum job (warrior / mage)
+	await registry.createEnum({ uuid: S.job, index: 0, name: 'job', label: 'Job', values: [{ value: 'warrior', label: 'Warrior' }, { value: 'mage', label: 'Mage' }], created_at: FIXTURE_TIMESTAMP });
+	manifest.enums.job = { uuid: S.job, values: ['warrior', 'mage'] };
+
+	// team (text); `id` is the uuid join column of the player -> team relation.
+	await registry.create({
+		uuid: S.team, index: 1, schema: LogicalNamespace.Items, name: 'team', label: 'Team', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(S.teamName, 0, 'name', 'Name', TableColumnKind.Text, { not_null: true }), column(S.teamId, 1, 'id', 'Team ID', TableColumnKind.Uuid)],
+	});
+	// player (text / int / double / bool / date / timestamp / json / enum / uuid->team, one column writable=false)
+	await registry.create({
+		uuid: S.player, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player', created_at: FIXTURE_TIMESTAMP,
+		columns: [
+			column(S.playerName, 0, 'name', 'Name', TableColumnKind.Text, { not_null: true }),
+			column(S.playerLevel, 1, 'level', 'Level', TableColumnKind.Int),
+			column(S.playerFatigue, 2, 'fatigue', 'Fatigue', TableColumnKind.Double),
+			column(S.playerActive, 3, 'active', 'Active', TableColumnKind.Bool),
+			column(S.playerBirthday, 4, 'birthday', 'Birthday', TableColumnKind.Date),
+			column(S.playerJoinedAt, 5, 'joined_at', 'Joined At', TableColumnKind.Timestamp),
+			column(S.playerProfile, 6, 'profile', 'Profile', TableColumnKind.Json),
+			column(S.playerJob, 7, 'job', 'Job', TableColumnKind.Enum, { enum: S.job }),
+			column(S.playerTeam, 8, 'team', 'Team', TableColumnKind.Uuid),
+			column(S.playerSerial, 9, 'serial', 'Serial', TableColumnKind.Text, { writable: false }),
+		],
+	});
+	// relation player -> team
+	await registry.createRelation({
+		uuid: S.playerTeamRelation, index: 0, main_table: S.player, created_at: FIXTURE_TIMESTAMP,
+		relations: [{ join_table: S.team, main_column: { column_uuid: S.playerTeam }, join_column: { column_uuid: S.teamId }, relation_type: RelationType.Left }],
+	});
+	manifest.relations['player->team'] = S.playerTeamRelation;
+
+	// raw data: team 2 rows, player 3 rows
+	const teams = [{ name: 'Red' }, { name: 'Blue' }];
+	for (const [i, team] of teams.entries()) {
+		await rawData.insert(S.team, { uuid: S.teamRows[i], [S.teamName]: team.name, [S.teamId]: S.teamKeys[i] });
+	}
+	const players = [
+		{ name: 'Alice', level: 1, fatigue: 0.5, active: true, birthday: '2000-01-01', job: 'warrior', team: 0 },
+		{ name: 'Bob', level: 2, fatigue: 1.5, active: false, birthday: '2001-02-02', job: 'mage', team: 1 },
+		{ name: 'Carol', level: 3, fatigue: 2.5, active: true, birthday: '2002-03-03', job: 'warrior', team: 0 },
+	];
+	for (const [i, player] of players.entries()) {
+		await rawData.insert(S.player, {
+			uuid: S.playerRows[i],
+			[S.playerName]: player.name,
+			[S.playerLevel]: player.level,
+			[S.playerFatigue]: player.fatigue,
+			[S.playerActive]: player.active,
+			[S.playerBirthday]: player.birthday,
+			[S.playerJoinedAt]: FIXTURE_TIMESTAMP,
+			[S.playerProfile]: { rank: i + 1, tags: ['fixture'] },
+			[S.playerJob]: player.job,
+			[S.playerTeam]: S.teamKeys[player.team],
+			[S.playerSerial]: `P-${String(i + 1).padStart(3, '0')}`,
+		});
+	}
+	manifest.tables.team = { uuid: S.team, name: 'team', columns: { name: S.teamName, id: S.teamId }, rows: [...S.teamRows] };
+	manifest.tables.player = {
+		uuid: S.player, name: 'player',
+		columns: {
+			name: S.playerName, level: S.playerLevel, fatigue: S.playerFatigue, active: S.playerActive, birthday: S.playerBirthday,
+			joined_at: S.playerJoinedAt, profile: S.playerProfile, job: S.playerJob, team: S.playerTeam, serial: S.playerSerial,
+		},
+		rows: [...S.playerRows],
+	};
+
+	// function: Linear (Function Primitive Catalog). The statement comes from the function_registry module,
+	// which rejects an executor that does not exist in Code.
+	const linear = createFunctionRegistryEntry({ uuid: S.linear, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, noGeneratedUuid, now);
+	const linearInsert = getFunctionRegistryInsert(linear, executorCatalog);
+	await database.transaction(statements => statements.run(linearInsert.sql, linearInsert.params));
+	manifest.functions.Linear = S.linear;
+
+	// bindings: B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved)
+	const fatigue = (row: number) => ({ table_uuid: S.player, row_uuid: S.playerRows[row], column_uuid: S.playerFatigue });
+	const binding = (uuid: string, index: number, inputs: IFunctionBindingEntryInput['inputs'], targetRow: number): IFunctionBindingEntryInput => ({
+		uuid, index, function: { uuid: S.linear }, constructor: { subtract_b: false }, execution: { kind: 'tick' },
+		inputs, parameters: { a: { source: 'constant', value: 1 }, b: { source: 'constant', value: 0.1 } },
+		target: { address: fatigue(targetRow), merge: { kind: 'overwrite' } }, created_at: FIXTURE_TIMESTAMP,
+	});
+	const bindings = new FunctionBindingService(database, executorCatalog, { generateUuid: noGeneratedUuid, now });
+	await bindings.insert(binding(S.b1, 0, { x: { source: 'state', address: fatigue(0) } }, 0));
+	await bindings.insert(binding(S.b2, 1, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 1));
+	manifest.functionBindings.B1 = S.b1;
+	manifest.functionBindings.B2 = S.b2;
+	await new FunctionDependencyService(database, { generateUuid: noGeneratedUuid, now }).insert({
+		uuid: S.d1, source_binding: { uuid: S.b1 }, target_binding: { uuid: S.b2 }, target_input: { name: 'x' }, created_at: FIXTURE_TIMESTAMP,
+	});
+	manifest.functionDependencies['B1->B2.x'] = S.d1;
+	if (withPendingDependency) {
+		// B3: function_output of B1 without a saved function_dependency (Load / Build reject).
+		await bindings.insert(binding(S.b3, 2, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 2));
+		manifest.functionBindings.B3 = S.b3;
+	}
+
+	// renderer: Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)
+	if (!rendererCatalog.get(gaugeRendererDefinition.executor)) {
+		throw new Error(`gui-fixtures: renderer executor '${gaugeRendererDefinition.executor}' is not in the Primitive Renderer Catalog`);
+	}
+	const gauge = createRendererRegistryEntry({ uuid: S.gauge, ...toRendererRegistryEntryInput(gaugeRendererDefinition, 0) }, noGeneratedUuid, now);
+	const gaugeInsert = getRendererRegistryInsert(gauge);
+	await database.transaction(statements => statements.run(gaugeInsert.sql, gaugeInsert.params));
+	manifest.renderers.Gauge = S.gauge;
+	await new RendererBindingService(database, { generateUuid: noGeneratedUuid, now }).insert({
+		uuid: S.gaugeBinding, renderer: { uuid: S.gauge }, bindings: { value: { address: fatigue(0) } }, created_at: FIXTURE_TIMESTAMP,
+	});
+	manifest.rendererBindings['Gauge.value<-player.fatigue'] = S.gaugeBinding;
+
+	// Working Directory files. Images live in `assets/image/` (Working Directory layout, App Editer.md §3).
+	await writeFile(writer, 'assets/image/goblin.png', VSBuffer.wrap(Buffer.from(GOBLIN_PNG, 'base64')));
+	await writeFile(writer, 'functions/player.ts', VSBuffer.fromString('// Fixture program (tooling.gui-fixtures)\nexport function fatigue(x: number): number {\n\treturn x;\n}\n'));
+	await writeFile(writer, 'scripts/setup.ts', VSBuffer.fromString('// Fixture script (tooling.gui-fixtures)\nexport function setup(): void { }\n'));
+	await writeFile(writer, 'config/app.json', VSBuffer.fromString('{\n\t"name": "seeded-project"\n}\n'));
+}
+
+/**
+ * Two tables displayed with the same name 'Enemy' (label). The Registry identifier `name` is a
+ * physical-name source (lower snake case, unique per physical table), so the two entries differ only
+ * there; Machine Identity (UUID) and the displayed name are what the GUI distinguishes.
+ */
+async function seedDuplicateName(writer: IFixtureWriter): Promise<void> {
+	const database = writer.storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+	const tables = [
+		{ key: 'Enemy#1', name: 'enemy', uuid: fixed(0x900), row: fixed(0x910), columns: [column(fixed(0x901), 0, 'hp', 'HP', TableColumnKind.Int)], values: { [fixed(0x901)]: 50 } },
+		{
+			key: 'Enemy#2', name: 'enemy_2', uuid: fixed(0xa00), row: fixed(0xa10),
+			columns: [column(fixed(0xa01), 0, 'name', 'Name', TableColumnKind.Text), column(fixed(0xa02), 1, 'speed', 'Speed', TableColumnKind.Double)],
+			values: { [fixed(0xa01)]: 'goblin', [fixed(0xa02)]: 1.2 },
+		},
+	];
+	for (const [index, table] of tables.entries()) {
+		await registry.create({ uuid: table.uuid, index, schema: LogicalNamespace.Items, name: table.name, label: 'Enemy', created_at: FIXTURE_TIMESTAMP, columns: table.columns });
+		await rawData.insert(table.uuid, { uuid: table.row, ...table.values });
+		writer.manifest.tables[table.key] = {
+			uuid: table.uuid, name: table.name, label: 'Enemy',
+			columns: Object.fromEntries(table.columns.map(c => [c.name, c.uuid!])),
+			rows: [table.row],
+		};
+	}
+}
+
+async function seedProjectB(writer: IFixtureWriter): Promise<void> {
+	const database = writer.storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+	const monster = fixed(0xb00), name = fixed(0xb01), hp = fixed(0xb02);
+	const rows = [fixed(0xb10), fixed(0xb11), fixed(0xb12), fixed(0xb13)];
+	await registry.create({
+		uuid: monster, index: 0, schema: LogicalNamespace.Items, name: 'monster', label: 'Monster', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(name, 0, 'name', 'Name', TableColumnKind.Text, { not_null: true }), column(hp, 1, 'hp', 'HP', TableColumnKind.Int)],
+	});
+	for (const [i, monsterName] of ['Slime', 'Bat', 'Orc', 'Dragon'].entries()) {
+		await rawData.insert(monster, { uuid: rows[i], [name]: monsterName, [hp]: (i + 1) * 10 });
+	}
+	writer.manifest.tables.monster = { uuid: monster, name: 'monster', columns: { name, hp }, rows };
+}
+
+// #endregion
+
+// #region Profile (Editor-wide Template Registry)
+
+function deployTemplateStore(fileService: FileService, userDataDir: URI): DeployTemplateFileStore {
+	return new DeployTemplateFileStore(fileService, joinPath(userDataDir, ...DEPLOY_TEMPLATE_STORE_PATH));
+}
+
+/**
+ * A schema-violating user Template document: the built-in Definition under a new id with
+ * `ui.host_port` equal to `api.host_port` (Deploy Configuration.md §3.3: no duplicate ports).
+ * DeployTemplateService would never save it, so it is written to the DeployTemplateFileStore location
+ * directly (GUI Debug Tool.md §17 negative fixture exception; only the Template Registry location).
+ */
+export function invalidTemplateDocument(): string {
+	const builtin = parseDeployTemplate(BUILTIN_DEPLOY_TEMPLATE_DOCUMENT);
+	const valid = serializeDeployTemplate(createDeployTemplate({ deploy_template: { ...templateBody(builtin), id: INVALID_TEMPLATE_ID, label: 'Fixture Invalid Template' } }));
+	const apiPort = builtin.services.api.host_port;
+	const uiPort = builtin.services.ui.host_port;
+	const lines = valid.split('\n');
+	const ui = lines.indexOf('    ui:');
+	const port = lines.findIndex((line, i) => i > ui && line === `      host_port: ${uiPort}`);
+	if (ui < 0 || port < 0 || apiPort === uiPort) {
+		throw new Error('gui-fixtures: the built-in Template layout changed; cannot derive the invalid Template');
+	}
+	lines[port] = `      host_port: ${apiPort}`;
+	return lines.join('\n');
+}
+
+async function writeProfile(fileService: FileService, userDataDir: URI, profile: ProfileName): Promise<IFixtureManifest['profile']> {
+	await fileService.createFolder(userDataDir);
+	const templates: Record<string, string> = {};
+	if (profile === ProfileName.InvalidTemplate) {
+		await deployTemplateStore(fileService, userDataDir).write(INVALID_TEMPLATE_ID, invalidTemplateDocument());
+		templates[INVALID_TEMPLATE_ID] = `${INVALID_TEMPLATE_ID}.yml`;
+	}
+	// Read back through the Service: clean has no user Template, invalid-template exactly one Invalid one.
+	const service = new DeployTemplateService(deployTemplateStore(fileService, userDataDir));
+	await service.load();
+	const user = service.registry.entries.filter(entry => entry.origin === 'user');
+	const expected = profile === ProfileName.InvalidTemplate ? [{ id: INVALID_TEMPLATE_ID, valid: false }] : [];
+	if (JSON.stringify(user.map(entry => ({ id: entry.id, valid: entry.valid }))) !== JSON.stringify(expected)) {
+		throw new Error(`gui-fixtures: profile '${profile}' Template Registry is ${JSON.stringify(user)}`);
+	}
+	return { name: profile, deploy_template_store: DEPLOY_TEMPLATE_STORE_PATH.join('/'), templates };
+}
+
+// #endregion
+
+// #region Generate
+
+export interface IGenerateOptions {
+	readonly fixture: FixtureName;
+	readonly directory: string;
+	readonly profile?: { readonly directory: string; readonly name: ProfileName };
+}
+
+export class FixtureUsageError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'FixtureUsageError';
+	}
+}
+
+function isInside(parent: string, child: string): boolean {
+	const path = relative(parent, child);
+	return path === '' || (!path.startsWith('..') && !isAbsolute(path));
+}
+
+function refuseExisting(path: string, what: string): void {
+	let exists = true;
+	try {
+		lstatSync(path); // also a dangling symbolic link
+	} catch {
+		exists = false;
+	}
+	if (exists) {
+		throw new FixtureUsageError(`${what} '${path}' already exists; the generator only writes into a new directory`);
+	}
+}
+
+/** Generates one fixture into a new directory (and optionally a new profile user-data-dir); returns the manifest. */
+export async function generateFixture(options: IGenerateOptions): Promise<IFixtureManifest> {
+	if (!fixtureNames.includes(options.fixture)) {
+		throw new FixtureUsageError(`unknown fixture '${options.fixture}' (expected ${fixtureNames.join(' | ')})`);
+	}
+	const directory = resolve(options.directory);
+	refuseExisting(directory, 'fixture directory');
+	const profileDirectory = options.profile ? resolve(options.profile.directory) : undefined;
+	if (options.profile) {
+		if (!profileNames.includes(options.profile.name)) {
+			throw new FixtureUsageError(`unknown profile '${options.profile.name}' (expected ${profileNames.join(' | ')})`);
+		}
+		if (isInside(directory, profileDirectory!) || isInside(profileDirectory!, directory)) {
+			throw new FixtureUsageError('the profile user-data-dir and the fixture directory must not contain each other');
+		}
+		refuseExisting(profileDirectory!, 'profile user-data-dir');
+	}
+
+	const fileService = createFileService();
+	try {
+		const root = URI.file(directory);
+		const manifest = new ManifestBuilder();
+		const project = await openFixtureProject(fileService, root);
+		try {
+			const writer: IFixtureWriter = { fileService, root, storage: project.storage, manifest };
+			switch (options.fixture) {
+				case FixtureName.EmptyProject:
+				case FixtureName.ProjectOpen:
+					break;
+				case FixtureName.RegistryDuplicateName:
+					await seedDuplicateName(writer);
+					break;
+				case FixtureName.SeededProject:
+					await seedProject(writer, false);
+					break;
+				case FixtureName.SeededProjectPendingDependency:
+					await seedProject(writer, true);
+					break;
+				case FixtureName.SeededProjectB:
+					await seedProjectB(writer);
+					break;
+			}
+		} finally {
+			await project.storage.close();
+		}
+		const profile = options.profile ? await writeProfile(fileService, URI.file(profileDirectory!), options.profile.name) : undefined;
+		const result = manifest.build(options.fixture, profile);
+		await fileService.writeFile(joinPath(root, FIXTURE_MANIFEST_FILE), VSBuffer.fromString(`${JSON.stringify(result, undefined, '\t')}\n`));
+		return result;
+	} catch (error) {
+		// Both directories did not exist before this run: a failed generation leaves no partial fixture.
+		rmSync(directory, { recursive: true, force: true });
+		if (profileDirectory) {
+			rmSync(profileDirectory, { recursive: true, force: true });
+		}
+		throw error;
+	} finally {
+		fileService.dispose();
+	}
+}
+
+// #endregion
+
+// #region Inspect (verification through the same Services)
+
+export interface IFixtureInspection {
+	readonly manifest: IFixtureManifest;
+	readonly openMode: string;
+	readonly tables: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly columns: readonly { readonly name: string; readonly kind: string; readonly writable: boolean }[]; readonly rows: readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[] }[];
+	readonly enums: readonly { readonly uuid: string; readonly name: string; readonly values: readonly string[] }[];
+	readonly relations: readonly string[];
+	readonly functions: readonly string[];
+	readonly bindings: readonly string[];
+	readonly dependencies: readonly string[];
+	/** Execution Plan order, or the Load reject message. */
+	readonly executionPlan: { readonly ok: true; readonly order: readonly string[] } | { readonly ok: false; readonly error: string };
+	readonly renderers: readonly string[];
+	readonly rendererBindings: readonly string[];
+	readonly assets: readonly string[];
+	readonly programs: readonly string[];
+	readonly profileTemplates?: readonly { readonly id: string; readonly origin: string; readonly valid: boolean }[];
+}
+
+/** Re-opens a generated fixture (Open mode) and reads it back through the existing Services. */
+export async function inspectFixture(directory: string, profileDirectory?: string): Promise<IFixtureInspection> {
+	const fileService = createFileService();
+	try {
+		const root = URI.file(resolve(directory));
+		const manifest = JSON.parse((await fileService.readFile(joinPath(root, FIXTURE_MANIFEST_FILE))).value.toString()) as IFixtureManifest;
+		const project = await openFixtureProject(fileService, root);
+		try {
+			const database = project.storage.database;
+			const registry = project.registry!;
+			const rawData = new RawDataService(database);
+			const tables = [];
+			for (const table of registry.tables) {
+				const rows = await rawData.select(table.uuid, { orderBy: ['uuid'] });
+				tables.push({
+					uuid: table.uuid, name: table.name, label: table.label,
+					columns: table.columns.map(c => ({ name: c.name, kind: c.kind, writable: c.writable })),
+					rows: rows.map(row => ({ uuid: row.uuid, values: row.values })),
+				});
+			}
+			const bindings = await new FunctionBindingService(database, executorCatalog).select();
+			let executionPlan: IFixtureInspection['executionPlan'];
+			try {
+				executionPlan = { ok: true, order: (await loadFunctionExecutionPlan(database)).map(step => step.binding.uuid) };
+			} catch (error) {
+				executionPlan = { ok: false, error: error instanceof Error ? error.message : String(error) };
+			}
+			let profileTemplates: IFixtureInspection['profileTemplates'];
+			if (profileDirectory) {
+				const service = new DeployTemplateService(deployTemplateStore(fileService, URI.file(resolve(profileDirectory))));
+				await service.load();
+				profileTemplates = service.registry.entries.map(entry => ({ id: entry.id, origin: entry.origin, valid: entry.valid }));
+			}
+			return {
+				manifest,
+				openMode: project.result.mode,
+				tables,
+				enums: registry.enums.map(entry => ({ uuid: entry.uuid, name: entry.name, values: entry.values.map(value => value.value) })),
+				relations: registry.relations.map(entry => entry.uuid),
+				functions: registry.functions.map(entry => `${entry.executor}:${entry.uuid}`),
+				bindings: bindings.map(row => row.binding.uuid),
+				dependencies: (await readFunctionDependencies(database)).map(entry => `${entry.source_binding.uuid}->${entry.target_binding.uuid}.${entry.target_input.name}`),
+				executionPlan,
+				renderers: registry.renderers.map(entry => `${entry.executor}:${entry.uuid}`),
+				rendererBindings: registry.rendererBindings.map(entry => entry.uuid),
+				assets: (project.assets ?? []).map(asset => `${asset.kind}:${asset.source}`),
+				programs: (project.functionScan?.programs ?? []).map(program => program.path),
+				...(profileTemplates ? { profileTemplates } : {}),
+			};
+		} finally {
+			await project.storage.close();
+		}
+	} finally {
+		fileService.dispose();
+	}
+}
+
+// #endregion
+
+// #region CLI
+
+export const USAGE = [
+	'usage: generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]',
+	`  fixtures: ${fixtureNames.join(' | ')}`,
+	'  --profile       also create a new user-data-dir profile (default kind: clean)',
+	'  --profile-kind  profile kind (clean = empty Editor-wide Template Registry, invalid-template = one schema-violating user Template)',
+	'  Both directories must not exist yet; nothing is ever overwritten.',
+].join('\n');
+
+/** Parses the CLI arguments; throws FixtureUsageError on misuse. */
+export function parseArguments(argv: readonly string[]): IGenerateOptions {
+	const positional: string[] = [];
+	let profileDirectory: string | undefined;
+	let profileKind: string | undefined;
+	for (let i = 0; i < argv.length; i++) {
+		const arg = argv[i];
+		if (arg === '--profile' || arg === '--profile-kind') {
+			const value = argv[++i];
+			if (value === undefined || value.startsWith('--')) {
+				throw new FixtureUsageError(`${arg} requires a value`);
+			}
+			if (arg === '--profile') {
+				profileDirectory = value;
+			} else {
+				profileKind = value;
+			}
+		} else if (arg.startsWith('--')) {
+			throw new FixtureUsageError(`unknown option '${arg}'`);
+		} else {
+			positional.push(arg);
+		}
+	}
+	if (positional.length !== 2) {
+		throw new FixtureUsageError('expected <fixture> <new-empty-dir>');
+	}
+	if (profileKind !== undefined && profileDirectory === undefined) {
+		throw new FixtureUsageError('--profile-kind requires --profile <user-data-dir>');
+	}
+	const [fixture, directory] = positional;
+	if (!fixtureNames.includes(fixture as FixtureName)) {
+		throw new FixtureUsageError(`unknown fixture '${fixture}' (expected ${fixtureNames.join(' | ')})`);
+	}
+	if (profileKind !== undefined && !profileNames.includes(profileKind as ProfileName)) {
+		throw new FixtureUsageError(`unknown profile kind '${profileKind}' (expected ${profileNames.join(' | ')})`);
+	}
+	return {
+		fixture: fixture as FixtureName,
+		directory,
+		...(profileDirectory !== undefined ? { profile: { directory: profileDirectory, name: (profileKind ?? ProfileName.Clean) as ProfileName } } : {}),
+	};
+}
+
+/** CLI entry: returns the process exit code (0 ok, 2 usage / refused, 1 generation failure). */
+export async function main(argv: readonly string[], log: (line: string) => void = console.log, error: (line: string) => void = console.error): Promise<number> {
+	let options: IGenerateOptions;
+	try {
+		options = parseArguments(argv);
+	} catch (e) {
+		error(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`);
+		return 2;
+	}
+	try {
+		const manifest = await generateFixture(options);
+		log(`gui-fixtures: generated '${manifest.fixture}' in ${resolve(options.directory)}${manifest.profile ? ` (profile '${manifest.profile.name}' in ${resolve(options.profile!.directory)})` : ''}`);
+		return 0;
+	} catch (e) {
+		error(`gui-fixtures: ${e instanceof Error ? e.message : String(e)}`);
+		return e instanceof FixtureUsageError ? 2 : 1;
+	}
+}
+
+// #endregion
