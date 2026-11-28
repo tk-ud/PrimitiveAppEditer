@@ -1403,6 +1403,7 @@ gui_map_directory: "tools/primitive-app-editor/gui-debugger/maps/"
 checkpoint_state:
   created: "GUI Map YAMLが存在する (検証済みを意味しない。結果はdiagnostics.gui_debug / Run Artifact)"
   designed: "本節で操作 / 期待結果 / Fixture / UI Markerを設計済み。GUI Map YAMLは未作成"
+  writes: "書込Checkpointの書込先 (§17 Per-Checkpoint Workspace)"
 ```
 
 `designed`のCheckpointのGUI Map YAMLは、condition.requireが参照するBundle (未登録のものはroadmapへの修正Bundle追加後) とFixture生成 (§17 Verification Fixture) が揃った時点で作成する。GUI Map読込はcondition.require / bundlesのBundle idがroadmap.yamlに存在することを要求するため (§9 Validation)、未登録Bundleを参照するGUI Mapを先に置かない。
@@ -1415,7 +1416,6 @@ created:
   - { id: "cp.workbench.views", bundles: ["workbench.views"], fixture: "empty-project" }
   - { id: "cp.editor.surfaces", bundles: ["workbench.views", "editor.function-graph", "editor.debug-viewer"], fixture: "empty-project", scope: "配置 / Tab再利用のみ" }
   - { id: "cp.build.export-configuration", bundles: ["build.deploy", "build.deploy-template-registrar"], fixture: "empty-project", scope: "Configure / Validate / Inspector Reveal" }
-  - { id: "cp.build.export-scaffold", bundles: ["build.deploy", "build.deploy-projection"], fixture: "empty-project", scope: "Build / Export / Scaffold実行 / 上書き禁止 / Build Log" }
 ```
 
 ### 設計済み (designed)
@@ -1451,7 +1451,7 @@ designed:
     spec: "Function Graph.md §6 / §8 / §11、Editor UI.md §14、App Editer.md §39 Editor Tabs"
     fixture: "seeded-project"
     steps:
-      - "Dependency Graph -> Node 3 / Edge 1 -> Node click -> InspectorにFunction Binding"
+      - "Dependency Graph -> Node 2 / Edge 1、executable (未保存Dependencyなし) -> Node click -> InspectorにFunction Binding"
       - "Debug Viewer -> Entity 5 -> Entity click -> Inspector更新"
       - "Explorer functions/player.ts -> Code Editor TabがDebug Viewer Tabと別に存在"
     markers_to_add: ["editor.graph.diagnostic"]
@@ -1477,7 +1477,25 @@ designed:
       - "Host変更 -> Surface再Openで保持"
     markers_to_add: ["build.export.<section>.toggle (+item)", "build.export.<section>.state (+item, data-pae-state)", "build.export.diagnostic"]
 
+  - id: "cp.build.export-scaffold"
+    writes: "working-directory"
+    bundles: ["build.deploy", "build.deploy-projection", "planned:tooling.gui-fixtures", "planned:tooling.gui-debugger-workspace-switch"]
+    spec: "Deploy Configuration.md §4 UI操作フロー 6-7 / §5 Scaffold規則、Editor UI.md §13 / §14"
+    fixture: "empty-project (書込Checkpoint。Per-Checkpoint Workspaceの書込契約が成立する場合のみ実行)"
+    steps:
+      - "Template選択 -> validation valid、file一覧に compose.yml、start-command 'docker compose -f compose.yml up -d'"
+      - "初回 Build / Export / Scaffold 実行 -> Build Logに 'Build / Export: writing N files'、'Scaffold: ...compose.yml'、'Build / Export finished. ...' の生成成功entry (Errorなし)"
+      - "初回生成後の再Validation -> file一覧の採用予定名が 'compose-001.yml (compose.yml)'"
+      - "再実行 (2回目の Build / Export / Scaffold) -> Build Logに 'Scaffold: ...compose-001.yml' と 'Build / Export finished. ...' の生成成功entry、'Scaffold file already exists and is not overwritten' のError entryなし"
+      - "再実行後の再Validation -> 採用予定名が 'compose-002.yml (compose.yml)'"
+    markers_to_add: []
+    note: >-
+      GUIで観測するのは操作の実行、生成成功のBuild Log、採用予定名の表示まで。採用予定名の表示だけを非上書きの成功として扱わない。
+      既存ファイル内容が上書きされないこと・生成ファイルの内容と決定性は既存の契約テスト (deployProjection / buildExportWriter) と
+      Deploy E2E (completion.end-to-end、sequenced compose-001.yml + determinism) の責務とし、GUI検証へ重複させない
+
   - id: "cp.build.deploy-template-registrar"
+    writes: "profile"
     bundles: ["build.deploy-template-registrar", "build.deploy-selection-lifecycle", "build.deploy-inspector-reveal"]
     spec: "Deploy Configuration.md §3.3 / §4 Template Registrar / §4 Inspector Reveal"
     fixture: "empty-project + profile clean (Invalid表示はprofile invalid-template)"
@@ -1501,6 +1519,7 @@ designed:
 
   # --- 新規GUI (修正Bundleで実装) ---
   - id: "cp.inspector.property-edit"
+    writes: "working-directory"
     bundles: ["planned:editor.registry-ui-surface", "planned:editor.inspector-surface"]
     spec: "Editor UI.md §2 / §4 Empty Selection / §6 / §7 / §8 / §16、App Editer.md §25 / §39 Inspector"
     fixture: "seeded-project"
@@ -1513,6 +1532,7 @@ designed:
     markers_to_add: ["inspector.property (+item column uuid)", "inspector.property.control (+item)", "inspector.property.message (+item)", "inspector.property.help (+item)", "inspector.empty", "inspector.action.save", "inspector.action.delete"]
 
   - id: "cp.inspector.binding-section"
+    writes: "working-directory"
     bundles: ["planned:editor.inspector-surface"]
     spec: "Editor UI.md §5 / §8 / §11 / §12、Function Graph.md §6"
     fixture: "seeded-project"
@@ -1523,6 +1543,7 @@ designed:
     markers_to_add: ["inspector.binding (+item)", "inspector.binding.add", "inspector.binding.candidate (option +item)", "inspector.binding.save", "inspector.binding.delete (+item)"]
 
   - id: "cp.inspector.function-binding-component"
+    writes: "working-directory"
     bundles: ["planned:editor.inspector-surface", "planned:editor.inspector-runtime-persistence-binding"]
     spec: "Editor UI.md §11 (Function Runtime / Persistence Binding含む)、Function Graph.md §7、App Editer.md §17 Persistence系 / §19 Source key"
     fixture: "seeded-project"
@@ -1533,6 +1554,7 @@ designed:
     markers_to_add: ["inspector.function-binding.execution", "inspector.function-binding.source (input名はitem.text)", "inspector.function-binding.key", "inspector.function-binding.parameter", "inspector.function-binding.merge"]
 
   - id: "cp.data.grid-structural-edit"
+    writes: "working-directory"
     bundles: ["planned:editor.data-grid-structural", "planned:editor.inspector-surface"]
     spec: "Editor UI.md §6 Structural / Property Responsibility、App Editer.md §12 / §26"
     fixture: "seeded-project"
@@ -1544,6 +1566,7 @@ designed:
     markers_to_add: ["editor.grid.add-row", "editor.grid.delete-row (+item)", "inspector.draft"]
 
   - id: "cp.registry.definition-edit"
+    writes: "working-directory"
     bundles: ["planned:editor.registry-editor", "planned:editor.inspector-surface"]
     spec: "Editor UI.md §6 / §9 (Registry定義の新規作成) / §19、App Editer.md §6 / §7 / §8 / §10 / §11 / §26 / §39 Editor Tabs"
     fixture: "registry-duplicate-name"
@@ -1555,9 +1578,10 @@ designed:
     markers_to_add: ["sidebar.registry.new (+group kind via item.text)", "editor.registry.columns", "editor.registry.column (+item)", "editor.registry.add-column", "editor.registry.remove-column (+item)", "editor.registry.move-column (+item)", "editor.registry.enum-values", "editor.registry.enum-value", "editor.registry.relation-joins", "editor.registry.delete"]
 
   - id: "cp.function-graph.edge-edit"
+    writes: "working-directory"
     bundles: ["planned:editor.function-graph-edges"]
     spec: "Function Graph.md §6 / §8 / §9"
-    fixture: "seeded-project"
+    fixture: "seeded-project-pending-dependency"
     steps:
       - "Graph -> 未保存Dependency (B1->B3) が候補、executable false、NodeにInput / Parameter / Output / Binding State"
       - "候補確定 -> Edge +1、executable true"
@@ -1577,6 +1601,7 @@ designed:
     markers_to_add: ["editor.debug.canvas", "editor.debug.canvas.item (+item)", "editor.debug.camera (data-pae-state)", "editor.debug.camera.pan", "editor.debug.camera.zoom", "editor.debug.camera.reset", "editor.debug.manipulate (+item)", "editor.debug.preview.step", "editor.debug.frame"]
 
   - id: "cp.workbench.status-bar"
+    writes: "working-directory"
     bundles: ["planned:workbench.status-bar-runtime-build"]
     spec: "Editor UI.md §3 Status Bar"
     fixture: "seeded-project"
@@ -1587,6 +1612,7 @@ designed:
     markers_to_add: ["status: status.primitiveAppEditor.runtime", "status: status.primitiveAppEditor.build"]
 
   - id: "cp.completion.authoring-flow"
+    writes: "working-directory"
     bundles: ["completion.end-to-end", "planned:editor.registry-editor", "planned:editor.data-grid-structural", "planned:editor.inspector-surface", "planned:editor.function-graph-edges", "planned:editor.debug-viewer-surface"]
     spec: "App Editer.md §37 Core Flow (Editor GUI経由)"
     fixture: "empty-project"
@@ -1634,9 +1660,10 @@ fixtures:
     relation: "player -> team"
     raw_data: "player 3行、team 2行"
     function: "Linear (Function Primitive Catalog)"
-    binding: "B1 (state -> player.fatigue overwrite)、B2 (function_output of B1、dependency保存済み)、B3 (function_output of B1、dependency未保存)"
+    binding: "B1 (state -> player.fatigue overwrite)、B2 (function_output of B1、dependency保存済み)。未保存Dependencyを含まない (Load / Build / Preview可能な正常系)"
     renderer: "Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)"
     files: "assets/images/goblin.png、functions/player.ts、scripts/setup.ts、config/app.json"
+  seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
@@ -1655,6 +1682,27 @@ Regression Run
   -> Window reload後にCDP接続を再確立する
   -> Project: Ready を確認してから step を実行する
 ```
+
+Authoring Data / Build Outputを書き込むCheckpoint (書込Checkpoint) の実行契約:
+
+```text
+書込Checkpoint
+  = GUI操作でproject.sqlite / Working Directory (Build Output含む) へ書き込むstepを持つCheckpoint
+
+実行条件 (全て成立した場合のみstepを実行する)
+  1. Fixtureの実体: 対象Working DirectoryがFixture Generatorで生成されたもので、
+     fixture.manifest.jsonのFixture名がpreconditions.workspaceのFixture名と一致する
+  2. 対象Workspace: 接続中Workbenchが開いているWorking Directoryが、そのFixtureディレクトリと一致する
+  3. Project Ready: Status BarのProject状態がReady
+
+いずれか不成立
+  -> precondition_failed (stepを実行しない。diagnosticsを記録しない)
+  != passed
+```
+
+`writes: "profile"` のCheckpoint (Editor共通Template Registryへ書き込む) は、Fixture Generatorが生成したprofile (user-data-dir) で起動したWorkbenchに限り実行する。接続中Workbenchのuser-data-dirがそのprofileと一致することの確認も、同じ後続Tool Bundleで実装・検証する。`designed`の各Checkpointの`writes`は書込先 (working-directory / profile) を示し、未記載のCheckpointは書き込まない。
+
+現行のprecondition確認はwindow / locale / markersのみで、`preconditions.workspace`文字列を実際のWorkspaceと照合しない。上記1〜3の確認は後続のTool Bundle (planned: tooling.gui-debugger-workspace-switch) で実装・検証する。それまで書込CheckpointのGUI Map YAMLを作成しない。
 
 これが揃うまで、Fixtureの異なるCheckpointを同じRegression Runに混在させない (`designed`のCheckpointをcreatedにしない)。Folderを開く操作はWorkbench GUI操作 (Code OSS Open Folder) とし、GUI Debug ToolがWorking Directoryを生成・変更することはない。
 
