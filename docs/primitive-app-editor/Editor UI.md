@@ -105,6 +105,8 @@ Observe Logs / Diagnostics
 
 Registry Driven Inspectorは画面幅が許す場合、Active Editor Areaの右側に表示し、Workbench標準のresize / collapse挙動を利用する。
 
+### Status Bar Status
+
 Status BarのProject / Runtime / Build Statusは、それぞれ独立したStatus Bar entryとして以下の状態を表示する。
 
 ```text
@@ -114,6 +116,8 @@ Build   = Not Built / Invalid / Exported / Failed (Build Validation / Build / Ex
 ```
 
 Status Bar entryは状態表示のみとし、Authoring Controlを持たない。表示状態はRuntime / Build結果のprojectionであり、Runtime / Build Authorityではない。
+
+### Workbench Interaction Convention
 
 App Editor固有挙動が不要な場合は、既存Workbenchの一般的なInteraction Conventionを再利用する。
 
@@ -237,6 +241,8 @@ Binding Controlを別Panel、別Tab、別Inspectorとして重複実装しない
 
 ## 6. Component Editing Regulation
 
+### Component Dispatch
+
 詳細値は選択されたDefinition / Binding Kindに対応するComponentで編集する。
 
 ```text
@@ -322,6 +328,8 @@ Function Graph
 Registry Driven Inspector
   = 選択した行 / 定義 / Bindingの個別Property値の編集とSave
 ```
+
+### Data Grid Row Draft
 
 Data GridのAdd RowはRaw Data行を即時INSERTしない。Add RowはRegistry Driven Inspectorに未保存の行ドラフト (新しいRow identity、全Columnの空値) を開き、Inspector上の値入力とValidation通過後のSaveでINSERTする。not_null等のValidationを迂回する既定値の自動補完は行わない。ドラフトはSave前にSelectionを変更すると破棄する。
 
@@ -427,6 +435,8 @@ Tree / List Select
 
 Side Barを第二の詳細Property Editorにしない。
 
+### Registry Definition Creation
+
 Registry定義の新規作成は、Primary Side Bar / RegistryのGroup (Table / Relation / Enum / Renderer) 付近のContext Action (§8) を入口とする。Context Actionは新しい定義をRegistry Service経由で作成し、作成した定義をSelectionしてRegistry EditorのEditor Area Tabで開く。名前等の個別Propertyの編集はRegistry Driven Inspectorで行い、Side Bar上でProperty入力Controlを持たない。
 
 ```text
@@ -495,6 +505,8 @@ Editor Selection
 
 ## 11. Function Binding and Function Graph Boundary
 
+### Binding Section Authoring
+
 新規Function Bindingの作成は、Registry Driven InspectorのBinding Sectionから行う。SelectionはAuthoring Contextであり、Asset / EntityがFunction Bindingを所有することを意味しない。
 
 ```text
@@ -535,6 +547,8 @@ Edit -> Save
         v
 UPDATE function_binding
 ```
+
+### Function Graph Edge Authoring
 
 Function GraphはEditor Areaに配置し、Function Binding間のRelationship / Dependency構造を扱う。
 
@@ -751,6 +765,8 @@ Debug Viewer
 ```
 
 Debug ViewerでEntityを選択した場合もShared Selection Contextを更新し、同じRegistry Driven Inspectorへ接続する。
+
+### Bottom Panel Output
 
 Bottom PanelはTransient Diagnostic / Execution Output専用とする。
 
