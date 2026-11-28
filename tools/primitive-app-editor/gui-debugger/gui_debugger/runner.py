@@ -70,7 +70,8 @@ class CheckpointRun:
 	def __init__(self, gui_map: GuiMap, driver: Driver, artifacts: RunArtifacts, statuses: dict[str, str], *,
 				 repository_commit: str = "", tool_version: str = "", default_timeout_ms: int = 5000,
 				 poll_interval_s: float = 0.1, clock: Callable[[], float] = time.monotonic,
-				 sleep: Callable[[float], None] = time.sleep):
+				 sleep: Callable[[float], None] = time.sleep, workspace: Any = None):
+		self.workspace = workspace  # WorkspaceGate (§17 Per-Checkpoint Workspace) or None
 		self.map, self.driver, self.artifacts, self.statuses = gui_map, driver, artifacts, statuses
 		self.repository_commit, self.tool_version = repository_commit, tool_version
 		self.default_timeout_ms, self.poll_interval_s, self.clock, self.sleep = default_timeout_ms, poll_interval_s, clock, sleep
@@ -194,7 +195,9 @@ class CheckpointRun:
 		self._preconditions_checked = True
 		pre = self.map.preconditions
 		try:
-			problem = self.driver.check_window(pre.get("window"))
+			problem = self._prepare_workspace(pre)
+			if problem is None:
+				problem = self.driver.check_window(pre.get("window"))
 			if problem is None:
 				for alias in pre.get("markers") or []:
 					if self.driver.count(self.chain(alias), None) < 1:
@@ -207,6 +210,19 @@ class CheckpointRun:
 			self.state, self.forced, self.message = STOPPED, "precondition_failed", problem
 			return False
 		return True
+
+	def _prepare_workspace(self, pre: dict) -> str | None:
+		"""Open / verify the Checkpoint's Fixture Working Directory before any step (§17 Per-Checkpoint Workspace)."""
+		checkpoint = {"id": self.map.checkpoint_id, "writes": self.map.writes}
+		if self.workspace is None:
+			return "write Checkpoint without a workspace gate" if self.map.writes else None
+		try:
+			problem = self.workspace.prepare(checkpoint, pre, self.driver)
+		except DriverError as e:
+			problem = f"workspace switch failed: {e}"
+		self.artifacts.log("workspace_precondition", checkpoint=self.map.checkpoint_id, writes=self.map.writes,
+						   workspace=pre.get("workspace"), profile=pre.get("profile"), problem=problem)
+		return problem
 
 	def _execute_current(self) -> None:
 		spec = self.map.steps[self.index]

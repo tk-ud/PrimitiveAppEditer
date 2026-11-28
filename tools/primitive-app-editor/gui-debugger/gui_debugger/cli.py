@@ -20,10 +20,14 @@ def parse_args(argv: list[str] | None = None) -> Config:
 	p.add_argument("--port", type=int, default=9222, help="CDP port of the running Primitive App Editor")
 	p.add_argument("--artifacts", default=str(REPO / ".build/primitive-app-editor/gui-debug/runs"))
 	p.add_argument("--window", default=None, help="Workbench window title / url fragment when several windows exist")
+	p.add_argument("--fixtures", default=None,
+				   help="root of the pre-generated Fixture Working Directories (<root>/<fixture>, <root>/<fixture>+<profile>[.user-data]); "
+						"required for write / profile Checkpoints (GUI Debug Tool.md §17 Per-Checkpoint Workspace)")
+	p.add_argument("--workspace-timeout-ms", type=int, default=30000, help="Open Folder / reconnect / Project Ready wait per Checkpoint")
 	a = p.parse_args(argv)
 	if a.host not in ("127.0.0.1", "localhost", "::1"):
 		p.error("--host must be a localhost address")
-	return Config(a.roadmap, a.maps, a.host, a.port, a.artifacts, a.window)
+	return Config(a.roadmap, a.maps, a.host, a.port, a.artifacts, a.window, a.fixtures, a.workspace_timeout_ms)
 
 
 def main(argv: list[str] | None = None) -> int:
