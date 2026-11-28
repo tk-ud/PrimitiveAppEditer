@@ -1571,7 +1571,7 @@ designed:
     spec: "Editor UI.md §6 / §9 (Registry定義の新規作成) / §19、App Editer.md §6 / §7 / §8 / §10 / §11 / §26 / §39 Editor Tabs"
     fixture: "registry-duplicate-name"
     steps:
-      - "Side Bar Table GroupのNew -> Registry Editor Tab + Selection -> Inspectorでname 'Enemy' -> 同名3件 (capture new_item)"
+      - "Side Bar Table GroupのNew -> Registry Editor Tab + Selection -> Inspectorでlabel 'Enemy' (nameは未使用のsnake case) -> 同名ラベル3件 (capture new_item)"
       - "列追加 (kind select) -> 並べ替え -> Inspectorで列label変更 -> Data / Physical Tableに反映"
       - "列削除 -> Table削除 (確認) -> Registry / Dataから消える"
       - "Function GroupにNewがない"
@@ -1653,16 +1653,16 @@ Fixture Generator (planned: tooling.gui-fixtures)
 fixtures:
   empty-project: "空ディレクトリをopenProjectDirectoryで初期化 (Editor DDLのみ)"
   project-open: "empty-projectと同等"
-  registry-duplicate-name: "同名Table 'Enemy' x2 (列構成が異なる)、各Tableに行1件"
+  registry-duplicate-name: "表示ラベル 'Enemy' のTable x2 (Registry名 enemy / enemy_2、列構成が異なる)、各Tableに行1件。RegistryServiceはRegistry名を小文字snake caseに限定し、同一物理Tableに解決される名前の重複を拒否するため、同名はlabelで表す"
   seeded-project:
-    tables: "player (text / int / double / bool / date / timestamp / json / enum / uuid->team、1列writable=false)、team (text)"
+    tables: "player (text / int / double / bool / date / timestamp / json / enum / uuid->team、1列writable=false)、team (text name列 + uuid id列。player -> team relationのuuid join列)"
     enum: "job (warrior / mage)"
     relation: "player -> team"
     raw_data: "player 3行、team 2行"
     function: "Linear (Function Primitive Catalog)"
     binding: "B1 (state -> player.fatigue overwrite)、B2 (function_output of B1、dependency保存済み)。未保存Dependencyを含まない (Load / Build / Preview可能な正常系)"
     renderer: "Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)"
-    files: "assets/images/goblin.png、functions/player.ts、scripts/setup.ts、config/app.json"
+    files: "assets/image/goblin.png (App Editer.md §3 Working Directoryのimage分類。Asset Scan対象)、functions/player.ts、scripts/setup.ts、config/app.json"
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
 profiles:
