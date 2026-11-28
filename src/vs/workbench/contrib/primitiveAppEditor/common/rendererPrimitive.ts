@@ -4,6 +4,7 @@
  *  Boundary: App Editer.md (27. Application Canvas Projection, 28. renderer_registry, 29. Asset, 34. Boundary Rules)
  *--------------------------------------------------------------------------------------------*/
 
+import { hasKey } from '../../../../base/common/types.js';
 import { IAsset } from './assetRegistry.js';
 import { IRendererRegistryEntryInput, IRendererRegistryInput } from './rendererRegistry.js';
 import {
@@ -68,7 +69,7 @@ function stateValue(executor: string, inputs: Readonly<Record<string, IRendererP
 	if (input === undefined) {
 		return undefined;
 	}
-	if (!('value' in input)) {
+	if (!hasKey(input, { value: true })) {
 		throw new RendererRuntimeError(`${executor}: input '${name}' must be bound to a Runtime State address, not an Asset`);
 	}
 	return input.value === null ? undefined : input.value;
@@ -112,7 +113,7 @@ function readAsset(executor: string, inputs: Readonly<Record<string, IRendererPr
 	if (input === undefined) {
 		return null;
 	}
-	if (!('asset' in input)) {
+	if (!hasKey(input, { asset: true })) {
 		throw new RendererRuntimeError(`${executor}: input '${name}' must be bound to an Asset (asset_uuid)`);
 	}
 	return input.asset;
