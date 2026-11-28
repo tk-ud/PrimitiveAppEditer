@@ -260,6 +260,8 @@ CLIは起動手段であり、デバッグ操作UIではない。
 ```text
 CLI
   = Launch (roadmap path / GUI Map directory / connection endpoint等の起動設定)
+  = --fixtures <root>: 事前生成済みFixture Working Directoryのroot (§17 Per-Checkpoint Workspace Fixture配置規約)
+  = --workspace-timeout-ms <ms>: Checkpointごとの Open Folder / CDP再接続 / Project Ready待機の上限 (既定 30000)
 
 CLI
   != Run / Step / Pause / Stop / Retry操作
@@ -614,11 +616,13 @@ gui_map:
         - bundle: "<bundle id>"
           status: ["implemented"]
     regression: true
+    writes: "working-directory | profile" # 書込Checkpointの書込先 (§17 Per-Checkpoint Workspace)。未記載は書き込まない
 
   preconditions:                        # 実行前提 (不成立はprecondition_failed)
     window: "<対象Window識別>"
     locale: "<固定locale (role locatorを使う場合必須)>"
-    workspace: "<想定Working Directory / fixture>"
+    workspace: "fixture:<fixture name>[ <説明>]"  # §17 Verification Fixtureのfixture名。fixture:形式以外は自由記述 (照合しない)
+    profile: "clean | invalid-template" # §17 Verification Fixtureのprofile名 (fixture:形式のworkspaceと併用)
     markers:                            # 実行前に存在すべきMarker
       - "<marker alias>"
 
@@ -863,6 +867,11 @@ GUI Map読込時に以下を検証し、不正なGUI Mapは実行しない。
 - role locator使用時にpreconditions.localeが存在
 - 固定座標 / 画像指定のfieldが存在しない
 - report.destinationが roadmap.diagnostics
+- checkpoint.writesが存在する場合 working-directory / profile のいずれか
+- preconditions.workspace が fixture:<name> 形式の場合、<name>が§17 Verification Fixtureのfixture名
+- checkpoint.writes指定時に preconditions.workspace が fixture:<name> 形式
+- preconditions.profileが clean / invalid-template のいずれかで、preconditions.workspace が fixture:<name> 形式
+- checkpoint.writes: profile で preconditions.profile が存在
 ```
 
 ---
@@ -1637,8 +1646,8 @@ GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2Eで検証済�
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
 
 ```text
-Fixture Generator (planned: tooling.gui-fixtures)
-  = tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>]
+Fixture Generator (tooling.gui-fixtures)
+  = tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]
   = GUI Debug Tool本体とは別CLI (GUI Debug ToolはWorking Directory / project.sqliteを直接変更しない、§14)
   = 生成は既存Serviceのみ:
       openProjectDirectory / RegistryService / RawDataService / Function Binding / function_dependency /
@@ -1674,14 +1683,30 @@ profiles:
 
 ### Per-Checkpoint Workspace
 
-Checkpointごとに`preconditions.workspace`のFixtureが異なる。1回のRegression Runで複数Fixtureを扱うため、GUI Debug ToolはCheckpoint開始前にそのFixtureのWorking Directoryを開く必要がある (planned: tooling.gui-debugger-workspace-switch)。
+Checkpointごとに`preconditions.workspace`のFixtureが異なる。1回のRegression Runで複数Fixtureを扱うため、GUI Debug ToolはCheckpoint開始前にそのFixtureのWorking Directoryを開く (tooling.gui-debugger-workspace-switch)。
 
 ```text
-Regression Run
+Regression Run (--fixtures 指定時)
   -> Checkpointごとに preconditions.workspace のFixture (事前生成済みディレクトリ) を開く
-  -> Window reload後にCDP接続を再確立する
+     (接続中Workbenchが別Folderを開いている場合のみ。Command Palette 'File: Open Folder...' -> path -> Enter)
+  -> Window reload後にCDP接続を再確立し、Workbenchがそのディレクトリを開いていることを確認する
   -> Project: Ready を確認してから step を実行する
 ```
+
+Fixture配置規約 (`--fixtures <root>`、Fixture Generatorで実行前に生成する):
+
+```text
+<root>/<fixture>                      profileなしのWorking Directory
+<root>/<fixture>+<profile>            --profile付きで生成したWorking Directory (preconditions.profile 指定時)
+<root>/<fixture>+<profile>.user-data  そのprofileのuser-data-dir (Workbench --user-data-dir)
+
+fixture.manifest.json の照合
+  = generator: tooling.gui-fixtures
+  = fixture: <preconditions.workspaceのfixture名>
+  = profile.name: <preconditions.profile> (profile指定時)
+```
+
+`--fixtures`未指定時は、`writes`のないCheckpointに限り単一Fixture運用 (操作者が実行前にFixtureを開く) とし、`preconditions.workspace`を照合しない。`writes`または`preconditions.profile`を持つCheckpointは`--fixtures`未指定ではprecondition_failedとする。
 
 Authoring Data / Build Outputを書き込むCheckpoint (書込Checkpoint) の実行契約:
 
@@ -1700,11 +1725,27 @@ Authoring Data / Build Outputを書き込むCheckpoint (書込Checkpoint) の実
   != passed
 ```
 
-`writes: "profile"` のCheckpoint (Editor共通Template Registryへ書き込む) は、Fixture Generatorが生成したprofile (user-data-dir) で起動したWorkbenchに限り実行する。接続中Workbenchのuser-data-dirがそのprofileと一致することの確認も、同じ後続Tool Bundleで実装・検証する。`designed`の各Checkpointの`writes`は書込先 (working-directory / profile) を示し、未記載のCheckpointは書き込まない。
+`writes: "profile"` のCheckpoint (Editor共通Template Registryへ書き込む) は、Fixture Generatorが生成したprofile (user-data-dir) で起動したWorkbenchに限り実行する。接続中Workbenchのuser-data-dirが `<root>/<fixture>+<profile>.user-data` と一致しない場合はprecondition_failedとする。`designed`の各Checkpointの`writes`は書込先 (working-directory / profile) を示し、GUI Mapでは`checkpoint.writes` (§9 Schema) として宣言する。未記載のCheckpointは書き込まない。
 
-現行のprecondition確認はwindow / locale / markersのみで、`preconditions.workspace`文字列を実際のWorkspaceと照合しない。上記1〜3の確認は後続のTool Bundle (planned: tooling.gui-debugger-workspace-switch) で実装・検証する。それまで書込CheckpointのGUI Map YAMLを作成しない。
+precondition確認は window / locale / markers に加え、`preconditions.workspace` (fixture:形式) / `preconditions.profile` を上記1〜3 (+ profile) で照合する (tooling.gui-debugger-workspace-switchで実装)。不成立の理由はTool DetailとRun Artifact (`run.jsonl` の `workspace_precondition`) に記録する。CDP再接続中の接続喪失はconnection_error (§11) とする。接続中WorkbenchのFolder / user-data-dirは、Workbench window configurationを読み取り専用で参照する。
 
-これが揃うまで、Fixtureの異なるCheckpointを同じRegression Runに混在させない (`designed`のCheckpointをcreatedにしない)。Folderを開く操作はWorkbench GUI操作 (Code OSS Open Folder) とし、GUI Debug ToolがWorking Directoryを生成・変更することはない。
+書込CheckpointのGUI Map YAMLは、condition.requireのBundleとFixture生成が揃った時点で作成できる (本節冒頭の`designed`作成条件)。Fixtureの異なるCheckpointを同じRegression Runに混在させるのは`--fixtures`指定時に限る。Folderを開く操作はWorkbench GUI操作 (Code OSS Open Folder) とし、GUI Debug ToolがWorking Directory / project.sqlite / user-data-dirを生成・変更することはない (§14)。
+
+Workbench起動前提 (Per-Checkpoint Workspaceの実行環境。GUI Debug Toolの責務ではなく操作者が起動時に設定する):
+
+```text
+files.simpleDialog.enable: true (user-data-dir の User/settings.json)
+  = Open FolderをWorkbench内のsimple dialogで行う (OSネイティブdialogはCDPで操作できない)
+  != 設定されていない場合: Folder切替が成立せず precondition_failed
+
+--disable-workspace-trust (scripts/code.sh 起動引数)
+  = Folder切替時のWorkspace Trust promptを出さない (Fixtureは事前生成済みの使い捨てディレクトリに限る)
+
+起動例
+  scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust [--user-data-dir <root>/<fixture>+<profile>.user-data]
+```
+
+これらはCode OSS既存の設定 / 起動引数であり、Code OSS本体を改変しない。Open Folderのキー操作と再接続はstand-in契約testでのみ検証済みで、実機Workbenchでの挙動はGUI Map Checkpointで観測する (§16 / README.md GUI Verification Cycle)。
 
 ### completion.end-to-endとの責務境界
 
@@ -1738,4 +1779,17 @@ evidence内の「Issue #108」参照
   = evidenceは進捗記録であり設計変更PRでは変更しない (status / evidence / remaining不変の契約)
   = #108はクローズ後も履歴参照として許容する。解決内容は本書「解決済み: §15 verificationとGUI実機検証の分離」を正とする
   != roadmap.yaml tooling.gui-debugger evidenceの書換え
+```
+
+### 解決済み: Per-Checkpoint Workspace実装後の設計反映 (設計変更, Issue #180 / 自律判断)
+
+```text
+PR #179 (tooling.gui-debugger-workspace-switch) の実装とSSOTの差分を本書へ反映
+  §9 Schema / Validation = checkpoint.writes / preconditions.profile / workspace fixture:形式 と検証規則
+  §5 CLI / §17          = --fixtures / --workspace-timeout-ms とFixture配置規約
+  §17 Per-Checkpoint Workspace = 現行記述 / planned表記を実装後の状態へ更新
+  §17 Workbench起動前提 = files.simpleDialog.enable / --disable-workspace-trust (操作者の起動設定、Code OSS改変なし)
+
+roadmap.yaml = 変更しない (status / evidence / remaining不変)
+実装コード  = 変更しない
 ```
