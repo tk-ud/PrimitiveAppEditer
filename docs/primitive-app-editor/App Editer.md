@@ -971,6 +971,107 @@ Load
   Output -> Function Bindingのtarget (Runtime State)
 ```
 
+#### Function Definition Contract (Save / Load)
+
+Save / Loadは§15 Function Definition Contractに従うPrimitiveとする。Save / LoadのFunction実行はStorageを直接操作せず、Runtime HostへのPersistence Request (§22 Persistence Request) を発行する。
+
+Save:
+
+```text
+Formula
+  = Persistence Request { operation: save, key, data } を発行する
+  output = Runtime HostのStorage commit結果 (成功 true / 失敗 false)
+         次frameでtargetへ反映する (§22 Persistence Result Reflection)
+
+Constructor
+  = なし
+
+Signature
+  Save()
+  Evaluate(data, key) -> bool
+
+Input
+  data: json
+
+Parameters
+  key: text  (= registry.current.key)
+
+Output
+  kind: bool  (= 永続化成功可否)
+```
+
+```yaml
+save:
+  executor: "Save"
+  input:
+    - name: data
+      kind: json
+  constructor: []
+  parameters:
+    - name: key
+      kind: text
+  output:
+    kind: bool
+```
+
+Load:
+
+```text
+Formula
+  = Persistence Request { operation: load, key } を発行する
+  output = Runtime Hostが registry.current から読み出した key の data
+         次frameでtargetへ反映する (§22 Persistence Result Reflection)
+
+Constructor
+  = なし
+
+Signature
+  Load()
+  Evaluate(key) -> json
+
+Input
+  = なし
+
+Parameters
+  key: text  (= registry.current.key)
+
+Output
+  kind: json
+```
+
+```yaml
+load:
+  executor: "Load"
+  input: []
+  constructor: []
+  parameters:
+    - name: key
+      kind: text
+  output:
+    kind: json
+```
+
+```text
+Save output true
+  = Runtime HostによるStorage commit (registry.current UPSERT + logs.savedata Save Event) の成功後にのみ確定する
+  != Persistence Request発行時点の値
+
+Save output false
+  = Storage Operationの失敗 (ROLLBACK、§32 Transaction / Integrity)
+
+key
+  = Application-defined current identity (§32 Save Identity)
+  = 他のparameterと同じsource (constant / state / ...) で解決する
+  正規化後のkeyが空 (absent / '' / 空白のみ) のSave / Load Bindingは不正 (Load / Build reject、Inspector Inline Message)
+
+Save / Load Binding
+  = 通常のFunction Bindingと同じくtargetを必須とする
+  Save target = bool Target
+  Load target = json Target (merge: overwrite only、§21 Merge Dispatch)
+```
+
+Save / Loadは既存のFunction Binding (execution / inputs / parameters / target / merge) のみで表現し、Function Bindingへtrigger / operation / persistence専用fieldを追加しない。
+
 Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決め、EditorはSave / Load専用のApplication LogicやAutomatic Persistence Policyを持たない (§32、`Editor UI.md` §11)。
 
 ### Primitive Structure
@@ -1323,6 +1424,24 @@ text
   -> overwrite
 ```
 
+`json`はoverwriteのみ許容し、overlayを禁止する。
+
+```text
+json
+  -> overwrite only
+  = Target Value Replace (§21 overwrite)
+
+json + merge.kind: overlay
+  -> invalid
+  -> Load / Build reject
+  -> Inspector Inline Message, Save不可
+
+json
+  != additive / compose / deep merge / partial patch
+```
+
+Coreはjson payloadのdeep merge / key単位のpatch等のjson固有Merge Semanticsを定義しない。payload semanticsはApplication Responsibility (§32) とする。
+
 ```text
 Merge Policy
   = Binding
@@ -1416,6 +1535,99 @@ Next State
       v
 Renderer
 ```
+
+### Persistence Request
+
+Runtime LoopはSave / Load (§17 Persistence Primitive) の実行時に明示的なPersistence Requestを発行し、Storage操作はRuntime Hostが担当する。Runtime LoopはSQLiteへ直接アクセスしない (§23 Runtime、§24、§34)。
+
+```text
+Runtime Loop
+  -> Function Execute (Save / Load)
+  -> Persistence Request { binding_uuid, operation: save | load, key, data? }
+  -> Frame Result (Persistence Request list, Execution Plan順)
+
+Runtime Host
+  -> Persistence Requestを受け取る
+  -> Storage Operation (registry.current / logs.savedata, transaction)
+  -> Persistence Result { binding_uuid, operation, key, status, value? }
+  -> 次frameのInput Captureで Runtime Loop へ渡す
+
+Runtime Loop
+  -X-> SQLite direct access
+  -X-> registry.current / logs.savedata の読み書き
+```
+
+```text
+Runtime Host
+  = Runtime Loopを駆動し、Storageへのアクセスを持つ実行環境
+  = Debug Viewer Preview / Build Output Application Runtime 等
+  != Registry / Raw Data / Binding Authority
+  != What-to-Save / When-to-Save Authority (§32 Application Responsibility)
+
+Save Request
+  = 1 Requestにつき registry.current UPSERT (conflict target: key) + logs.savedata Save Event 1件
+  = 同一transactionで実行し、失敗時はROLLBACKする (§32 Transaction / Integrity)
+
+Request Order
+  = 同一frame内の複数Requestは Execution Plan順に処理する
+  = 同一keyへの複数Saveは後のRequestが最終のregistry.current.dataとなる
+```
+
+Persistence Requestの発行、Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決める。Runtime HostはAutomatic Persistence Policy / Every Frame Persistenceを持たない (§32)。
+
+#### Persistence Result Reflection
+
+Persistence ResultはRequestを発行したframeでは反映しない。Runtime Hostは次frameのInput CaptureでPersistence Resultを渡し、そのframeのTarget Mergeで当該Save / Load Bindingのtargetへ反映する。Runtime Loopのframeは同期・atomicであり (§22 Loop)、Save outputはStorage commit後にのみ確定するため (§17)、Request発行frame内ではoutputを確定できない。
+
+```text
+frame N (Request frame)
+  Save / Load Binding execute (execution.kind が成立)
+    -> Persistence Request を Frame Result に追加
+    -> 当該Bindingの target へは書き込まない (target 不変)
+    -> 当該Bindingの function_output は生成しない
+  frame N reject
+    -> Persistence Request も破棄する (Frame Resultを返さない、Runtime HostはStorage操作をしない)
+
+Runtime Host (frame N commit 後)
+  -> Storage Operation (Request Order)
+  -> Persistence Result list
+
+frame N+1 (Result frame)
+  Input Capture
+    -> Persistence Result list { binding_uuid, operation, key, status, value? }
+  Target Merge
+    -> status に応じて当該Bindingの target へ overwrite (下表)
+    -> 適用位置 = 当該Bindingの Execution Plan 上の位置 (§21 overwrite の deterministic order)
+    -> 同一frameで当該Bindingが再実行された場合も、新しい Request は frame N+2 で反映する
+```
+
+```text
+Persistence Result status
+  = ok | failed | not_found
+
+Save
+  ok        -> target (bool) = true
+  failed    -> target (bool) = false  (ROLLBACK済み、§32 Transaction / Integrity)
+
+Load
+  ok        -> target (json) = registry.current.data (overwrite)
+  failed    -> target 不変、Diagnostics (Bottom Panel) に記録
+  not_found -> target 不変、Diagnostics (Bottom Panel) に記録
+               (registry.current に key の行がない)
+```
+
+```text
+Save / Load Binding を producer とする function_output input
+  -> invalid
+  -> Load / Build reject
+  -> Inspector Inline Message, Save不可
+
+Save / Load の結果を利用する Binding
+  = target (Runtime State) を source: state で参照する
+  != source: function_output
+```
+
+Save / Loadは同期的なFunction Outputを持たないため、function_output Chain (§20 Chain) のproducerにしない。この規則により、Load失敗 / 不在時に依存Bindingのfunction_outputが未提供になる状態は発生しない。Result frameのtarget反映はRuntime Stateの通常のTarget Mergeであり、Runtime Loopは引き続きSQLiteへアクセスしない。Persistence Resultが渡されないframe (Request未発行、またはRuntime Host未処理) では、Save / Load Bindingのtargetは変更しない。
 
 ---
 
@@ -2595,6 +2807,15 @@ Application-defined load target
 ```
 
 Automatic Persistence PolicyおよびEvery Frame Persistenceは導入しない。
+
+Save / LoadのFunction Definition Contractは§17 Persistence Primitive、Runtime LoopとRuntime Hostの分担は§22 Persistence Requestに従う。
+
+```text
+explicit Save / Load
+  = Save / Load primitive の Function Binding 実行
+  -> Runtime Loop: Persistence Request
+  -> Runtime Host: Storage Operation (registry.current / logs.savedata)
+```
 
 ### Transaction / Integrity
 
