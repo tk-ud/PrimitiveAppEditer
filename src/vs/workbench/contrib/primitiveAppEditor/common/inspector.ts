@@ -6,7 +6,7 @@
 
 import { hasKey } from '../../../../base/common/types.js';
 import { functionGraphTabUuid } from './functionGraph.js';
-import { assertBoundaryFlow, BoundaryNode, compositions } from './authority.js';
+import { assertBoundaryFlow, BoundaryNode, compositions, isComposition } from './authority.js';
 import {
 	DataEditorSelection, DataEditorTabs, DataEditorTarget, IDataEditorTab,
 } from './dataEditor.js';
@@ -20,8 +20,9 @@ import {
 	IInspectorPropertyState, InspectorPropertyInput, parseInspectorPropertyInput,
 } from './inspectorProperty.js';
 import {
-	functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress, IFunctionBindingArgument,
-	IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingSource, resolveFunctionBindingAddressDisplay,
+	createFunctionBindingEntry, FunctionBindingSource, functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress,
+	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingSource,
+	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IAppEditorApi } from './resolver.js';
@@ -109,11 +110,26 @@ export interface IInspectorCandidate {
 	readonly label: string;
 }
 
+/** A Function candidate with the Registry schema its Initial Binding Definition binds (Function Graph 7). */
+export interface IInspectorFunctionCandidate extends IInspectorCandidate {
+	/** `function_registry.input`: every input must be bound. */
+	readonly inputs: readonly { readonly name: string; readonly kind: string }[];
+	/** `function_registry.parameters`: a parameter without `default` must be bound. */
+	readonly parameters: readonly { readonly name: string; readonly kind: string; readonly default?: unknown }[];
+}
+
+/** A Renderer candidate with its `renderer_registry.inputs` (every binding is optional). */
+export interface IInspectorRendererCandidate extends IInspectorCandidate {
+	readonly inputs: readonly { readonly name: string; readonly kind: string }[];
+}
+
 /** Candidates of the Binding Section, all derived from the Registry / Persistent Model. */
 export interface IInspectorBindingCandidates {
-	readonly functions: readonly IInspectorCandidate[];
-	readonly renderers: readonly IInspectorCandidate[];
+	readonly functions: readonly IInspectorFunctionCandidate[];
+	readonly renderers: readonly IInspectorRendererCandidate[];
 	readonly assets: readonly IInspectorCandidate[];
+	/** Existing Function Bindings, the producers a `source: function_output` argument can name. */
+	readonly producers: readonly IInspectorCandidate[];
 	/** Row Selection only: the columns of the Selected Row's table (Persistent Address `column_uuid`). */
 	readonly columns: readonly (IInspectorCandidate & { readonly writable: boolean })[];
 	readonly executionKinds: readonly string[];
@@ -129,6 +145,14 @@ export interface IInspectorFunctionBindingComponent {
 	/** `Table > Column` of the write target; never a UUID. */
 	readonly target: string | undefined;
 	readonly merge: { readonly kind: string; readonly options: readonly string[] };
+	/** Existing Function Bindings (other than this one) a `source: function_output` argument can name. */
+	readonly producers: readonly IInspectorCandidate[];
+	/** The Edit Values differ from the stored binding and would be saved. */
+	readonly dirty: boolean;
+	/** The edited binding does not validate against the Function Binding model / Registry: Save is disabled. */
+	readonly invalid: boolean;
+	/** Inline Message of an invalid edit. */
+	readonly message?: string;
 	readonly save: IInspectorAction;
 }
 
@@ -136,6 +160,12 @@ export interface IInspectorArgument {
 	readonly name: string;
 	readonly source: string;
 	readonly options: readonly string[];
+	/** `source: constant`: the concrete value. */
+	readonly value?: unknown;
+	/** `source: state`: `Table > Column` of the Persistent Address; `source: function_output`: the producer label. Never a UUID. */
+	readonly detail?: string;
+	/** `source: function_output`: the producer `function_binding.uuid` (Item Identity of the select, never displayed). */
+	readonly producer?: string;
 }
 
 export interface IInspectorViewContent {
@@ -205,12 +235,147 @@ export interface IRendererBindingInitial {
 	readonly bindings?: Readonly<Record<string, IRendererBindingInitialValue>>;
 }
 
+/**
+ * Edit of one `inputs` / `parameters` element: the `source`, plus the member that source needs when it is
+ * edited here (`value` of `constant`, the producer of `function_output`). A bare string is the `source` only.
+ * A `state` address is kept from the stored element; it is not authored by the compact component.
+ */
+export type IFunctionBindingArgumentPatch = string | {
+	readonly source: string;
+	readonly value?: unknown;
+	readonly function_binding_uuid?: string;
+};
+
 /** Patch of the compact Function Binding component. */
 export interface IFunctionBindingComponentPatch {
 	readonly execution?: string;
-	readonly inputs?: Readonly<Record<string, string>>;
-	readonly parameters?: Readonly<Record<string, string>>;
+	readonly inputs?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
+	readonly parameters?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
 	readonly merge?: string;
+}
+
+/**
+ * Presentation input of a `constant` value: JSON when the text is JSON (`0.1`, `true`, `"a"`, `[1]`), else
+ * the text itself. Empty text is no value (`source: constant` then requires one).
+ */
+export function parseFunctionBindingConstantInput(text: string): unknown {
+	if (text.trim() === '') {
+		return undefined;
+	}
+	try {
+		return JSON.parse(text);
+	} catch {
+		return text;
+	}
+}
+
+/** The presentation text of a `constant` value (inverse of {@link parseFunctionBindingConstantInput}). */
+export function formatFunctionBindingConstantInput(value: unknown): string {
+	if (value === undefined) {
+		return '';
+	}
+	return typeof value === 'string' && parseFunctionBindingConstantInput(value) === value ? value : JSON.stringify(value);
+}
+
+function mergePatch(base: IFunctionBindingComponentPatch | undefined, next: IFunctionBindingComponentPatch): IFunctionBindingComponentPatch {
+	if (!base) {
+		return next;
+	}
+	return {
+		...base,
+		...next,
+		...(base.inputs || next.inputs ? { inputs: { ...base.inputs, ...next.inputs } } : {}),
+		...(base.parameters || next.parameters ? { parameters: { ...base.parameters, ...next.parameters } } : {}),
+	};
+}
+
+/**
+ * The `UPDATE function_binding` payload of a component patch, and the binding it would produce. Only
+ * the fields of the Function Binding model change; a `state` address is kept from the stored element.
+ */
+function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctionBindingComponentPatch): { readonly payload: Record<string, unknown>; readonly next: IFunctionBindingEntry } {
+	const payload: Record<string, unknown> = {};
+	if (patch.execution !== undefined) {
+		if (!isFunctionBindingExecutionKind(patch.execution)) {
+			throw new InspectorError(`execution.kind must be one of ${functionBindingExecutionKinds.join(' | ')}`);
+		}
+		if (patch.execution !== entry.execution.kind) {
+			payload.execution = { kind: patch.execution };
+		}
+	}
+	for (const group of ['inputs', 'parameters'] as const) {
+		const changes = patch[group];
+		if (changes === undefined) {
+			continue;
+		}
+		const merged: Record<string, IFunctionBindingArgument> = { ...entry[group] };
+		let changed = false;
+		for (const [name, change] of Object.entries(changes)) {
+			if (!Object.prototype.hasOwnProperty.call(merged, name)) {
+				throw new InspectorError(`Function Binding has no ${group.slice(0, -1)} '${name}'`);
+			}
+			const edit = typeof change === 'string' ? { source: change } : change;
+			if (!isFunctionBindingSource(edit.source)) {
+				throw new InspectorError(`source must be one of ${functionBindingSources.join(' | ')}`);
+			}
+			const stored = merged[name];
+			let next: IFunctionBindingArgument;
+			if (edit.source === FunctionBindingSource.Constant) {
+				// An edited value (also an emptied one) replaces the stored one; a bare source change keeps a stored constant.
+				const value = Object.prototype.hasOwnProperty.call(edit, 'value') ? edit.value : stored.source === FunctionBindingSource.Constant ? stored.value : undefined;
+				next = value === undefined ? { source: edit.source } : { source: edit.source, value };
+			} else if (edit.source === FunctionBindingSource.FunctionOutput) {
+				const producer = edit.function_binding_uuid ?? (stored.source === FunctionBindingSource.FunctionOutput ? stored.function_binding_uuid : undefined);
+				next = producer === undefined ? { source: edit.source } : { source: edit.source, function_binding_uuid: normalizeRegistryUuid(producer) };
+			} else {
+				// `source` only: a source's own member that is not edited here (a `state` address) is kept when the source is unchanged.
+				next = stored.source === edit.source ? stored : { source: edit.source };
+			}
+			if (JSON.stringify(next) !== JSON.stringify(stored)) {
+				merged[name] = next;
+				changed = true;
+			}
+		}
+		if (changed) {
+			payload[group] = merged;
+		}
+	}
+	if (patch.merge !== undefined) {
+		if (!isComposition(patch.merge)) {
+			throw new InspectorError(`merge.kind must be one of ${compositions.join(' | ')}`);
+		}
+		if (patch.merge !== entry.target.merge.kind) {
+			payload.target = { address: entry.target.address, merge: { kind: patch.merge } };
+		}
+	}
+	const next = createFunctionBindingEntry({
+		uuid: entry.uuid, index: entry.index, function: entry.function, constructor: entry.constructor, created_at: entry.created_at,
+		execution: (payload.execution as IFunctionBindingEntry['execution'] | undefined) ?? entry.execution,
+		inputs: (payload.inputs as IFunctionBindingEntry['inputs'] | undefined) ?? entry.inputs,
+		parameters: (payload.parameters as IFunctionBindingEntry['parameters'] | undefined) ?? entry.parameters,
+		target: (payload.target as IFunctionBindingEntry['target'] | undefined) ?? entry.target,
+	});
+	return { payload, next };
+}
+
+const uuidText = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/** Inline Message text of a validation error: no error-class prefix, no binding UUID, no UUID at all (Primary UI). */
+function inlineMessage(error: unknown): string {
+	const text = error instanceof Error ? error.message : String(error);
+	return text
+		.replace(/^Primitive App Editor [\w ]+: /, '')
+		.replace(/^binding '[^']*'\s*:?\s*/, '')
+		.replace(uuidText, 'an unresolved item')
+		.trim();
+}
+
+/** `Function → Table > Column` of a Function Binding (the Registry name / label; never a UUID). */
+function functionBindingCandidateLabel(entry: IFunctionBindingEntry, context: IDynamicResolveContext): string {
+	const definition = context.functions.find(candidate => candidate.uuid === entry.function.uuid);
+	const name = definition ? getRegistryDisplayText(definition) : 'Unresolved Function';
+	const target = resolveFunctionBindingAddressDisplay(entry.target.address, context.tables);
+	return target ? `${name} → ${target.table} > ${target.column}` : name;
 }
 
 // #endregion
@@ -226,6 +391,8 @@ export class RegistryDrivenInspector {
 	/** Unsaved Edit Values of the Selected Row, keyed by column UUID. UI state only; never persisted. */
 	private readonly drafts = new Map<string, IInspectorPropertyDraft>();
 	private draftOwner: string | undefined;
+	/** Unsaved Edit Values of the Selected Function Binding component. UI state only; never persisted. */
+	private functionBindingDraft: IFunctionBindingComponentPatch | undefined;
 	private readonly unsubscribe: () => void;
 
 	constructor(
@@ -257,6 +424,7 @@ export class RegistryDrivenInspector {
 		if (selected?.uuid !== this.draftOwner) {
 			// A draft belongs to the Selection it was edited on: a new Selection never inherits it.
 			this.drafts.clear();
+			this.functionBindingDraft = undefined;
 			this.draftOwner = selected?.uuid;
 		}
 		if (selected === undefined) {
@@ -300,12 +468,13 @@ export class RegistryDrivenInspector {
 				...(control.readOnly ? {} : { save: action(InspectorCommand.Save, `Save ${control.label}`, state.invalid) }),
 			});
 		}) : [];
+		const functionBinding = inspector.properties && inspector.kind === 'function_binding' ? this.functionBindingComponent(inspector, context) : undefined;
 		const properties = inspector.properties && Object.freeze({
 			surface: inspector.properties.surface,
 			components: Object.freeze(components),
 			definition: inspector.properties.definition,
 			save: createInspectorPropertiesSaveState(components.map(component => ({ readOnly: component.control.readOnly, state: component.state }))),
-			...(inspector.kind === 'function_binding' ? this.functionBindingComponent(inspector, context) : {}),
+			...(functionBinding ? { functionBinding } : {}),
 		});
 		const binding = inspector.binding && Object.freeze({
 			surface: inspector.binding.surface,
@@ -327,7 +496,10 @@ export class RegistryDrivenInspector {
 			inspector,
 			header: Object.freeze({
 				label: inspector.label,
-				actions: Object.freeze(isBinding ? [action(InspectorCommand.Delete, `Delete ${inspector.label}`)] : []),
+				actions: Object.freeze([
+					...(components.some(component => !component.control.readOnly) || functionBinding ? [this.saveAction(properties?.save, functionBinding)] : []),
+					...(isBinding ? [action(InspectorCommand.Delete, `Delete ${inspector.label}`)] : []),
+				]),
 			}),
 			...(properties ? { properties } : {}),
 			...(binding ? { binding } : {}),
@@ -335,13 +507,25 @@ export class RegistryDrivenInspector {
 		});
 	}
 
+	/**
+	 * Header Context Action Save: saves the Edit Values of the Selection (properties and the Function Binding
+	 * component). Disabled while an Edit Value is invalid, and while nothing is edited.
+	 */
+	private saveAction(properties: IInspectorPropertiesSaveState | undefined, functionBinding: IInspectorFunctionBindingComponent | undefined): IInspectorAction {
+		const invalid = (properties?.invalid ?? false) || (functionBinding?.dirty === true && functionBinding.invalid);
+		const dirty = (properties?.dirty ?? false) || (functionBinding?.dirty ?? false);
+		return action(InspectorCommand.Save, invalid ? 'Save (correct the invalid value first)' : 'Save', invalid || !dirty);
+	}
+
 	private candidates(inspector: IDynamicInspector, context: IDynamicResolveContext): IInspectorBindingCandidates {
 		const named = (entries: readonly { readonly uuid: string; readonly name: string; readonly label?: string }[]) => Object.freeze(entries.map((entry): IInspectorCandidate => Object.freeze({ uuid: entry.uuid, label: getRegistryDisplayText(entry) })));
 		const table = inspector.address && context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid);
+		const schema = (entries: readonly { readonly name: string; readonly kind: string; readonly default?: unknown }[]) => Object.freeze(entries.map(entry => Object.freeze({ name: entry.name, kind: entry.kind, ...(entry.default === undefined ? {} : { default: entry.default }) })));
 		return Object.freeze({
-			functions: named(context.functions),
-			renderers: named(context.renderers),
+			functions: Object.freeze(context.functions.map((entry): IInspectorFunctionCandidate => Object.freeze({ uuid: entry.uuid, label: getRegistryDisplayText(entry), inputs: schema(entry.input), parameters: schema(entry.parameters) }))),
+			renderers: Object.freeze(context.renderers.map((entry): IInspectorRendererCandidate => Object.freeze({ uuid: entry.uuid, label: getRegistryDisplayText(entry), inputs: schema(entry.inputs) }))),
 			assets: named(context.assets),
+			producers: Object.freeze(context.functionBindings.map(entry => Object.freeze({ uuid: entry.uuid, label: functionBindingCandidateLabel(entry, context) }))),
 			columns: Object.freeze(table ? [...table.columns].sort(compareTableRegistryOrder).map(column => Object.freeze({ uuid: column.uuid, label: getRegistryDisplayText(column), writable: column.writable })) : []),
 			executionKinds: functionBindingExecutionKinds,
 			sources: functionBindingSources,
@@ -349,23 +533,57 @@ export class RegistryDrivenInspector {
 		});
 	}
 
-	private functionBindingComponent(inspector: IDynamicInspector, context: IDynamicResolveContext): { readonly functionBinding: IInspectorFunctionBindingComponent } | {} {
-		const entry = context.functionBindings.find(candidate => candidate.uuid === inspector.uuid);
-		if (!entry) {
-			return {};
+	private functionBindingComponent(inspector: IDynamicInspector, context: IDynamicResolveContext): IInspectorFunctionBindingComponent | undefined {
+		const stored = context.functionBindings.find(candidate => candidate.uuid === inspector.uuid);
+		if (!stored) {
+			return undefined;
 		}
-		const argument = ([name, value]: [string, IFunctionBindingArgument]): IInspectorArgument => Object.freeze({ name, source: String(value.source), options: functionBindingSources });
-		const target = resolveFunctionBindingAddressDisplay(entry.target.address, context.tables);
-		return {
-			functionBinding: Object.freeze({
-				execution: Object.freeze({ kind: entry.execution.kind, options: functionBindingExecutionKinds }),
-				inputs: Object.freeze(Object.entries(entry.inputs).map(argument)),
-				parameters: Object.freeze(Object.entries(entry.parameters).map(argument)),
-				target: target ? `${target.table} > ${target.column}` : undefined,
-				merge: Object.freeze({ kind: entry.target.merge.kind, options: compositions }),
-				save: action(InspectorCommand.Save, 'Save Function Binding'),
-			}),
+		let entry = stored;
+		let dirty = false;
+		let message: string | undefined;
+		if (this.functionBindingDraft) {
+			try {
+				const applied = applyFunctionBindingPatch(stored, this.functionBindingDraft);
+				dirty = Object.keys(applied.payload).length > 0;
+				validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables);
+				entry = applied.next;
+			} catch (error) {
+				dirty = true;
+				message = inlineMessage(error);
+			}
+		}
+		const producers = Object.freeze(context.functionBindings.filter(candidate => candidate.uuid !== stored.uuid).map(candidate => Object.freeze({ uuid: candidate.uuid, label: functionBindingCandidateLabel(candidate, context) })));
+		const argument = (group: 'inputs' | 'parameters') => ([name, value]: [string, IFunctionBindingArgument]): IInspectorArgument => {
+			// An invalid draft is presented over the stored element so the edited source / value stays visible.
+			const edit = message !== undefined ? this.functionBindingDraft?.[group]?.[name] : undefined;
+			const edited: { readonly source: string; readonly value?: unknown; readonly function_binding_uuid?: string } = edit === undefined ? value : typeof edit === 'string' ? { source: edit } : edit;
+			const source = String(edited.source);
+			const constant = source !== FunctionBindingSource.Constant ? undefined : Object.prototype.hasOwnProperty.call(edited, 'value') ? edited.value : value.source === FunctionBindingSource.Constant ? value.value : undefined;
+			const producer = source === FunctionBindingSource.FunctionOutput ? (edited.function_binding_uuid ?? (value.source === FunctionBindingSource.FunctionOutput ? value.function_binding_uuid : undefined)) : undefined;
+			const address = source === FunctionBindingSource.State ? (value.source === FunctionBindingSource.State ? value.address : undefined) : undefined;
+			const display = address && resolveFunctionBindingAddressDisplay(address, context.tables);
+			const detail = display ? `${display.table} > ${display.column}` : producer !== undefined ? producers.find(candidate => candidate.uuid === producer)?.label : undefined;
+			return Object.freeze({
+				name, source, options: functionBindingSources,
+				...(constant === undefined ? {} : { value: constant }),
+				...(detail === undefined ? {} : { detail }),
+				...(producer === undefined ? {} : { producer }),
+			});
 		};
+		const target = resolveFunctionBindingAddressDisplay(entry.target.address, context.tables);
+		const draft = message !== undefined ? this.functionBindingDraft : undefined;
+		return Object.freeze({
+				execution: Object.freeze({ kind: draft?.execution ?? entry.execution.kind, options: functionBindingExecutionKinds }),
+				inputs: Object.freeze(Object.entries(entry.inputs).map(argument('inputs'))),
+				parameters: Object.freeze(Object.entries(entry.parameters).map(argument('parameters'))),
+				target: target ? `${target.table} > ${target.column}` : undefined,
+				merge: Object.freeze({ kind: draft?.merge ?? entry.target.merge.kind, options: compositions }),
+				producers,
+				dirty,
+				invalid: message !== undefined,
+				...(message === undefined ? {} : { message }),
+				save: action(InspectorCommand.Save, 'Save Function Binding', message !== undefined || !dirty),
+		});
 	}
 
 	// #endregion
@@ -414,9 +632,10 @@ export class RegistryDrivenInspector {
 		return this.current;
 	}
 
-	/** Discard the unsaved Edit Values; the view presents the stored Raw Data again. */
+	/** Discard the unsaved Edit Values; the view presents the stored Raw Data / binding again. */
 	discardPropertyEdits(): IInspectorView {
 		this.drafts.clear();
+		this.functionBindingDraft = undefined;
 		if (!isInspectorEmpty(this.current) && this.context) {
 			this.current = this.present(this.current.inspector, this.context);
 		}
@@ -571,9 +790,62 @@ export class RegistryDrivenInspector {
 	}
 
 	/**
+	 * Edit Value of the compact component of the Selected Function Binding (no Mutation): the patch is merged
+	 * into the draft and validated against the Function Binding model and the Registry. An invalid draft is
+	 * the component's Inline Message and disables Save; the stored binding is unchanged until Save.
+	 */
+	editFunctionBinding(patch: IFunctionBindingComponentPatch): IInspectorView {
+		const view = this.current;
+		if (isInspectorEmpty(view) || !this.context) {
+			throw new InspectorError('there is no Selection: no Mutation Target');
+		}
+		if (view.inspector.kind !== 'function_binding' || !view.properties?.functionBinding) {
+			throw new InspectorError(`'${view.inspector.label}' is not a Function Binding`);
+		}
+		const entry = this.context.functionBindings.find(candidate => candidate.uuid === view.inspector.uuid);
+		for (const group of ['inputs', 'parameters'] as const) {
+			for (const name of Object.keys(patch[group] ?? {})) {
+				if (!entry || !Object.prototype.hasOwnProperty.call(entry[group], name)) {
+					// Not an Edit Value of this binding: the component only presents the binding's own elements.
+					throw new InspectorError(`Function Binding has no ${group.slice(0, -1)} '${name}'`);
+				}
+			}
+		}
+		this.functionBindingDraft = mergePatch(this.functionBindingDraft, patch);
+		this.current = this.present(view.inspector, this.context);
+		return this.current;
+	}
+
+	/**
+	 * Header Context Action Save of the Selection: the edited properties (`update` of the Selected Row) and
+	 * the edited Function Binding component (`UPDATE function_binding`). Rejected while an Edit Value is
+	 * invalid or when nothing is edited.
+	 */
+	async save(): Promise<void> {
+		const view = this.current;
+		if (isInspectorEmpty(view)) {
+			throw new InspectorError('there is no Selection: no Mutation Target');
+		}
+		const save = view.header.actions.find(candidate => candidate.command === InspectorCommand.Save);
+		const functionBinding = view.properties?.functionBinding;
+		if (view.properties?.save.invalid || (functionBinding?.dirty && functionBinding.invalid)) {
+			throw new InspectorError('a value is invalid: correct it before Save');
+		}
+		if (!save || save.disabled) {
+			throw new InspectorError('nothing to save');
+		}
+		if (functionBinding?.dirty && this.functionBindingDraft) {
+			await this.saveFunctionBinding(this.functionBindingDraft);
+		}
+		if (view.properties?.save.dirty) {
+			await this.saveProperties();
+		}
+	}
+
+	/**
 	 * Compact component of the Selected Function Binding: `UPDATE function_binding` of execution.kind,
-	 * argument `source` and merge. The Persistence timing / policy is not decided here; constant values,
-	 * addresses and producers are edited by the dedicated Registry-driven Component.
+	 * argument `source` (with the `constant` value / `function_output` producer) and merge. The Persistence
+	 * timing / policy is not decided here; a `state` address is kept and edited by the detailed Component.
 	 */
 	async saveFunctionBinding(patch: IFunctionBindingComponentPatch): Promise<void> {
 		const { content, context } = await this.target();
@@ -582,40 +854,22 @@ export class RegistryDrivenInspector {
 		if (!entry) {
 			throw new InspectorError(`'${inspector.label}' is not a Function Binding`);
 		}
-		const payload: Record<string, unknown> = {};
-		if (patch.execution !== undefined) {
-			if (!isFunctionBindingExecutionKind(patch.execution)) {
-				throw new InspectorError(`execution.kind must be one of ${functionBindingExecutionKinds.join(' | ')}`);
-			}
-			payload.execution = { kind: patch.execution };
+		let applied: ReturnType<typeof applyFunctionBindingPatch>;
+		try {
+			applied = applyFunctionBindingPatch(entry, patch);
+		} catch (error) {
+			throw error instanceof InspectorError ? error : new InspectorError(inlineMessage(error));
 		}
-		for (const group of ['inputs', 'parameters'] as const) {
-			const changes = patch[group];
-			if (changes === undefined) {
-				continue;
-			}
-			const merged: Record<string, IFunctionBindingArgument> = { ...entry[group] };
-			for (const [name, source] of Object.entries(changes)) {
-				if (!Object.prototype.hasOwnProperty.call(merged, name)) {
-					throw new InspectorError(`Function Binding has no ${group.slice(0, -1)} '${name}'`);
-				}
-				if (!isFunctionBindingSource(source)) {
-					throw new InspectorError(`source must be one of ${functionBindingSources.join(' | ')}`);
-				}
-				if (merged[name].source !== source) {
-					// Only `source` is changed here: a source's own member (value / address / producer) is Component detail.
-					merged[name] = { source };
-				}
-			}
-			payload[group] = merged;
-		}
-		if (patch.merge !== undefined) {
-			payload.target = { address: entry.target.address, merge: { kind: patch.merge } };
-		}
-		if (Object.keys(payload).length === 0) {
+		if (Object.keys(applied.payload).length === 0) {
 			throw new InspectorError('nothing to save');
 		}
-		await this.api.update({ target: { kind: 'function_binding', uuid: entry.uuid }, payload });
+		try {
+			validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables);
+		} catch (error) {
+			throw new InspectorError(inlineMessage(error));
+		}
+		await this.api.update({ target: { kind: 'function_binding', uuid: entry.uuid }, payload: applied.payload });
+		this.functionBindingDraft = undefined;
 		await this.refresh();
 	}
 

@@ -304,6 +304,8 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		renderInspectorView(container, view, model, {
 			refresh: () => this.refresh(),
 			open: (target, uuid, label) => { void this.appEditor.open({ kind: 'tab', target, uuid }, label); },
+			clearSelection: () => this.appEditor.views.selection.select(undefined),
+			changed: () => this.appEditor.notifyAuthoringDataChanged(),
 		});
 	}
 

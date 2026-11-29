@@ -1,7 +1,8 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Inspector view wiring (editor.registry-ui-surface, editor.inspector-property-empty-value)
- *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (4. Registry Driven Inspector, 6. Empty Value), App Editer.md (39)
- *  Boundary: Editor UI.md (4, 6, 15, 19)
+ *  Primitive App Editor - Inspector view wiring (editor.registry-ui-surface, editor.inspector-property-empty-value, editor.inspector-surface)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (4. Registry Driven Inspector, 5. Binding Section, 6. Empty Value,
+ *  7. Inspector Layout, 8. Icon Button Regulation, 11. Binding Section Authoring), App Editer.md (39)
+ *  Boundary: Editor UI.md (2, 4, 6, 15, 16, 19)
  *--------------------------------------------------------------------------------------------*/
 
 import { $, append, clearNode } from '../../../../base/browser/dom.js';
@@ -12,6 +13,7 @@ import { IInspectorView, IInspectorViewContent, isInspectorEmpty, RegistryDriven
 import { IResolverServices, Resolver } from '../common/resolver.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
 import { appendInspectorProperties } from './primitiveAppEditorInspectorProperties.js';
+import { appendFunctionBindingComponent, appendInspectorBindingSection, appendInspectorHeader } from './primitiveAppEditorInspectorBinding.js';
 
 /** Generic Resolver Primitives the Inspector requests (the Inspector holds no Table / column specific API). */
 export type InspectorViewApi = ConstructorParameters<typeof RegistryDrivenInspector>[0];
@@ -67,14 +69,20 @@ export class InspectorViewSession {
 
 /** Workbench callbacks of a rendered Inspector view. */
 export interface IInspectorViewRenderHost {
-	/** The Selection changed under an Edit Value (no Mutation Target): render the current Selection again. */
+	/** Render the current Selection again: after a Mutation, or when the Selection changed under an Edit Value (no Mutation Target). */
 	refresh(): void;
 	open(target: DataEditorTarget, uuid: string, label: string): void;
+	/** The Selected Binding was deleted (Header Delete): clear the Shared Selection Context, its UUID is stale. */
+	clearSelection(): void;
+	/** An Inspector Mutation (Save / INSERT / DELETE) changed the Authoring Data: other surfaces re-read it. */
+	changed(): void;
 }
 
 /**
- * Render a resolved Inspector view: header, Properties Section (Control change -> {@link RegistryDrivenInspector.editProperty},
- * the row is updated in place), Bindings and Open navigation. The empty view is the neutral state.
+ * Render a resolved Inspector view in the vertical Inspector Layout (Editor UI 7): Header (Selection Label + Context
+ * Actions Save / Delete), Properties Section (Control change -> {@link RegistryDrivenInspector.editProperty}, the row
+ * is updated in place and Save follows its state), the Function Binding component of a Selected Function Binding,
+ * the Binding Section and Open navigation. The empty view is the neutral state: no Mutation Target, no Save / Delete.
  */
 export function renderInspectorView(container: HTMLElement, view: IInspectorView, model: RegistryDrivenInspector, host: IInspectorViewRenderHost): void {
 	clearNode(container);
@@ -86,12 +94,19 @@ export function renderInspectorView(container: HTMLElement, view: IInspectorView
 }
 
 function renderInspectorContent(container: HTMLElement, view: IInspectorViewContent, model: RegistryDrivenInspector, host: IInspectorViewRenderHost): void {
-	append(container, $('h3', { 'data-pae-marker': 'inspector.header' }, view.header.label));
+	const shellHost = {
+		// The shell refreshes only after a Mutation it ran.
+		refresh: () => { host.changed(); host.refresh(); },
+		render: (next: IInspectorView) => renderInspectorView(container, next, model, host),
+		clearSelection: () => host.clearSelection(),
+	};
+	const updateSave = appendInspectorHeader(container, view, model, shellHost);
 	const components = view.properties?.components ?? [];
 	if (components.length > 0) {
 		appendInspectorProperties(container, components, (columnUuid, input) => {
 			try {
 				const edited = model.editProperty(columnUuid, input);
+				updateSave(edited);
 				return isInspectorEmpty(edited) ? undefined : edited.properties?.components.find(component => component.control.columnUuid === columnUuid);
 			} catch {
 				// The Selection changed under the edit (no Mutation Target): the next render presents the current Selection.
@@ -100,14 +115,10 @@ function renderInspectorContent(container: HTMLElement, view: IInspectorViewCont
 			}
 		});
 	}
-	const entries = view.binding?.entries ?? [];
-	if (entries.length > 0) {
-		append(container, $('h3', undefined, localize('primitiveAppEditor.inspector.bindings', "Bindings")));
-		const list = append(container, $('ul', { 'data-pae-marker': 'inspector.bindings' }));
-		for (const entry of entries) {
-			append(list, $('li', undefined, entry.binding.label));
-		}
+	if (view.properties?.functionBinding) {
+		appendFunctionBindingComponent(container, view.properties.functionBinding, model, shellHost);
 	}
+	appendInspectorBindingSection(container, view, model, shellHost);
 	for (const open of view.navigation?.open ?? []) {
 		const button = append(container, $('button', { type: 'button', title: open.action.tooltip, 'aria-label': open.action.tooltip, 'data-pae-marker': 'inspector.open' }, open.action.tooltip));
 		button.addEventListener('click', () => host.open(open.target, open.uuid, view.header.label));

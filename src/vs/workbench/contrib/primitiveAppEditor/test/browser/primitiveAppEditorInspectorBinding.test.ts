@@ -1,0 +1,268 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - Inspector shell, Binding Section and Function Binding component (editor.inspector-surface)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (4, 5, 7, 8, 11 Binding Section Authoring, 19 UI Marker)
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import {
+	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
+	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
+	INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
+} from '../../browser/primitiveAppEditorInspectorBinding.js';
+import { INSPECTOR_PROPERTY_CONTROL_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
+import { renderInspectorView } from '../../browser/primitiveAppEditorInspectorSession.js';
+import { INSPECTOR_EMPTY_MARKER } from '../../browser/primitiveAppEditorMarkers.js';
+import { DataEditorSelection, DataEditorTabs } from '../../common/dataEditor.js';
+import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
+import { EnumRegistryIndex } from '../../common/enumRegistry.js';
+import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../common/functionBinding.js';
+import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
+import { RegistryDrivenInspector } from '../../common/inspector.js';
+import { LogicalNamespace } from '../../common/projectSqlite.js';
+import { createRendererBindingEntry, createRendererRegistryEntry, IRendererBindingEntry } from '../../common/rendererRegistry.js';
+import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
+import { ITableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
+
+const PLAYER = '00000000-0000-4000-8000-0000000000a2';
+const NAME = '00000000-0000-4000-8000-0000000000c0';
+const FATIGUE = '00000000-0000-4000-8000-0000000000c1';
+const HP = '00000000-0000-4000-8000-0000000000c3';
+const ROW = '00000000-0000-4000-8000-0000000000b1';
+const FN = '00000000-0000-4000-8000-0000000000f1';
+const REND = '00000000-0000-4000-8000-0000000000e2';
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const now = () => new Date('2026-11-29T00:00:00Z');
+
+const table: ITableRegistryEntry = {
+	uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player', created_at: '2026-11-29T00:00:00.000Z',
+	columns: [
+		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, enum: null },
+		{ uuid: FATIGUE, index: 1, name: 'fatigue', label: 'Fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: false, enum: null },
+		{ uuid: HP, index: 2, name: 'hp', kind: TableColumnKind.Int, not_null: true, writable: true, searchable: false, enum: null },
+	],
+};
+const fn = createFunctionRegistryEntry({
+	uuid: FN, index: 0, name: 'identity', label: 'Identity', executor: 'math.identity',
+	input: [{ name: 'x', kind: 'double' }], constructor: [], parameters: [{ name: 'a', kind: 'double', default: 1 }], output: { kind: 'double' },
+}, undefined, now);
+const renderer = createRendererRegistryEntry({ uuid: REND, index: 0, name: 'sprite', label: 'Sprite', executor: 'canvas.sprite', inputs: [{ name: 'x', kind: 'double' }] }, undefined, now);
+
+/** Authoring Data behind the generic Resolver Primitives; records every Mutation request. */
+function createProject() {
+	const values: Record<string, unknown> = { [NAME]: 'Alice', [FATIGUE]: 1.5, [HP]: 30 };
+	let functionBindings: IFunctionBindingEntry[] = [];
+	let rendererBindings: IRendererBindingEntry[] = [];
+	const requests: { readonly operation: string; readonly request: IResolverOperationRequest }[] = [];
+	let next = 0;
+	const uuid = () => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`;
+	const result = (operation: ResolverOperation, value: unknown) => ({ operation, kind: 'raw', result: value });
+	const api = {
+		select: async () => result(ResolverOperation.Select, [{ uuid: ROW, values: { ...values } }]),
+		insert: async (request: IResolverOperationRequest) => {
+			requests.push({ operation: 'insert', request });
+			const payload = request.payload as Record<string, unknown>;
+			if (request.target.kind === 'function_binding') {
+				const entry = createFunctionBindingEntry({ ...(payload as unknown as Parameters<typeof createFunctionBindingEntry>[0]), uuid: uuid() }, undefined, now);
+				functionBindings = [...functionBindings, entry];
+				return result(ResolverOperation.Insert, { uuid: entry.uuid });
+			}
+			const entry = createRendererBindingEntry({ ...(payload as unknown as Parameters<typeof createRendererBindingEntry>[0]), uuid: uuid() }, undefined, now);
+			rendererBindings = [...rendererBindings, entry];
+			return result(ResolverOperation.Insert, { uuid: entry.uuid });
+		},
+		update: async (request: IResolverOperationRequest) => {
+			requests.push({ operation: 'update', request });
+			if (request.target.kind === 'function_binding') {
+				functionBindings = functionBindings.map(entry => entry.uuid === request.target.uuid ? createFunctionBindingEntry({ ...entry, ...(request.payload as object) }) : entry);
+			} else {
+				Object.assign(values, request.payload);
+			}
+			return result(ResolverOperation.Update, 1);
+		},
+		delete: async (request: IResolverOperationRequest) => {
+			requests.push({ operation: 'delete', request });
+			functionBindings = functionBindings.filter(entry => entry.uuid !== request.target.uuid);
+			rendererBindings = rendererBindings.filter(entry => entry.uuid !== request.target.uuid);
+			return result(ResolverOperation.Delete, 1);
+		},
+	};
+	const loadContext = async (): Promise<IDynamicResolveContext> => ({
+		tables: [table], enums: new EnumRegistryIndex([]), enumEntries: [], relations: [], functions: [fn], renderers: [renderer], assets: [],
+		functionBindings, rendererBindings,
+	});
+	return { api, loadContext, requests, values, functionBindings: () => functionBindings, rendererBindings: () => rendererBindings };
+}
+
+suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	function createView() {
+		const project = createProject();
+		const selection = new DataEditorSelection();
+		const model = new RegistryDrivenInspector(project.api, project.loadContext, selection, new DataEditorTabs());
+		const container = document.createElement('div');
+		const changes: number[] = [];
+		let pending: Promise<void> = Promise.resolve();
+		const host = {
+			refresh: () => { pending = model.refresh().then(view => renderInspectorView(container, view, model, host)); },
+			open: () => { },
+			clearSelection: () => selection.select(undefined),
+			changed: () => changes.push(1),
+		};
+		const show = async (uuid: string | undefined, tableUuid?: string) => {
+			selection.select(uuid === undefined ? undefined : { uuid, ...(tableUuid ? { table_uuid: tableUuid } : {}) });
+			renderInspectorView(container, await model.refresh(), model, host);
+		};
+		/** Waits for the Inspector request of a Control and the re-render that follows it. */
+		const settle = async () => {
+			for (let i = 0; i < 5; i++) {
+				await new Promise(resolve => setTimeout(resolve, 0));
+				await pending;
+			}
+		};
+		const marker = <T extends HTMLElement>(name: string, item?: string) => container.querySelector<T>(`[data-pae-marker="${name}"]${item === undefined ? '' : `[data-pae-item="${item}"]`}`);
+		const all = (name: string) => [...container.querySelectorAll<HTMLElement>(`[data-pae-marker="${name}"]`)];
+		const choose = (select: HTMLSelectElement, value: string) => {
+			select.value = value;
+			select.dispatchEvent(new Event('change'));
+		};
+		/** The Control a text-identified label (`item.text`) is associated with. */
+		const labelled = <T extends HTMLElement>(name: string, text: string) => {
+			const label = all(name).filter(element => element.textContent === text);
+			assert.strictEqual(label.length, 1, `${name} '${text}' is unique`);
+			return container.querySelector<T>(`#${label[0].getAttribute('for')}`)!;
+		};
+		return { project, selection, model, container, changes, show, settle, marker, all, choose, labelled };
+	}
+
+	test('Empty Selection: neutral state without Save / Delete; Row: Header Save Icon Button follows the property state', async () => {
+		const view = createView();
+		await view.show(undefined);
+		assert.ok(view.marker(INSPECTOR_EMPTY_MARKER));
+		assert.deepStrictEqual([view.marker(INSPECTOR_ACTION_SAVE_MARKER), view.marker(INSPECTOR_ACTION_DELETE_MARKER), view.marker(INSPECTOR_BINDING_ADD_MARKER)], [null, null, null]);
+
+		await view.show(ROW, PLAYER);
+		const save = view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+		assert.ok(save.classList.contains('codicon-save'), 'Icon Button');
+		assert.deepStrictEqual([save.title, save.getAttribute('aria-label'), save.textContent, save.disabled], ['Save', 'Save', '', true]);
+		assert.strictEqual(view.marker(INSPECTOR_ACTION_DELETE_MARKER), null, 'a Row has no Header Delete');
+
+		const edit = (columnUuid: string, value: string) => view.choose(view.marker<HTMLInputElement>(INSPECTOR_PROPERTY_CONTROL_MARKER, columnUuid)! as unknown as HTMLSelectElement, value);
+		edit(FATIGUE, '2.5');
+		assert.strictEqual(save.disabled, false);
+		edit(HP, '');
+		assert.deepStrictEqual([save.disabled, save.title], [true, 'Save (correct the invalid value first)'], 'Save is disabled while a property is invalid');
+		edit(HP, '31');
+		assert.strictEqual(save.disabled, false);
+		save.click();
+		await view.settle();
+		assert.deepStrictEqual([view.project.values[FATIGUE], view.project.values[HP]], [2.5, 31]);
+		assert.deepStrictEqual(view.changes, [1], 'the Mutation is reported so other surfaces re-read the Authoring Data');
+		assert.strictEqual(view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!.disabled, true);
+		view.model.dispose();
+	});
+
+	test('Binding Section: Add -> candidate -> Initial Binding Definition -> Save = INSERT (Function / Renderer), destructive Delete = DELETE', async () => {
+		const view = createView();
+		await view.show(ROW, PLAYER);
+		const add = view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!;
+		assert.deepStrictEqual([add.title, add.getAttribute('aria-label'), add.classList.contains('codicon-add'), add.getAttribute('aria-expanded')], ['Add Binding', 'Add Binding', true, 'false']);
+		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_MARKER), []);
+		add.click();
+		assert.strictEqual(add.getAttribute('aria-expanded'), 'true');
+
+		const candidate = view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!;
+		const options = [...candidate.querySelectorAll('option[data-pae-item]')].map(option => [option.getAttribute('data-pae-item'), option.textContent]);
+		assert.deepStrictEqual(options, [[FN, 'Identity'], [REND, 'Sprite']], 'candidates carry the Registry UUID as Item Identity and show the name / label');
+		assert.ok(!UUID.test(view.container.textContent ?? ''), 'no UUID is displayed');
+		const save = view.marker<HTMLButtonElement>(INSPECTOR_BINDING_SAVE_MARKER)!;
+		assert.deepStrictEqual([save.disabled, save.title], [true, 'Save Binding']);
+
+		// Function candidate: target column of the Selected Row, execution, merge, input x (state -> column), parameter a (constant default)
+		view.choose(candidate, `function:${FN}`);
+		assert.strictEqual(save.disabled, false);
+		save.click();
+		await view.settle();
+		assert.strictEqual(view.project.functionBindings().length, 1);
+		const inserted = view.project.functionBindings()[0];
+		assert.deepStrictEqual([inserted.function.uuid, inserted.execution.kind, inserted.target, inserted.inputs, inserted.parameters], [
+			FN, 'tick', { address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: NAME }, merge: { kind: 'overwrite' } },
+			{ x: { source: 'state', address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: NAME } } }, { a: { source: 'constant', value: 1 } },
+		]);
+		const items = view.all(INSPECTOR_BINDING_MARKER);
+		assert.deepStrictEqual(items.map(item => [item.getAttribute('data-pae-item'), item.textContent]), [[inserted.uuid, 'Identity → Player > name']]);
+
+		// Renderer candidate: a Renderer input bound to a column of the Selected Row
+		view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!.click();
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!, `renderer:${REND}`);
+		const label = [...view.container.querySelectorAll('.pae-binding-definition label')].find(element => element.textContent === 'x')!;
+		const input = view.container.querySelector<HTMLSelectElement>(`#${label.getAttribute('for')}`)!;
+		assert.deepStrictEqual([...input.options].map(option => option.textContent), ['Not bound', 'Column: name', 'Column: Fatigue', 'Column: hp']);
+		view.choose(input, `column:${FATIGUE}`);
+		view.marker<HTMLButtonElement>(INSPECTOR_BINDING_SAVE_MARKER)!.click();
+		await view.settle();
+		assert.deepStrictEqual(view.project.rendererBindings().map(entry => entry.bindings), [{ x: { address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: FATIGUE } } }]);
+		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_MARKER).map(item => item.textContent), ['Identity → Player > name', 'Sprite']);
+
+		// Delete: destructive Icon Button per item (Item Identity), DELETE of that binding only
+		const remove = view.marker<HTMLButtonElement>(INSPECTOR_BINDING_DELETE_MARKER, inserted.uuid)!;
+		assert.deepStrictEqual([remove.classList.contains('pae-destructive'), remove.classList.contains('codicon-trash'), remove.title], [true, true, 'Remove Identity → Player > name']);
+		remove.click();
+		await view.settle();
+		assert.deepStrictEqual(view.project.functionBindings(), []);
+		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_MARKER).map(item => item.textContent), ['Sprite'], 'only the deleted binding leaves the Binding Section');
+		assert.deepStrictEqual(view.project.requests.map(r => [r.operation, r.request.target.kind]), [['insert', 'function_binding'], ['insert', 'renderer_binding'], ['delete', 'function_binding']]);
+		view.model.dispose();
+	});
+
+	test('Function Binding component: execution / input source / parameter / merge Edit Values -> Header Save = UPDATE; Header Delete clears the Selection', async () => {
+		const view = createView();
+		await view.show(ROW, PLAYER);
+		const bindingUuid = await view.model.insertFunctionBinding({ functionUuid: FN, columnUuid: FATIGUE, inputs: { x: { source: 'time' } } });
+		await view.show(bindingUuid);
+
+		const execution = view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER)!;
+		const merge = view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_MERGE_MARKER)!;
+		assert.deepStrictEqual([execution.tagName, execution.value, [...execution.options].map(o => o.value), merge.value], ['SELECT', 'tick', ['tick', 'event', 'input'], 'overwrite']);
+		assert.strictEqual(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x').value, 'time', 'the input source is identified by the input name (item.text)');
+		assert.strictEqual(view.labelled<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, 'a').value, '1');
+		assert.ok(!UUID.test(view.container.textContent ?? ''), 'no UUID is displayed');
+		const save = () => view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+		assert.strictEqual(save().disabled, true);
+
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER)!, 'input');
+		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'input');
+		const parameter = view.labelled<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, 'a');
+		parameter.value = '0.25';
+		parameter.dispatchEvent(new Event('change'));
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_MERGE_MARKER)!, 'overlay');
+		assert.deepStrictEqual(view.project.requests.filter(r => r.operation === 'update'), [], 'Edit Values are not Mutations');
+		assert.strictEqual(save().disabled, false);
+
+		// Invalid: constant without a value -> Inline Message next to the component, Save disabled
+		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'constant');
+		const message = view.container.querySelector('.pae-function-binding [role="alert"]');
+		assert.ok(message && !UUID.test(message.textContent ?? ''), 'Inline Message without UUID');
+		assert.strictEqual(view.container.querySelector('.pae-function-binding')!.getAttribute('data-pae-state'), 'invalid');
+		assert.strictEqual(save().disabled, true);
+		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'input');
+		assert.strictEqual(save().disabled, false);
+
+		save().click();
+		await view.settle();
+		const updated = view.project.functionBindings()[0];
+		assert.deepStrictEqual([updated.execution.kind, updated.inputs, updated.parameters, updated.target.merge.kind], ['input', { x: { source: 'input' } }, { a: { source: 'constant', value: 0.25 } }, 'overlay']);
+		assert.strictEqual(save().disabled, true);
+
+		// Header Delete (destructive) = DELETE of the Selected Binding; the stale Selection is cleared -> neutral
+		const remove = view.marker<HTMLButtonElement>(INSPECTOR_ACTION_DELETE_MARKER)!;
+		assert.deepStrictEqual([remove.classList.contains('pae-destructive'), remove.getAttribute('aria-label')], [true, 'Delete Identity → Player > Fatigue']);
+		remove.click();
+		await view.settle();
+		assert.deepStrictEqual(view.project.functionBindings(), []);
+		assert.strictEqual(view.selection.selection, undefined);
+		assert.ok(view.marker(INSPECTOR_EMPTY_MARKER));
+		view.model.dispose();
+	});
+});
