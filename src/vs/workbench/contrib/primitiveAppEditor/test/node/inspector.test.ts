@@ -196,7 +196,9 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		await assert.rejects(inspector.saveFunctionBinding({ inputs: { y: 'time' } }), /no input 'y'/);
 		await assert.rejects(inspector.saveFunctionBinding({}), /nothing to save/);
 		await assert.rejects(inspector.saveFunctionBinding({ inputs: { x: 'input' } }), /source input requires a key/);
-		await inspector.saveFunctionBinding({ execution: 'tick', merge: 'overlay', inputs: { x: { source: 'input', key: 'jump' } } });
+		await assert.rejects(inspector.saveFunctionBinding({ inputs: { x: { source: 'input', key: ' \t ' } } }), /source input requires a key/);
+		// Key Normalization: the Inspector patch path stores the trimmed key like every model path
+		await inspector.saveFunctionBinding({ execution: 'tick', merge: 'overlay', inputs: { x: { source: 'input', key: ' jump ' } } });
 		const updated = (await readFunctionBindings(storage.database))[0];
 		assert.deepStrictEqual([updated.execution.kind, updated.target.merge.kind, updated.inputs.x], ['tick', 'overlay', { source: 'input', key: 'jump' }]);
 		await assert.rejects(inspector.saveProperty(FATIGUE, 1), /not a Raw Data Row/);
@@ -362,6 +364,20 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: 'save_requested' } } })).properties!.functionBinding!;
 		await inspector.save();
 		assert.deepStrictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!.inputs, { x: { source: 'event', key: 'save_requested' } });
+
+		// Key Normalization applies to the Inspector patch as to every model path: trimmed key, whitespace only is no key
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: ' save_requested\t' } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].key, fb.invalid, fb.dirty], ['save_requested', false, false], 'a key that differs only by surrounding whitespace is the same key');
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: '   ' } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.invalid, fb.save.disabled], [true, true], 'a whitespace-only key is invalid: Inline Message, Save disabled');
+		assert.ok(fb.message && /requires a key/.test(fb.message), `whitespace-only key: ${fb.message}`);
+		await assert.rejects(inspector.save(), /invalid/);
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: '  Save  Requested ' } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].key, fb.invalid, fb.dirty], ['Save  Requested', false, true]);
+		await inspector.save();
+		assert.deepStrictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!.inputs, { x: { source: 'event', key: 'Save  Requested' } }, 'internal whitespace / case are unchanged');
+		content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: 'save_requested' } } }));
+		await inspector.save();
 
 		// A source change keeps the stored member only for the same source; a state address is kept
 		selection.select({ uuid: producer });

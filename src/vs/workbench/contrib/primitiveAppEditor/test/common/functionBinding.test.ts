@@ -15,6 +15,7 @@ import {
 	functionBindingPhysicalTable,
 	functionBindingSources,
 	IFunctionBindingEntryInput,
+	normalizeFunctionBindingKey,
 	validateFunctionBindings,
 } from '../../common/functionBinding.js';
 
@@ -109,6 +110,36 @@ suite('Primitive App Editor - function_binding contract', () => {
 			{ source: 'event', key: 'save_requested', bindings: [U] },
 		]);
 		assert.deepStrictEqual(collectFunctionBindingKeys([plain]), []);
+	});
+
+	test('Key Normalization: the model stores the trimmed key; internal whitespace and case are unchanged', () => {
+		assert.strictEqual(normalizeFunctionBindingKey(' jump'), 'jump');
+		assert.strictEqual(normalizeFunctionBindingKey('\t Jump  Now \n'), 'Jump  Now');
+		assert.strictEqual(normalizeFunctionBindingKey('   '), '');
+		assert.strictEqual(normalizeFunctionBindingKey(undefined), undefined);
+		const entry = createFunctionBindingEntry(input({
+			inputs: { x: { source: 'input', key: ' jump' } },
+			parameters: { a: { source: 'event', key: 'Save Requested  ' } },
+		}), undefined, now);
+		assert.deepStrictEqual(entry.inputs.x, { source: 'input', key: 'jump' });
+		assert.deepStrictEqual(entry.parameters.a, { source: 'event', key: 'Save Requested' });
+		assert.strictEqual(JSON.parse(encodeFunctionBindingRow(entry).inputs as string).x.key, 'jump', 'the stored Raw Data carries the normalized key');
+		for (const key of [undefined, '', '   ', '\t\n']) {
+			assert.throws(() => createFunctionBindingEntry(input({ inputs: { x: key === undefined ? { source: 'input' } : { source: 'input', key } } }), undefined, now), /source input requires a key/, `key ${JSON.stringify(key)} is invalid after trim`);
+		}
+	});
+
+	test('Key Normalization: stored Raw Data is normalized on read and Input Discovery groups the normalized keys', () => {
+		const V = '00000000-0000-4000-8000-0000000000d2';
+		const stored = (uuid: string, index: number, key: string) => {
+			const row = encodeFunctionBindingRow(createFunctionBindingEntry(input({ uuid, index, inputs: { x: { source: 'input', key: 'placeholder' } } }), undefined, now));
+			return { ...row, inputs: JSON.stringify({ x: { source: 'input', key } }) };
+		};
+		const first = decodeFunctionBindingRow(stored(U, 0, ' jump'));
+		const second = decodeFunctionBindingRow(stored(V, 1, 'jump  '));
+		assert.deepStrictEqual([first.inputs.x.key, second.inputs.x.key], ['jump', 'jump']);
+		assert.deepStrictEqual(collectFunctionBindingKeys([first, second]), [{ source: 'input', key: 'jump', bindings: [U, V] }]);
+		assert.throws(() => decodeFunctionBindingRow(stored(U, 0, '  ')), /source input requires a key/, 'a stored whitespace-only key is invalid');
 	});
 
 	test('index, execution, merge and constructor are validated', () => {

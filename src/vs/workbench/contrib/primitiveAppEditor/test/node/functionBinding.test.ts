@@ -15,7 +15,7 @@ import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskF
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
-import { FunctionBindingError, FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../common/functionBinding.js';
+import { FunctionBindingError, functionBindingPhysicalTable, FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../common/functionBinding.js';
 import { createFunctionExecutorCatalog, createFunctionRegistryEntry, getFunctionRegistryInsert } from '../../common/functionRegistry.js';
 import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDirectory.js';
 import { LogicalNamespace, ProjectSqliteStorage } from '../../common/projectSqlite.js';
@@ -166,6 +166,32 @@ suite('Primitive App Editor - function_binding on project.sqlite', () => {
 		assert.strictEqual(created.operation, 'insert');
 		await assert.rejects(service.upsert(binding({ uuid: undefined })), /Conflict Identity/);
 		assert.strictEqual((await service.select()).length, 2);
+	});
+
+	test('Key Normalization: INSERT / UPDATE / UPSERT store the trimmed key; stored Raw Data is normalized on read', async () => {
+		const { storage, service } = await open();
+		const storedKey = async (uuid: string) => JSON.parse((await storage.database.get(`SELECT "inputs" FROM "${functionBindingPhysicalTable}" WHERE "uuid" = ?`, [uuid]))!.inputs as string).x.key;
+
+		const inserted = await service.insert(binding({ inputs: { x: { source: 'input', key: ' jump' } } }));
+		assert.deepStrictEqual(inserted.binding.inputs.x, { source: 'input', key: 'jump' });
+		assert.strictEqual(await storedKey(B1), 'jump', 'INSERT stores the normalized key');
+
+		await service.update(B1, { inputs: { x: { source: 'input', key: '  Jump  High ' } } });
+		assert.strictEqual(await storedKey(B1), 'Jump  High', 'UPDATE stores the trimmed key; internal whitespace / case are unchanged');
+
+		await service.upsert(binding({ uuid: B2, inputs: { x: { source: 'event', key: 'save_requested\t' } } }));
+		assert.strictEqual(await storedKey(B2), 'save_requested', 'UPSERT stores the normalized key');
+
+		for (const key of ['', '   ']) {
+			await assert.rejects(service.insert(binding({ uuid: '00000000-0000-4000-8000-0000000000d3', inputs: { x: { source: 'input', key } } })), /source input requires a key/);
+			await assert.rejects(service.update(B1, { inputs: { x: { source: 'input', key } } }), /source input requires a key/);
+		}
+		assert.strictEqual(await storedKey(B1), 'Jump  High', 'a rejected UPDATE leaves the stored key unchanged');
+
+		// Raw Data stored before Key Normalization (or written outside the model) is normalized when read.
+		await storage.database.run(`UPDATE "${functionBindingPhysicalTable}" SET "inputs" = ? WHERE "uuid" = ?`, [JSON.stringify({ x: { source: 'input', key: ' jump ' } }), B1]);
+		assert.deepStrictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === B1)!.inputs.x, { source: 'input', key: 'jump' });
+		assert.deepStrictEqual((await service.select({ where: { uuid: B1 } }))[0].binding.inputs.x, { source: 'input', key: 'jump' });
 	});
 
 	test('select filters by uuid / execution kind and delete removes only the binding', async () => {
