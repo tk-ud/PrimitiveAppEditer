@@ -1,0 +1,153 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - Registry-driven property Components in the Inspector (editor.registry-ui-surface)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (6. Component Dispatch),
+ *  App Editer.md (25. Kind Dispatch, 39. Inspector)
+ *  Boundary: Editor UI.md (2, 4, 6, 7, 8, 15, 16, 19)
+ *--------------------------------------------------------------------------------------------*/
+
+import { EditorControlType, IEditorControl } from './editorControls.js';
+
+/**
+ * Edit Value of one Registry-driven property Component of the Inspector.
+ *
+ * ```text
+ * Selection -> Registry Resolve -> Kind Dispatch -> Editor Component (IEditorControl)
+ *   -> Edit Value (draft, validated with the Registry column) -> Save -> update
+ * ```
+ *
+ * The presentation input of a Component (the text of a field, the state of a checkbox, the option
+ * value of a select) is converted to the stored value by the Component type that Kind Dispatch chose;
+ * no table / column specific form exists. A draft is UI state only: it is never persisted, never
+ * changes Raw Data and is discarded when the Selection changes. Validation is the Registry check the
+ * Resolver runs on Save, so an invalid draft is shown as an Inline Message and blocks Save.
+ */
+
+/** Value a presentation control reports: text / option value, or the checked state of a checkbox. */
+export type InspectorPropertyInput = string | boolean;
+
+/** Result of reading a presentation input: the stored value, or why it cannot be one (Inline Message). */
+export type InspectorPropertyParse =
+	| { readonly value: unknown }
+	| { readonly message: string };
+
+function pad(value: number, length = 2): string {
+	return String(value).padStart(length, '0');
+}
+
+/** `timestamp` (ISO 8601 with zone) -> the zone-less UTC text of a `datetime-local` input. */
+function formatTimestampInput(value: string): string {
+	const time = Date.parse(value);
+	if (Number.isNaN(time)) {
+		return value;
+	}
+	const date = new Date(time);
+	return `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+}
+
+/**
+ * Presentation input of a stored value for the Component of `control`. `uuid` / `enum` values stay
+ * the option value (the select shows the resolved label; the UUID is never rendered as text).
+ */
+export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control'>, value: unknown): InspectorPropertyInput {
+	if (control.control === EditorControlType.Checkbox) {
+		return value === true;
+	}
+	if (value === null || value === undefined) {
+		return '';
+	}
+	switch (control.control) {
+		case EditorControlType.JsonEditor:
+			return JSON.stringify(value, undefined, 2) ?? '';
+		case EditorControlType.DateTimePicker:
+			return typeof value === 'string' ? formatTimestampInput(value) : String(value);
+		default:
+			return typeof value === 'string' ? value : String(value);
+	}
+}
+
+/**
+ * Read the presentation input of the Component of `control` as a stored value. An empty input is
+ * the absent value (`null`), except for `text_field`, whose empty text is a value. The result is not
+ * yet validated against the Registry (see {@link validateInspectorPropertyDraft}).
+ */
+export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control'>, input: InspectorPropertyInput): InspectorPropertyParse {
+	if (control.control === EditorControlType.Checkbox) {
+		return { value: input === true };
+	}
+	const text = typeof input === 'string' ? input : String(input);
+	if (control.control === EditorControlType.TextField) {
+		return { value: text };
+	}
+	if (text.trim() === '') {
+		return { value: null };
+	}
+	switch (control.control) {
+		case EditorControlType.NumberField: {
+			const value = Number(text.trim());
+			return Number.isFinite(value) ? { value } : { message: 'Not a number.' };
+		}
+		case EditorControlType.JsonEditor:
+			try {
+				return { value: JSON.parse(text) };
+			} catch {
+				return { message: 'Not valid JSON.' };
+			}
+		case EditorControlType.DateTimePicker:
+			// `datetime-local` has no zone: the input is UTC, the stored `timestamp` carries the explicit zone.
+			return { value: /(?:Z|[+-]\d{2}:\d{2})$/.test(text) ? text : `${text}Z` };
+		default:
+			return { value: text };
+	}
+}
+
+/** Edit state of one property Component. */
+export interface IInspectorPropertyState {
+	/** Value the Component presents: the draft when edited, else the stored Raw Data value. */
+	readonly value: unknown;
+	/** The draft differs from the stored value and would be saved. */
+	readonly dirty: boolean;
+	/** Inline Message of an invalid draft / stored value; absent when valid. */
+	readonly message?: string;
+	readonly invalid: boolean;
+}
+
+/** One edited, not yet saved, property value. */
+export interface IInspectorPropertyDraft {
+	readonly value: unknown;
+	readonly message?: string;
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+	return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+}
+
+/** Edit state of a Component from its stored control model and an optional draft. */
+export function createInspectorPropertyState(control: IEditorControl, draft: IInspectorPropertyDraft | undefined): IInspectorPropertyState {
+	if (!draft) {
+		const message = control.explanation.message;
+		return Object.freeze({ value: control.value, dirty: false, invalid: message !== undefined, ...(message === undefined ? {} : { message }) });
+	}
+	return Object.freeze({
+		value: draft.value,
+		dirty: !sameValue(draft.value, control.value),
+		invalid: draft.message !== undefined,
+		...(draft.message === undefined ? {} : { message: draft.message }),
+	});
+}
+
+/** Aggregate edit state of the Properties Section, exposed to the Inspector Save action. */
+export interface IInspectorPropertiesSaveState {
+	/** At least one writable property has an unsaved draft. */
+	readonly dirty: boolean;
+	/** At least one edited property is invalid: Save is disabled until it is corrected. */
+	readonly invalid: boolean;
+	/** Save may run: dirty and not invalid. */
+	readonly enabled: boolean;
+}
+
+export function createInspectorPropertiesSaveState(states: readonly { readonly readOnly: boolean; readonly state: IInspectorPropertyState }[]): IInspectorPropertiesSaveState {
+	const edited = states.filter(entry => !entry.readOnly && entry.state.dirty);
+	const dirty = edited.length > 0;
+	const invalid = states.some(entry => !entry.readOnly && entry.state.dirty && entry.state.invalid);
+	return Object.freeze({ dirty, invalid, enabled: dirty && !invalid });
+}

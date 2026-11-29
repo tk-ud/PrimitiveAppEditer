@@ -16,6 +16,10 @@ import {
 } from './dynamicResolve.js';
 import { IEditorControl, validateEditorValue } from './editorControls.js';
 import {
+	createInspectorPropertiesSaveState, createInspectorPropertyState, IInspectorPropertiesSaveState, IInspectorPropertyDraft,
+	IInspectorPropertyState, InspectorPropertyInput, parseInspectorPropertyInput,
+} from './inspectorProperty.js';
+import {
 	functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress, IFunctionBindingArgument,
 	IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingSource, resolveFunctionBindingAddressDisplay,
 } from './functionBinding.js';
@@ -71,6 +75,8 @@ export interface IInspectorAction {
 	readonly tooltip: string;
 	/** Destructive Actions are distinguished from Select / Save by the presentation. */
 	readonly destructive: boolean;
+	/** The Action cannot run in the current state (e.g. Save while a property is invalid). */
+	readonly disabled?: boolean;
 }
 
 const icons: Readonly<Record<InspectorCommand, string>> = Object.freeze({
@@ -80,13 +86,15 @@ const icons: Readonly<Record<InspectorCommand, string>> = Object.freeze({
 	[InspectorCommand.Open]: 'go-to-file',
 });
 
-function action(command: InspectorCommand, tooltip: string): IInspectorAction {
-	return Object.freeze({ command, icon: icons[command], tooltip, destructive: command === InspectorCommand.Delete });
+function action(command: InspectorCommand, tooltip: string, disabled = false): IInspectorAction {
+	return Object.freeze({ command, icon: icons[command], tooltip, destructive: command === InspectorCommand.Delete, ...(disabled ? { disabled } : {}) });
 }
 
 export interface IInspectorPropertyComponent {
 	readonly control: IEditorControl;
-	/** Save Icon Button; absent for a read-only column. */
+	/** Edit Value state: draft / stored value, Inline Message and invalid state (editor.registry-ui-surface). */
+	readonly state: IInspectorPropertyState;
+	/** Save Icon Button; absent for a read-only column, disabled while the draft is invalid. */
 	readonly save?: IInspectorAction;
 }
 
@@ -137,6 +145,8 @@ export interface IInspectorViewContent {
 		readonly surface: DynamicSurface | string;
 		readonly components: readonly IInspectorPropertyComponent[];
 		readonly definition: readonly IDynamicProperty[];
+		/** Aggregate edit state the Inspector Save action consumes (Save disabled while a property is invalid). */
+		readonly save: IInspectorPropertiesSaveState;
 		readonly functionBinding?: IInspectorFunctionBindingComponent;
 	};
 	readonly binding?: {
@@ -213,6 +223,9 @@ export class RegistryDrivenInspector {
 	private current: IInspectorView = Object.freeze({ empty: true });
 	private context: IDynamicResolveContext | undefined;
 	private generation = 0;
+	/** Unsaved Edit Values of the Selected Row, keyed by column UUID. UI state only; never persisted. */
+	private readonly drafts = new Map<string, IInspectorPropertyDraft>();
+	private draftOwner: string | undefined;
 	private readonly unsubscribe: () => void;
 
 	constructor(
@@ -241,6 +254,11 @@ export class RegistryDrivenInspector {
 		assertBoundaryFlow(BoundaryNode.Registry, BoundaryNode.PhysicalSchema);
 		const generation = ++this.generation;
 		const selected = this.selection.selection;
+		if (selected?.uuid !== this.draftOwner) {
+			// A draft belongs to the Selection it was edited on: a new Selection never inherits it.
+			this.drafts.clear();
+			this.draftOwner = selected?.uuid;
+		}
 		if (selected === undefined) {
 			this.context = undefined;
 			this.current = Object.freeze({ empty: true });
@@ -268,13 +286,25 @@ export class RegistryDrivenInspector {
 
 	private present(inspector: IDynamicInspector, context: IDynamicResolveContext): IInspectorViewContent {
 		const isBinding = inspector.kind === 'function_binding' || inspector.kind === 'renderer_binding';
+		const known = new Set(inspector.properties?.components.filter(control => !control.readOnly).map(control => control.columnUuid) ?? []);
+		for (const columnUuid of [...this.drafts.keys()]) {
+			if (!known.has(columnUuid)) {
+				this.drafts.delete(columnUuid);
+			}
+		}
+		const components = inspector.properties ? inspector.properties.components.map((control): IInspectorPropertyComponent => {
+			const state = createInspectorPropertyState(control, control.readOnly ? undefined : this.drafts.get(control.columnUuid));
+			return Object.freeze({
+				control,
+				state,
+				...(control.readOnly ? {} : { save: action(InspectorCommand.Save, `Save ${control.label}`, state.invalid) }),
+			});
+		}) : [];
 		const properties = inspector.properties && Object.freeze({
 			surface: inspector.properties.surface,
-			components: Object.freeze(inspector.properties.components.map((control): IInspectorPropertyComponent => Object.freeze({
-				control,
-				...(control.readOnly ? {} : { save: action(InspectorCommand.Save, `Save ${control.label}`) }),
-			}))),
+			components: Object.freeze(components),
 			definition: inspector.properties.definition,
+			save: createInspectorPropertiesSaveState(components.map(component => ({ readOnly: component.control.readOnly, state: component.state }))),
 			...(inspector.kind === 'function_binding' ? this.functionBindingComponent(inspector, context) : {}),
 		});
 		const binding = inspector.binding && Object.freeze({
@@ -351,6 +381,69 @@ export class RegistryDrivenInspector {
 		return { content: view, context: this.context };
 	}
 
+	/**
+	 * Edit Value of one property Component of the current view (no Mutation): the presentation input is
+	 * read by the Component type Kind Dispatch chose and validated against the Registry column. An invalid
+	 * value becomes the Inline Message and disables Save; Raw Data is unchanged until Save.
+	 */
+	editProperty(columnUuid: string, input: InspectorPropertyInput): IInspectorView {
+		const view = this.current;
+		if (isInspectorEmpty(view) || !this.context) {
+			throw new InspectorError('there is no Selection: no Mutation Target');
+		}
+		const inspector = view.inspector;
+		const component = view.properties?.components.find(candidate => candidate.control.columnUuid === columnUuid.toLowerCase());
+		if (!inspector.address || !component) {
+			throw new InspectorError(`'${inspector.label}' has no property component '${columnUuid}'`);
+		}
+		const control = component.control;
+		if (control.readOnly) {
+			throw new InspectorError(`property '${control.label}' is not writable`);
+		}
+		const parsed = parseInspectorPropertyInput(control, input);
+		let draft: IInspectorPropertyDraft;
+		if (hasKey(parsed, { message: true })) {
+			draft = Object.freeze({ value: input, message: parsed.message });
+		} else {
+			const column = this.context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid)?.columns.find(candidate => candidate.uuid === control.columnUuid);
+			const message = column ? validateEditorValue(column, parsed.value, this.context.enums) : `column '${control.label}' is not in the Registry`;
+			draft = Object.freeze({ value: parsed.value, ...(message === undefined ? {} : { message }) });
+		}
+		this.drafts.set(control.columnUuid, draft);
+		this.current = this.present(inspector, this.context);
+		return this.current;
+	}
+
+	/** Discard the unsaved Edit Values; the view presents the stored Raw Data again. */
+	discardPropertyEdits(): IInspectorView {
+		this.drafts.clear();
+		if (!isInspectorEmpty(this.current) && this.context) {
+			this.current = this.present(this.current.inspector, this.context);
+		}
+		return this.current;
+	}
+
+	/**
+	 * Properties Section Save of every edited property (the Save action consumes the exposed save state):
+	 * rejected while a property is invalid or nothing is edited, else one generic `update` per column.
+	 */
+	async saveProperties(): Promise<void> {
+		if (isInspectorEmpty(this.current)) {
+			throw new InspectorError('there is no Selection: no Mutation Target');
+		}
+		const save = this.current.properties?.save;
+		if (save?.invalid) {
+			throw new InspectorError('a property is invalid: correct it before Save');
+		}
+		const edited = (this.current.properties?.components ?? []).filter(component => !component.control.readOnly && component.state.dirty);
+		if (!save?.enabled || edited.length === 0) {
+			throw new InspectorError('nothing to save');
+		}
+		for (const component of edited) {
+			await this.saveProperty(component.control.columnUuid, component.state.value);
+		}
+	}
+
 	/** Properties Section Save: the generic `update` of one column of the Selected Row. */
 	async saveProperty(columnUuid: string, value: unknown): Promise<void> {
 		const { content, context } = await this.target();
@@ -371,6 +464,7 @@ export class RegistryDrivenInspector {
 			throw new InspectorError(`property '${control.label}': ${message}`);
 		}
 		await dispatchDynamicAction(this.api as IAppEditorApi, createDynamicUpdateAction(inspector, control.columnUuid, value));
+		this.drafts.delete(control.columnUuid);
 		await this.refresh();
 	}
 

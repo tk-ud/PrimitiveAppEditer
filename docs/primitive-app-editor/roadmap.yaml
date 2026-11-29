@@ -2315,8 +2315,17 @@ section:
         depends_on:
           - "editor.registry-ui"
           - "editor.inspector"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/inspectorProperty.ts: Edit Value of the Kind-dispatched Component — parseInspectorPropertyInput / formatInspectorPropertyInput per EditorControlType (text_field, number_field, checkbox, datepicker, datetime_picker (UTC with explicit zone), select, json_editor, relation/select), createInspectorPropertyState (draft / stored value, dirty, Inline Message, invalid) and createInspectorPropertiesSaveState (dirty / invalid / enabled) exposed to the Inspector Save action; no table-specific form"
+          - "common/inspector.ts: IInspectorPropertyComponent.state, properties.save (aggregate save state), IInspectorAction.disabled (per-property Save disabled while invalid); RegistryDrivenInspector.editProperty (no Mutation; validated with validateEditorValue against the Registry column, read-only rejected), discardPropertyEdits, saveProperties (rejected while invalid / nothing edited, generic update per edited column); drafts are UI state only, cleared on Selection change and dropped for unknown columns"
+          - "browser/primitiveAppEditorInspectorProperties.ts: appendInspectorProperties renders one row per column in Registry order with markers inspector.property / inspector.property.control / inspector.property.message / inspector.property.help, data-pae-item = column uuid (never displayed / in Tooltip / Accessible Label), data-pae-state valid|invalid, label[for], writable=false control disabled + aria-readonly, help Icon Button (codicon-info, title + aria-label, aria-expanded / aria-controls details popover), Inline Message (role=alert, aria-invalid / aria-describedby) next to the control"
+          - "browser/primitiveAppEditorViews.ts: Inspector view keeps one RegistryDrivenInspector per open project database so drafts survive re-render, wires control change -> editProperty and updates the row in place; browser/media/primitiveAppEditor.css compact grid property layout"
+          - "test/node/inspectorProperty.test.ts — 3 passing; test/node/inspector.test.ts new test (Kind-dispatched controls, invalid Edit Value -> Inline Message + Save disabled + Raw Data unchanged, writable=false rejected, correction -> saveProperties updates Raw Data, draft discarded on Selection change) — 2 passing; all primitiveAppEditor node + common tests 394 passing (mocha + tsx locally)"
+          - "test/browser/primitiveAppEditorInspectorProperties.test.ts: Kind-dispatched control per column with column uuid Item Identity and no UUID text, writable=false disabled with help reachable, invalid Edit Value shows / correction removes Inline Message — 3 passing, browser suite 7 passing (mocha + jsdom locally); tsc on changed files: no errors in primitiveAppEditor"
+          - "PR #183 Compile & Hygiene ESLint findings (no-restricted-syntax instanceof / querySelector, local/code-no-in-operator) fixed in commit eba3f20a: DOM.isHTMLInputElement, retained Inline Message element reference, hasKey; tests re-run 394 + 7 passing"
+          - "commits 4e9432d2, eba3f20a"
+          - "必要な統合修正なし"
         remaining: []
 
       - id: "editor.inspector-surface"
