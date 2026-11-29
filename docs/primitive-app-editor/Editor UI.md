@@ -310,6 +310,29 @@ Editor Area
 
 Registry-driven dispatchで表現可能な値をTable固有Hardcoded Formとして重複実装しない。
 
+### Empty Value
+
+Edit Valueの空入力の意味はRegistry Columnの `not_null` で決める。Componentごとに独自に決めない。
+
+```text
+not_null = false
+  空入力 -> absent (null)
+  text field の空文字も absent (null) とし、'' を保存値にしない
+
+not_null = true
+  text field の空文字 -> '' (値)
+  text field 以外の空入力 -> absent (null) -> Validationで "A value is required."
+```
+
+- dirty判定は、空入力をこの規則で正規化した値と保存値を比較して行う。nullable text列で保存値が `null` のとき、一度編集してから空に戻しても dirty にならず、Save対象にもならない。
+- nullable text列の値を空にする操作は、値の削除 (absent) である。Inspectorから `''` は保存しない。help Icon Buttonの説明 "The value may be cleared (absent)." はこの規則と一致させる。
+- 保存済みRaw Dataに `''` があってもRegistry Validationでは有効な値とし、表示だけでは変更しない。
+- この規則は、部品単位だけでなく、Inspector viewの配線を通しても検証する。対象は次のとおり。
+  - Control change -> Edit Value
+  - open project database単位でのInspector保持
+  - 再描画後もdraftが維持されること
+  - Selection変更でdraftが破棄され、再描画されること
+
 ### Structural / Property Responsibility
 
 Editor AreaのGrid / Registry Editor / Graphは構造的編集、Registry Driven Inspectorは選択した1件の個別Property編集を担当し、同じ値の編集Controlを両方に置かない。
