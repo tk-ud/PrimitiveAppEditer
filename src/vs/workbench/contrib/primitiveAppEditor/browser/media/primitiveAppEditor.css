@@ -37,3 +37,14 @@
 .pae-editor .pae-field { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .pae-editor .pae-field > label { min-width: 240px; font-family: var(--monaco-monospace-font); }
 .pae-editor .pae-field-error { color: var(--vscode-errorForeground); margin-left: 8px; }
+.pae-inspector .pae-properties { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; margin: 4px 0 8px; }
+.pae-inspector .pae-property { display: contents; }
+.pae-inspector .pae-property-control { min-width: 0; width: 100%; box-sizing: border-box; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); font: inherit; }
+.pae-inspector input.pae-property-control[type="checkbox"] { width: auto; justify-self: start; }
+.pae-inspector .pae-property-control:disabled { opacity: 0.6; }
+.pae-inspector .pae-property-control[aria-invalid="true"] { border-color: var(--vscode-inputValidation-errorBorder); }
+.pae-inspector .pae-property-control:focus-visible, .pae-inspector .pae-property-help:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.pae-inspector .pae-property-help { margin: 0; padding: 0 2px; border: 0; background: transparent; color: inherit; cursor: pointer; opacity: 0.7; }
+.pae-inspector .pae-property-details, .pae-inspector .pae-property-message { grid-column: 1 / -1; margin: 0 0 4px; font-size: 0.9em; }
+.pae-inspector .pae-property-details { padding-left: 16px; opacity: 0.8; }
+.pae-inspector .pae-property-message { color: var(--vscode-errorForeground); }

@@ -23,8 +23,9 @@ import { createDeployTemplateInspectorView } from '../common/buildExportConfigur
 import { RegistryDrivenInspector, isInspectorEmpty } from '../common/inspector.js';
 import { DataEditorSelection } from '../common/dataEditor.js';
 import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode } from '../common/workbenchViews.js';
-import { Resolver } from '../common/resolver.js';
+import { IResolverServices, Resolver } from '../common/resolver.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
+import { appendInspectorProperties } from './primitiveAppEditorInspectorProperties.js';
 
 abstract class PrimitiveAppEditorViewPane extends ViewPane {
 
@@ -248,6 +249,26 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 
 	private readonly renderGuard = new GenerationGuard();
 
+	/** Inspector of the current project; kept across renders so unsaved Edit Values of the Selection survive a re-render. */
+	private inspector: { readonly database: IResolverServices['database']; readonly selection: DataEditorSelection; readonly model: RegistryDrivenInspector } | undefined;
+
+	/** The Inspector is recreated only when the open project's database changes (a new project never inherits a draft). */
+	private getInspector(services: IResolverServices): { readonly selection: DataEditorSelection; readonly model: RegistryDrivenInspector } {
+		if (this.inspector?.database !== services.database) {
+			this.inspector?.model.dispose();
+			// The Inspector resolves a private copy of the Shared Selection Context so the resolved view stays a read of the current selection.
+			const selection = new DataEditorSelection();
+			this.inspector = { database: services.database, selection, model: new RegistryDrivenInspector(new Resolver(services), () => this.appEditor.loadResolveContext(), selection, this.appEditor.views.tabs) };
+		}
+		return this.inspector;
+	}
+
+	override dispose(): void {
+		this.inspector?.model.dispose();
+		this.inspector = undefined;
+		super.dispose();
+	}
+
 	private refresh(): void {
 		// Only the render of the current Selection may touch the DOM; a late result of an older one is discarded.
 		const generation = this.renderGuard.begin();
@@ -291,11 +312,13 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 			this.renderMessage(services ? localize('primitiveAppEditor.inspector.empty', "Select an item to inspect it.") : this.emptyText());
 			return;
 		}
-		// The Inspector resolves the Shared Selection Context; it is fed a private copy so the resolved view stays a read of the current selection.
-		const shared = new DataEditorSelection();
-		shared.select(selection);
-		const inspector = new RegistryDrivenInspector(new Resolver(services), () => this.appEditor.loadResolveContext(), shared, this.appEditor.views.tabs);
-		const view = await inspector.refresh().finally(() => inspector.dispose());
+		const inspector = this.getInspector(services);
+		const current = inspector.selection.selection;
+		if (current?.uuid !== selection.uuid || current?.table_uuid !== selection.table_uuid) {
+			inspector.selection.select(selection);
+		}
+		const model = inspector.model;
+		const view = await model.refresh();
 		if (!this.renderGuard.isCurrent(generation)) {
 			return;
 		}
@@ -307,11 +330,16 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		append(container, $('h3', { 'data-pae-marker': 'inspector.header' }, view.header.label));
 		const components = view.properties?.components ?? [];
 		if (components.length > 0) {
-			const list = append(container, $('dl', { 'data-pae-marker': 'inspector.properties' }));
-			for (const component of components) {
-				append(list, $('dt', undefined, component.control.label));
-				append(list, $('dd', undefined, component.control.displayValue ?? (component.control.value === null || component.control.value === undefined ? '' : String(component.control.value))));
-			}
+			appendInspectorProperties(container, components, (columnUuid, input) => {
+				try {
+					const edited = model.editProperty(columnUuid, input);
+					return isInspectorEmpty(edited) ? undefined : edited.properties?.components.find(component => component.control.columnUuid === columnUuid);
+				} catch {
+					// The Selection changed under the edit (no Mutation Target): the next render presents the current Selection.
+					this.refresh();
+					return undefined;
+				}
+			});
 		}
 		const entries = view.binding?.entries ?? [];
 		if (entries.length > 0) {

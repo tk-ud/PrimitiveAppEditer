@@ -226,4 +226,53 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		await assert.rejects(inspector.deleteSelectedBinding(), /Missing Definition/);
 		inspector.dispose();
 	});
+
+	test('Registry-driven property Components: Kind-dispatched Edit Value, Inline Message and invalid state disable Save, writable=false is read-only (editor.registry-ui-surface)', async () => {
+		const { storage, inspector, selection } = await open();
+		assert.throws(() => inspector.editProperty(FATIGUE, '2'), /no Selection/);
+		await assert.rejects(inspector.saveProperties(), /no Selection/);
+
+		selection.select({ uuid: ROW, table_uuid: PLAYER });
+		const row = content(await inspector.refresh());
+		assert.deepStrictEqual(row.properties!.components.map(c => [c.control.label, c.control.control, c.control.readOnly, c.state.dirty, c.state.invalid]), [
+			['name', 'text_field', false, false, false],
+			['Fatigue', 'number_field', false, false, false],
+			['locked', 'checkbox', true, false, false],
+		]);
+		assert.deepStrictEqual(row.properties!.save, { dirty: false, invalid: false, enabled: false });
+		await assert.rejects(inspector.saveProperties(), /nothing to save/);
+
+		// Invalid Edit Value: Inline Message, Save disabled, Raw Data unchanged
+		const invalid = content(inspector.editProperty(FATIGUE, 'abc'));
+		const fatigue = invalid.properties!.components[1];
+		assert.deepStrictEqual([fatigue.state.invalid, fatigue.state.message, fatigue.save?.disabled], [true, 'Not a number.', true]);
+		assert.deepStrictEqual(invalid.properties!.save, { dirty: true, invalid: true, enabled: false });
+		await assert.rejects(inspector.saveProperties(), /invalid/);
+		const raw = async () => (await new RawDataService(storage.database).select(PLAYER))[0].values[FATIGUE];
+		assert.strictEqual(await raw(), 1.5);
+
+		// Read-only column: no Edit Value
+		assert.throws(() => inspector.editProperty(LOCKED, true), /not writable/);
+		assert.throws(() => inspector.editProperty('00000000-0000-4000-8000-0000000000ff', '1'), /no property component/);
+
+		// Correction: valid draft enables Save; a draft survives a refresh of the same Selection
+		const valid = content(inspector.editProperty(FATIGUE, '3.25'));
+		assert.deepStrictEqual([valid.properties!.components[1].state.value, valid.properties!.components[1].state.invalid, valid.properties!.save.enabled], [3.25, false, true]);
+		assert.strictEqual(content(await inspector.refresh()).properties!.components[1].state.value, 3.25);
+		assert.strictEqual(await raw(), 1.5, 'Edit Value is not a Mutation');
+		await inspector.saveProperties();
+		assert.strictEqual(await raw(), 3.25);
+		const saved = content(inspector.view);
+		assert.deepStrictEqual([saved.properties!.components[1].control.value, saved.properties!.components[1].state.dirty, saved.properties!.save.enabled], [3.25, false, false]);
+
+		// A draft belongs to its Selection: discard, and a new Selection never inherits it
+		inspector.editProperty(NAME, 'Bob');
+		assert.strictEqual(content(inspector.discardPropertyEdits()).properties!.components[0].state.value, 'Alice');
+		inspector.editProperty(NAME, 'Bob');
+		selection.select({ uuid: FN });
+		await inspector.refresh();
+		selection.select({ uuid: ROW, table_uuid: PLAYER });
+		assert.strictEqual(content(await inspector.refresh()).properties!.components[0].state.dirty, false);
+		inspector.dispose();
+	});
 });
