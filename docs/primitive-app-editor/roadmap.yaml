@@ -2428,6 +2428,9 @@ section:
             role: "implementation"
             sections:
               - "§17 Persistence Primitive"
+              - "§17 Function Definition Contract (Save / Load)"
+              - "§21 Merge Dispatch"
+              - "§22 Persistence Request"
               - "§19 Source"
               - "§26 Input Discovery"
               - "§32 Save / Load Operation"
