@@ -73,18 +73,23 @@ export interface IBuildSurfaceNode {
 
 const EXCLUDED_HINT = localize('primitiveAppEditor.build.excludedHint', "Not exported to the Production Application. Select it to include it.");
 
-function itemNodes(itemMarker: string, sectionMarker: string, items: readonly IBuildChecklistItem[]): IBuildSurfaceNode {
+/**
+ * A checklist item. Its per-item Controls carry the kind Marker and the item's Item Identity themselves
+ * (Editor UI 19): `<section>.toggle` / `<section>.state` + `data-pae-item`, so GUI verification can address a
+ * Control of one item. `data-pae-state` is a read-only reflection of the displayed state, not its Authority.
+ */
+function itemNodes(sectionMarker: string, items: readonly IBuildChecklistItem[]): IBuildSurfaceNode {
 	return {
 		tag: 'ul',
 		children: items.map((item): IBuildSurfaceNode => ({
 			tag: 'li',
-			attrs: { 'data-pae-marker': itemMarker, 'data-pae-item': item.id },
+			attrs: { 'data-pae-marker': `${sectionMarker}.item`, 'data-pae-item': item.id },
 			children: [{
 				tag: 'label',
 				children: [
-					{ tag: 'input', attrs: { type: 'checkbox', checked: item.state === BuildItemState.Included }, action: { kind: 'toggle', marker: sectionMarker, id: item.id } },
+					{ tag: 'input', attrs: { type: 'checkbox', checked: item.state === BuildItemState.Included, 'data-pae-marker': `${sectionMarker}.toggle`, 'data-pae-item': item.id }, action: { kind: 'toggle', marker: sectionMarker, id: item.id } },
 					{ tag: 'span', text: ` ${item.label} ` },
-					{ tag: 'span', attrs: { class: 'pae-badge', 'data-pae-state': item.state, title: item.state === BuildItemState.Excluded ? EXCLUDED_HINT : '' }, text: item.state },
+					{ tag: 'span', attrs: { class: 'pae-badge', 'data-pae-marker': `${sectionMarker}.state`, 'data-pae-item': item.id, 'data-pae-state': item.state, title: item.state === BuildItemState.Excluded ? EXCLUDED_HINT : '' }, text: item.state },
 				],
 			}],
 		})),
@@ -98,11 +103,15 @@ export function checklistSurfaceNodes(section: IBuildChecklistSection): readonly
 	if (groups ? groups.length === 0 : section.items.length === 0) {
 		return [title, { tag: 'div', attrs: { class: 'pae-empty' }, text: localize('primitiveAppEditor.build.none', "None") }];
 	}
-	const itemMarker = `${section.marker}.item`;
 	const children = groups
-		? groups.map((group): IBuildSurfaceNode => ({ tag: 'div', attrs: { 'data-pae-item': group.id }, children: [{ tag: 'h4', text: group.title }, itemNodes(itemMarker, section.marker, group.items)] }))
-		: [itemNodes(itemMarker, section.marker, section.items)];
+		? groups.map((group): IBuildSurfaceNode => ({ tag: 'div', attrs: { 'data-pae-item': group.id }, children: [{ tag: 'h4', text: group.title }, itemNodes(section.marker, group.items)] }))
+		: [itemNodes(section.marker, section.items)];
 	return [title, { tag: 'div', attrs: { 'data-pae-marker': section.marker }, children }];
+}
+
+/** Build Validation diagnostics: one kind-fixed `build.export.diagnostic` Marker per diagnostic entry (Editor UI 13 / 19). */
+export function diagnosticSurfaceNodes(diagnostics: readonly string[]): readonly IBuildSurfaceNode[] {
+	return diagnostics.map(diagnostic => ({ tag: 'div', attrs: { class: 'pae-error', 'data-pae-marker': 'build.export.diagnostic' }, text: diagnostic }));
 }
 
 /** Build Target / Runtime-Storage Target: read-only identifier for one resolvable Target, a select for two or more. */

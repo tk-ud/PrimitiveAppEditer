@@ -24,6 +24,7 @@ import { RegistryDrivenInspector, isInspectorEmpty } from '../common/inspector.j
 import { DataEditorSelection } from '../common/dataEditor.js';
 import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode } from '../common/workbenchViews.js';
 import { Resolver } from '../common/resolver.js';
+import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
 
 abstract class PrimitiveAppEditorViewPane extends ViewPane {
 
@@ -261,8 +262,7 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		if (!this.container) {
 			return;
 		}
-		clearNode(this.container);
-		append(this.container, $(`.pae-empty${error ? '.pae-error' : ''}`, undefined, text));
+		appendInspectorMessage(this.container, text, error);
 	}
 
 	private async renderInspector(generation: number): Promise<void> {
