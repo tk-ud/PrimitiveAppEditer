@@ -94,13 +94,15 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addColumn);
 			add.addEventListener('click', () => void addColumn(context, view.uuid, model, host, add, run));
 			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.columns }));
+			const items: HTMLElement[] = [];
 			for (const column of view.columns) {
 				const selected = host.selection.selection?.uuid === column.uuid && host.selection.selection.table_uuid === undefined;
 				const item = append(list, $(`li${selected ? '.selected' : ''}`, { tabIndex: 0, 'data-pae-marker': REGISTRY_EDITOR_MARKERS.column, 'data-pae-item': column.uuid, ...(selected ? { 'aria-selected': 'true' } : {}) }));
+				items.push(item);
 				append(item, $('span.pae-label', undefined, column.label));
 				append(item, $('span.pae-description', undefined, column.description));
 				item.addEventListener('click', () => {
-					for (const other of list.querySelectorAll('li.selected')) {
+					for (const other of items) {
 						other.classList.remove('selected');
 						other.removeAttribute('aria-selected');
 					}
