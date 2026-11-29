@@ -66,17 +66,26 @@ export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'cont
 }
 
 /**
- * Read the presentation input of the Component of `control` as a stored value. An empty input is
- * the absent value (`null`), except for `text_field`, whose empty text is a value. The result is not
- * yet validated against the Registry (see {@link validateInspectorPropertyDraft}).
+ * Read the presentation input of the Component of `control` as a stored value. The meaning of an
+ * empty input is decided by the Registry Column `not_null` (`control.required`), never per Component
+ * (Editor UI 6 Empty Value):
+ *
+ * ```text
+ * not_null = false: empty input -> absent (null); the empty text of a text_field is null too, never ''
+ * not_null = true : empty text of a text_field -> '' (a value)
+ *                   any other empty input -> absent (null) -> Validation "A value is required."
+ * ```
+ *
+ * The result is not yet validated against the Registry (`validateEditorValue`).
  */
-export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control'>, input: InspectorPropertyInput): InspectorPropertyParse {
+export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'required'>, input: InspectorPropertyInput): InspectorPropertyParse {
 	if (control.control === EditorControlType.Checkbox) {
 		return { value: input === true };
 	}
 	const text = typeof input === 'string' ? input : String(input);
 	if (control.control === EditorControlType.TextField) {
-		return { value: text };
+		// Clearing a nullable text is the removal of the value (absent): the Inspector never saves ''.
+		return { value: text === '' && !control.required ? null : text };
 	}
 	if (text.trim() === '') {
 		return { value: null };
@@ -121,7 +130,11 @@ function sameValue(left: unknown, right: unknown): boolean {
 	return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 }
 
-/** Edit state of a Component from its stored control model and an optional draft. */
+/**
+ * Edit state of a Component from its stored control model and an optional draft. The draft is the
+ * value already normalized by {@link parseInspectorPropertyInput}, so dirty compares the normalized
+ * value with the stored one: a nullable text stored as `null`, edited and cleared again, is not dirty.
+ */
 export function createInspectorPropertyState(control: IEditorControl, draft: IInspectorPropertyDraft | undefined): IInspectorPropertyState {
 	if (!draft) {
 		const message = control.explanation.message;

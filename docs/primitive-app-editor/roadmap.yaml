@@ -2349,8 +2349,14 @@ section:
               - "§39 Inspector"
         depends_on:
           - "editor.registry-ui-surface"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/inspectorProperty.ts: parseInspectorPropertyInput takes control.required (Registry not_null) - nullable column empty input -> absent null incl. text_field (never ''), not_null text_field empty -> '' (value), other empty input -> null (validateEditorValue: 'A value is required.'); createInspectorPropertyState compares the normalized draft with the stored value, so a null-stored nullable text edited and cleared again is not dirty and not saved"
+          - "browser/primitiveAppEditorInspectorSession.ts: InspectorViewSession (one RegistryDrivenInspector per open project database, recreated only on database change, private Selection copy so a Selection change discards drafts) and renderInspectorView (header, Properties Section Control change -> RegistryDrivenInspector.editProperty with in-place row update, Bindings, Open) extracted from browser/primitiveAppEditorViews.ts; PrimitiveAppEditorInspectorView delegates to them with unchanged behavior / markers"
+          - "test/browser/primitiveAppEditorInspectorSession.test.ts - 4 passing through the Inspector view wiring (DOM change events): per-database Inspector kept across renders / new database -> new Inspector without drafts, draft kept across re-render, Selection change discards drafts and re-renders stored Raw Data, nullable text null -> 'temporary' -> '' not dirty / save disabled / saveProperties 'nothing to save' / no update, clearing nullable text saves null (not ''), not_null text cleared saves '', not_null int cleared -> Inline Message 'A value is required.' blocks Save, stored '' stays valid and unchanged when presented; the nullable test fails against the previous parseInspectorPropertyInput"
+          - "test/node/inspectorProperty.test.ts: Empty Value unit cases (nullable / not_null text_field, not_null number_field / select) - 3 passing; all primitiveAppEditor node + common tests 394 passing, browser suite 11 passing (mocha + tsx + jsdom locally); tsc on changed files: no errors in primitiveAppEditor"
+          - "commit 118cfc42"
+          - "必要な統合修正: editor.registry-ui-surface (producer) の parseInspectorPropertyInput が nullable text_field の空入力を '' としていた欠陥を修正 (本Bundle仕様 Editor UI §6 Empty Value の対象そのもの)。Inspector view配線はテスト可能な単位へ抽出したのみで挙動変更なし"
         remaining: []
 
       - id: "editor.inspector-surface"

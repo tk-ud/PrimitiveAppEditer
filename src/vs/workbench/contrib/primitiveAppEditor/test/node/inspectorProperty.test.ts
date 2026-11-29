@@ -13,10 +13,15 @@ import {
 suite('Primitive App Editor - Inspector property Edit Value', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const of = (control: EditorControlType) => ({ control });
+	const of = (control: EditorControlType, required = false) => ({ control, required });
 
 	test('presentation input is read by the Component type Kind Dispatch chose', () => {
-		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.TextField), ''), { value: '' });
+		// Empty Value (Editor UI 6): decided by the Registry not_null, not per Component
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.TextField), ''), { value: null }, 'nullable text: empty is absent, never \'\'');
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.TextField, true), ''), { value: '' }, 'not_null text: empty text is a value');
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.TextField), ' '), { value: ' ' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.NumberField, true), ''), { value: null }, 'not_null non-text: empty is absent (Validation requires a value)');
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.Select, true), ''), { value: null });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.NumberField), ' 42 '), { value: 42 });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.NumberField), ''), { value: null });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.NumberField), 'abc'), { message: 'Not a number.' });
