@@ -28,6 +28,7 @@ import { RawDataService } from '../../common/rawData.js';
 import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel } from '../../common/registryEditor.js';
 import { RegistryService } from '../../common/registryService.js';
 import { readRelationRegistry } from '../../common/relationRegistry.js';
+import { createRendererEditorView, RendererEditorModel } from '../../common/rendererEditor.js';
 import { readRendererBindings, readRendererRegistry, RendererBindingService } from '../../common/rendererRegistry.js';
 import { IResolverServices, Resolver } from '../../common/resolver.js';
 import { readTableRegistry, TableColumnKind } from '../../common/tableRegistry.js';
@@ -315,5 +316,39 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		await resolver.delete({ target: { kind: 'renderer_binding', uuid: binding.uuid } });
 		await (await editor()).delete(renderer);
 		assert.deepStrictEqual((await loadContext()).renderers, []);
+	});
+
+	test('Renderer Editor: inputs add (Catalog input) / reorder / remove through renderer alter; a bound input is not removed (editor.renderer-asset-editor)', async () => {
+		const { editor, loadContext, resolver } = await open();
+		const renderer = await (await editor()).create(RegistryDefinitionKind.Renderer, { executor: 'Sprite' });
+		const inputs = async () => (await loadContext()).renderers[0].inputs.map(input => `${input.name}:${input.kind}`);
+		const renderers = async () => new RendererEditorModel(resolver, await loadContext());
+
+		await (await renderers()).removeInput(renderer, 'scale');
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'visible:bool', 'asset:asset']);
+		assert.deepStrictEqual(createRendererEditorView(await loadContext(), renderer)!.addable, [{ name: 'scale', kind: 'double' }]);
+		await (await renderers()).addInput(renderer, 'scale');
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'visible:bool', 'asset:asset', 'scale:double']);
+		await (await renderers()).moveInput(renderer, 'scale', -2);
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'scale:double', 'visible:bool', 'asset:asset']);
+		await assert.rejects((await renderers()).addInput(renderer, 'scale'), /already/);
+		await assert.rejects((await renderers()).addInput(renderer, 'color'), /declares no input 'color'/);
+		const uuid = (await loadContext()).renderers[0].uuid;
+		assert.strictEqual(uuid, renderer);
+
+		// A renderer_binding keyed by an input name keeps that input: removing it is rejected by the Registry Service.
+		const table = await (await editor()).create(RegistryDefinitionKind.Table);
+		const column = await (await editor()).addColumn(table, { kind: TableColumnKind.Double });
+		const binding = (await resolver.insert({ target: { kind: 'renderer_binding' }, payload: { renderer: { uuid: renderer }, bindings: { scale: { address: { table_uuid: table, row_uuid: '00000000-0000-4000-8000-0000000000b1', column_uuid: column } } } } })).result as { uuid: string };
+		const view = createRendererEditorView(await loadContext(), renderer)!;
+		assert.deepStrictEqual(view.inputs.map(input => [input.name, input.bindings]), [['position_x', 0], ['position_y', 0], ['scale', 1], ['visible', 0], ['asset', 0]]);
+		await assert.rejects((await renderers()).removeInput(renderer, 'scale'), /input 'scale' is bound by a renderer_binding/);
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'scale:double', 'visible:bool', 'asset:asset']);
+		await (await renderers()).removeInput(renderer, 'visible');
+		await (await renderers()).moveInput(renderer, 'scale', 5);
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'asset:asset', 'scale:double']);
+		await resolver.delete({ target: { kind: 'renderer_binding', uuid: binding.uuid } });
+		await (await renderers()).removeInput(renderer, 'scale');
+		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'asset:asset']);
 	});
 });

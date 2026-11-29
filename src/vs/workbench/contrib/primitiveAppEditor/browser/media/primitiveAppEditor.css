@@ -68,6 +68,8 @@
 .pae-inspector .pae-inline-message { margin: 0 0 4px; font-size: 0.9em; color: var(--vscode-errorForeground); }
 .pae-inspector .pae-binding-argument > .pae-description { overflow-wrap: anywhere; }
 .pae-editor .pae-grid-actions { display: flex; gap: 4px; margin: 0 0 4px; }
+.pae-editor .pae-asset-preview img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; image-rendering: auto; }
+.pae-editor .pae-asset-preview pre { max-height: 60vh; overflow: auto; margin: 0 0 4px; font-family: var(--monaco-monospace-font); white-space: pre; }
 .pae-editor .pae-icon-button { background: none; border: none; color: var(--vscode-icon-foreground); cursor: pointer; padding: 2px; }
 .pae-editor .pae-icon-button.pae-destructive { color: var(--vscode-errorForeground); }
 .pae-editor td.pae-grid-row-actions { border: none; padding: 0 4px; }
