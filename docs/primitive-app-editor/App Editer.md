@@ -1106,6 +1106,35 @@ key
 
 Runtimeは各frameのinput / eventを`key`で解決する。同じ`key`を複数のFunction Bindingが参照してよい。
 
+#### Key Normalization
+
+`key`の正規形は、前後空白を除去したtextとする。正規化はfunction_binding modelで一度だけ行い、すべての経路に同じ規則を適用する。
+
+```text
+key normalization
+  = trim (前後空白の除去)
+  != 内部空白の変更 / 大文字小文字の変換
+
+保存 (INSERT / UPDATE, API / Inspector patch / UI入力を問わない)
+  = 正規化後のkeyを保存する
+  " jump" -> "jump"
+
+検証
+  = 正規化後のkeyが空 (absent / '' / 空白のみ) なら不正
+  -> Inline Message, Save不可
+
+読込 (保存済みRaw Data)
+  = 読込時にも同じ正規化を適用する
+  Runtimeの解決 / Input Discoveryの集約は正規化後のkeyで行う
+
+Runtimeの解決
+  = 正規化後のkeyとframeのinput名 / event名の完全一致
+  frame側のinput名 / event名は正規化しない (Application側の責務)
+```
+
+- UI入力のtrimはmodelの正規化と同じ結果になる補助であり、正規化の根拠ではない。model以外の経路 (API / Inspector patch) でも同じ値が保存される。
+- 前後空白だけが異なるkeyは同じkeyとして扱う。Input Discoveryでは1つのkey nodeにまとめる。
+
 ### Human Display
 
 Storage：
