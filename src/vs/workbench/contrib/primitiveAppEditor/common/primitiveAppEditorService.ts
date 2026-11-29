@@ -83,6 +83,12 @@ export interface IPrimitiveAppEditorService {
 	/** Asks for confirmation and deletes the user Template. Resolves `false` when cancelled. The Selection is not rewritten. */
 	deleteDeployTemplate(templateId: string): Promise<boolean>;
 
+	/**
+	 * Destructive confirmation of a Data Grid Delete Row (Editor UI 6) through the Workbench dialog; `rowLabel` is
+	 * the human Row text (never its UUID). Resolves `true` only when confirmed. Nothing is deleted here.
+	 */
+	confirmDeleteRawDataRow(tableLabel: string, rowLabel: string): Promise<boolean>;
+
 	/** Files already present under `outputPath` (relative to it, `/` separated); empty when the directory does not exist. */
 	listOutputFiles(outputPath: string): Promise<readonly string[]>;
 

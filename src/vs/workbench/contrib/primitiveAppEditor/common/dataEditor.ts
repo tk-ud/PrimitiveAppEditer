@@ -4,9 +4,10 @@
  *  Boundary: App Editer.md (25. Editor UI), Editor UI.md (3, 9, 10, 15)
  *--------------------------------------------------------------------------------------------*/
 
+import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { DynamicSurface, IDynamicSelection } from './dynamicResolve.js';
-import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, saveEditorValue, validateEditorValue } from './editorControls.js';
+import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource } from './editorControls.js';
 import { EnumRegistryIndex, getEnumValueLabel } from './enumRegistry.js';
 import { IFunctionBindingEntry, resolveFunctionBindingAddressDisplay } from './functionBinding.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
@@ -33,8 +34,10 @@ import { compareTableRegistryOrder, ITableRegistryColumn, ITableRegistryEntry, T
  * - {@link createDataEditorNavigation}: Primary Side Bar Discovery / List / Selection. An entry only
  *   selects (and may open an Editor Area tab); it is not a second property editor.
  * - {@link DataGridModel}: Editor Area Data Grid of one Raw Data table. Columns, Kind Dispatch and cell
- *   display come from `table_registry` (no table specific UI model); cell edit, row insert and row
- *   delete are the generic `update` / `insert` / `delete` Primitives.
+ *   display come from `table_registry` (no table specific UI model). The Grid is the structural editor
+ *   (Editor UI 6): Add Row opens an unsaved Row Draft in the Inspector (INSERTed only by its validated
+ *   Save) and Delete Row is the generic `delete` Primitive; cell values are display only, since a Row's
+ *   values are edited and saved by the Registry Driven Inspector.
  * - {@link DataEditorSelection}: the Shared Selection Context. Side Bar and Editor Area selection
  *   write the same {@link IDynamicSelection}, which the single Registry Driven Inspector resolves.
  * - {@link DataEditorTabs}: one Editor Area tab per Target; opening a Target again reuses its tab.
@@ -318,7 +321,7 @@ export class DataGridModel {
 	private options = new Map<string, readonly IEditorControlOption[]>();
 
 	constructor(
-		private readonly api: Pick<IAppEditorApi, 'select' | 'insert' | 'update' | 'delete'>,
+		private readonly api: Pick<IAppEditorApi, 'select' | 'delete'>,
 		readonly table: ITableRegistryEntry,
 		private readonly enums: EnumRegistryIndex,
 		private readonly relations?: IEditorRelationSource,
@@ -383,51 +386,32 @@ export class DataGridModel {
 		selection.select(Object.freeze({ uuid: normalizeRegistryUuid(rowUuid), table_uuid: this.table.uuid }));
 	}
 
-	/** A Registry column by UUID (Machine Identity) or name, as accepted by the Raw Data payload. */
-	private column(columnKey: string): ITableRegistryColumn {
-		const lower = columnKey.toLowerCase();
-		const column = this.table.columns.find(candidate => candidate.uuid === lower || candidate.name === columnKey);
-		if (!column) {
-			throw new DataEditorError(`table '${getRegistryDisplayText(this.table)}' has no column '${columnKey}' in the Registry`);
+	/**
+	 * Add Row (Editor UI 6 Data Grid Row Draft): nothing is INSERTed. The Shared Selection Context becomes an
+	 * unsaved Row Draft of this table with a new Row identity, which the Registry Driven Inspector presents with
+	 * the empty value of every column; its validated Save INSERTs the Row. Selecting anything else discards it.
+	 * Returns the Row identity of the Draft.
+	 */
+	addRow(selection: DataEditorSelection, generateUuid: () => string = generateRandomUuid): string {
+		const rowUuid = normalizeRegistryUuid(generateUuid());
+		selection.select(Object.freeze({ uuid: rowUuid, table_uuid: this.table.uuid, draft: true }));
+		return rowUuid;
+	}
+
+	/**
+	 * Delete Row by its Item Identity (the Row UUID, never a label): the generic `delete(request)` of a Row of the
+	 * loaded Grid, then reload. The destructive confirmation is the caller's Workbench dialog. A Shared Selection of
+	 * the deleted Row is cleared (its UUID is stale): the Inspector returns to the empty state. Registry Definition is untouched.
+	 */
+	async deleteRow(rowUuid: string, selection?: DataEditorSelection): Promise<void> {
+		const uuid = normalizeRegistryUuid(rowUuid);
+		if (!this.currentRows.some(row => row.uuid === uuid)) {
+			throw new DataEditorError(`row '${rowUuid}' is not in the loaded Raw Data of '${getRegistryDisplayText(this.table)}'`);
 		}
-		return column;
-	}
-
-	/** Inline Message for an edit, the same Kind Validate the Resolver runs on Save; `undefined` when valid. */
-	validateCell(columnKey: string, value: unknown): string | undefined {
-		return validateEditorValue(this.column(columnKey), value, this.enums);
-	}
-
-	/** Edit a cell: the generic `update(request)`, then reload. */
-	async editCell(rowUuid: string, columnUuid: string, value: unknown): Promise<void> {
-		await saveEditorValue(this.api, { tableUuid: this.table.uuid, rowUuid }, this.column(columnUuid), value, this.enums);
-		await this.load();
-	}
-
-	/** Insert a Row: the generic `insert(request)` (Row identity generated by the Resolver when omitted), then reload. */
-	async insertRow(values: Readonly<Record<string, unknown>>, rowUuid?: string): Promise<string> {
-		for (const [columnUuid, value] of Object.entries(values)) {
-			const column = this.column(columnUuid);
-			if (!column.writable) {
-				throw new DataEditorError(`column '${getRegistryDisplayText(column)}' is not writable`);
-			}
-			const message = this.validateCell(columnUuid, value);
-			if (message !== undefined) {
-				throw new DataEditorError(`column '${getRegistryDisplayText(this.column(columnUuid))}': ${message}`);
-			}
+		await this.api.delete({ target: { kind: 'raw', uuid: this.table.uuid }, address: { row_uuid: uuid } });
+		if (selection?.selection && selection.selection.uuid === uuid && selection.selection.table_uuid === this.table.uuid) {
+			selection.select(undefined);
 		}
-		const inserted = await this.api.insert({
-			target: { kind: 'raw', uuid: this.table.uuid },
-			...(rowUuid === undefined ? {} : { address: { row_uuid: rowUuid } }),
-			payload: values,
-		});
-		await this.load();
-		return (inserted.result as { readonly uuid: string }).uuid;
-	}
-
-	/** Delete a Row: the generic `delete(request)`, then reload. Registry Definition is untouched. */
-	async deleteRow(rowUuid: string): Promise<void> {
-		await this.api.delete({ target: { kind: 'raw', uuid: this.table.uuid }, address: { row_uuid: rowUuid } });
 		await this.load();
 	}
 }

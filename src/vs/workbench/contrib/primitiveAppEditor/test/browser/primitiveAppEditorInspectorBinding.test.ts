@@ -114,6 +114,7 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 			refresh: () => { pending = model.refresh().then(view => renderInspectorView(container, view, model, host)); },
 			open: () => { },
 			clearSelection: () => selection.select(undefined),
+			select: () => { },
 			changed: () => changes.push(1),
 		};
 		const show = async (uuid: string | undefined, tableUuid?: string) => {

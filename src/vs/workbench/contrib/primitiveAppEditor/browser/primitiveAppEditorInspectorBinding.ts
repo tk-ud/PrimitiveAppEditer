@@ -18,6 +18,8 @@ import { FunctionBindingSource, IFunctionBindingArgument, isFunctionBindingKeySo
 /** UI Markers of the Inspector shell (Editor UI 19). Binding / candidate UUIDs are Item Identity only, never displayed. */
 export const INSPECTOR_ACTION_SAVE_MARKER = 'inspector.action.save';
 export const INSPECTOR_ACTION_DELETE_MARKER = 'inspector.action.delete';
+/** Data Grid Row Draft state of the Inspector (an unsaved Row; Editor UI 6). */
+export const INSPECTOR_DRAFT_MARKER = 'inspector.draft';
 export const INSPECTOR_BINDING_MARKER = 'inspector.binding';
 export const INSPECTOR_BINDING_ADD_MARKER = 'inspector.binding.add';
 export const INSPECTOR_BINDING_CANDIDATE_MARKER = 'inspector.binding.candidate';
@@ -104,6 +106,9 @@ function run(button: HTMLButtonElement, report: (text: string | undefined) => vo
 export function appendInspectorHeader(container: HTMLElement, view: IInspectorViewContent, model: IInspectorShellModel, host: IInspectorShellHost): (next: IInspectorView) => void {
 	const header = append(container, $('.pae-inspector-header'));
 	append(header, $('h3', { 'data-pae-marker': 'inspector.header' }, view.header.label));
+	if (view.draft) {
+		append(header, $('span.pae-inspector-draft', { 'data-pae-marker': INSPECTOR_DRAFT_MARKER, 'data-pae-state': 'unsaved' }, localize('primitiveAppEditor.inspector.draft', "Unsaved: Save adds the row")));
+	}
 	const actions = append(header, $('.pae-inspector-actions'));
 	const report = createMessageSlot(container);
 	let saveButton: HTMLButtonElement | undefined;

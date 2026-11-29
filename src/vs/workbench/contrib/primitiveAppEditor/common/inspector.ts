@@ -12,7 +12,7 @@ import {
 } from './dataEditor.js';
 import {
 	createDynamicUpdateAction, DynamicResolver, DynamicSurface, dispatchDynamicAction, IDynamicBinding,
-	IDynamicInspector, IDynamicProperty, IDynamicResolveContext,
+	IDynamicInspector, IDynamicProperty, IDynamicResolveContext, IDynamicSelection,
 } from './dynamicResolve.js';
 import { IEditorControl, validateEditorValue } from './editorControls.js';
 import {
@@ -172,6 +172,8 @@ export interface IInspectorArgument {
 
 export interface IInspectorViewContent {
 	readonly inspector: IDynamicInspector;
+	/** Data Grid Row Draft (Editor UI 6): an unsaved Row not in Raw Data yet; Save INSERTs it. */
+	readonly draft?: true;
 	readonly header: { readonly label: string; readonly actions: readonly IInspectorAction[] };
 	readonly properties?: {
 		readonly surface: DynamicSurface | string;
@@ -400,6 +402,7 @@ export class RegistryDrivenInspector {
 	private generation = 0;
 	/** Unsaved Edit Values of the Selected Row, keyed by column UUID. UI state only; never persisted. */
 	private readonly drafts = new Map<string, IInspectorPropertyDraft>();
+	/** The Selection the drafts belong to (its UUID; a Row Draft and the saved Row are different owners). */
 	private draftOwner: string | undefined;
 	/** Unsaved Edit Values of the Selected Function Binding component. UI state only; never persisted. */
 	private functionBindingDraft: IFunctionBindingComponentPatch | undefined;
@@ -423,6 +426,11 @@ export class RegistryDrivenInspector {
 		return this.current;
 	}
 
+	/** The Selection this Inspector resolves (a Row Draft Save replaces the Draft by the INSERTed Row). */
+	get selected(): IDynamicSelection | undefined {
+		return this.selection.selection;
+	}
+
 	/**
 	 * Re-read the Registry / Binding snapshot and resolve the current Selection. A Selection that no
 	 * longer resolves (stale, missing, ambiguous) is rejected, and the view returns to the neutral state.
@@ -431,11 +439,12 @@ export class RegistryDrivenInspector {
 		assertBoundaryFlow(BoundaryNode.Registry, BoundaryNode.PhysicalSchema);
 		const generation = ++this.generation;
 		const selected = this.selection.selection;
-		if (selected?.uuid !== this.draftOwner) {
-			// A draft belongs to the Selection it was edited on: a new Selection never inherits it.
+		const owner = selected === undefined ? undefined : `${selected.draft ? 'draft:' : ''}${selected.uuid}`;
+		if (owner !== this.draftOwner) {
+			// A draft belongs to the Selection it was edited on: a new Selection never inherits it (a Row Draft is discarded).
 			this.drafts.clear();
 			this.functionBindingDraft = undefined;
-			this.draftOwner = selected?.uuid;
+			this.draftOwner = owner;
 		}
 		if (selected === undefined) {
 			this.context = undefined;
@@ -483,7 +492,7 @@ export class RegistryDrivenInspector {
 			surface: inspector.properties.surface,
 			components: Object.freeze(components),
 			definition: inspector.properties.definition,
-			save: createInspectorPropertiesSaveState(components.map(component => ({ readOnly: component.control.readOnly, state: component.state }))),
+			save: inspector.draft ? rowDraftSaveState(components) : createInspectorPropertiesSaveState(components.map(component => ({ readOnly: component.control.readOnly, state: component.state }))),
 			...(functionBinding ? { functionBinding } : {}),
 		});
 		const binding = inspector.binding && Object.freeze({
@@ -502,6 +511,19 @@ export class RegistryDrivenInspector {
 				return target ? [Object.freeze({ action: action(InspectorCommand.Open, candidate.label), target: target.target, uuid: target.uuid })] : [];
 			})),
 		});
+		if (inspector.draft) {
+			// Row Draft: Save (INSERT) is the only Context Action; it has no Row to delete, bind or open yet.
+			const save = properties!.save;
+			return Object.freeze({
+				inspector,
+				draft: true,
+				header: Object.freeze({
+					label: inspector.label,
+					actions: Object.freeze([action(InspectorCommand.Save, save.invalid ? 'Save Row (correct the invalid value first)' : 'Save Row', !save.enabled)]),
+				}),
+				properties: properties!,
+			});
+		}
 		return Object.freeze({
 			inspector,
 			header: Object.freeze({
@@ -675,12 +697,52 @@ export class RegistryDrivenInspector {
 		}
 	}
 
+	/**
+	 * Save of the Selected Row Draft (Editor UI 6): every column is validated with the Registry (Kind Validate,
+	 * `not_null`; no default is filled in), then one generic `insert` of the Row with the Draft's Row identity.
+	 * The Selection then becomes the INSERTed Row. Rejected while a value is invalid; nothing is written then.
+	 */
+	async insertRowDraft(): Promise<string> {
+		const { content, context } = await this.target();
+		const inspector = content.inspector;
+		if (!content.draft || !inspector.address) {
+			throw new InspectorError(`'${inspector.label}' is not a Row Draft`);
+		}
+		const { tableUuid, rowUuid } = inspector.address;
+		const table = context.tables.find(candidate => candidate.uuid === tableUuid);
+		if (!table) {
+			throw new InspectorError(`table of '${inspector.label}' is not in the Registry`);
+		}
+		const values: Record<string, unknown> = {};
+		for (const component of content.properties?.components ?? []) {
+			const control = component.control;
+			const column = table.columns.find(candidate => candidate.uuid === control.columnUuid);
+			const value = component.state.value ?? null;
+			const message = component.state.message ?? (column ? validateEditorValue(column, value, context.enums) : `column '${control.label}' is not in the Registry`);
+			if (message !== undefined) {
+				throw new InspectorError(`property '${control.label}': ${message}`);
+			}
+			if (!control.readOnly && value !== null) {
+				values[control.columnUuid] = value;
+			}
+		}
+		const inserted = await this.api.insert({ target: { kind: 'raw', uuid: tableUuid }, address: { row_uuid: rowUuid }, payload: values });
+		const uuid = normalizeRegistryUuid((inserted.result as { readonly uuid: string }).uuid);
+		this.drafts.clear();
+		this.selection.select(Object.freeze({ uuid, table_uuid: tableUuid }));
+		await this.refresh();
+		return uuid;
+	}
+
 	/** Properties Section Save: the generic `update` of one column of the Selected Row. */
 	async saveProperty(columnUuid: string, value: unknown): Promise<void> {
 		const { content, context } = await this.target();
 		const inspector = content.inspector;
 		if (!inspector.address) {
 			throw new InspectorError(`'${inspector.label}' is not a Raw Data Row: its properties have no Mutation Target`);
+		}
+		if (content.draft) {
+			throw new InspectorError(`'${inspector.label}' is not in Raw Data yet: Save the Row Draft (INSERT) instead`);
 		}
 		const control = inspector.properties?.components.find(candidate => candidate.columnUuid === columnUuid.toLowerCase());
 		if (!control) {
@@ -850,6 +912,10 @@ export class RegistryDrivenInspector {
 		if (!save || save.disabled) {
 			throw new InspectorError('nothing to save');
 		}
+		if (view.draft) {
+			await this.insertRowDraft();
+			return;
+		}
 		if (functionBinding?.dirty && this.functionBindingDraft) {
 			await this.saveFunctionBinding(this.functionBindingDraft);
 		}
@@ -904,6 +970,15 @@ export class RegistryDrivenInspector {
 	}
 
 	// #endregion
+}
+
+/**
+ * Save state of a Row Draft: the whole Row is unsaved, so Save does not wait for an edit; it is enabled only when
+ * every column value (edited or empty) validates against the Registry, `not_null` included.
+ */
+function rowDraftSaveState(components: readonly IInspectorPropertyComponent[]): IInspectorPropertiesSaveState {
+	const invalid = components.some(component => component.state.invalid);
+	return Object.freeze({ dirty: true, invalid, enabled: !invalid });
 }
 
 /** Editor Area target of a resolved Selection, if the detailed editor exists. No target is guessed. */

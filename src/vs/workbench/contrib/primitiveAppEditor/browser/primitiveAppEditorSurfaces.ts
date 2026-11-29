@@ -19,6 +19,7 @@ import { Resolver } from '../common/resolver.js';
 import { loadRuntimeState } from '../common/runtimeState.js';
 import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
+import { appendDataGrid } from './primitiveAppEditorDataGrid.js';
 import { appendGraphDiagnostics } from './primitiveAppEditorMarkers.js';
 
 type Rows = readonly (readonly [string, string])[];
@@ -91,27 +92,13 @@ async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInpu
 		return;
 	}
 	const model = new DataGridModel(new Resolver(services), table, context.enums);
-	const rows = await model.load();
-	append(parent, $('h2', undefined, getRegistryDisplayText(table)));
-	const grid = append(parent, $('table', { role: 'grid', 'data-pae-marker': 'editor.grid' }));
-	const head = append(append(grid, $('thead')), $('tr'));
-	for (const column of model.columns) {
-		append(head, $('th', undefined, column.header));
-	}
-	const body = append(grid, $('tbody'));
-	let selectedRow: HTMLElement | undefined;
-	for (const row of rows) {
-		const tr = append(body, $('tr', { 'data-pae-marker': 'editor.grid.row', 'data-pae-item': row.uuid }));
-		for (const cell of row.cells) {
-			append(tr, $('td', undefined, cell.displayValue ?? (cell.value === null || cell.value === undefined ? '' : String(cell.value))));
-		}
-		tr.addEventListener('click', () => {
-			model.selectRow(row.uuid, appEditor.views.selection);
-			selectedRow?.classList.remove('selected');
-			selectedRow = tr;
-			tr.classList.add('selected');
-		});
-	}
+	await model.load();
+	appendDataGrid(parent, model, {
+		selection: appEditor.views.selection,
+		confirmDeleteRow: rowLabel => appEditor.confirmDeleteRawDataRow(getRegistryDisplayText(table), rowLabel),
+		changed: () => appEditor.notifyAuthoringDataChanged(),
+		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
+	});
 }
 
 async function renderFunctionGraph(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {

@@ -14,7 +14,8 @@ import { FileService } from '../../../../../platform/files/common/fileService.js
 import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { createDataEditorNavigation, DataEditorSection, DataEditorSelection, DataEditorTabs, DataEditorTarget, DataGridModel, selectDataEditorEntry } from '../../common/dataEditor.js';
-import { DynamicResolver } from '../../common/dynamicResolve.js';
+import { DynamicResolver, IDynamicResolveContext } from '../../common/dynamicResolve.js';
+import { IInspectorViewContent, InspectorCommand, isInspectorEmpty, RegistryDrivenInspector } from '../../common/inspector.js';
 import { createRelationSource, EditorControlType } from '../../common/editorControls.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
@@ -151,16 +152,17 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 			['Owner', EditorControlType.RelationSelect, false], ['locked', EditorControlType.Checkbox, true],
 		]);
 
-		// insert -> reload through the generic Primitive
-		assert.strictEqual(await grid.insertRow({ hp: 50, element: 'fire', owner: P1 }, R1), R1);
-		const generated = await grid.insertRow({ hp: 7 });
+		// Raw Data rows (INSERTed through the generic Primitive) -> Grid load; cells are display text (enum label, related row label)
+		const GENERATED = '00000000-0000-4000-8000-0000000000b3';
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { hp: 50, element: 'fire', owner: P1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: GENERATED }, payload: { hp: 7 } });
+		await grid.load();
 		assert.strictEqual(grid.rows.length, 2);
-		assert.notStrictEqual(generated, R1);
 		const row = grid.rows.find(candidate => candidate.uuid === R1)!;
 		assert.deepStrictEqual(row.cells.map(cell => cell.displayValue), [undefined, 'Fire', 'Alice', undefined]);
-		await assert.rejects(grid.insertRow({ hp: 'x' }), /Not a valid int value/);
-		await assert.rejects(grid.insertRow({ hp: 1, locked: true }), /not writable/);
-		assert.strictEqual(grid.rows.length, 2);
+		// Cell values are display only: the Grid has no cell edit / direct INSERT (Editor UI 6 Structural / Property Responsibility)
+		assert.strictEqual((grid as unknown as Record<string, unknown>).editCell, undefined);
+		assert.strictEqual((grid as unknown as Record<string, unknown>).insertRow, undefined);
 
 		// Grid selection writes the same Shared Selection Context, and the single Inspector resolves it
 		grid.selectRow(R1, selection);
@@ -173,18 +175,114 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 		assert.deepStrictEqual((inspector as { address: unknown }).address, { tableUuid: ENEMY, rowUuid: R1 });
 		assert.throws(() => grid.selectRow(MISSING, selection), /not in the loaded Raw Data/);
 
-		// cell edit -> update; invalid / read-only edits are rejected and Raw Data is unchanged
-		await grid.editCell(R1, HP, 45);
-		await grid.editCell(R1, ELEM_COL, 'water');
-		assert.strictEqual(grid.rows.find(candidate => candidate.uuid === R1)!.cells[0].value, 45);
-		await assert.rejects(grid.editCell(R1, HP, 'x'), /Not a valid int value/);
-		await assert.rejects(grid.editCell(R1, LOCKED, true), /not writable/);
-		assert.strictEqual(grid.validateCell(ELEM_COL, 'earth'), 'Not a valid enum value.');
-		assert.strictEqual(grid.rows.find(candidate => candidate.uuid === R1)!.cells[0].value, 45);
-
-		// delete -> Raw Data row removed, Registry Definition kept
-		await grid.deleteRow(generated);
+		// Delete Row by Item Identity -> Raw Data row removed, Registry Definition kept; a Selection of another Row is kept
+		await grid.deleteRow(GENERATED, selection);
 		assert.deepStrictEqual(grid.rows.map(candidate => candidate.uuid), [R1]);
+		assert.deepStrictEqual(selection.selection, { uuid: R1, table_uuid: ENEMY });
 		assert.strictEqual((await readTableRegistry(storage.database)).length, 2);
+		await assert.rejects(grid.deleteRow(MISSING, selection), /not in the loaded Raw Data/);
+	});
+
+	test('Grid Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on its validated Save; Delete Row clears the Selection', async () => {
+		const { storage, resolver } = await open();
+		await resolver.create({ target: { kind: 'enum' }, payload: { uuid: ELEMENT, index: 0, name: 'element', values: [{ value: 'fire', label: 'Fire' }, { value: 'water' }] } });
+		await resolver.create({
+			target: { kind: 'table' }, payload: {
+				uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', label: 'Enemy', columns: [
+					col(NAME, 0, 'name', TableColumnKind.Text),
+					col(HP, 1, 'hp', TableColumnKind.Int, { not_null: true }),
+					col(ELEM_COL, 2, 'element', TableColumnKind.Enum, { enum: ELEMENT }),
+					col(LOCKED, 3, 'locked', TableColumnKind.Bool, { writable: false }),
+				],
+			},
+		});
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { name: 'Goblin', hp: 10 } });
+		const loadContext = async (): Promise<IDynamicResolveContext> => {
+			const enumEntries = await readEnumRegistry(storage.database);
+			return {
+				tables: await readTableRegistry(storage.database), enums: new EnumRegistryIndex(enumEntries), enumEntries, relations: await readRelationRegistry(storage.database),
+				functions: [], renderers: [], assets: [], functionBindings: [], rendererBindings: [],
+			};
+		};
+		const context = await loadContext();
+		const enemy = context.tables.find(table => table.uuid === ENEMY)!;
+		const grid = new DataGridModel(resolver, enemy, context.enums);
+		await grid.load();
+		const selection = new DataEditorSelection();
+		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
+		const DRAFT = '00000000-0000-4000-8000-0000000000d1';
+		const rawRows = async () => ((await resolver.select({ target: { kind: 'raw', uuid: ENEMY }, payload: {} })).result as readonly { readonly uuid: string }[]).map(row => row.uuid);
+
+		// Add Row: a Row Draft Selection (new Row identity), nothing INSERTed
+		assert.strictEqual(grid.addRow(selection, () => DRAFT.toUpperCase()), DRAFT);
+		assert.deepStrictEqual(selection.selection, { uuid: DRAFT, table_uuid: ENEMY, draft: true });
+		let view = await inspector.refresh();
+		assert.ok(!isInspectorEmpty(view));
+		assert.strictEqual(view.draft, true);
+		assert.strictEqual(view.header.label, 'New Enemy row');
+		assert.deepStrictEqual((view.inspector as { address: unknown }).address, { tableUuid: ENEMY, rowUuid: DRAFT });
+		// every column is empty (no default fills not_null); only Save (INSERT) is offered, no Binding / Open
+		assert.deepStrictEqual(view.properties!.components.map(component => component.state.value), [null, null, null, null]);
+		assert.deepStrictEqual(view.properties!.components.map(component => component.state.invalid), [false, true, false, false]);
+		assert.deepStrictEqual(view.header.actions.map(entry => [entry.command, entry.disabled === true]), [[InspectorCommand.Save, true]]);
+		assert.strictEqual(view.binding, undefined);
+		assert.strictEqual(view.navigation, undefined);
+		await assert.rejects(inspector.save(), /a value is invalid/);
+		await assert.rejects(inspector.insertRowDraft(), /A value is required/);
+		await assert.rejects(inspector.saveProperty(NAME, 'x'), /Save the Row Draft/);
+		assert.deepStrictEqual(await rawRows(), [R1]);
+		await grid.load();
+		assert.strictEqual(grid.rows.length, 1);
+
+		// Edit Values -> Validate: an invalid value keeps Save disabled
+		view = inspector.editProperty(HP, 'x') as IInspectorViewContent;
+		assert.strictEqual(view.header.actions[0].disabled, true);
+		view = inspector.editProperty(HP, '42') as IInspectorViewContent;
+		view = inspector.editProperty(NAME, 'Orc') as IInspectorViewContent;
+		view = inspector.editProperty(ELEM_COL, 'water') as IInspectorViewContent;
+		assert.strictEqual(view.header.actions[0].disabled, undefined);
+		// a re-render of the same Draft keeps its Edit Values
+		view = await inspector.refresh() as IInspectorViewContent;
+		assert.strictEqual(view.draft, true);
+		assert.deepStrictEqual(view.properties!.components.map(component => component.state.value), ['Orc', 42, 'water', null]);
+		assert.deepStrictEqual(await rawRows(), [R1]);
+
+		// Save -> INSERT of the Draft's Row identity; the Selection becomes the INSERTed Row
+		await inspector.save();
+		assert.deepStrictEqual(await rawRows(), [R1, DRAFT]);
+		assert.deepStrictEqual(selection.selection, { uuid: DRAFT, table_uuid: ENEMY });
+		view = inspector.view as IInspectorViewContent;
+		assert.strictEqual(view.draft, undefined);
+		assert.strictEqual(view.header.label, 'Orc');
+		assert.deepStrictEqual(view.properties!.components.map(component => component.state.value), ['Orc', 42, 'water', null]);
+		await grid.load();
+		assert.deepStrictEqual(grid.rows.map(row => row.uuid), [R1, DRAFT]);
+		assert.deepStrictEqual(grid.rows.find(row => row.uuid === DRAFT)!.cells.map(cell => cell.displayValue ?? cell.value), ['Orc', 42, 'water', null]);
+
+		// A Draft is discarded when the Selection changes before Save: nothing INSERTed, a new Draft starts empty
+		const DISCARDED = '00000000-0000-4000-8000-0000000000d2';
+		grid.addRow(selection, () => DISCARDED);
+		await inspector.refresh();
+		inspector.editProperty(HP, '5');
+		grid.selectRow(R1, selection);
+		view = await inspector.refresh() as IInspectorViewContent;
+		assert.strictEqual(view.draft, undefined);
+		assert.strictEqual(view.header.label, 'Goblin');
+		grid.addRow(selection, () => DISCARDED);
+		view = await inspector.refresh() as IInspectorViewContent;
+		assert.deepStrictEqual(view.properties!.components.map(component => component.state.value), [null, null, null, null]);
+		grid.selectRow(R1, selection);
+		await grid.load();
+		assert.deepStrictEqual(grid.rows.map(row => row.uuid), [R1, DRAFT]);
+		assert.deepStrictEqual(await rawRows(), [R1, DRAFT]);
+
+		// Delete Row of the Selected Row: DELETE by Item Identity, the Selection is cleared -> Inspector empty
+		grid.selectRow(DRAFT, selection);
+		await grid.deleteRow(DRAFT.toUpperCase(), selection);
+		assert.strictEqual(selection.selection, undefined);
+		assert.ok(isInspectorEmpty(await inspector.refresh()));
+		assert.deepStrictEqual(grid.rows.map(row => row.uuid), [R1]);
+		assert.deepStrictEqual(await rawRows(), [R1]);
+		inspector.dispose();
 	});
 });
