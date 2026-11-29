@@ -981,6 +981,7 @@ Save:
 Formula
   = Persistence Request { operation: save, key, data } を発行する
   output = Runtime HostのStorage commit結果 (成功 true / 失敗 false)
+         次frameでtargetへ反映する (§22 Persistence Result Reflection)
 
 Constructor
   = なし
@@ -1019,6 +1020,7 @@ Load:
 Formula
   = Persistence Request { operation: load, key } を発行する
   output = Runtime Hostが registry.current から読み出した key の data
+         次frameでtargetへ反映する (§22 Persistence Result Reflection)
 
 Constructor
   = なし
@@ -1547,7 +1549,8 @@ Runtime Loop
 Runtime Host
   -> Persistence Requestを受け取る
   -> Storage Operation (registry.current / logs.savedata, transaction)
-  -> Persistence Result { binding_uuid, operation, key, value }
+  -> Persistence Result { binding_uuid, operation, key, status, value? }
+  -> 次frameのInput Captureで Runtime Loop へ渡す
 
 Runtime Loop
   -X-> SQLite direct access
@@ -1572,24 +1575,59 @@ Request Order
 
 Persistence Requestの発行、Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決める。Runtime HostはAutomatic Persistence Policy / Every Frame Persistenceを持たない (§32)。
 
-#### Persistence Result Reflection (Owner判断待ち)
+#### Persistence Result Reflection
 
-以下は既存契約から確定できないため、本節では定義しない。Owner判断で確定するまで、Runtime / Runtime Hostは独自に補完しない (§15 未定義Formulaを補完しない)。
+Persistence ResultはRequestを発行したframeでは反映しない。Runtime Hostは次frameのInput CaptureでPersistence Resultを渡し、そのframeのTarget Mergeで当該Save / Load Bindingのtargetへ反映する。Runtime Loopのframeは同期・atomicであり (§22 Loop)、Save outputはStorage commit後にのみ確定するため (§17)、Request発行frame内ではoutputを確定できない。
 
 ```text
-1. Persistence Result の Runtime State への反映タイミング
-   - Runtime Loopのframeは同期・atomicであり (§22 Loop)、Save outputはStorage commit後にのみ確定するため、
-     Requestを発行したframe内ではSave / Loadのoutputを確定できない
-   - 未確定: どのframeで target / function_output (Function Output) に反映するか、
-     Request発行frameで当該Bindingの target / function_output をどう扱うか
+frame N (Request frame)
+  Save / Load Binding execute (execution.kind が成立)
+    -> Persistence Request を Frame Result に追加
+    -> 当該Bindingの target へは書き込まない (target 不変)
+    -> 当該Bindingの function_output は生成しない
+  frame N reject
+    -> Persistence Request も破棄する (Frame Resultを返さない、Runtime HostはStorage操作をしない)
 
-2. 失敗時の挙動
-   - Save: Storage失敗 = output false (§17) は確定済み
-   - 未確定: Load の Storage失敗時の output / target / 依存Bindingの扱い
+Runtime Host (frame N commit 後)
+  -> Storage Operation (Request Order)
+  -> Persistence Result list
 
-3. Load対象が存在しない場合 (registry.current に key の行がない) の挙動
-   - 未確定: output / target / 依存Bindingの扱い
+frame N+1 (Result frame)
+  Input Capture
+    -> Persistence Result list { binding_uuid, operation, key, status, value? }
+  Target Merge
+    -> status に応じて当該Bindingの target へ overwrite (下表)
+    -> 適用位置 = 当該Bindingの Execution Plan 上の位置 (§21 overwrite の deterministic order)
+    -> 同一frameで当該Bindingが再実行された場合も、新しい Request は frame N+2 で反映する
 ```
+
+```text
+Persistence Result status
+  = ok | failed | not_found
+
+Save
+  ok        -> target (bool) = true
+  failed    -> target (bool) = false  (ROLLBACK済み、§32 Transaction / Integrity)
+
+Load
+  ok        -> target (json) = registry.current.data (overwrite)
+  failed    -> target 不変、Diagnostics (Bottom Panel) に記録
+  not_found -> target 不変、Diagnostics (Bottom Panel) に記録
+               (registry.current に key の行がない)
+```
+
+```text
+Save / Load Binding を producer とする function_output input
+  -> invalid
+  -> Load / Build reject
+  -> Inspector Inline Message, Save不可
+
+Save / Load の結果を利用する Binding
+  = target (Runtime State) を source: state で参照する
+  != source: function_output
+```
+
+Save / Loadは同期的なFunction Outputを持たないため、function_output Chain (§20 Chain) のproducerにしない。この規則により、Load失敗 / 不在時に依存Bindingのfunction_outputが未提供になる状態は発生しない。Result frameのtarget反映はRuntime Stateの通常のTarget Mergeであり、Runtime Loopは引き続きSQLiteへアクセスしない。Persistence Resultが渡されないframe (Request未発行、またはRuntime Host未処理) では、Save / Load Bindingのtargetは変更しない。
 
 ---
 
