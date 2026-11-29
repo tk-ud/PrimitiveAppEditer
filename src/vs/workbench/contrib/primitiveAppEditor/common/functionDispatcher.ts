@@ -3,7 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (18. Function Dispatcher)
  *--------------------------------------------------------------------------------------------*/
 
-import { evaluateLinear } from './functionPrimitive.js';
+import { evaluateLinear, evaluateLoad, evaluateSave } from './functionPrimitive.js';
 
 /**
  * Dispatcher = Function Name Resolve -> Primitive Select -> Argument Dispatch -> Output Return.
@@ -33,6 +33,9 @@ type FunctionExecutor = (args: FunctionArguments) => unknown;
  */
 const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, FunctionExecutor>([
 	['linear', executeLinear],
+	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
+	['save', args => evaluateSave(args)],
+	['load', args => evaluateLoad(args)],
 ]);
 
 function executeLinear(args: FunctionArguments): number {

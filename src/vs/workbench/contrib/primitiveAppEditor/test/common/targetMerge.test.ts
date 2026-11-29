@@ -9,6 +9,7 @@ import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../common/
 import { buildFunctionExecutionPlan } from '../../common/functionDependency.js';
 import {
 	dispatchTargetMerge,
+	isTargetMergeAllowed,
 	mergeExecutionPlanOutputs,
 	mergeTargetOutputs,
 	mergeTargetValues,
@@ -50,6 +51,20 @@ suite('Primitive App Editor - target merge', () => {
 		assert.strictEqual(dispatchTargetMerge(TargetMergeValueKind.Quaternion), TargetMergeSemantics.Compose);
 		assert.strictEqual(dispatchTargetMerge(TargetMergeValueKind.Bool), TargetMergeSemantics.Overwrite);
 		assert.strictEqual(dispatchTargetMerge(TargetMergeValueKind.Text), TargetMergeSemantics.Overwrite);
+		assert.strictEqual(dispatchTargetMerge(TargetMergeValueKind.Json), TargetMergeSemantics.Overwrite);
+	});
+
+	test('json: overwrite only (Target Value Replace); overlay is rejected; values are validated and detached', () => {
+		const loaded = { hp: 80, items: [1, { a: true }] };
+		const merged = mergeTargetValues('overwrite', TargetMergeValueKind.Json, { old: 1 }, [loaded]);
+		assert.deepStrictEqual(merged, loaded);
+		assert.notStrictEqual(merged, loaded);
+		assert.ok(Object.isFrozen(merged));
+		assert.deepStrictEqual(mergeTargetValues('overwrite', TargetMergeValueKind.Json, null, []), null);
+		assert.throws(() => mergeTargetValues('overlay', TargetMergeValueKind.Json, { old: 1 }, [{ a: 1 }]), /json Target accepts merge.kind overwrite only/);
+		assert.throws(() => normalizeTargetMergeValue(TargetMergeValueKind.Json, undefined, 'v'), /json must be a JSON value/);
+		assert.throws(() => normalizeTargetMergeValue(TargetMergeValueKind.Json, { a: Number.NaN }, 'v'), /json must be a JSON value/);
+		assert.deepStrictEqual([isTargetMergeAllowed('json', 'overlay'), isTargetMergeAllowed('json', 'overwrite'), isTargetMergeAllowed('double', 'overlay')], [false, true, true]);
 	});
 
 	test('overwrite: last output in execution order replaces the value; no output keeps the base', () => {

@@ -22,6 +22,12 @@ suite('Primitive App Editor - function dispatcher', () => {
 		assert.throws(() => dispatch('linear', { x: 1, subtract_b: 1 }), FunctionPrimitiveError);
 	});
 
+	test('save / load return their Persistence Request', () => {
+		assert.deepStrictEqual(dispatch('save', { data: { a: 1 }, key: 'slot1' }), { operation: 'save', key: 'slot1', data: { a: 1 } });
+		assert.deepStrictEqual(dispatch('load', { key: ' slot1' }), { operation: 'load', key: 'slot1' });
+		assert.throws(() => dispatch('load', { key: '' }), FunctionPrimitiveError);
+	});
+
 	test('unknown and not-yet-implemented functions throw UnknownFunctionException', () => {
 		for (const name of ['sin', 'exp', 'Linear', 'constructor', '']) {
 			let thrown: unknown;

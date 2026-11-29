@@ -1,10 +1,12 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function runtime execution loop (runtime.loop)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (22. Execute, 22. Loop)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (22. Execute, 22. Loop, 22. Persistence Request,
+ *  22. Persistence Result Reflection)
  *  Boundary: App Editer.md (24. Runtime State)
  *--------------------------------------------------------------------------------------------*/
 
 import { Composition } from './authority.js';
+import { IPersistencePrimitiveRequest, PersistenceOperation, persistenceOperationOf } from './functionPrimitive.js';
 import { FunctionBindingExecutionKind, FunctionBindingSource, IFunctionBindingArgument, IFunctionBindingEntry } from './functionBinding.js';
 import { IRuntimeExecutionPlanStep } from './runtimeExecutionPlan.js';
 import { IRuntimeState } from './runtimeState.js';
@@ -25,6 +27,12 @@ import { isTargetMergeValueKind, ITargetMergeInput, mergeExecutionPlanOutputs, t
  *
  * The loop works on Memory Handles of the Execution Plan: it never queries or writes SQLite, and
  * Frame State is not Persistent Data. Rendering is the consumer of the Next State, not part of the loop.
+ *
+ * Save / Load (Persistence Primitive) never touch Storage: executing one adds a Persistence Request to the
+ * Frame Result (Execution Plan order) and writes nothing to its target and no Function Output. The Runtime
+ * Host performs the Storage Operation after the frame and hands the Persistence Results to the next frame's
+ * Input Capture, whose Target Merge overwrites each Save / Load binding's target at its Execution Plan
+ * position. A rejected frame returns no Frame Result, so its Persistence Requests are discarded.
  */
 
 export class RuntimeLoopError extends Error {
@@ -34,12 +42,35 @@ export class RuntimeLoopError extends Error {
 	}
 }
 
-/** Input Capture of one frame: `Input / Time / Progress / Event`. */
+/** `Persistence Request { binding_uuid, operation: save | load, key, data? }` issued by a Save / Load binding. */
+export interface IRuntimePersistenceRequest extends IPersistencePrimitiveRequest {
+	readonly binding_uuid: string;
+}
+
+/** Persistence Result status: `ok | failed | not_found` (not_found = no `registry.current` row of the key, Load only). */
+export const enum RuntimePersistenceStatus {
+	Ok = 'ok',
+	Failed = 'failed',
+	NotFound = 'not_found',
+}
+
+/** `Persistence Result { binding_uuid, operation, key, status, value? }` of the Runtime Host. */
+export interface IRuntimePersistenceResult {
+	readonly binding_uuid: string;
+	readonly operation: PersistenceOperation | string;
+	readonly key: string;
+	readonly status: RuntimePersistenceStatus | string;
+	/** Load `ok`: `registry.current.data` of the key. */
+	readonly value?: unknown;
+}
+
+/** Input Capture of one frame: `Input / Time / Progress / Event`, plus the Runtime Host's Persistence Results of the previous frame. */
 export interface IRuntimeFrameInput {
 	readonly time: number;
 	readonly progress: number;
 	readonly input?: Readonly<Record<string, unknown>>;
 	readonly events?: readonly unknown[];
+	readonly persistence?: readonly IRuntimePersistenceResult[];
 }
 
 /** The outcome of one frame. The Next State itself lives in the Runtime State. */
@@ -48,10 +79,44 @@ export interface IRuntimeFrameResult {
 	readonly executed: readonly string[];
 	/** The merged value written to each Target, keyed by `table_uuid/row_uuid/column_uuid`. */
 	readonly targets: ReadonlyMap<string, unknown>;
+	/** Persistence Requests of the executed Save / Load bindings, in Execution Plan order, for the Runtime Host. */
+	readonly persistence: readonly IRuntimePersistenceRequest[];
+	/** Load Results that left the target unchanged (`failed` / `not_found`), for the Diagnostics (Bottom Panel). */
+	readonly diagnostics: readonly IRuntimePersistenceResult[];
 }
 
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Result frame: the value a Persistence Result writes to its Save / Load binding's target (overwrite), or
+ * none. Save ok -> true, failed -> false; Load ok -> `registry.current.data`, failed / not_found -> target unchanged.
+ */
+function reflectPersistenceResult(step: IRuntimeExecutionPlanStep, operation: PersistenceOperation, result: IRuntimePersistenceResult): { readonly write: boolean; readonly value?: unknown } {
+	const where = `persistence result of binding '${step.binding.uuid}'`;
+	if (result.operation !== operation) {
+		throw new RuntimeLoopError(`${where}: operation '${String(result.operation)}' does not match the binding's ${operation}`);
+	}
+	if (typeof result.key !== 'string') {
+		throw new RuntimeLoopError(`${where}: key must be text`);
+	}
+	switch (result.status) {
+		case RuntimePersistenceStatus.Ok:
+			if (operation === PersistenceOperation.Load && result.value === undefined) {
+				throw new RuntimeLoopError(`${where}: a load ok result requires the value`);
+			}
+			return { write: true, value: operation === PersistenceOperation.Save ? true : result.value };
+		case RuntimePersistenceStatus.Failed:
+			return operation === PersistenceOperation.Save ? { write: true, value: false } : { write: false };
+		case RuntimePersistenceStatus.NotFound:
+			if (operation === PersistenceOperation.Save) {
+				throw new RuntimeLoopError(`${where}: status not_found is not a save result`);
+			}
+			return { write: false };
+		default:
+			throw new RuntimeLoopError(`${where}: status '${String(result.status)}' is not one of ok | failed | not_found`);
+	}
 }
 
 /**
@@ -160,10 +225,27 @@ export function executeRuntimeFrame(
 		input: Object.freeze({ ...frameInput.input }),
 		events: Object.freeze([...(frameInput.events ?? [])]),
 	});
+	// Persistence Results of the previous frame, by the Save / Load binding that issued the Request.
+	const operations = new Map(plan.flatMap(step => {
+		const operation = persistenceOperationOf(step.definition.executor);
+		return operation === undefined ? [] : [[step.binding.uuid, operation] as const];
+	}));
+	const results = new Map<string, IRuntimePersistenceResult>();
+	for (const result of frameInput.persistence ?? []) {
+		const uuid = typeof result?.binding_uuid === 'string' ? result.binding_uuid : undefined;
+		if (uuid === undefined || !operations.has(uuid)) {
+			throw new RuntimeLoopError(`persistence result for '${String(uuid)}' does not name a Save / Load binding of the Execution Plan`);
+		}
+		if (results.has(uuid)) {
+			throw new RuntimeLoopError(`binding '${uuid}': more than one persistence result in one frame`);
+		}
+		results.set(uuid, result);
+	}
 
 	// Function Execute: Resolve Input -> Dispatcher -> Value, in Execution Plan order.
 	const outputs = new Map<string, unknown>();
 	const executed: IRuntimeExecutionPlanStep[] = [];
+	const requests: IRuntimePersistenceRequest[] = [];
 	for (const step of plan) {
 		if (!isTriggered(step.binding, frame)) {
 			continue;
@@ -176,13 +258,46 @@ export function executeRuntimeFrame(
 		for (const [name, argument] of Object.entries(step.binding.parameters)) {
 			args[name] = resolveArgument(argument, name, step, step.handles.parameters, frame, outputs, `${where} parameter '${name}'`);
 		}
-		outputs.set(step.binding.uuid, step.instance.invoke(args));
+		const operation = operations.get(step.binding.uuid);
+		if (operation !== undefined) {
+			// Persistence Request: no target write and no function_output in this frame.
+			let request: IPersistencePrimitiveRequest;
+			try {
+				request = step.instance.invoke(args) as IPersistencePrimitiveRequest;
+			} catch (error) {
+				throw new RuntimeLoopError(`${where}: ${error instanceof Error ? error.message : String(error)}`);
+			}
+			if (request?.operation !== operation) {
+				throw new RuntimeLoopError(`${where}: ${operation} did not issue a ${operation} Persistence Request`);
+			}
+			requests.push(Object.freeze({ binding_uuid: step.binding.uuid, ...request }));
+		} else {
+			outputs.set(step.binding.uuid, step.instance.invoke(args));
+		}
 		executed.push(step);
 	}
 
+	// Target Merge contributions: Function Outputs of this frame and the reflected Persistence Results
+	// (each Save / Load binding at its own Execution Plan position).
+	const contributions = new Map(outputs);
+	const diagnostics: IRuntimePersistenceResult[] = [];
+	for (const step of plan) {
+		const result = results.get(step.binding.uuid);
+		if (!result) {
+			continue;
+		}
+		const reflected = reflectPersistenceResult(step, operations.get(step.binding.uuid)!, result);
+		if (reflected.write) {
+			contributions.set(step.binding.uuid, reflected.value);
+		} else {
+			diagnostics.push(Object.freeze({ ...result }));
+		}
+	}
+	const contributing = plan.filter(step => contributions.has(step.binding.uuid));
+
 	// Target Buffer: Base State = the Target's value in the Current State, one value kind per Target.
 	const targets = new Map<string, ITargetMergeInput>();
-	for (const step of executed) {
+	for (const step of contributing) {
 		const key = targetMergeKey(step.binding.target.address);
 		const kind = step.definition.output.kind;
 		if (!isTargetMergeValueKind(kind)) {
@@ -194,14 +309,14 @@ export function executeRuntimeFrame(
 		}
 		if (!existing) {
 			// An all-overwrite Target does not depend on its Base State, so an unset one is not a failure.
-			const overwriteOnly = executed.every(other => targetMergeKey(other.binding.target.address) !== key || other.binding.target.merge.kind === Composition.Overwrite);
+			const overwriteOnly = contributing.every(other => targetMergeKey(other.binding.target.address) !== key || other.binding.target.merge.kind === Composition.Overwrite);
 			const base = step.handles.target.get();
-			targets.set(key, { kind, base: overwriteOnly && base === undefined ? outputs.get(step.binding.uuid) : base });
+			targets.set(key, { kind, base: overwriteOnly && base === undefined ? contributions.get(step.binding.uuid) : base });
 		}
 	}
 
 	// Merge Policy -> Next State (computed in full before any write).
-	const merged = mergeExecutionPlanOutputs(executed, outputs, targets);
+	const merged = mergeExecutionPlanOutputs(contributing, contributions, targets);
 	const handles = new Map(plan.map(step => [targetMergeKey(step.binding.target.address), step.handles.target]));
 
 	// Commit: Next State.
@@ -210,7 +325,9 @@ export function executeRuntimeFrame(
 	state.input = { ...frame.input };
 	state.events.splice(0, state.events.length, ...frame.events);
 	for (const step of executed) {
-		state.functions.get(step.binding.uuid)!.output = outputs.get(step.binding.uuid);
+		if (outputs.has(step.binding.uuid)) {
+			state.functions.get(step.binding.uuid)!.output = outputs.get(step.binding.uuid);
+		}
 	}
 	const written = new Map<string, unknown>();
 	for (const result of merged) {
@@ -218,7 +335,12 @@ export function executeRuntimeFrame(
 		handles.get(key)!.set(result.value);
 		written.set(key, result.value);
 	}
-	return Object.freeze({ executed: Object.freeze(executed.map(step => step.binding.uuid)), targets: written });
+	return Object.freeze({
+		executed: Object.freeze(executed.map(step => step.binding.uuid)),
+		targets: written,
+		persistence: Object.freeze(requests),
+		diagnostics: Object.freeze(diagnostics),
+	});
 }
 
 /** Holds a loaded Runtime State and its Execution Plan and advances it frame by frame. */

@@ -21,6 +21,7 @@ import {
 	ProjectSqliteValue,
 	quoteIdentifier,
 } from './projectSqlite.js';
+import { normalizePersistenceKey, persistenceOperationOf, persistenceTargetKind } from './functionPrimitive.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { compareTableRegistryOrder, isTimestampValue, ITableRegistryEntry, readTableRegistry } from './tableRegistry.js';
 
@@ -408,11 +409,17 @@ function* addressesOf(entry: IFunctionBindingEntry): Iterable<[string, IFunction
  * `inputs` / `constructor` / `parameters` member is a name of that Definition, every Definition
  * input and every Definition argument without a `default` is bound, and every Persistent Address
  * names a table of `table_registry` and a column of that table. Nothing is guessed or completed.
+ *
+ * Merge Dispatch: a `json` output accepts `merge.kind: overwrite` only. Persistence Primitive (Save / Load):
+ * a constant `key` is non-empty text after trim, the target column is bool (Save) / json (Load), and, when
+ * the other `bindings` are given, a `function_output` input never names a Save / Load binding as its producer
+ * (Save / Load have no synchronous Function Output; their result is read through the target by `source: state`).
  */
 export function validateFunctionBindingAgainstRegistry(
 	entry: IFunctionBindingEntry,
 	functions: readonly IFunctionRegistryEntry[],
 	tables: readonly ITableRegistryEntry[],
+	bindings?: readonly IFunctionBindingEntry[],
 ): IFunctionRegistryEntry {
 	const where = `binding '${entry.uuid}'`;
 	const definition = functions.find(candidate => candidate.uuid === entry.function.uuid);
@@ -456,6 +463,43 @@ export function validateFunctionBindingAgainstRegistry(
 		}
 		if (!table.columns.some(column => column.uuid === address.column_uuid)) {
 			throw new FunctionBindingError(`${where}: ${field} address column '${address.column_uuid}' is not a column of table '${table.name}' (Missing Definition)`);
+		}
+	}
+
+	// Merge Dispatch: json -> overwrite only.
+	if (definition.output.kind === 'json' && entry.target.merge.kind === Composition.Overlay) {
+		throw new FunctionBindingError(`${where}: a json output accepts merge.kind overwrite only (overlay is not defined for json)`);
+	}
+
+	// Persistence Primitive (Save / Load).
+	const operation = persistenceOperationOf(definition.executor);
+	if (operation !== undefined) {
+		const key = entry.parameters.key;
+		if (key?.source === FunctionBindingSource.Constant) {
+			try {
+				normalizePersistenceKey(key.value, definition.name);
+			} catch {
+				throw new FunctionBindingError(`${where}: parameter 'key' of function '${definition.name}' must be non-empty text (registry.current.key)`);
+			}
+		}
+		const kind = persistenceTargetKind(operation);
+		const column = tables.find(candidate => candidate.uuid === entry.target.address.table_uuid)!.columns.find(candidate => candidate.uuid === entry.target.address.column_uuid)!;
+		if (column.kind !== kind) {
+			throw new FunctionBindingError(`${where}: the target of function '${definition.name}' must be a ${kind} column (got ${column.kind})`);
+		}
+	}
+	if (bindings) {
+		for (const [field, args] of [['input', entry.inputs], ['parameter', entry.parameters]] as const) {
+			for (const [name, argument] of Object.entries(args)) {
+				if (argument.source !== FunctionBindingSource.FunctionOutput) {
+					continue;
+				}
+				const producer = bindings.find(candidate => candidate.uuid === argument.function_binding_uuid);
+				const producerDefinition = producer && functions.find(candidate => candidate.uuid === producer.function.uuid);
+				if (producerDefinition && persistenceOperationOf(producerDefinition.executor) !== undefined) {
+					throw new FunctionBindingError(`${where}: ${field} '${name}' cannot read the function_output of a ${producerDefinition.name} binding (read its target with source: state)`);
+				}
+			}
 		}
 	}
 	return definition;
@@ -625,7 +669,7 @@ export class FunctionBindingService {
 	insert(input: IFunctionBindingEntryInput): Promise<IFunctionBindingMutationResult> {
 		return this.run(async (statements, context) => {
 			const binding = createFunctionBindingEntry(input, this.generateUuid, this.now);
-			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables);
+			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables, await readFunctionBindings(statements));
 			if (await this.find(statements, binding.uuid)) {
 				throw new FunctionBindingError(`binding '${binding.uuid}' already exists`);
 			}
@@ -640,7 +684,7 @@ export class FunctionBindingService {
 			const bindingUuid = requireUuid(uuid, 'update target uuid', 'update');
 			const existing = await this.require(statements, bindingUuid);
 			const binding = this.applyUpdate(existing, values);
-			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables);
+			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables, await readFunctionBindings(statements));
 			await this.updateRow(statements, binding);
 			return { uuid: bindingUuid, binding };
 		});
@@ -659,7 +703,7 @@ export class FunctionBindingService {
 			const requested = createFunctionBindingEntry(input, this.generateUuid, this.now);
 			const existing = await this.find(statements, requested.uuid);
 			if (!existing) {
-				validateFunctionBindingAgainstRegistry(requested, context.functions, context.tables);
+				validateFunctionBindingAgainstRegistry(requested, context.functions, context.tables, await readFunctionBindings(statements));
 				await this.insertRow(statements, requested);
 				return { operation: 'insert' as const, uuid: requested.uuid, binding: requested };
 			}
@@ -667,7 +711,7 @@ export class FunctionBindingService {
 				throw new FunctionBindingError(`binding '${requested.uuid}': upsert cannot change the function (${existing.function.uuid} -> ${requested.function.uuid})`);
 			}
 			const binding = Object.freeze({ ...requested, created_at: existing.created_at });
-			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables);
+			validateFunctionBindingAgainstRegistry(binding, context.functions, context.tables, await readFunctionBindings(statements));
 			await this.updateRow(statements, binding);
 			return { operation: 'update' as const, uuid: binding.uuid, binding };
 		});
