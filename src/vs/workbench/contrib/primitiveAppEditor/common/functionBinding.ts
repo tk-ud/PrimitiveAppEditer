@@ -107,6 +107,17 @@ export interface IFunctionBindingArgument {
 	readonly key?: string;
 }
 
+/**
+ * Key Normalization of a `source: input | event` `key`: the canonical key is the text with leading / trailing
+ * whitespace removed; internal whitespace and case are unchanged. It is applied once, here in the
+ * function_binding model, to every path (INSERT / UPDATE via API, Inspector patch, UI input and stored Raw
+ * Data on read). Returns `undefined` for a non-text value; an empty result (`''` / whitespace only) is invalid.
+ * The frame's input / event names are not normalized (Application responsibility).
+ */
+export function normalizeFunctionBindingKey(value: unknown): string | undefined {
+	return typeof value === 'string' ? value.trim() : undefined;
+}
+
 /** `source: input | event`: the sources that name an Application-defined input / event by `key`. */
 export function isFunctionBindingKeySource(source: unknown): source is FunctionBindingSource.Input | FunctionBindingSource.Event {
 	return source === FunctionBindingSource.Input || source === FunctionBindingSource.Event;
@@ -233,10 +244,11 @@ function createArgument(raw: unknown, where: string): IFunctionBindingArgument {
 		case FunctionBindingSource.Input:
 		case FunctionBindingSource.Event: {
 			allowed.add('key');
-			if (typeof raw.key !== 'string' || raw.key.trim() === '') {
+			const key = normalizeFunctionBindingKey(raw.key);
+			if (key === undefined || key === '') {
 				throw new FunctionBindingError(`${where}: source ${source} requires a key (the Application-defined ${source} name)`);
 			}
-			argument = { source, key: raw.key };
+			argument = { source, key };
 			break;
 		}
 		default:

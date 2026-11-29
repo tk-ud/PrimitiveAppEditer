@@ -15,7 +15,7 @@ import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskF
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
-import { FunctionBindingService, IFunctionBindingEntryInput } from '../../common/functionBinding.js';
+import { functionBindingPhysicalTable, FunctionBindingService, IFunctionBindingEntryInput } from '../../common/functionBinding.js';
 import { FunctionDependencyService } from '../../common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry, getFunctionRegistryInsert } from '../../common/functionRegistry.js';
@@ -152,6 +152,23 @@ suite('Primitive App Editor - runtime execution loop on project.sqlite', () => {
 		// execution.kind input triggers on an input the binding names by key: another input does not trigger it.
 		assert.deepStrictEqual(loop.step({ time: 6, progress: 0, input: { x: 9 } }).executed, [A]);
 		assert.strictEqual(fatigue(), 6);
+	});
+
+	test('Key Normalization: the Runtime resolves the normalized key by exact match; frame input / event names are not normalized', async () => {
+		const { storage, bindings } = await open();
+		await bindings.insert({ ...binding(D, 0, { x: { source: 'input', key: ' jump ' } }), execution: { kind: 'input' } });
+		await bindings.insert({ ...binding(A, 1, { x: { source: 'event', key: 'save_requested' } }), execution: { kind: 'event' } });
+		// Raw Data stored with surrounding whitespace is normalized when the Runtime loads it.
+		await storage.database.run(`UPDATE "${functionBindingPhysicalTable}" SET "inputs" = ? WHERE "uuid" = ?`, [JSON.stringify({ x: { source: 'event', key: '\tsave_requested ' } }), A]);
+		const seen: unknown[] = [];
+		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, catalog, { dispatch: (_name, args) => { seen.push(args.x); return 3; } });
+		const loop = new RuntimeLoop(state, plan);
+
+		assert.deepStrictEqual(loop.step({ time: 1, progress: 0, input: { jump: 7 } }).executed, [D], 'the stored key \' jump \' resolves the frame input jump');
+		assert.deepStrictEqual(loop.step({ time: 2, progress: 0, input: { ' jump': 7, 'Jump': 7 } }).executed, [], 'frame input names are matched exactly, not normalized');
+		assert.deepStrictEqual(loop.step({ time: 3, progress: 0, events: ['save_requested'] }).executed, [A], 'the stored Raw Data key is normalized on read');
+		assert.deepStrictEqual(loop.step({ time: 4, progress: 0, events: [' save_requested', { key: 'save_requested ' }] }).executed, [], 'frame event names are matched exactly, not normalized');
+		assert.deepStrictEqual(seen, [7, ['save_requested']]);
 	});
 
 	test('event source and execution.kind event resolve the frame events by key', async () => {

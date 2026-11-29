@@ -21,7 +21,7 @@ import {
 } from './inspectorProperty.js';
 import {
 	createFunctionBindingEntry, FunctionBindingSource, functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress,
-	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource,
+	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
@@ -333,7 +333,9 @@ function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctio
 				next = producer === undefined ? { source: edit.source } : { source: edit.source, function_binding_uuid: normalizeRegistryUuid(producer) };
 			} else if (isFunctionBindingKeySource(edit.source)) {
 				// An edited key (also an emptied one) replaces the stored one; a bare source change keeps the stored key of the same source.
-				const key = Object.prototype.hasOwnProperty.call(edit, 'key') ? edit.key : stored.source === edit.source ? stored.key : undefined;
+				// The model's Key Normalization applies to the patch too, so ' jump' over a stored 'jump' is no change.
+				const raw = Object.prototype.hasOwnProperty.call(edit, 'key') ? edit.key : stored.source === edit.source ? stored.key : undefined;
+				const key = typeof raw === 'string' ? normalizeFunctionBindingKey(raw) : raw;
 				next = key === undefined || key === '' ? { source: edit.source } : { source: edit.source, key };
 			} else {
 				// `source` only: a source's own member that is not edited here (a `state` address) is kept when the source is unchanged.

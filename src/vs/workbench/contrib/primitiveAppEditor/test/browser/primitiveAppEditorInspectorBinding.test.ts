@@ -262,9 +262,15 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		assert.strictEqual(save().disabled, true);
 		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'input');
 		assert.strictEqual(save().disabled, true, 'a source change back to input starts without the key of another source');
-		key().value = 'jump';
+		// Key Normalization: a whitespace-only key is no key (Inline Message, Save disabled); UI input is trimmed like the model
+		key().value = '   ';
+		key().dispatchEvent(new Event('change'));
+		assert.strictEqual(save().disabled, true, 'a whitespace-only key is invalid');
+		assert.ok(view.container.querySelector('.pae-function-binding [role="alert"]'), 'Inline Message for a whitespace-only key');
+		key().value = '  jump ';
 		key().dispatchEvent(new Event('change'));
 		assert.strictEqual(save().disabled, false);
+		assert.strictEqual(key().value, 'jump', 'the normalized key is presented');
 
 		save().click();
 		await view.settle();
