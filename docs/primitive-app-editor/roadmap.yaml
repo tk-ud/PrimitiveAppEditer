@@ -2328,6 +2328,31 @@ section:
           - "必要な統合修正なし"
         remaining: []
 
+      - id: "editor.inspector-property-empty-value"
+        title: "Inspector property Edit Value empty input normalized by Registry not_null (nullable column incl. text_field: empty -> absent null, never ''; not_null text_field: empty -> ''; dirty compared after normalization so a null-stored nullable text edited back to empty is not dirty and not saved) and direct Inspector view wiring tests (one RegistryDrivenInspector per open project database, draft kept across re-render, control change -> editProperty, Selection change discards drafts and refreshes) - fix of editor.registry-ui-surface (Issue #184, PR #183 audit)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Empty Value"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§4 Registry Driven Inspector"
+              - "§6 Component Dispatch"
+              - "§15 UI Responsibility Boundary"
+              - "§19 UI Marker Regulation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§25 Kind Dispatch"
+              - "§39 Inspector"
+        depends_on:
+          - "editor.registry-ui-surface"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "editor.inspector-surface"
         title: "Registry Driven Inspector shell and Binding Section (Empty Selection without mutation target or Save / Delete, Header Context Actions Save / Delete as Icon Buttons with Save disabled while a property is invalid, Binding Section select candidate / initial definition / save / destructive delete for Function and Renderer Binding, Registry-driven Component UPDATE of existing Function Binding execution / inputs source / parameters / merge; markers inspector.action.save / inspector.action.delete / inspector.binding (+item) / inspector.binding.add / inspector.binding.candidate (option +item) / inspector.binding.save / inspector.binding.delete (+item) / inspector.function-binding.execution / inspector.function-binding.source (input name via item.text) / inspector.function-binding.parameter / inspector.function-binding.merge; reuses inspector.empty) - GUI Debug Tool.md §17 designed: cp.inspector.property-edit / cp.inspector.binding-section / cp.inspector.function-binding-component"
         reference:
