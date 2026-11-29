@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { hasKey } from '../../../../../base/common/types.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	appendInspectorProperties, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_HELP_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER,
@@ -49,8 +50,8 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 			edits.push([columnUuid, input]);
 			const edited = controls.find(c => c.columnUuid === columnUuid)!;
 			const parsed = parseInspectorPropertyInput(edited, input);
-			const message = 'message' in parsed ? parsed.message : (edited.integer && !Number.isInteger(parsed.value) ? 'Not a valid int value.' : undefined);
-			return component(edited, { value: 'value' in parsed ? parsed.value : input, ...(message ? { message } : {}) });
+			const message = hasKey(parsed, { message: true }) ? parsed.message : (edited.integer && !Number.isInteger(parsed.value) ? 'Not a valid int value.' : undefined);
+			return component(edited, { value: hasKey(parsed, { value: true }) ? parsed.value : input, ...(message ? { message } : {}) });
 		});
 		return parent;
 	}

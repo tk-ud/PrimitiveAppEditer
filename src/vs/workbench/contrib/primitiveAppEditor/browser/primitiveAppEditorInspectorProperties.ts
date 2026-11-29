@@ -4,7 +4,7 @@
  *  Boundary: Editor UI.md (7. Inspector Layout, 8. Icon Button, 16. Explanation / Help, 19. UI Marker)
  *--------------------------------------------------------------------------------------------*/
 
-import { $, append } from '../../../../base/browser/dom.js';
+import { $, append, isHTMLInputElement } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import { EditorControlType } from '../common/editorControls.js';
 import { IInspectorPropertyComponent } from '../common/inspector.js';
@@ -71,7 +71,7 @@ function createControl(component: IInspectorPropertyComponent): HTMLInputElement
 }
 
 function readControl(element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): InspectorPropertyInput {
-	return element instanceof HTMLInputElement && element.type === 'checkbox' ? element.checked : element.value;
+	return isHTMLInputElement(element) && element.type === 'checkbox' ? element.checked : element.value;
 }
 
 /**
@@ -112,13 +112,15 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		help.setAttribute('aria-expanded', String(!details.hidden));
 	});
 
+	let message: HTMLElement | undefined;
 	const update = (current: IInspectorPropertyComponent): void => {
 		const state = current.state.invalid ? 'invalid' : 'valid';
 		row.setAttribute('data-pae-state', state);
 		element.setAttribute('data-pae-state', state);
-		row.querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_MESSAGE_MARKER}"]`)?.remove();
+		message?.remove();
+		message = undefined;
 		if (current.state.message !== undefined) {
-			const message = append(row, $('.pae-property-message.pae-error', {
+			message = append(row, $('.pae-property-message.pae-error', {
 				id: `${id}-message`, role: 'alert', 'data-pae-marker': INSPECTOR_PROPERTY_MESSAGE_MARKER, 'data-pae-item': item,
 			}, current.state.message));
 			element.setAttribute('aria-invalid', 'true');
