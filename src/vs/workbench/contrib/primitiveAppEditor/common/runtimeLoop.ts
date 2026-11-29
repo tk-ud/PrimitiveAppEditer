@@ -5,7 +5,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Composition } from './authority.js';
-import { FunctionBindingExecutionKind, FunctionBindingSource, IFunctionBindingArgument } from './functionBinding.js';
+import { FunctionBindingExecutionKind, FunctionBindingSource, IFunctionBindingArgument, IFunctionBindingEntry } from './functionBinding.js';
 import { IRuntimeExecutionPlanStep } from './runtimeExecutionPlan.js';
 import { IRuntimeState } from './runtimeState.js';
 import { isTargetMergeValueKind, ITargetMergeInput, mergeExecutionPlanOutputs, targetMergeKey, targetMergeValueKinds } from './targetMerge.js';
@@ -54,15 +54,44 @@ function isFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** `execution.kind`: `tick` runs every frame, `event` when the frame carries events, `input` when it carries input. */
-function isTriggered(kind: string, frame: { readonly input: Readonly<Record<string, unknown>>; readonly events: readonly unknown[] }): boolean {
+/**
+ * An event of the frame carries its Application-defined name either as the event itself (text) or as its
+ * `key` member (`{ key, ... }`). Events without a name match no `key`.
+ */
+function eventKeyOf(event: unknown): string | undefined {
+	if (typeof event === 'string') {
+		return event;
+	}
+	if (typeof event === 'object' && event !== null && typeof (event as { key?: unknown }).key === 'string') {
+		return (event as { key: string }).key;
+	}
+	return undefined;
+}
+
+/** The `key`s of the binding's `inputs` / `parameters` elements of one key source. */
+function referencedKeys(binding: IFunctionBindingEntry, source: FunctionBindingSource.Input | FunctionBindingSource.Event): string[] {
+	return [...Object.values(binding.inputs), ...Object.values(binding.parameters)]
+		.filter(argument => argument.source === source && argument.key !== undefined)
+		.map(argument => argument.key!);
+}
+
+/**
+ * `execution.kind`: `tick` runs every frame; `input` when the frame carries an input the binding names by
+ * `key` (any input when the binding names none); `event` likewise for the frame's events.
+ */
+function isTriggered(binding: IFunctionBindingEntry, frame: { readonly input: Readonly<Record<string, unknown>>; readonly events: readonly unknown[] }): boolean {
+	const kind: string = binding.execution.kind;
 	switch (kind) {
 		case FunctionBindingExecutionKind.Tick:
 			return true;
-		case FunctionBindingExecutionKind.Event:
-			return frame.events.length > 0;
-		case FunctionBindingExecutionKind.Input:
-			return Object.keys(frame.input).length > 0;
+		case FunctionBindingExecutionKind.Event: {
+			const keys = referencedKeys(binding, FunctionBindingSource.Event);
+			return keys.length === 0 ? frame.events.length > 0 : frame.events.some(event => { const key = eventKeyOf(event); return key !== undefined && keys.includes(key); });
+		}
+		case FunctionBindingExecutionKind.Input: {
+			const keys = referencedKeys(binding, FunctionBindingSource.Input);
+			return keys.length === 0 ? Object.keys(frame.input).length > 0 : keys.some(key => Object.prototype.hasOwnProperty.call(frame.input, key));
+		}
 		default:
 			throw new RuntimeLoopError(`unknown execution.kind '${kind}'`);
 	}
@@ -83,17 +112,23 @@ function resolveArgument(
 			return argument.value;
 		case FunctionBindingSource.State:
 			return handles[name].get();
-		case FunctionBindingSource.Input:
-			if (!Object.prototype.hasOwnProperty.call(frame.input, name)) {
-				throw new RuntimeLoopError(`${where}: frame input has no value '${name}'`);
+		case FunctionBindingSource.Input: {
+			// Resolved by the Application-defined input name (`key`), never by the argument name.
+			const key = argument.key!;
+			if (!Object.prototype.hasOwnProperty.call(frame.input, key)) {
+				throw new RuntimeLoopError(`${where}: frame input has no value '${key}'`);
 			}
-			return frame.input[name];
+			return frame.input[key];
+		}
 		case FunctionBindingSource.Time:
 			return frame.time;
 		case FunctionBindingSource.Progress:
 			return frame.progress;
-		case FunctionBindingSource.Event:
-			return frame.events;
+		case FunctionBindingSource.Event: {
+			// The frame's events named `key`, in arrival order (empty when none occurred this frame).
+			const key = argument.key!;
+			return Object.freeze(frame.events.filter(event => eventKeyOf(event) === key));
+		}
 		case FunctionBindingSource.FunctionOutput: {
 			const producer = argument.function_binding_uuid!;
 			if (!outputs.has(producer)) {
@@ -130,7 +165,7 @@ export function executeRuntimeFrame(
 	const outputs = new Map<string, unknown>();
 	const executed: IRuntimeExecutionPlanStep[] = [];
 	for (const step of plan) {
-		if (!isTriggered(step.binding.execution.kind, frame)) {
+		if (!isTriggered(step.binding, frame)) {
 			continue;
 		}
 		const where = `binding '${step.binding.uuid}'`;

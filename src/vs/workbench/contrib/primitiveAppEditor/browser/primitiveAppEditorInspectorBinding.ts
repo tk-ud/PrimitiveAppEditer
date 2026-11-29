@@ -13,7 +13,7 @@ import {
 	IInspectorView, IInspectorViewContent, InspectorCommand, IRendererBindingInitial, IRendererBindingInitialValue, isInspectorEmpty,
 	parseFunctionBindingConstantInput,
 } from '../common/inspector.js';
-import { FunctionBindingSource, IFunctionBindingArgument } from '../common/functionBinding.js';
+import { FunctionBindingSource, IFunctionBindingArgument, isFunctionBindingKeySource } from '../common/functionBinding.js';
 
 /** UI Markers of the Inspector shell (Editor UI 19). Binding / candidate UUIDs are Item Identity only, never displayed. */
 export const INSPECTOR_ACTION_SAVE_MARKER = 'inspector.action.save';
@@ -27,6 +27,8 @@ export const INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER = 'inspector.function-b
 export const INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER = 'inspector.function-binding.source';
 export const INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER = 'inspector.function-binding.parameter';
 export const INSPECTOR_FUNCTION_BINDING_MERGE_MARKER = 'inspector.function-binding.merge';
+/** `source: input | event` key Control; the argument is identified by its label text (input / parameter name). */
+export const INSPECTOR_FUNCTION_BINDING_KEY_MARKER = 'inspector.function-binding.key';
 
 /** The Inspector operations the shell binds its Controls to (all are {@link RegistryDrivenInspector} requests). */
 export interface IInspectorShellModel {
@@ -156,7 +158,8 @@ interface IArgumentControls {
 
 /**
  * Controls of one argument of the Initial Binding Definition: the `source`, and the member it needs
- * (`constant` value, `state` column of the Selected Row, `function_output` producer). Other sources need none.
+ * (`constant` value, `state` column of the Selected Row, `function_output` producer, `input` / `event` key).
+ * Other sources need none.
  */
 function appendInitialArgument(parent: HTMLElement, name: string, initial: { readonly source: string; readonly value?: unknown }, candidates: IInspectorBindingCandidates, address: { readonly tableUuid: string; readonly rowUuid: string } | undefined, target: () => string): IArgumentControls {
 	const row = append(parent, $('.pae-binding-argument'));
@@ -184,6 +187,13 @@ function appendInitialArgument(parent: HTMLElement, name: string, initial: { rea
 				const producers = candidates.producers.map(producer => ({ value: producer.uuid, label: producer.label, item: producer.uuid }));
 				const producer = appendSelect(member, localize('primitiveAppEditor.inspector.binding.producer', "{0} producer", name), [{ value: '', label: '' }, ...producers], '');
 				read = () => producer.value ? { source: source.value, function_binding_uuid: producer.value } : { source: source.value };
+				break;
+			}
+			case FunctionBindingSource.Input:
+			case FunctionBindingSource.Event: {
+				// The Application-defined input / event name; a physical key / button assignment is not authored here.
+				const key = appendText(member, localize('primitiveAppEditor.inspector.binding.key', "{0} key", name), '');
+				read = () => key.value.trim() ? { source: source.value, key: key.value.trim() } : { source: source.value };
 				break;
 			}
 			default:
@@ -347,6 +357,13 @@ function appendArgumentRow(parent: HTMLElement, argument: IInspectorArgument, co
 		}
 		producer.value = argument.producer ?? '';
 		producer.addEventListener('change', () => edit(group, argument.name, producer.value ? { source: FunctionBindingSource.FunctionOutput, function_binding_uuid: producer.value } : { source: FunctionBindingSource.FunctionOutput }));
+	} else if (isFunctionBindingKeySource(argument.source)) {
+		// The Application-defined input / event name (`key`): created / changed only here, listed by Input Discovery.
+		const keyId = nextId('key');
+		append(row, $('label', { for: keyId, 'data-pae-marker': INSPECTOR_FUNCTION_BINDING_KEY_MARKER }, argument.name));
+		const key = append(row, $('input.pae-property-control', { id: keyId, type: 'text', title: localize('primitiveAppEditor.inspector.functionBinding.key', "{0} key of {1}", argument.source, argument.name) })) as HTMLInputElement;
+		key.value = argument.key ?? '';
+		key.addEventListener('change', () => edit(group, argument.name, { source: argument.source, key: key.value.trim() }));
 	} else if (argument.detail !== undefined) {
 		append(row, $('span.pae-description', undefined, argument.detail));
 	}
@@ -354,7 +371,7 @@ function appendArgumentRow(parent: HTMLElement, argument: IInspectorArgument, co
 
 /**
  * Registry-driven Component of the Selected Function Binding: execution.kind, the `source` of each input,
- * parameter values and merge (Edit Values; the Header Save runs the `UPDATE function_binding`). The write
+ * parameter values, the `key` of an `input` / `event` source and merge (Edit Values; the Header Save runs the `UPDATE function_binding`). The write
  * target is shown by `Table > Column`. An invalid edit is the Inline Message and disables Save.
  */
 export function appendFunctionBindingComponent(container: HTMLElement, component: IInspectorFunctionBindingComponent, model: IInspectorShellModel, host: IInspectorShellHost): void {

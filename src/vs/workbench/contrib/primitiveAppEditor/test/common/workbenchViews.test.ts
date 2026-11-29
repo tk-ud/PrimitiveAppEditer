@@ -138,12 +138,38 @@ suite('Primitive App Editor - workbench views', () => {
 
 	test('Functions open the single Function Graph for Function Registry, Function Binding and Dependency Graph', () => {
 		const tree = createSideBarTree(ActivityBarItem.Functions, context());
-		assert.deepStrictEqual(tree.map(entry => entry.label), ['Function Registry', 'Function Binding', 'Dependency Graph']);
+		assert.deepStrictEqual(tree.map(entry => entry.label), ['Function Registry', 'Function Binding', 'Input', 'Dependency Graph']);
 		assert.deepStrictEqual(tree[1].children.map(entry => [entry.label, entry.uuid]), [['Damage', BINDING]]);
-		for (const entry of [...tree[0].children, ...tree[1].children, tree[2]]) {
+		for (const entry of [...tree[0].children, ...tree[1].children, tree[3]]) {
 			assert.deepStrictEqual(entry.open, { kind: 'tab', target: DataEditorTarget.FunctionGraph, uuid: functionGraphTabUuid });
 		}
-		assert.strictEqual(tree[2].selection, undefined);
+		assert.strictEqual(tree[3].selection, undefined);
+		assert.deepStrictEqual(tree[2].children, [], 'no binding references an input / event key');
+	});
+
+	test('Input Discovery lists the input / event keys the Function Bindings reference (read only)', () => {
+		const base = context();
+		const keyed = (uuid: string, index: number, inputs: Record<string, { source: string; key: string }>) => createFunctionBindingEntry({
+			uuid, index, function: { uuid: FN }, constructor: {}, execution: { kind: 'input' }, inputs,
+			target: { address: { table_uuid: ENEMY, row_uuid: ROW, column_uuid: HP }, merge: { kind: 'overlay' } },
+		}, undefined, now);
+		const second = '00000000-0000-4000-8000-0000000000d2';
+		const third = '00000000-0000-4000-8000-0000000000d3';
+		const tree = createSideBarTree(ActivityBarItem.Functions, {
+			...base,
+			functionBindings: [...base.functionBindings, keyed(second, 1, { x: { source: 'input', key: 'jump' } }), keyed(third, 2, { x: { source: 'input', key: 'jump' }, y: { source: 'event', key: 'save_requested' } })],
+		});
+		const input = tree[2];
+		assert.strictEqual(input.selection, undefined, 'the Input group is not a Selection');
+		assert.deepStrictEqual(input.children.map(entry => [entry.label, entry.description, entry.uuid, entry.selection, entry.open]), [
+			['jump', 'input', undefined, undefined, undefined],
+			['save_requested', 'event', undefined, undefined, undefined],
+		], 'a key is no Item: it is neither selectable nor opened and has no Item Identity');
+		// The referencing Function Bindings are the Items that author the key (Selection -> Inspector Binding component).
+		assert.deepStrictEqual(input.children[0].children.map(entry => [entry.uuid, entry.selection]), [[second, { uuid: second }], [third, { uuid: third }]]);
+		assert.deepStrictEqual(input.children[1].children.map(entry => entry.uuid), [third]);
+		const ids = flatten(tree).map(entry => entry.id);
+		assert.strictEqual(new Set(ids).size, ids.length, 'node ids are unique within the view');
 	});
 
 	test('Renderer, Debug and Build placements', () => {
