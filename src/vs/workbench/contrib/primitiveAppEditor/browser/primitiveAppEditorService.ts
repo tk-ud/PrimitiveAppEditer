@@ -35,6 +35,7 @@ import { IProjectOpenSessionState, loadRegistrySnapshot, ProjectOpenSession, Pro
 import { IProjectSqliteDatabaseFactoryService } from '../common/projectSqliteService.js';
 import { RawDataService } from '../common/rawData.js';
 import { RegistryService } from '../common/registryService.js';
+import { IAssetPreview, loadAssetPreview } from '../common/assetEditor.js';
 import { RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel, rendererCatalogChoices, rendererExecutorLabel } from '../common/registryEditor.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { compareTableRegistryOrder } from '../common/tableRegistry.js';
@@ -370,6 +371,27 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			executorCatalog: this.executorCatalog,
 			resolveExecutorProgram: createExecutorProgramResolver(this.session.state.functionScan?.programs ?? []),
 		};
+	}
+
+	async loadAssetPreview(asset: Pick<IAsset, 'kind' | 'source'>): Promise<IAssetPreview> {
+		const root = this.session.state.root;
+		if (!root) {
+			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
+		}
+		return loadAssetPreview(asset, {
+			size: async path => {
+				try {
+					const stat = await this.fileService.stat(joinPath(root, path));
+					return stat.isFile ? stat.size : undefined;
+				} catch (error) {
+					if (toFileOperationResult(error as Error) === FileOperationResult.FILE_NOT_FOUND) {
+						return undefined;
+					}
+					throw error;
+				}
+			},
+			read: async (path, limit) => (await this.fileService.readFile(joinPath(root, path), { length: limit })).value,
+		});
 	}
 
 	async listOutputFiles(outputPath: string): Promise<readonly string[]> {

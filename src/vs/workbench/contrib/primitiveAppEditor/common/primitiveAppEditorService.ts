@@ -8,6 +8,8 @@ import { createDecorator } from '../../../../platform/instantiation/common/insta
 import { IBuildExportPlanFile, IDeploySelection } from './buildExportConfiguration.js';
 import { IBuildAuthoringData } from './buildValidation.js';
 import { DeployHost, IDeployTemplateRegistry } from './deployProjection.js';
+import { IAsset } from './assetRegistry.js';
+import { IAssetPreview } from './assetEditor.js';
 import { DeployTemplateService } from './deployTemplateService.js';
 import { IDynamicResolveContext } from './dynamicResolve.js';
 import { IFunctionExecutorCatalog } from './functionRegistry.js';
@@ -104,6 +106,12 @@ export interface IPrimitiveAppEditorService {
 
 	/** Destructive confirmation of a Registry definition Delete through the Workbench dialog (`label` is human text, never a UUID). */
 	confirmDeleteRegistryDefinition(kindLabel: string, label: string): Promise<boolean>;
+
+	/**
+	 * Asset Editor Preview (App Editer 39): reads the Asset's `source` below `assets/` of the open Project's Working
+	 * Directory, read only. Nothing is written and the Asset Registry is not changed.
+	 */
+	loadAssetPreview(asset: Pick<IAsset, 'kind' | 'source'>): Promise<IAssetPreview>;
 
 	/** Files already present under `outputPath` (relative to it, `/` separated); empty when the directory does not exist. */
 	listOutputFiles(outputPath: string): Promise<readonly string[]>;

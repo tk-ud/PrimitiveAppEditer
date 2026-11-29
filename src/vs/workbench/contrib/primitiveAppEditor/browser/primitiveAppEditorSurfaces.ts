@@ -23,6 +23,9 @@ import { appendDataGrid } from './primitiveAppEditorDataGrid.js';
 import { appendGraphDiagnostics } from './primitiveAppEditorMarkers.js';
 import { appendRegistryEditor } from './primitiveAppEditorRegistryEditor.js';
 import { createRegistryEditorView, RegistryEditorModel } from '../common/registryEditor.js';
+import { createRendererEditorView, RendererEditorModel } from '../common/rendererEditor.js';
+import { createAssetEditorView } from '../common/assetEditor.js';
+import { appendAssetEditor, appendRendererEditor } from './primitiveAppEditorRendererAssetEditor.js';
 
 type Rows = readonly (readonly [string, string])[];
 
@@ -101,6 +104,33 @@ function renderRegistryEditor(parent: HTMLElement, input: PrimitiveAppEditorInpu
 		changed: () => appEditor.notifyAuthoringDataChanged(),
 		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
 	});
+}
+
+/** Renderer Editor Tab: display / structural editing of renderer_registry.inputs (editor.renderer-asset-editor). */
+function renderRendererEditor(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): void {
+	const services = appEditor.getResolverServices();
+	const view = createRendererEditorView(context, input.uuid);
+	if (!services || !view) {
+		append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
+		return;
+	}
+	appendRendererEditor(parent, view, new RendererEditorModel(new Resolver(services), context), {
+		selection: appEditor.views.selection,
+		pick: (title, choices) => appEditor.pickRegistryEditorChoice(title, choices),
+		changed: () => appEditor.notifyAuthoringDataChanged(),
+		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
+	});
+}
+
+/** Asset Editor Tab: kind / source of the Asset and the Preview of its Working Directory file (editor.renderer-asset-editor). */
+async function renderAssetEditor(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
+	const view = createAssetEditorView(context, input.uuid);
+	const asset = context.assets.find(candidate => candidate.uuid === view?.uuid);
+	if (!view || !asset) {
+		append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
+		return;
+	}
+	appendAssetEditor(parent, view, appEditor.views.selection, await appEditor.loadAssetPreview(asset));
 }
 
 async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
@@ -439,6 +469,8 @@ export async function renderEditorSurface(parent: HTMLElement, input: PrimitiveA
 		case DataEditorTarget.BuildExport: return renderBuildExport(parent, appEditor);
 		case DataEditorTarget.DeployTemplateEditor: return renderDeployTemplateEditor(parent, input, appEditor);
 		case DataEditorTarget.RegistryEditor: return renderRegistryEditor(parent, input, appEditor, context);
+		case DataEditorTarget.RendererEditor: return renderRendererEditor(parent, input, appEditor, context);
+		case DataEditorTarget.AssetEditor: return renderAssetEditor(parent, input, appEditor, context);
 		default: return renderDefinition(parent, input, context);
 	}
 }

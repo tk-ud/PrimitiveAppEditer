@@ -967,6 +967,21 @@ export class RegistryService {
 				throw new RegistryServiceError(`renderer '${before.name}' is referenced by ${uses.length} renderer_binding entr${uses.length === 1 ? 'y' : 'ies'} and cannot be deleted`);
 			}
 		}
+		if (before && after) {
+			// A renderer_binding is keyed by `inputs[].name`: an input a binding still binds is not removed / renamed.
+			const names = new Set(after.inputs.map(input => input.name));
+			const orphaned = new Set<string>();
+			for (const binding of (await readRendererBindings(statements)).filter(candidate => candidate.renderer.uuid === before.uuid)) {
+				for (const name of Object.keys(binding.bindings)) {
+					if (!names.has(name)) {
+						orphaned.add(name);
+					}
+				}
+			}
+			if (orphaned.size) {
+				throw new RegistryServiceError(`renderer '${before.name}' input${orphaned.size === 1 ? '' : 's'} ${[...orphaned].map(name => `'${name}'`).join(', ')} ${orphaned.size === 1 ? 'is' : 'are'} bound by a renderer_binding and cannot be removed`);
+			}
+		}
 
 		// Registry Mutation
 		const write = !before ? getRendererRegistryInsert(after!) : after ? getRendererRegistryUpdate(after) : getRendererRegistryDelete(before.uuid);
