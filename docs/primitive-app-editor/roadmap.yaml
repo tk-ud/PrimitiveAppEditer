@@ -2275,8 +2275,14 @@ section:
           - "editor.function-graph"
           - "build.deploy-ui-conformance"
           - "build.deploy-row-label"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/buildExportConfiguration.ts: checklist item Controls carry `<section>.toggle` (checkbox) / `<section>.state` (badge) with data-pae-item = item id and data-pae-state on state (Editor UI §19 Item Identity); diagnosticSurfaceNodes() gives each Build Validation diagnostic the kind-fixed `build.export.diagnostic` Marker"
+          - "browser/primitiveAppEditorMarkers.ts: appendGraphDiagnostics() (`editor.graph.diagnostic` per Function Graph diagnostic) and appendInspectorMessage() (`inspector.empty` on the non-error empty / neutral state, error message unmarked); wired from primitiveAppEditorSurfaces.ts (Function Graph, Build / Export validation) and primitiveAppEditorViews.ts (Inspector renderMessage). Layout / text / Tooltip / Accessible Label unchanged"
+          - "test/common/buildExportConfiguration.test.ts: toggle / state Markers carry the item identity and data-pae-state reflects the displayed state (Excluded Row keeps its explanation title, no UUID shown); diagnostics nodes carry build.export.diagnostic; container-Marker uniqueness test updated so item-kind Markers (.item / .toggle / .state) are excluded from container uniqueness — 23 passing (mocha + tsx locally)"
+          - "test/browser/primitiveAppEditorMarkers.test.ts: graph diagnostic Marker per entry / none for no diagnostics; inspector.empty replaces stale contents; error message is not the empty state — 4 passing (mocha + jsdom locally)"
+          - "commit 616af661"
+          - "必要な統合修正なし"
         remaining: []
 
       - id: "editor.registry-ui-surface"
