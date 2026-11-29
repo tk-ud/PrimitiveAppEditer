@@ -150,7 +150,9 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 			['Fatigue', 1.5, InspectorCommand.Save, 'save', 'Save Fatigue'],
 			['locked', null, undefined, undefined, undefined],
 		]);
-		assert.deepStrictEqual(row.binding!.candidates.functions, [{ uuid: FN, label: 'Identity' }]);
+		assert.deepStrictEqual(row.binding!.candidates.functions, [{ uuid: FN, label: 'Identity', inputs: [{ name: 'x', kind: 'double' }], parameters: [{ name: 'a', kind: 'double', default: 1 }] }]);
+		assert.deepStrictEqual(row.binding!.candidates.renderers, [{ uuid: REND, label: 'Sprite', inputs: [{ name: 'x', kind: 'double' }, { name: 'image', kind: 'asset' }] }]);
+		assert.deepStrictEqual(row.header.actions.map(a => [a.command, a.disabled === true]), [[InspectorCommand.Save, true]], 'Header Save: nothing edited yet');
 		assert.deepStrictEqual(row.binding!.candidates.columns.map(c => [c.label, c.writable]), [['name', true], ['Fatigue', true], ['locked', false]]);
 		assert.strictEqual(row.binding!.add.tooltip, 'Add Binding');
 		assert.strictEqual(row.navigation!.open[0].target, DataEditorTarget.DataGrid);
@@ -186,7 +188,7 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		selection.select({ uuid: bindingUuid });
 		const fb = content(await inspector.refresh());
 		assert.strictEqual(fb.header.label, 'Identity → Player > Fatigue');
-		assert.deepStrictEqual(fb.header.actions.map(a => [a.command, a.destructive]), [[InspectorCommand.Delete, true]]);
+		assert.deepStrictEqual(fb.header.actions.map(a => [a.command, a.destructive, a.disabled === true]), [[InspectorCommand.Save, false, true], [InspectorCommand.Delete, true, false]]);
 		assert.deepStrictEqual([fb.properties!.functionBinding!.execution.kind, fb.properties!.functionBinding!.target, fb.properties!.functionBinding!.inputs.map(i => [i.name, i.source])], ['event', 'Player > Fatigue', [['x', 'time']]]);
 		assert.strictEqual(fb.navigation!.open[0].target, DataEditorTarget.FunctionGraph);
 		await assert.rejects(inspector.saveFunctionBinding({ execution: 'every_frame' }), /execution.kind/);
@@ -273,6 +275,87 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		await inspector.refresh();
 		selection.select({ uuid: ROW, table_uuid: PLAYER });
 		assert.strictEqual(content(await inspector.refresh()).properties!.components[0].state.dirty, false);
+		inspector.dispose();
+	});
+
+	test('Inspector shell: Header Save / Delete, Binding Section INSERT with an Initial Binding Definition, Function Binding component Edit -> Save = UPDATE (editor.inspector-surface)', async () => {
+		const { storage, inspector, selection } = await open();
+		const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+		// Empty Selection: no Mutation Target, no Save / Delete
+		assert.ok(isInspectorEmpty(inspector.view));
+		await assert.rejects(inspector.save(), /no Selection/);
+		assert.throws(() => inspector.editFunctionBinding({ execution: 'tick' }), /no Selection/);
+
+		// Row: Header Save follows the Properties save state (disabled while invalid, enabled when a valid edit exists)
+		selection.select({ uuid: ROW, table_uuid: PLAYER });
+		await inspector.refresh();
+		const headerSave = (view: unknown) => content(view).header.actions.find(a => a.command === InspectorCommand.Save)!;
+		assert.strictEqual(headerSave(inspector.view).disabled, true);
+		await assert.rejects(inspector.save(), /nothing to save/);
+		assert.deepStrictEqual([headerSave(inspector.editProperty(FATIGUE, 'abc')).disabled, headerSave(inspector.view).icon], [true, 'save']);
+		await assert.rejects(inspector.save(), /invalid/);
+		assert.strictEqual(headerSave(inspector.editProperty(FATIGUE, '4')).disabled, undefined);
+		await inspector.save();
+		assert.strictEqual((await new RawDataService(storage.database).select(PLAYER))[0].values[FATIGUE], 4);
+		assert.strictEqual(headerSave(inspector.view).disabled, true, 'saved: nothing edited');
+		assert.ok(!content(inspector.view).header.actions.some(a => a.command === InspectorCommand.Delete), 'a Row has no Header Delete');
+
+		// Binding Section INSERT from an Initial Binding Definition: state input = a column of the Selected Row, constant parameter
+		const producer = await inspector.insertFunctionBinding({
+			functionUuid: FN, columnUuid: NAME, execution: 'tick', merge: 'overwrite',
+			inputs: { x: { source: 'state', address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: FATIGUE } } }, parameters: { a: { source: 'constant', value: 2 } },
+		});
+		const consumer = await inspector.insertFunctionBinding({ functionUuid: FN, columnUuid: FATIGUE, inputs: { x: { source: 'function_output', function_binding_uuid: producer } } });
+		assert.deepStrictEqual(content(inspector.view).binding!.candidates.producers.map(p => p.uuid), [producer, consumer]);
+		assert.ok(!content(inspector.view).binding!.candidates.producers.some(p => uuidPattern.test(p.label)), 'producer labels are names, never UUIDs');
+
+		// Function Binding component: Edit Values are drafts (no Mutation) validated against the model / Registry
+		selection.select({ uuid: consumer });
+		let fb = content(await inspector.refresh()).properties!.functionBinding!;
+		assert.deepStrictEqual(fb.producers.map(p => p.uuid), [producer], 'a binding is not its own producer');
+		assert.deepStrictEqual(fb.inputs.map(i => [i.name, i.source, i.producer, i.detail]), [['x', 'function_output', producer, 'Identity → Player > name']]);
+		assert.deepStrictEqual([fb.dirty, fb.invalid, fb.save.disabled], [false, false, true]);
+		fb = content(inspector.editFunctionBinding({ execution: 'input', merge: 'overlay', parameters: { a: { source: 'constant', value: 0.5 } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.execution.kind, fb.merge.kind, fb.parameters.map(p => [p.name, p.source, p.value]), fb.dirty, fb.invalid], ['input', 'overlay', [['a', 'constant', 0.5]], true, false]);
+		assert.strictEqual(headerSave(inspector.view).disabled, undefined);
+		assert.strictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!.execution.kind, 'tick', 'Edit Value is not a Mutation');
+
+		// Invalid edits: Inline Message (no UUID), Save disabled and rejected; the edited source stays presented
+		for (const patch of [{ inputs: { x: 'state' } }, { inputs: { x: { source: 'constant', value: undefined } } }]) {
+			const invalid = content(inspector.editFunctionBinding(patch)).properties!.functionBinding!;
+			assert.deepStrictEqual([invalid.invalid, invalid.save.disabled, headerSave(inspector.view).disabled], [true, true, true]);
+			assert.ok(invalid.message && !uuidPattern.test(invalid.message), `message without UUID: ${invalid.message}`);
+			assert.strictEqual(invalid.inputs[0].source, typeof patch.inputs.x === 'string' ? patch.inputs.x : patch.inputs.x.source);
+			await assert.rejects(inspector.save(), /invalid/);
+		}
+		assert.throws(() => inspector.editFunctionBinding({ inputs: { y: 'time' } }), /no input 'y'/);
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'constant', value: 3 } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].source, fb.inputs[0].value, fb.invalid], ['constant', 3, false]);
+
+		// Header Save = UPDATE function_binding of exactly the Function Binding model fields; the draft is consumed
+		await inspector.save();
+		const updated = (await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!;
+		assert.deepStrictEqual([updated.execution, updated.inputs, updated.parameters, updated.target], [
+			{ kind: 'input' }, { x: { source: 'constant', value: 3 } }, { a: { source: 'constant', value: 0.5 } },
+			{ address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: FATIGUE }, merge: { kind: 'overlay' } },
+		]);
+		fb = content(inspector.view).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.dirty, fb.save.disabled, headerSave(inspector.view).disabled], [false, true, true]);
+
+		// A source change keeps the stored member only for the same source; a state address is kept
+		selection.select({ uuid: producer });
+		fb = content(await inspector.refresh()).properties!.functionBinding!;
+		assert.deepStrictEqual(fb.inputs.map(i => [i.source, i.detail]), [['state', 'Player > Fatigue']]);
+		assert.strictEqual(content(inspector.editFunctionBinding({ inputs: { x: 'state' } })).properties!.functionBinding!.dirty, false);
+
+		// A Selection change discards the component draft
+		inspector.editFunctionBinding({ execution: 'event' });
+		selection.select({ uuid: consumer });
+		await inspector.refresh();
+		selection.select({ uuid: producer });
+		fb = content(await inspector.refresh()).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.execution.kind, fb.dirty], ['tick', false]);
 		inspector.dispose();
 	});
 });

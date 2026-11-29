@@ -53,6 +53,9 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private readonly _onDidChangeProject = this._register(new Emitter<void>());
 	readonly onDidChangeProject: Event<void> = this._onDidChangeProject.event;
 
+	private readonly _onDidChangeAuthoringData = this._register(new Emitter<void>());
+	readonly onDidChangeAuthoringData: Event<void> = this._onDidChangeAuthoringData.event;
+
 	/** The Editor-wide Deploy Template Registry: user Templates live in the Editor's global storage, not in the Project. */
 	readonly deployTemplates: DeployTemplateService;
 	private readonly _onDidChangeDeployTemplates = this._register(new Emitter<void>());
@@ -115,6 +118,14 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				void group.closeEditors(editors, { preserveFocus: true });
 			}
 		}
+	}
+
+	notifyAuthoringDataChanged(): void {
+		if (this.session.state.state !== ProjectOpenState.Ready) {
+			return;
+		}
+		void this.loadFunctionBindings(this.generation);
+		this._onDidChangeAuthoringData.fire();
 	}
 
 	private async loadFunctionBindings(generation: number): Promise<void> {

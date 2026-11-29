@@ -14,6 +14,7 @@ import { IEditorOpenContext } from '../../../common/editor.js';
 import { EditorInput } from '../../../common/editor/editorInput.js';
 import { IEditorOptions } from '../../../../platform/editor/common/editor.js';
 import { IEditorGroup } from '../../../services/editor/common/editorGroupsService.js';
+import { DataEditorTarget } from '../common/dataEditor.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 import { renderEditorSurface } from './primitiveAppEditorSurfaces.js';
@@ -38,24 +39,41 @@ export class PrimitiveAppEditorPane extends EditorPane {
 
 	protected override createEditor(parent: HTMLElement): void {
 		this.container = append(parent, $('.pae-editor'));
+		// An Editor Mutation elsewhere (e.g. an Inspector Save / Binding INSERT) changes what the Data Grid / Function Graph
+		// show: re-read them. Surfaces holding their own draft (Build / Export, Deploy Template, Debug Viewer) are not re-rendered.
+		this._register(this.appEditor.onDidChangeAuthoringData(() => {
+			if (this.input instanceof PrimitiveAppEditorInput && (this.input.target === DataEditorTarget.DataGrid || this.input.target === DataEditorTarget.FunctionGraph)) {
+				void this.renderInput(this.input, CancellationToken.None, false);
+			}
+		}));
 	}
 
 	override async setInput(input: EditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
 		await super.setInput(input, options, context, token);
-		if (!(input instanceof PrimitiveAppEditorInput) || !this.container) {
+		if (input instanceof PrimitiveAppEditorInput) {
+			await this.renderInput(input, token, true);
+		}
+	}
+
+	/** Renders the surface of `input`; a re-render keeps the current content until the new one is ready. */
+	private async renderInput(input: PrimitiveAppEditorInput, token: CancellationToken, clear: boolean): Promise<void> {
+		if (!this.container) {
 			return;
 		}
 		const container = this.container;
 		const generation = ++this.generation;
 		container.setAttribute('data-pae-marker', `editor.${input.tabKind}`);
-		clearNode(container);
+		if (clear) {
+			clearNode(container);
+		}
 		const body = $('div');
 		try {
 			await renderEditorSurface(body, input, this.appEditor);
 		} catch (error) {
 			append(body, $('.pae-error', undefined, error instanceof Error ? error.message : String(error)));
 		}
-		if (generation === this.generation && !token.isCancellationRequested) {
+		if (generation === this.generation && !token.isCancellationRequested && this.input === input) {
+			clearNode(container);
 			container.appendChild(body);
 		}
 	}

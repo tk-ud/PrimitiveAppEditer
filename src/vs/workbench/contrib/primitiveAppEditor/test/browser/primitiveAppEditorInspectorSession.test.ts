@@ -83,7 +83,7 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		const render = async (rowUuid: string) => {
 			const resolved = await session.resolve(services, { uuid: rowUuid, table_uuid: PLAYER });
 			model = resolved.model;
-			renderInspectorView(container, resolved.view, resolved.model, { refresh: () => refreshes.push(1), open: () => { } });
+			renderInspectorView(container, resolved.view, resolved.model, { refresh: () => refreshes.push(1), open: () => { }, clearSelection: () => { }, changed: () => { } });
 			return resolved;
 		};
 		const control = (columnUuid: string) => container.querySelector<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_PROPERTY_CONTROL_MARKER}"][data-pae-item="${columnUuid}"]`)!;

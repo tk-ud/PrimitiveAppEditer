@@ -33,6 +33,15 @@ export interface IPrimitiveAppEditorService {
 	/** Fires when the Project Open state or the Function Bindings the Side Bar lists change. */
 	readonly onDidChangeProject: Event<void>;
 
+	/** Fires after an Editor Mutation of the open Project's Authoring Data (Raw Data / Binding): Editor Area surfaces re-read it. */
+	readonly onDidChangeAuthoringData: Event<void>;
+
+	/**
+	 * Reports an Editor Mutation of the open Project's Authoring Data (e.g. an Inspector Save / INSERT / DELETE):
+	 * the Side Bar Function Bindings are re-read and {@link onDidChangeAuthoringData} fires. Nothing is written.
+	 */
+	notifyAuthoringDataChanged(): void;
+
 	/** The snapshot the Primary Side Bar lists (empty until a Project is Ready). */
 	getSideBarContext(): ISideBarContext;
 
