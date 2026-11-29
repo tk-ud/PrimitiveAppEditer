@@ -2456,9 +2456,19 @@ section:
           - "function.primitive"
           - "foundation.editor-ddl"
           - "runtime.loop"
-        status: "not started"
-        evidence: []
-        remaining: []
+        status: "partial"
+        evidence:
+          - "common/functionBinding.ts: source input | event requires `key` (Application-defined input / event name, non-empty text); no other source takes `key`; no trigger / operation field added to function_binding. isFunctionBindingKeySource; collectFunctionBindingKeys = Input Discovery (distinct input / event keys with referencing binding uuids, derived from function_binding, never stored)."
+          - "common/runtimeLoop.ts: source input resolves frame.input[key] (not the argument name); source event resolves the frame events named key (text event or { key } object); execution.kind input / event triggers on a key the binding references (any input / event when it references none)."
+          - "common/inspector.ts: IFunctionBindingArgumentPatch / IInspectorArgument carry `key`; a bare source change keeps the stored key of the same source only; a missing / emptied key is an Inline Message (no UUID) and disables Save; Header Save = UPDATE function_binding with the key."
+          - "browser/primitiveAppEditorInspectorBinding.ts: Function Binding component key field for input / event sources, marker inspector.function-binding.key on the argument-name label (item.text); Binding Section Initial Binding Definition takes a key for input / event sources."
+          - "common/workbenchViews.ts: Functions Side Bar read-only 'Input' group (Input Discovery): one node per referenced key (label = key, description = source, no Item Identity / Selection / Open), children = the referencing Function Bindings (selectable, Item Identity = binding uuid). Keys are authored only through Function Binding."
+          - "Tests: test/common/functionBinding.test.ts (key contract, round-trip, Input Discovery), test/common/workbenchViews.test.ts (Input group), test/node/runtimeLoop.test.ts (input by key, input / event triggers by key, event value by key), test/node/inspector.test.ts (key draft / invalid / save / per-source keep), test/browser/primitiveAppEditorInspectorBinding.test.ts (key marker flow: source input -> invalid until key 'jump' -> Header Save -> stored { source: input, key: jump }). tsc (src/tsconfig.base.json) on primitiveAppEditor test closure: no errors in primitiveAppEditor; mocha: common + node 399 passing, browser (jsdom) 14 passing."
+          - "No earlier producer bundle required an integration fix beyond the function_binding model / Runtime Loop key resolution, which are part of this bundle's §19 Source key scope."
+          - "commit a2bdf151 (implementation)"
+        remaining:
+          - "Persistence Save / Load primitives (App Editer.md §17 Persistence Primitive) are not implemented: their Function Definition Contract (§15: formula / signature / input / output) is not specified. Save has no defined input (name / kind of the saved value) or output; Load's output is registry.current.data (json) but the Runtime Target Merge Dispatch (§21) only defines double / vector / quaternion / bool / text, and every Function Binding requires a target. §15 forbids completing undefined definitions, so a design change is needed to fix the Save / Load input / output kinds (and whether Save's UPSERT + Save Event is committed by the host after the in-memory frame, given the Runtime Loop never writes SQLite)."
+          - "GUI step cp.inspector.function-binding-component 'Save primitiveのBinding (key slot1) を追加 -> Save' depends on the Save primitive above."
 
       - id: "editor.data-grid-structural"
         title: "Data Grid structural editing (Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on validated Save, Draft discarded on Selection change, Delete Row by Item Identity with destructive confirmation, cell values display-only; markers editor.grid.add-row / editor.grid.delete-row (+item) / inspector.draft) - GUI Debug Tool.md §17 designed: cp.data.grid-structural-edit"
