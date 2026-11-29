@@ -459,7 +459,7 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 
 	wrap(BuildValidationStage.Dependency, () => {
 		for (const binding of authoring.bindings) {
-			validateFunctionBindingAgainstRegistry(binding, authoring.functions, authoring.tables);
+			validateFunctionBindingAgainstRegistry(binding, authoring.functions, authoring.tables, authoring.bindings);
 		}
 		validateFunctionDependencies(authoring.dependencies);
 		buildFunctionExecutionPlan(authoring.bindings, authoring.dependencies);

@@ -17,12 +17,13 @@ import { DataEditorSelection, DataEditorTabs } from '../../common/dataEditor.js'
 import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../common/functionBinding.js';
-import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
+import { saveDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
+import { createFunctionRegistryEntry, IFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { RegistryDrivenInspector } from '../../common/inspector.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry, IRendererBindingEntry } from '../../common/rendererRegistry.js';
 import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
-import { ITableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
+import { ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 
 const PLAYER = '00000000-0000-4000-8000-0000000000a2';
 const NAME = '00000000-0000-4000-8000-0000000000c0';
@@ -31,6 +32,9 @@ const HP = '00000000-0000-4000-8000-0000000000c3';
 const ROW = '00000000-0000-4000-8000-0000000000b1';
 const FN = '00000000-0000-4000-8000-0000000000f1';
 const REND = '00000000-0000-4000-8000-0000000000e2';
+const SAVE_FN = '00000000-0000-4000-8000-0000000000f2';
+const PROFILE = '00000000-0000-4000-8000-0000000000c4';
+const SAVED = '00000000-0000-4000-8000-0000000000c5';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const now = () => new Date('2026-11-29T00:00:00Z');
 
@@ -49,7 +53,9 @@ const fn = createFunctionRegistryEntry({
 const renderer = createRendererRegistryEntry({ uuid: REND, index: 0, name: 'sprite', label: 'Sprite', executor: 'canvas.sprite', inputs: [{ name: 'x', kind: 'double' }] }, undefined, now);
 
 /** Authoring Data behind the generic Resolver Primitives; records every Mutation request. */
-function createProject() {
+function createProject(extra: { readonly functions?: readonly IFunctionRegistryEntry[]; readonly columns?: readonly ITableRegistryColumn[] } = {}) {
+	const tables = [{ ...table, columns: [...table.columns, ...(extra.columns ?? [])] }];
+	const functions = [fn, ...(extra.functions ?? [])];
 	const values: Record<string, unknown> = { [NAME]: 'Alice', [FATIGUE]: 1.5, [HP]: 30 };
 	let functionBindings: IFunctionBindingEntry[] = [];
 	let rendererBindings: IRendererBindingEntry[] = [];
@@ -88,7 +94,7 @@ function createProject() {
 		},
 	};
 	const loadContext = async (): Promise<IDynamicResolveContext> => ({
-		tables: [table], enums: new EnumRegistryIndex([]), enumEntries: [], relations: [], functions: [fn], renderers: [renderer], assets: [],
+		tables, enums: new EnumRegistryIndex([]), enumEntries: [], relations: [], functions, renderers: [renderer], assets: [],
 		functionBindings, rendererBindings,
 	});
 	return { api, loadContext, requests, values, functionBindings: () => functionBindings, rendererBindings: () => rendererBindings };
@@ -97,8 +103,8 @@ function createProject() {
 suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createView() {
-		const project = createProject();
+	function createView(extra?: Parameters<typeof createProject>[0]) {
+		const project = createProject(extra);
 		const selection = new DataEditorSelection();
 		const model = new RegistryDrivenInspector(project.api, project.loadContext, selection, new DataEditorTabs());
 		const container = document.createElement('div');
@@ -275,6 +281,46 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		assert.deepStrictEqual(view.project.functionBindings(), []);
 		assert.strictEqual(view.selection.selection, undefined);
 		assert.ok(view.marker(INSPECTOR_EMPTY_MARKER));
+		view.model.dispose();
+	});
+	test('Persistence Binding: Save primitive Binding (key slot1) -> Binding Section Save = INSERT; an empty key is an Inline Message without a request', async () => {
+		const view = createView({
+			functions: [createFunctionRegistryEntry({ uuid: SAVE_FN, ...toFunctionRegistryEntryInput(saveDefinition, 1) }, undefined, now)],
+			columns: [
+				{ uuid: PROFILE, index: 3, name: 'profile', kind: TableColumnKind.Json, not_null: false, writable: true, searchable: false, enum: null },
+				{ uuid: SAVED, index: 4, name: 'saved', kind: TableColumnKind.Bool, not_null: false, writable: true, searchable: false, enum: null },
+			],
+		});
+		await view.show(ROW, PLAYER);
+		view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!.click();
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!, `function:${SAVE_FN}`);
+		const control = <T extends HTMLElement>(text: string) => {
+			const label = [...view.container.querySelectorAll('.pae-binding-definition label')].find(element => element.textContent === text)!;
+			return view.container.querySelector<T>(`#${label.getAttribute('for')}`)!;
+		};
+		// Save target = bool column; data = a json column of the Selected Row (source: state); key = constant text.
+		view.choose(control<HTMLSelectElement>('Target'), SAVED);
+		view.choose(control<HTMLSelectElement>('Execution'), 'event');
+		view.choose(control<HTMLSelectElement>('data column'), PROFILE);
+		const save = view.marker<HTMLButtonElement>(INSPECTOR_BINDING_SAVE_MARKER)!;
+		const key = control<HTMLInputElement>('key value');
+		key.value = '   ';
+		save.click();
+		await view.settle();
+		const alert = view.container.querySelector('.pae-binding-form [role="alert"]');
+		assert.ok(alert && /key/.test(alert.textContent ?? '') && !UUID.test(alert.textContent ?? ''), `Inline Message without UUID: ${alert?.textContent}`);
+		assert.deepStrictEqual(view.project.requests, [], 'an invalid Initial Binding Definition sends no request');
+
+		key.value = 'slot1';
+		save.click();
+		await view.settle();
+		const [inserted] = view.project.functionBindings();
+		assert.deepStrictEqual([inserted.function.uuid, inserted.execution.kind, inserted.inputs, inserted.parameters, inserted.target], [
+			SAVE_FN, 'event', { data: { source: 'state', address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: PROFILE } } },
+			{ key: { source: 'constant', value: 'slot1' } }, { address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: SAVED }, merge: { kind: 'overwrite' } },
+		]);
+		assert.deepStrictEqual(Object.keys(inserted).sort(), ['constructor', 'created_at', 'execution', 'function', 'index', 'inputs', 'parameters', 'target', 'uuid'], 'no trigger / operation / persistence field');
+		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_MARKER).map(item => item.textContent), ['save → Player > saved']);
 		view.model.dispose();
 	});
 });

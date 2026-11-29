@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
+ *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -9,11 +10,18 @@ import { createFunctionRegistryEntry, getFunctionRegistryInsert, validateFunctio
 import {
 	createFunctionPrimitiveExecutorCatalog,
 	evaluateLinear,
+	evaluateLoad,
+	evaluateSave,
 	functionCatalog,
 	FunctionPrimitiveError,
 	implementedFunctionPrimitives,
 	Linear,
 	linearDefinition,
+	loadDefinition,
+	PersistenceOperation,
+	persistenceOperationOf,
+	persistenceTargetKind,
+	saveDefinition,
 	toFunctionRegistryEntryInput,
 } from '../../common/functionPrimitive.js';
 
@@ -50,14 +58,44 @@ suite('Primitive App Editor - function primitive', () => {
 		const catalog = createFunctionPrimitiveExecutorCatalog();
 		assert.ok(catalog.has('Linear'));
 		assert.ok(!catalog.has('Sin'));
-		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear']);
+		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Save', 'Load']);
 		const sin = createFunctionRegistryEntry({ index: 1, name: 'sin', executor: 'Sin', constructor: [], output: { kind: 'double' } });
 		assert.throws(() => validateFunctionRegistryExecutors([sin], catalog), /does not exist in Code/);
 	});
 
 	test('Function Catalog lists the specified categories and primitives', () => {
-		assert.deepStrictEqual(Object.keys(functionCatalog), ['Math', 'State', 'Input', 'Spatial', 'Event', 'Story', 'Data']);
+		assert.deepStrictEqual(Object.keys(functionCatalog), ['Math', 'State', 'Input', 'Spatial', 'Event', 'Story', 'Data', 'Persistence']);
+		assert.deepStrictEqual(functionCatalog.Persistence, ['Save', 'Load']);
 		assert.deepStrictEqual(functionCatalog.Math, ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise']);
 		assert.deepStrictEqual(functionCatalog.Data, ['Query', 'Filter', 'Aggregate', 'Snapshot']);
+	});
+
+	test('Save / Load: Function Definition Contract (input / parameters / output) and registry entries', () => {
+		const contract = (definition: typeof saveDefinition) => [definition.name, definition.executor, definition.input, definition.constructor, definition.parameters, definition.output];
+		assert.deepStrictEqual(contract(saveDefinition), ['save', 'Save', [{ name: 'data', kind: 'json' }], [], [{ name: 'key', kind: 'text' }], { kind: 'bool' }]);
+		assert.deepStrictEqual(contract(loadDefinition), ['load', 'Load', [], [], [{ name: 'key', kind: 'text' }], { kind: 'json' }]);
+		assert.deepStrictEqual([saveDefinition.signature, loadDefinition.signature], ['Save(); Evaluate(data, key) -> bool', 'Load(); Evaluate(key) -> json']);
+		const catalog = createFunctionPrimitiveExecutorCatalog();
+		for (const [index, definition] of [saveDefinition, loadDefinition].entries()) {
+			const entry = createFunctionRegistryEntry(toFunctionRegistryEntryInput(definition, index));
+			validateFunctionRegistryExecutors([entry], catalog);
+		}
+		assert.deepStrictEqual([persistenceOperationOf('Save'), persistenceOperationOf('Load'), persistenceOperationOf('Linear')], [PersistenceOperation.Save, PersistenceOperation.Load, undefined]);
+		assert.deepStrictEqual([persistenceTargetKind(PersistenceOperation.Save), persistenceTargetKind(PersistenceOperation.Load)], ['bool', 'json']);
+	});
+
+	test('Save / Load issue a Persistence Request (no Storage access): key trimmed and non-empty text, data a detached JSON value', () => {
+		const data = { hp: 80, items: [1, 'a', null] };
+		const request = evaluateSave({ data, key: ' slot1 ' });
+		assert.deepStrictEqual(request, { operation: 'save', key: 'slot1', data });
+		assert.notStrictEqual(request.data, data, 'the request does not alias Runtime Memory');
+		assert.deepStrictEqual(evaluateLoad({ key: 'slot1' }), { operation: 'load', key: 'slot1' });
+		for (const key of [undefined, '', '   ', 1]) {
+			assert.throws(() => evaluateLoad({ key }), FunctionPrimitiveError);
+			assert.throws(() => evaluateSave({ data: 1, key }), FunctionPrimitiveError);
+		}
+		for (const bad of [undefined, Number.NaN, () => 1, new Date(), { a: undefined }]) {
+			assert.throws(() => evaluateSave({ data: bad, key: 'k' }), /data must be a JSON value/);
+		}
 	});
 });

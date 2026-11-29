@@ -116,7 +116,7 @@ export function buildRuntimeExecutionPlan(
 	validateFunctionBindings(sources.bindings);
 	const definitions = new Map<string, IFunctionRegistryEntry>();
 	for (const binding of sources.bindings) {
-		definitions.set(binding.uuid, validateFunctionBindingAgainstRegistry(binding, sources.functions, sources.tables));
+		definitions.set(binding.uuid, validateFunctionBindingAgainstRegistry(binding, sources.functions, sources.tables, sources.bindings));
 	}
 	resolveFunctionExecutors(sources.functions, sources.catalog);
 

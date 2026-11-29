@@ -553,7 +553,7 @@ export class RegistryDrivenInspector {
 			try {
 				const applied = applyFunctionBindingPatch(stored, this.functionBindingDraft);
 				dirty = Object.keys(applied.payload).length > 0;
-				validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables);
+				validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables, context.functionBindings);
 				entry = applied.next;
 			} catch (error) {
 				dirty = true;
@@ -729,18 +729,22 @@ export class RegistryDrivenInspector {
 		}
 		const parameters = initial.parameters ?? Object.fromEntries(definition.parameters.filter(parameter => parameter.default !== undefined).map(parameter => [parameter.name, { source: 'constant', value: parameter.default }]));
 		const nextIndex = context.functionBindings.reduce((max, binding) => Math.max(max, binding.index), -1) + 1;
-		const inserted = await this.api.insert({
-			target: { kind: 'function_binding' },
-			payload: {
-				index: nextIndex,
-				function: { uuid: definition.uuid },
-				constructor: initial.constructor_ ?? {},
-				execution: { kind: execution },
-				inputs: initial.inputs ?? {},
-				parameters,
-				target: { address, merge: { kind: initial.merge ?? 'overwrite' } },
-			},
-		});
+		const payload = {
+			index: nextIndex,
+			function: { uuid: definition.uuid },
+			constructor: initial.constructor_ ?? {},
+			execution: { kind: execution },
+			inputs: initial.inputs ?? {},
+			parameters,
+			target: { address, merge: { kind: initial.merge ?? 'overwrite' } },
+		};
+		try {
+			// The same model / Registry validation as the INSERT (e.g. an empty Save / Load key), before any request.
+			validateFunctionBindingAgainstRegistry(createFunctionBindingEntry(payload), context.functions, context.tables, context.functionBindings);
+		} catch (error) {
+			throw new InspectorError(inlineMessage(error));
+		}
+		const inserted = await this.api.insert({ target: { kind: 'function_binding' }, payload });
 		await this.refresh();
 		return (inserted.result as { readonly uuid: string }).uuid;
 	}
@@ -874,7 +878,7 @@ export class RegistryDrivenInspector {
 			throw new InspectorError('nothing to save');
 		}
 		try {
-			validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables);
+			validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables, context.functionBindings);
 		} catch (error) {
 			throw new InspectorError(inlineMessage(error));
 		}

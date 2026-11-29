@@ -15,6 +15,7 @@ import { IFunctionExecutionPlanStep } from './functionDependency.js';
  * The policy is selected per Binding; bindings writing one Target may differ and apply in Execution Plan order.
  *
  * Merge Dispatch: double -> additive, vector -> additive, quaternion -> compose, bool -> overwrite, text -> overwrite.
+ * json -> overwrite only (Target Value Replace); `json + overlay` is invalid (no deep merge / partial patch).
  */
 
 // #region Merge Dispatch
@@ -25,6 +26,7 @@ export const enum TargetMergeValueKind {
 	Quaternion = 'quaternion',
 	Bool = 'bool',
 	Text = 'text',
+	Json = 'json',
 }
 
 export const targetMergeValueKinds: readonly TargetMergeValueKind[] = Object.freeze([
@@ -33,6 +35,7 @@ export const targetMergeValueKinds: readonly TargetMergeValueKind[] = Object.fre
 	TargetMergeValueKind.Quaternion,
 	TargetMergeValueKind.Bool,
 	TargetMergeValueKind.Text,
+	TargetMergeValueKind.Json,
 ]);
 
 export function isTargetMergeValueKind(value: unknown): value is TargetMergeValueKind {
@@ -52,7 +55,13 @@ const mergeDispatch: Readonly<Record<TargetMergeValueKind, TargetMergeSemantics>
 	[TargetMergeValueKind.Quaternion]: TargetMergeSemantics.Compose,
 	[TargetMergeValueKind.Bool]: TargetMergeSemantics.Overwrite,
 	[TargetMergeValueKind.Text]: TargetMergeSemantics.Overwrite,
+	[TargetMergeValueKind.Json]: TargetMergeSemantics.Overwrite,
 });
+
+/** `json` accepts `overwrite` only: `merge.kind: overlay` on a json Target is invalid (Load / Build reject). */
+export function isTargetMergeAllowed(kind: string, merge: Composition | string): boolean {
+	return !(kind === TargetMergeValueKind.Json && merge === Composition.Overlay);
+}
 
 export function dispatchTargetMerge(kind: TargetMergeValueKind): TargetMergeSemantics {
 	return mergeDispatch[kind];
@@ -65,7 +74,37 @@ export class TargetMergeError extends Error {
 	}
 }
 
-export type TargetMergeValue = number | boolean | string | readonly number[];
+/** A JSON Target value (null / text / finite number / bool / array / plain object of JSON values). */
+export type TargetMergeJson = null | string | number | boolean | readonly TargetMergeJson[] | { readonly [key: string]: TargetMergeJson };
+
+export type TargetMergeValue = number | boolean | string | readonly number[] | TargetMergeJson;
+
+function isJsonValue(value: unknown): value is TargetMergeJson {
+	if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+		return true;
+	}
+	if (typeof value === 'number') {
+		return Number.isFinite(value);
+	}
+	if (Array.isArray(value)) {
+		return value.every(isJsonValue);
+	}
+	if (typeof value === 'object') {
+		const prototype = Object.getPrototypeOf(value);
+		return (prototype === Object.prototype || prototype === null) && Object.values(value as object).every(isJsonValue);
+	}
+	return false;
+}
+
+function freezeJson(value: TargetMergeJson): TargetMergeJson {
+	if (Array.isArray(value)) {
+		return Object.freeze(value.map(freezeJson));
+	}
+	if (value !== null && typeof value === 'object') {
+		return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, member]) => [key, freezeJson(member)])));
+	}
+	return value;
+}
 
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
@@ -108,6 +147,12 @@ export function normalizeTargetMergeValue(kind: TargetMergeValueKind, value: unk
 				throw new TargetMergeError(`${where}: text must be a string`);
 			}
 			return value;
+		case TargetMergeValueKind.Json:
+			if (!isJsonValue(value)) {
+				throw new TargetMergeError(`${where}: json must be a JSON value`);
+			}
+			// A detached, frozen copy: the Target never aliases the producer's value.
+			return freezeJson(value);
 		default:
 			throw new TargetMergeError(`${where}: unknown value kind '${String(kind)}'`);
 	}
@@ -168,6 +213,9 @@ export function mergeTargetOutputs(
 	outputs.forEach((output, i) => {
 		if (output.merge !== Composition.Overwrite && output.merge !== Composition.Overlay) {
 			throw new TargetMergeError(`${where} output[${i}]: merge.kind must be one of overwrite | overlay`);
+		}
+		if (!isTargetMergeAllowed(kind, output.merge)) {
+			throw new TargetMergeError(`${where} output[${i}]: a json Target accepts merge.kind overwrite only`);
 		}
 		const value = normalizeTargetMergeValue(kind, output.value, `${where} output[${i}]`);
 		state = output.merge === Composition.Overwrite ? value : mergeOverlayValue(kind, state, value, `${where} output[${i}]`);

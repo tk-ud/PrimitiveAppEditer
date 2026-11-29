@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
+ *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
 import {
@@ -103,6 +104,130 @@ export function evaluateLinear(values: { readonly subtract_b?: boolean; readonly
 
 // #endregion
 
+// #region Persistence Primitive (Save / Load)
+
+/**
+ * Save / Load never touch Storage: executing one issues a Persistence Request to the Runtime Host
+ * (22. Persistence Request). Their output is the Runtime Host's Persistence Result, reflected into the
+ * binding's target in the next frame (22. Persistence Result Reflection), so they have no synchronous
+ * Function Output and are never a `function_output` producer.
+ */
+export const enum PersistenceOperation {
+	Save = 'save',
+	Load = 'load',
+}
+
+/** A Persistence Request as issued by the primitive (the Runtime Loop adds the `binding_uuid`). */
+export interface IPersistencePrimitiveRequest {
+	readonly operation: PersistenceOperation;
+	/** `registry.current.key`: Application-defined current identity, trimmed. */
+	readonly key: string;
+	/** Save only: the JSON payload. */
+	readonly data?: unknown;
+}
+
+/** `registry.current.key` of a Save / Load: text, canonical form = trimmed, empty after trim is invalid. */
+export function normalizePersistenceKey(value: unknown, where: string): string {
+	if (typeof value !== 'string') {
+		throw new FunctionPrimitiveError(`${where}: key must be text (registry.current.key)`);
+	}
+	const key = value.trim();
+	if (key === '') {
+		throw new FunctionPrimitiveError(`${where}: key must not be empty (registry.current.key)`);
+	}
+	return key;
+}
+
+function isJsonValue(value: unknown): boolean {
+	if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+		return true;
+	}
+	if (typeof value === 'number') {
+		return Number.isFinite(value);
+	}
+	if (Array.isArray(value)) {
+		return value.every(isJsonValue);
+	}
+	if (typeof value === 'object') {
+		const prototype = Object.getPrototypeOf(value);
+		return (prototype === Object.prototype || prototype === null) && Object.values(value as object).every(isJsonValue);
+	}
+	return false;
+}
+
+/** A JSON value, detached from the caller (the Persistence Request never aliases Runtime Memory). */
+export function requirePersistenceJson(value: unknown, where: string): unknown {
+	if (value === undefined || !isJsonValue(value)) {
+		throw new FunctionPrimitiveError(`${where}: data must be a JSON value`);
+	}
+	return JSON.parse(JSON.stringify(value));
+}
+
+/** Save: `Save()`, `Evaluate(data, key) -> bool` (the bool is the Runtime Host's Storage commit result). */
+export class Save {
+
+	evaluate(data: unknown, key: unknown): IPersistencePrimitiveRequest {
+		return Object.freeze({ operation: PersistenceOperation.Save, key: normalizePersistenceKey(key, 'save'), data: requirePersistenceJson(data, 'save') });
+	}
+}
+
+/** Load: `Load()`, `Evaluate(key) -> json` (the json is the Runtime Host's `registry.current.data` of `key`). */
+export class Load {
+
+	evaluate(key: unknown): IPersistencePrimitiveRequest {
+		return Object.freeze({ operation: PersistenceOperation.Load, key: normalizePersistenceKey(key, 'load') });
+	}
+}
+
+export const saveDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'save',
+	executor: 'Save',
+	formula: 'Persistence Request { operation: save, key, data }; output = Runtime Host Storage commit result (true / false), reflected next frame',
+	signature: 'Save(); Evaluate(data, key) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'data', kind: 'json' })]),
+	constructor: Object.freeze([]),
+	parameters: Object.freeze([Object.freeze({ name: 'key', kind: 'text' })]),
+	output: Object.freeze({ kind: 'bool' }),
+});
+
+export const loadDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'load',
+	executor: 'Load',
+	formula: 'Persistence Request { operation: load, key }; output = Runtime Host registry.current data of key, reflected next frame',
+	signature: 'Load(); Evaluate(key) -> json',
+	input: Object.freeze([]),
+	constructor: Object.freeze([]),
+	parameters: Object.freeze([Object.freeze({ name: 'key', kind: 'text' })]),
+	output: Object.freeze({ kind: 'json' }),
+});
+
+const persistenceOperations: ReadonlyMap<string, PersistenceOperation> = new Map([
+	[saveDefinition.executor, PersistenceOperation.Save],
+	[loadDefinition.executor, PersistenceOperation.Load],
+]);
+
+/** The Persistence operation of a Registry `executor`, or undefined for a primitive with a synchronous output. */
+export function persistenceOperationOf(executor: string): PersistenceOperation | undefined {
+	return persistenceOperations.get(executor);
+}
+
+/** Target column kind of a Save / Load binding: Save target = bool, Load target = json. */
+export function persistenceTargetKind(operation: PersistenceOperation): 'bool' | 'json' {
+	return operation === PersistenceOperation.Save ? 'bool' : 'json';
+}
+
+/** Evaluates a Save with the Registry-shaped arguments: the Persistence Request. */
+export function evaluateSave(values: { readonly data?: unknown; readonly key?: unknown }): IPersistencePrimitiveRequest {
+	return new Save().evaluate(values.data, values.key);
+}
+
+/** Evaluates a Load with the Registry-shaped arguments: the Persistence Request. */
+export function evaluateLoad(values: { readonly key?: unknown }): IPersistencePrimitiveRequest {
+	return new Load().evaluate(values.key);
+}
+
+// #endregion
+
 // #region Catalog
 
 /** Function Catalog categories and primitive names (the catalog list ends with an open `...`). */
@@ -114,13 +239,14 @@ export const functionCatalog: Readonly<Record<string, readonly string[]>> = Obje
 	Event: Object.freeze(['Trigger', 'Gate', 'Delay', 'Repeat']),
 	Story: Object.freeze(['Dialogue', 'Choice', 'Branch', 'Flag']),
 	Data: Object.freeze(['Query', 'Filter', 'Aggregate', 'Snapshot']),
+	Persistence: Object.freeze(['Save', 'Load']),
 });
 
 /**
  * Primitives whose Function Definition Contract is specified and implemented in Code. Catalog
  * names without an entry here have no definition yet and are not completed.
  */
-export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([linearDefinition]);
+export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([linearDefinition, saveDefinition, loadDefinition]);
 
 /** The `executor` names that exist in Code, for `function_registry` validation. */
 export function createFunctionPrimitiveExecutorCatalog(): IFunctionExecutorCatalog {
