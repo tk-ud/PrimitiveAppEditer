@@ -2500,8 +2500,15 @@ section:
               - "§15 UI Responsibility Boundary"
         depends_on:
           - "editor.inspector-runtime-persistence-binding"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/functionBinding.ts: normalizeFunctionBindingKey (Key Normalization = trim of leading / trailing whitespace; internal whitespace and case unchanged). createArgument applies it once for source input | event, so every path built on createFunctionBindingEntry stores the normalized key (' jump' -> 'jump'): FunctionBindingService insert / update / upsert (API), Inspector patch (saveFunctionBinding / editFunctionBinding), UI input, and stored Raw Data on read (decodeFunctionBindingRow / readFunctionBindings / select). Empty after trim (absent / '' / whitespace only) is rejected ('requires a key')."
+          - "common/inspector.ts: the Function Binding component patch uses the model rule (normalizeFunctionBindingKey), so a key differing only by surrounding whitespace is no change (dirty false) and a whitespace-only key is no key -> Inline Message, Save disabled; the UI input trim (browser/primitiveAppEditorInspectorBinding.ts) remains an auxiliary that yields the same value."
+          - "Runtime (common/runtimeLoop.ts, unchanged): the loaded bindings carry the normalized key, resolved by exact match against frame input / event names, which are not normalized. Input Discovery (collectFunctionBindingKeys) groups keys after normalization into one key node."
+          - "Tests: test/common/functionBinding.test.ts (normalize trim / internal whitespace / case, create + encoded Raw Data carry the trimmed key, absent / '' / whitespace-only invalid, stored ' jump' / 'jump  ' normalized on decode and grouped as one Input Discovery node, stored whitespace-only rejected); test/node/functionBinding.test.ts (INSERT / UPDATE / UPSERT store the trimmed key in project.sqlite, '' / whitespace rejected and stored key unchanged, Raw Data written with surrounding whitespace normalized by readFunctionBindings and select); test/node/runtimeLoop.test.ts (stored ' jump ' resolves frame input jump, ' jump' / 'Jump' frame inputs and ' save_requested' / 'save_requested ' frame events do not match, Raw Data key normalized on Runtime Load); test/node/inspector.test.ts (saveFunctionBinding ' jump ' stored as jump, whitespace-only rejected; component ' save_requested\\t' over stored key is not dirty, '   ' invalid with Inline Message / Save disabled / save rejected, '  Save  Requested ' stored as 'Save  Requested'); test/browser/primitiveAppEditorInspectorBinding.test.ts (UI key input '   ' -> Save disabled + Inline Message, '  jump ' -> presented / saved as jump)."
+          - "Verification: tsc (src/tsconfig.base.json) on the primitiveAppEditor test closure: no errors in primitiveAppEditor (only environment-missing @vscode/sqlite3 typings); mocha common + node 411 passing, browser (jsdom) 15 passing, 0 failing."
+          - "Integration fixes: none beyond the bundle scope; the fix is in the editor.inspector-runtime-persistence-binding producer (function_binding model / Inspector patch) as specified by this bundle; Runtime / Input Discovery code unchanged."
+          - "commit ad6ff34f (function_binding key normalization)"
         remaining: []
 
       - id: "editor.data-grid-structural"
