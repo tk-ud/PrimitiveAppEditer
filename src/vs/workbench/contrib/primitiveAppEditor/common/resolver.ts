@@ -13,7 +13,7 @@ import { IRawDataSelect, RawDataService, RawDataValues } from './rawData.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { IRelationRegistryEntry, IRelationRegistryEntryInput, readRelationRegistry } from './relationRegistry.js';
 import { RegistryService } from './registryService.js';
-import { IRendererBindingEntryInput, IRendererBindingSelect, IRendererBindingUpdate, readRendererBindings, RendererBindingService } from './rendererRegistry.js';
+import { IRendererBindingEntryInput, IRendererBindingSelect, IRendererBindingUpdate, IRendererRegistryEntry, IRendererRegistryEntryInput, readRendererBindings, readRendererRegistry, RendererBindingService } from './rendererRegistry.js';
 import { compareTableRegistryOrder, ITableRegistryColumnInput, ITableRegistryEntry, ITableRegistryEntryInput, readTableRegistry } from './tableRegistry.js';
 
 /**
@@ -146,6 +146,7 @@ export const defaultResolverMappingDefinition: IResolverMappingDefinition = Obje
 		{ kind: 'column', authority: ResolverAuthority.Registry, port: 'column', operations: [ResolverOperation.Create, ResolverOperation.Alter, ResolverOperation.Drop, ResolverOperation.Select] },
 		{ kind: 'enum', authority: ResolverAuthority.Registry, port: 'enum', operations: [ResolverOperation.Create, ResolverOperation.Alter, ResolverOperation.Drop, ResolverOperation.Select] },
 		{ kind: 'relation', authority: ResolverAuthority.Registry, port: 'relation', operations: [ResolverOperation.Create, ResolverOperation.Alter, ResolverOperation.Drop, ResolverOperation.Select] },
+		{ kind: 'renderer', authority: ResolverAuthority.Registry, port: 'renderer', operations: [ResolverOperation.Create, ResolverOperation.Alter, ResolverOperation.Drop, ResolverOperation.Select] },
 		{ kind: 'raw', authority: ResolverAuthority.Data, port: 'raw', operations: [ResolverOperation.Truncate, ResolverOperation.Insert, ResolverOperation.Delete, ResolverOperation.Update, ResolverOperation.Upsert, ResolverOperation.Select] },
 		{ kind: 'function_binding', authority: ResolverAuthority.Data, port: 'function_binding', operations: [ResolverOperation.Insert, ResolverOperation.Delete, ResolverOperation.Update, ResolverOperation.Upsert, ResolverOperation.Select] },
 		{ kind: 'function_dependency', authority: ResolverAuthority.Data, port: 'function_dependency', operations: [ResolverOperation.Insert, ResolverOperation.Delete, ResolverOperation.Select] },
@@ -446,6 +447,18 @@ export function createResolverPorts(services: IResolverServices): Readonly<Recor
 		select: dispatch => read(async statements => sortedByUuid(await readRelationRegistry(statements), dispatch.uuid, 'relation')),
 	};
 
+	const renderer: IResolverPort = {
+		locate: has(readRendererRegistry),
+		create: dispatch => services.registry.createRenderer(withIdentity(dispatch.payload, dispatch.uuid, 'payload') as unknown as IRendererRegistryEntryInput),
+		alter: async dispatch => {
+			const uuid = requireIdentity(dispatch, 'renderer');
+			const existing: IRendererRegistryEntry = await read(statements => readSingle(readRendererRegistry(statements), uuid, 'renderer'));
+			return services.registry.alterRenderer(forward<IRendererRegistryEntryInput & { readonly uuid: string }>({ ...existing, ...requireRecord(dispatch.payload, 'payload'), uuid }));
+		},
+		drop: dispatch => services.registry.dropRenderer(requireIdentity(dispatch, 'renderer')),
+		select: dispatch => read(async statements => sortedByUuid(await readRendererRegistry(statements), dispatch.uuid, 'renderer')),
+	};
+
 	/** Raw Data of a `table_registry` table: `target.uuid` (or `address.table_uuid`) is the table, `address.row_uuid` the Row. */
 	const rawTable = (dispatch: IResolverDispatch): string => requireUuid(agree(dispatch.uuid, dispatch.address.table_uuid, 'table'), 'raw target.uuid (table_registry uuid)');
 	const rawValues = (dispatch: IResolverDispatch): RawDataValues => {
@@ -506,7 +519,7 @@ export function createResolverPorts(services: IResolverServices): Readonly<Recor
 		select: dispatch => services.rendererBinding.select(selectRequest(dispatch) as IRendererBindingSelect),
 	};
 
-	return Object.freeze({ table, column, enum: enumPort, relation, raw, function_binding: functionBinding, function_dependency: functionDependency, renderer_binding: rendererBinding });
+	return Object.freeze({ table, column, enum: enumPort, relation, renderer, raw, function_binding: functionBinding, function_dependency: functionDependency, renderer_binding: rendererBinding });
 }
 
 // #endregion

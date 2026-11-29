@@ -28,6 +28,18 @@ import {
 } from './projectSqlite.js';
 import { diffRegistryIdentities, RegistryIdentityChangeKind } from './registryIdentity.js';
 import {
+	createRendererRegistryEntry,
+	getRendererRegistryDelete,
+	getRendererRegistryInsert,
+	getRendererRegistryUpdate,
+	IRendererRegistryEntry,
+	IRendererRegistryEntryInput,
+	readRendererBindings,
+	readRendererRegistry,
+	RendererRegistryError,
+	validateRendererRegistry,
+} from './rendererRegistry.js';
+import {
 	cleanupRelationRegistryForDroppedTable,
 	createRelationRegistryEntry,
 	getRelationRegistryDelete,
@@ -648,6 +660,19 @@ export interface IEnumRegistryMutationResult {
 	readonly before: IEnumRegistryEntry | undefined;
 }
 
+/** A `renderer_registry` mutation. `Update` carries the complete NEW entry, paired with OLD by UUID. */
+export type RendererRegistryMutation =
+	| { readonly kind: RegistryMutationKind.Insert; readonly entry: IRendererRegistryEntryInput }
+	| { readonly kind: RegistryMutationKind.Update; readonly entry: IRendererRegistryEntryInput & { readonly uuid: string } }
+	| { readonly kind: RegistryMutationKind.Delete; readonly uuid: string };
+
+export interface IRendererRegistryMutationResult {
+	/** NEW entry; `undefined` for a Delete. */
+	readonly entry: IRendererRegistryEntry | undefined;
+	/** OLD entry; `undefined` for an Insert. */
+	readonly before: IRendererRegistryEntry | undefined;
+}
+
 export interface IRegistryExpansionResult {
 	/** Physical Schema expanded from the whole Registry. */
 	readonly schema: IRegistryPhysicalSchema;
@@ -859,6 +884,92 @@ export class RegistryService {
 
 		// Registry Mutation
 		const write = !before ? getRelationRegistryInsert(after!) : after ? getRelationRegistryUpdate(after) : getRelationRegistryDelete(before.uuid);
+		await statements.run(write.sql, write.params);
+
+		return Object.freeze({ entry: after, before });
+	}
+
+	/** renderer_registry INSERT (the executor is a Primitive Renderer Catalog implementation name). */
+	createRenderer(entry: IRendererRegistryEntryInput): Promise<IRendererRegistryMutationResult> {
+		return this.mutateRenderer({ kind: RegistryMutationKind.Insert, entry });
+	}
+
+	/** renderer_registry UPDATE (e.g. name / label). */
+	alterRenderer(entry: IRendererRegistryEntryInput & { readonly uuid: string }): Promise<IRendererRegistryMutationResult> {
+		return this.mutateRenderer({ kind: RegistryMutationKind.Update, entry });
+	}
+
+	/** renderer_registry DELETE: rejected while a renderer_binding references the entry. */
+	dropRenderer(uuid: string): Promise<IRendererRegistryMutationResult> {
+		return this.mutateRenderer({ kind: RegistryMutationKind.Delete, uuid });
+	}
+
+	/**
+	 * `renderer_registry` mutation in one transaction:
+	 *
+	 * ```text
+	 * BEGIN -> UUID Complete -> Registry Validate (unique uuid; a referenced entry is not deleted)
+	 *       -> Registry Mutation -> COMMIT
+	 * Failure -> ROLLBACK
+	 * ```
+	 *
+	 * A Renderer has no Physical Schema: no DDL is generated for it.
+	 */
+	mutateRenderer(mutation: RendererRegistryMutation): Promise<IRendererRegistryMutationResult> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(statements => this.executeRenderer(statements, mutation));
+	}
+
+	private async executeRenderer(statements: IProjectSqliteStatements, mutation: RendererRegistryMutation): Promise<IRendererRegistryMutationResult> {
+		const registry = await readRendererRegistry(statements);
+		const find = (uuid: string) => {
+			const existing = registry.find(entry => entry.uuid === uuid.toLowerCase());
+			if (!existing) {
+				throw new RegistryServiceError(`renderer_registry has no entry '${uuid}'`);
+			}
+			return existing;
+		};
+
+		let before: IRendererRegistryEntry | undefined;
+		let after: IRendererRegistryEntry | undefined;
+		try {
+			// UUID Complete
+			switch (mutation.kind) {
+				case RegistryMutationKind.Insert:
+					after = createRendererRegistryEntry(mutation.entry, this.generateUuid, this.now);
+					break;
+				case RegistryMutationKind.Update:
+					if (!mutation.entry.uuid) {
+						throw new RegistryServiceError('UPDATE requires the uuid of an existing entry');
+					}
+					before = find(mutation.entry.uuid);
+					after = createRendererRegistryEntry({ ...mutation.entry, created_at: mutation.entry.created_at ?? before.created_at }, this.generateUuid, this.now);
+					break;
+				case RegistryMutationKind.Delete:
+					before = find(mutation.uuid);
+					break;
+			}
+
+			// Registry Validate
+			const replaced = before?.uuid;
+			const next = registry.filter(entry => entry.uuid !== replaced);
+			if (after) {
+				next.push(after);
+			}
+			validateRendererRegistry(next);
+		} catch (error) {
+			throw error instanceof RendererRegistryError ? new RegistryServiceError(error.message) : error;
+		}
+		if (before && !after) {
+			const uses = (await readRendererBindings(statements)).filter(binding => binding.renderer.uuid === before.uuid);
+			if (uses.length) {
+				throw new RegistryServiceError(`renderer '${before.name}' is referenced by ${uses.length} renderer_binding entr${uses.length === 1 ? 'y' : 'ies'} and cannot be deleted`);
+			}
+		}
+
+		// Registry Mutation
+		const write = !before ? getRendererRegistryInsert(after!) : after ? getRendererRegistryUpdate(after) : getRendererRegistryDelete(before.uuid);
 		await statements.run(write.sql, write.params);
 
 		return Object.freeze({ entry: after, before });

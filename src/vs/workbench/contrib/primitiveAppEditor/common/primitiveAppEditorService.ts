@@ -12,6 +12,7 @@ import { DeployTemplateService } from './deployTemplateService.js';
 import { IDynamicResolveContext } from './dynamicResolve.js';
 import { IFunctionExecutorCatalog } from './functionRegistry.js';
 import { ProjectOpenSession } from './projectOpenSession.js';
+import { RegistryDefinitionKind } from './registryEditor.js';
 import { IResolverServices } from './resolver.js';
 import { BottomPanelOutput, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from './workbenchViews.js';
 
@@ -37,8 +38,9 @@ export interface IPrimitiveAppEditorService {
 	readonly onDidChangeAuthoringData: Event<void>;
 
 	/**
-	 * Reports an Editor Mutation of the open Project's Authoring Data (e.g. an Inspector Save / INSERT / DELETE):
-	 * the Side Bar Function Bindings are re-read and {@link onDidChangeAuthoringData} fires. Nothing is written.
+	 * Reports an Editor Mutation of the open Project's Authoring Data (e.g. an Inspector Save / INSERT / DELETE, a
+	 * Registry Editor structural edit): the Registry snapshot and the Side Bar Function Bindings are re-read and
+	 * {@link onDidChangeAuthoringData} fires. Nothing is written.
 	 */
 	notifyAuthoringDataChanged(): void;
 
@@ -88,6 +90,20 @@ export interface IPrimitiveAppEditorService {
 	 * the human Row text (never its UUID). Resolves `true` only when confirmed. Nothing is deleted here.
 	 */
 	confirmDeleteRawDataRow(tableLabel: string, rowLabel: string): Promise<boolean>;
+
+	/**
+	 * Registry Group Context Action New (Editor UI 9): asks for what the kind needs (Renderer: a Primitive Renderer
+	 * Catalog executor; Relation: its main table), creates the definition through the Registry Service, selects it and
+	 * opens its Registry Editor tab. Resolves the new UUID, or `undefined` when cancelled. Failures are reported to the
+	 * Bottom Panel Diagnostics and rethrown. Function is never created here.
+	 */
+	createRegistryDefinition(kind: RegistryDefinitionKind): Promise<string | undefined>;
+
+	/** One choice of a Workbench Quick Pick (Registry Editor structural parameters such as a column kind). `undefined` when cancelled. */
+	pickRegistryEditorChoice(title: string, choices: readonly { readonly label: string; readonly description?: string; readonly value: string }[]): Promise<string | undefined>;
+
+	/** Destructive confirmation of a Registry definition Delete through the Workbench dialog (`label` is human text, never a UUID). */
+	confirmDeleteRegistryDefinition(kindLabel: string, label: string): Promise<boolean>;
 
 	/** Files already present under `outputPath` (relative to it, `/` separated); empty when the directory does not exist. */
 	listOutputFiles(outputPath: string): Promise<readonly string[]>;

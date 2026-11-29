@@ -12,6 +12,7 @@ import { IFunctionBindingAddress, IFunctionBindingEntry, resolveFunctionBindingA
 import { IFunctionRegistryEntry } from './functionRegistry.js';
 import { IAsset } from './assetRegistry.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
+import { createRegistryDefinitionControls, findRegistryColumn, IRegistryDefinitionTarget, RegistryDefinitionTargetKind } from './registryDefinitionProperty.js';
 import { IRelationRegistryEntry } from './relationRegistry.js';
 import { IRendererBindingEntry, IRendererRegistryEntry } from './rendererRegistry.js';
 import { IRawDataRow } from './rawData.js';
@@ -107,11 +108,13 @@ export const enum DynamicSource {
 	RendererBinding = 'renderer_binding',
 	/** Raw Data Row of a `table_registry` table: the one Kind whose Properties are Registry-driven editor components. */
 	RawRow = 'raw_row',
+	/** A column of a `table_registry` entry (selected in the Registry Editor Tab). */
+	Column = 'column',
 }
 
 export const dynamicSources: readonly DynamicSource[] = Object.freeze([
 	DynamicSource.Table, DynamicSource.Enum, DynamicSource.Relation, DynamicSource.Function, DynamicSource.Renderer,
-	DynamicSource.Asset, DynamicSource.FunctionBinding, DynamicSource.RendererBinding, DynamicSource.RawRow,
+	DynamicSource.Asset, DynamicSource.FunctionBinding, DynamicSource.RendererBinding, DynamicSource.RawRow, DynamicSource.Column,
 ]);
 
 export interface IDynamicSelectionDefinition {
@@ -141,6 +144,7 @@ export const defaultDynamicResolveDefinition: IDynamicResolveDefinition = Object
 		{ kind: 'asset', source: DynamicSource.Asset, sections: { properties: DynamicSurface.SecondarySideBar, binding: DynamicSurface.SecondarySideBar, navigation: DynamicSurface.SecondarySideBar }, open: DynamicSurface.EditorArea },
 		{ kind: 'function_binding', source: DynamicSource.FunctionBinding, sections: { properties: DynamicSurface.SecondarySideBar, binding: DynamicSurface.SecondarySideBar, navigation: DynamicSurface.SecondarySideBar }, open: DynamicSurface.EditorArea },
 		{ kind: 'renderer_binding', source: DynamicSource.RendererBinding, sections: { properties: DynamicSurface.SecondarySideBar, binding: DynamicSurface.SecondarySideBar, navigation: DynamicSurface.SecondarySideBar }, open: DynamicSurface.EditorArea },
+		{ kind: 'column', source: DynamicSource.Column, sections: { properties: DynamicSurface.SecondarySideBar, navigation: DynamicSurface.SecondarySideBar }, open: DynamicSurface.EditorArea },
 	]),
 });
 
@@ -205,6 +209,8 @@ interface ILocated {
 	readonly bindings: readonly IDynamicBinding[];
 	/** Definition properties presented read-only (Registry is the Definition Authority; the Inspector does not edit it). */
 	readonly properties: readonly IDynamicProperty[];
+	/** Registry definition only: the editable individual properties (name / label, ...) and their Mutation Target. */
+	readonly definition?: { readonly target: IRegistryDefinitionTarget; readonly components: readonly IEditorControl[] };
 }
 
 /** A Definition property shown in the Inspector. */
@@ -254,6 +260,8 @@ export interface IDynamicInspector {
 	readonly navigation?: { readonly surface: DynamicSurface | string; readonly actions: readonly IDynamicAction[] };
 	/** Row Selection only: the Address a component Save targets. */
 	readonly address?: { readonly tableUuid: string; readonly rowUuid: string };
+	/** Registry definition Selection only: the definition a property component Save (`alter`) targets. */
+	readonly definition?: IRegistryDefinitionTarget;
 	/** Row Draft only: the Row of `address` is not in Raw Data yet; Save INSERTs it. */
 	readonly draft?: true;
 }
@@ -343,6 +351,12 @@ function rendererBindingLabel(context: IDynamicResolveContext, entry: IRendererB
 	return getRegistryDisplayText(definition);
 }
 
+/** The editable individual properties of a Registry definition (Editor UI 6: the Inspector edits one item's properties). */
+function definitionOf(context: IDynamicResolveContext, kind: RegistryDefinitionTargetKind, uuid: string, tableUuid?: string): ILocated['definition'] {
+	const target: IRegistryDefinitionTarget = Object.freeze({ kind, uuid, ...(tableUuid === undefined ? {} : { tableUuid }) });
+	return Object.freeze({ target, components: createRegistryDefinitionControls(target, context) });
+}
+
 const locators: Readonly<Record<string, Locator>> = Object.freeze({
 	[DynamicSource.Table]: (context, uuid) => {
 		const table = context.tables.find(candidate => sameUuid(candidate.uuid, uuid));
@@ -350,6 +364,16 @@ const locators: Readonly<Record<string, Locator>> = Object.freeze({
 			label: getRegistryDisplayText(table),
 			bindings: Object.freeze([]),
 			properties: Object.freeze([{ label: 'Columns', value: table.columns.map(getRegistryDisplayText).join(', ') }]),
+			definition: definitionOf(context, RegistryDefinitionTargetKind.Table, table.uuid),
+		});
+	},
+	[DynamicSource.Column]: (context, uuid) => {
+		const found = findRegistryColumn(context.tables, uuid);
+		return found && Object.freeze({
+			label: getRegistryDisplayText(found.column),
+			bindings: Object.freeze([]),
+			properties: Object.freeze([{ label: 'Table', value: getRegistryDisplayText(found.table) }]),
+			definition: definitionOf(context, RegistryDefinitionTargetKind.Column, found.column.uuid, found.table.uuid),
 		});
 	},
 	[DynamicSource.Enum]: (context, uuid) => {
@@ -358,6 +382,7 @@ const locators: Readonly<Record<string, Locator>> = Object.freeze({
 			label: getRegistryDisplayText(entry),
 			bindings: Object.freeze([]),
 			properties: Object.freeze([{ label: 'Values', value: entry.values.map(value => value.label ?? value.value).join(', ') }]),
+			definition: definitionOf(context, RegistryDefinitionTargetKind.Enum, entry.uuid),
 		});
 	},
 	[DynamicSource.Relation]: (context, uuid) => {
@@ -388,6 +413,7 @@ const locators: Readonly<Record<string, Locator>> = Object.freeze({
 			label: getRegistryDisplayText(entry),
 			bindings: resolveBindings(context, { definitionUuid: entry.uuid }),
 			properties: Object.freeze([{ label: 'Executor', value: entry.executor }, { label: 'Inputs', value: entry.inputs.map(input => input.name).join(', ') }]),
+			definition: definitionOf(context, RegistryDefinitionTargetKind.Renderer, entry.uuid),
 		});
 	},
 	[DynamicSource.Asset]: (context, uuid) => {
@@ -473,9 +499,10 @@ export class DynamicResolver {
 
 		// Kind / Surface Resolve + Component / Action Resolve.
 		return this.inspector(definition, uuid, located.label, {
-			components: [],
+			components: located.definition?.components ?? [],
 			definition: located.properties,
 			bindings: located.bindings,
+			...(located.definition ? { target: located.definition.target } : {}),
 		});
 	}
 
@@ -538,7 +565,7 @@ export class DynamicResolver {
 		definition: IDynamicSelectionDefinition,
 		uuid: string,
 		label: string,
-		parts: { readonly components: readonly IEditorControl[]; readonly definition: readonly IDynamicProperty[]; readonly bindings: readonly IDynamicBinding[]; readonly address?: { readonly tableUuid: string; readonly rowUuid: string } },
+		parts: { readonly components: readonly IEditorControl[]; readonly definition: readonly IDynamicProperty[]; readonly bindings: readonly IDynamicBinding[]; readonly address?: { readonly tableUuid: string; readonly rowUuid: string }; readonly target?: IRegistryDefinitionTarget },
 	): IDynamicInspector {
 		const sections = definition.sections;
 		const open = definition.open;
@@ -555,6 +582,7 @@ export class DynamicResolver {
 				}),
 			} : {}),
 			...(parts.address ? { address: Object.freeze(parts.address) } : {}),
+			...(parts.target ? { definition: parts.target } : {}),
 		});
 	}
 }

@@ -1,0 +1,257 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - Registry Editor Tab (editor.registry-editor)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (39. Registry Editor Tab), Editor UI.md (9. Registry Definition Creation)
+ *  Boundary: Editor UI.md (6. Structural / Property Responsibility, 8. Icon Button Regulation, 10, 19. UI Marker Regulation)
+ *--------------------------------------------------------------------------------------------*/
+
+import { $, append } from '../../../../base/browser/dom.js';
+import { localize } from '../../../../nls.js';
+import { DataEditorSelection } from '../common/dataEditor.js';
+import { IDynamicResolveContext } from '../common/dynamicResolve.js';
+import { IRegistryEditorView, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
+import { relationTypes } from '../common/relationRegistry.js';
+import { getRegistryDisplayText } from '../common/registryIdentity.js';
+import { TableColumnKind, tableColumnKinds } from '../common/tableRegistry.js';
+
+/** UI Markers of the Registry Editor Tab (Editor UI 19). A column UUID is the Item Identity (`data-pae-item`), never displayed. */
+export const REGISTRY_EDITOR_MARKERS = Object.freeze({
+	columns: 'editor.registry.columns',
+	column: 'editor.registry.column',
+	addColumn: 'editor.registry.add-column',
+	removeColumn: 'editor.registry.remove-column',
+	moveColumn: 'editor.registry.move-column',
+	enumValues: 'editor.registry.enum-values',
+	enumValue: 'editor.registry.enum-value',
+	/** Enum values / Relation joins have no UUID: their item is identified by its display text (Editor UI 19). */
+	addEnumValue: 'editor.registry.add-enum-value',
+	removeEnumValue: 'editor.registry.remove-enum-value',
+	moveEnumValue: 'editor.registry.move-enum-value',
+	relationJoins: 'editor.registry.relation-joins',
+	relationJoin: 'editor.registry.relation-join',
+	addRelationJoin: 'editor.registry.add-relation-join',
+	removeRelationJoin: 'editor.registry.remove-relation-join',
+	moveRelationJoin: 'editor.registry.move-relation-join',
+	delete: 'editor.registry.delete',
+});
+
+/** Workbench callbacks of a rendered Registry Editor Tab. */
+export interface IRegistryEditorHost {
+	/** The Shared Selection Context: a column / the definition selected in the Tab updates the Inspector. */
+	readonly selection: DataEditorSelection;
+	/** Workbench Quick Pick of a structural parameter (column kind, enum, join table / column / type). */
+	pick(title: string, choices: readonly { readonly label: string; readonly description?: string; readonly value: string }[]): Promise<string | undefined>;
+	/** Destructive confirmation (Workbench dialog) of the definition Delete. */
+	confirmDelete(kindLabel: string, label: string): Promise<boolean>;
+	/** A structural edit changed the Registry: surfaces (Side Bar, Inspector, this Tab) re-read it. */
+	changed(): void;
+	/** A rejected Mutation (diagnostic text). */
+	report(message: string): void;
+}
+
+function iconButton(parent: HTMLElement, icon: string, label: string, marker: string, item?: string, options: { readonly destructive?: boolean; readonly disabled?: boolean } = {}): HTMLButtonElement {
+	const button = append(parent, $(`button.pae-icon-button.codicon.codicon-${icon}${options.destructive ? '.pae-destructive' : ''}`, {
+		type: 'button', title: label, 'aria-label': label, 'data-pae-marker': marker, ...(item === undefined ? {} : { 'data-pae-item': item }),
+	})) as HTMLButtonElement;
+	button.disabled = options.disabled === true;
+	return button;
+}
+
+/**
+ * Renders the Registry Editor Tab of one definition (App Editer 39): the structure of the definition — Table columns,
+ * Enum values, Relation joins — with add / remove / reorder Icon Buttons and the destructive Delete of the definition.
+ * Individual properties (name / label / kind / not_null / ...) are not edited here: selecting the definition or a
+ * column puts it in the Shared Selection Context, and the Registry Driven Inspector edits it (Editor UI 6).
+ * A Function is presented read only (function_registry is registered by the Function Scan).
+ */
+export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResolveContext, view: IRegistryEditorView, model: RegistryEditorModel, host: IRegistryEditorHost): void {
+	const title = append(parent, $('h2', { tabIndex: 0 }, view.label));
+	title.addEventListener('click', () => host.selection.select(Object.freeze({ uuid: view.uuid })));
+
+	const run = async (button: HTMLButtonElement | undefined, work: () => Promise<unknown>) => {
+		if (button?.disabled) {
+			return;
+		}
+		if (button) {
+			button.disabled = true;
+		}
+		try {
+			await work();
+		} catch (error) {
+			if (button) {
+				button.disabled = false;
+			}
+			host.report(error instanceof Error ? error.message : String(error));
+			return;
+		}
+		host.changed();
+	};
+
+	const toolbar = append(parent, $('.pae-grid-actions'));
+	switch (view.kind) {
+		case RegistryDefinitionKind.Table: {
+			append(parent, $('p.pae-description', undefined, localize('primitiveAppEditor.registryEditor.schema', "Schema: {0}", view.schema)));
+			const addLabel = localize('primitiveAppEditor.registryEditor.addColumn', "Add Column");
+			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addColumn);
+			add.addEventListener('click', () => void addColumn(context, view.uuid, model, host, add, run));
+			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.columns }));
+			for (const column of view.columns) {
+				const selected = host.selection.selection?.uuid === column.uuid && host.selection.selection.table_uuid === undefined;
+				const item = append(list, $(`li${selected ? '.selected' : ''}`, { tabIndex: 0, 'data-pae-marker': REGISTRY_EDITOR_MARKERS.column, 'data-pae-item': column.uuid, ...(selected ? { 'aria-selected': 'true' } : {}) }));
+				append(item, $('span.pae-label', undefined, column.label));
+				append(item, $('span.pae-description', undefined, column.description));
+				item.addEventListener('click', () => {
+					for (const other of list.querySelectorAll('li.selected')) {
+						other.classList.remove('selected');
+						other.removeAttribute('aria-selected');
+					}
+					item.classList.add('selected');
+					item.setAttribute('aria-selected', 'true');
+					host.selection.select(Object.freeze({ uuid: column.uuid }));
+				});
+				const actions = append(item, $('span.pae-actions'));
+				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveUp', "Move {0} up", column.label), REGISTRY_EDITOR_MARKERS.moveColumn, column.uuid, { disabled: column.first });
+				const down = iconButton(actions, 'arrow-down', localize('primitiveAppEditor.registryEditor.moveDown', "Move {0} down", column.label), REGISTRY_EDITOR_MARKERS.moveColumn, column.uuid, { disabled: column.last });
+				const remove = iconButton(actions, 'trash', localize('primitiveAppEditor.registryEditor.removeColumn', "Remove {0}", column.label), REGISTRY_EDITOR_MARKERS.removeColumn, column.uuid, { destructive: true });
+				up.addEventListener('click', event => { event.stopPropagation(); void run(up, () => model.moveColumn(view.uuid, column.uuid, -1)); });
+				down.addEventListener('click', event => { event.stopPropagation(); void run(down, () => model.moveColumn(view.uuid, column.uuid, 1)); });
+				remove.addEventListener('click', event => {
+					event.stopPropagation();
+					void run(remove, async () => {
+						await model.removeColumn(view.uuid, column.uuid);
+						if (host.selection.selection?.uuid === column.uuid) {
+							host.selection.select(undefined);
+						}
+					});
+				});
+			}
+			break;
+		}
+		case RegistryDefinitionKind.Enum: {
+			const addLabel = localize('primitiveAppEditor.registryEditor.addValue', "Add Value");
+			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addEnumValue);
+			add.addEventListener('click', () => void run(add, () => model.addEnumValue(view.uuid)));
+			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValues }));
+			for (const value of view.values) {
+				const item = append(list, $('li', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValue }));
+				append(item, $('span.pae-label', undefined, value.label));
+				if (value.label !== value.value) {
+					append(item, $('span.pae-description', undefined, value.value));
+				}
+				const actions = append(item, $('span.pae-actions'));
+				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveUp', "Move {0} up", value.label), REGISTRY_EDITOR_MARKERS.moveEnumValue, undefined, { disabled: value.first });
+				const down = iconButton(actions, 'arrow-down', localize('primitiveAppEditor.registryEditor.moveDown', "Move {0} down", value.label), REGISTRY_EDITOR_MARKERS.moveEnumValue, undefined, { disabled: value.last });
+				const remove = iconButton(actions, 'trash', localize('primitiveAppEditor.registryEditor.removeValue', "Remove {0}", value.label), REGISTRY_EDITOR_MARKERS.removeEnumValue, undefined, { destructive: true });
+				up.addEventListener('click', () => void run(up, () => model.moveEnumValue(view.uuid, value.position, -1)));
+				down.addEventListener('click', () => void run(down, () => model.moveEnumValue(view.uuid, value.position, 1)));
+				remove.addEventListener('click', () => void run(remove, () => model.removeEnumValue(view.uuid, value.position)));
+			}
+			break;
+		}
+		case RegistryDefinitionKind.Relation: {
+			const addLabel = localize('primitiveAppEditor.registryEditor.addJoin', "Add Join");
+			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addRelationJoin);
+			add.addEventListener('click', () => void addJoin(view.uuid, model, host, add, run));
+			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoins }));
+			for (const join of view.joins) {
+				const item = append(list, $('li', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoin }));
+				append(item, $('span.pae-label', undefined, join.label));
+				const actions = append(item, $('span.pae-actions'));
+				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveJoinUp', "Move join {0} up", join.position + 1), REGISTRY_EDITOR_MARKERS.moveRelationJoin, undefined, { disabled: join.first });
+				const down = iconButton(actions, 'arrow-down', localize('primitiveAppEditor.registryEditor.moveJoinDown', "Move join {0} down", join.position + 1), REGISTRY_EDITOR_MARKERS.moveRelationJoin, undefined, { disabled: join.last });
+				const remove = iconButton(actions, 'trash', localize('primitiveAppEditor.registryEditor.removeJoin', "Remove join {0}", join.position + 1), REGISTRY_EDITOR_MARKERS.removeRelationJoin, undefined, { destructive: true });
+				up.addEventListener('click', () => void run(up, () => model.moveRelationJoin(view.uuid, join.position, -1)));
+				down.addEventListener('click', () => void run(down, () => model.moveRelationJoin(view.uuid, join.position, 1)));
+				remove.addEventListener('click', () => void run(remove, () => model.removeRelationJoin(view.uuid, join.position)));
+			}
+			break;
+		}
+		case RegistryDefinitionKind.Renderer:
+		case RegistryDefinitionKind.Function: {
+			const list = append(parent, $('dl', { 'data-pae-marker': 'editor.definition' }));
+			append(list, $('dt', undefined, localize('primitiveAppEditor.executor', "Executor")));
+			append(list, $('dd', undefined, view.executor));
+			for (const input of view.inputs) {
+				append(list, $('dt', undefined, localize('primitiveAppEditor.inputs', "Input")));
+				append(list, $('dd', undefined, input));
+			}
+			if (view.kind === RegistryDefinitionKind.Function) {
+				append(list, $('dt', undefined, localize('primitiveAppEditor.output', "Output")));
+				append(list, $('dd', undefined, view.output));
+			}
+			break;
+		}
+	}
+
+	if (view.deletable) {
+		const kindLabel = registryDefinitionKindLabel(view.kind);
+		const deleteLabel = localize('primitiveAppEditor.registryEditor.delete', "Delete {0} {1}", kindLabel, view.label);
+		const remove = iconButton(toolbar, 'trash', deleteLabel, REGISTRY_EDITOR_MARKERS.delete, undefined, { destructive: true });
+		remove.addEventListener('click', () => void (async () => {
+			if (remove.disabled || !await host.confirmDelete(kindLabel, view.label)) {
+				return;
+			}
+			await run(remove, async () => {
+				await model.delete(view.uuid);
+				if (RegistryEditorModel.isOwnedSelection(context, view.uuid, host.selection.selection)) {
+					host.selection.select(undefined);
+				}
+			});
+		})());
+	}
+}
+
+type Run = (button: HTMLButtonElement | undefined, work: () => Promise<unknown>) => Promise<void>;
+
+/** Add Column: the kind (and the enum of an enum column) is chosen with the Workbench Quick Pick; the column is then selected for the Inspector. */
+async function addColumn(context: IDynamicResolveContext, tableUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run): Promise<void> {
+	const enums = [...context.enumEntries].sort((a, b) => a.index - b.index);
+	const kinds = tableColumnKinds.filter(kind => kind !== TableColumnKind.Enum || enums.length > 0);
+	const kind = await host.pick(localize('primitiveAppEditor.registryEditor.columnKind', "Add Column: select the kind"), kinds.map(candidate => ({ label: candidate, value: candidate })));
+	if (kind === undefined) {
+		return;
+	}
+	let enumUuid: string | undefined;
+	if (kind === TableColumnKind.Enum) {
+		enumUuid = await host.pick(localize('primitiveAppEditor.registryEditor.columnEnum', "Add Column: select the enum"), enums.map(entry => ({ label: getRegistryDisplayText(entry), description: entry.name, value: entry.uuid })));
+		if (enumUuid === undefined) {
+			return;
+		}
+	}
+	await run(button, async () => {
+		const uuid = await model.addColumn(tableUuid, { kind: kind as TableColumnKind, ...(enumUuid === undefined ? {} : { enum: enumUuid }) });
+		host.selection.select(Object.freeze({ uuid }));
+	});
+}
+
+/** Add Join: join table, main column, join column and relation type are chosen with the Workbench Quick Pick. */
+async function addJoin(relationUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run): Promise<void> {
+	let choices;
+	try {
+		choices = model.joinChoices(relationUuid);
+	} catch (error) {
+		host.report(error instanceof Error ? error.message : String(error));
+		return;
+	}
+	if (choices.mainColumns.length === 0 || choices.tables.length === 0) {
+		host.report(localize('primitiveAppEditor.registryEditor.joinNeedsColumns', "A join needs a column of the main table and a table with columns to join."));
+		return;
+	}
+	const joinTable = await host.pick(localize('primitiveAppEditor.registryEditor.joinTable', "Add Join: select the join table"), choices.tables.map(table => ({ label: table.label, value: table.uuid })));
+	const table = choices.tables.find(candidate => candidate.uuid === joinTable);
+	if (!table) {
+		return;
+	}
+	const mainColumn = await host.pick(localize('primitiveAppEditor.registryEditor.mainColumn', "Add Join: select the main table column"), choices.mainColumns.map(column => ({ label: column.label, value: column.uuid })));
+	if (mainColumn === undefined) {
+		return;
+	}
+	const joinColumn = await host.pick(localize('primitiveAppEditor.registryEditor.joinColumn', "Add Join: select the column of {0}", table.label), table.columns.map(column => ({ label: column.label, value: column.uuid })));
+	if (joinColumn === undefined) {
+		return;
+	}
+	const relationType = await host.pick(localize('primitiveAppEditor.registryEditor.relationType', "Add Join: select the relation type"), relationTypes.map(type => ({ label: type, value: type })));
+	if (relationType === undefined) {
+		return;
+	}
+	await run(button, () => model.addRelationJoin(relationUuid, { joinTable: table.uuid, mainColumn, joinColumn, relationType }));
+}

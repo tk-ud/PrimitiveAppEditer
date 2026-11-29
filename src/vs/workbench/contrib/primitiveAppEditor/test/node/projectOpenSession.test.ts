@@ -17,6 +17,8 @@ import { editorDdlResources } from '../../common/editorDdlResources.js';
 import { createFunctionPrimitiveExecutorCatalog } from '../../common/functionPrimitive.js';
 import { ProjectOpenMode, ProjectOpenPhase, ProjectOpenStatus } from '../../common/projectDirectory.js';
 import { ProjectOpenSession, ProjectOpenState } from '../../common/projectOpenSession.js';
+import { RegistryService } from '../../common/registryService.js';
+import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { ProjectSqliteDatabaseFactory } from '../../node/projectSqliteDatabase.js';
 
 suite('Primitive App Editor - Project Open wiring (workbench.integration)', () => {
@@ -60,6 +62,20 @@ suite('Primitive App Editor - Project Open wiring (workbench.integration)', () =
 		assert.deepStrictEqual(state.assets, []);
 		assert.ok(session.database);
 		assert.deepStrictEqual(seen, [ProjectOpenState.Opening, ProjectOpenState.Ready]);
+	});
+
+	test('reloadRegistry re-reads the Registry snapshot after an Editor Registry Mutation without a state change (editor.registry-editor)', async () => {
+		assert.strictEqual(await session.reloadRegistry(), undefined, 'no Ready Project: nothing is read');
+		await session.open(root);
+		const seen: ProjectOpenState[] = [];
+		session.onDidChangeState(state => seen.push(state.state));
+		await new RegistryService(session.database!).create({ index: 0, schema: LogicalNamespace.Items, name: 'table_1', columns: [] });
+		assert.deepStrictEqual(session.state.registry?.tables, [], 'the snapshot is the one of the Open until it is reloaded');
+		const registry = await session.reloadRegistry();
+		assert.deepStrictEqual(registry?.tables.map(table => table.name), ['table_1']);
+		assert.strictEqual(session.state.registry, registry);
+		assert.strictEqual(session.state.state, ProjectOpenState.Ready);
+		assert.deepStrictEqual(seen, [], 'a Registry reload is not a Project Open state change');
 	});
 
 	test('Open: reopening an existing project.sqlite takes the Open path', async () => {

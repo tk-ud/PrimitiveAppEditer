@@ -329,7 +329,7 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 
 	test('the default Mapping names only generic Core kinds; Application tables exist only as Registry data', async () => {
 		const { resolver } = await open();
-		assert.deepStrictEqual([...resolver.mapping.keys()], ['table', 'column', 'enum', 'relation', 'raw', 'function_binding', 'function_dependency', 'renderer_binding']);
+		assert.deepStrictEqual([...resolver.mapping.keys()], ['table', 'column', 'enum', 'relation', 'renderer', 'raw', 'function_binding', 'function_dependency', 'renderer_binding']);
 		// a fresh project resolves nothing Application-specific: the Registry is empty until a request creates a definition
 		assert.deepStrictEqual((await resolver.select({ target: { kind: 'table' } })).result, []);
 		await assert.rejects(resolver.select({ target: { kind: 'raw', uuid: ENEMY } }), /Missing Definition/);
