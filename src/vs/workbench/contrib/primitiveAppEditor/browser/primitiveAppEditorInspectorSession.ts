@@ -55,7 +55,7 @@ export class InspectorViewSession {
 		const model = this.inspectorFor(services);
 		const own = this.current!.selection;
 		const previous = own.selection;
-		if (previous?.uuid !== selection.uuid || previous?.table_uuid !== selection.table_uuid) {
+		if (!sameInspectorSelection(previous, selection)) {
 			own.select(selection);
 		}
 		return { model, view: await model.refresh() };
@@ -67,6 +67,11 @@ export class InspectorViewSession {
 	}
 }
 
+/** The same Shared Selection: UUID, Row table and Row Draft state (a Row Draft and its saved Row differ). */
+export function sameInspectorSelection(a: IDynamicSelection | undefined, b: IDynamicSelection | undefined): boolean {
+	return a?.uuid === b?.uuid && a?.table_uuid === b?.table_uuid && a?.draft === b?.draft;
+}
+
 /** Workbench callbacks of a rendered Inspector view. */
 export interface IInspectorViewRenderHost {
 	/** Render the current Selection again: after a Mutation, or when the Selection changed under an Edit Value (no Mutation Target). */
@@ -74,6 +79,11 @@ export interface IInspectorViewRenderHost {
 	open(target: DataEditorTarget, uuid: string, label: string): void;
 	/** The Selected Binding was deleted (Header Delete): clear the Shared Selection Context, its UUID is stale. */
 	clearSelection(): void;
+	/**
+	 * An Inspector Mutation replaced its Selection (a Row Draft Save selects the INSERTed Row): write it to the
+	 * Shared Selection Context, so the Draft is not opened again and every surface follows the saved Row.
+	 */
+	select(selection: IDynamicSelection | undefined): void;
 	/** An Inspector Mutation (Save / INSERT / DELETE) changed the Authoring Data: other surfaces re-read it. */
 	changed(): void;
 }
@@ -96,7 +106,7 @@ export function renderInspectorView(container: HTMLElement, view: IInspectorView
 function renderInspectorContent(container: HTMLElement, view: IInspectorViewContent, model: RegistryDrivenInspector, host: IInspectorViewRenderHost): void {
 	const shellHost = {
 		// The shell refreshes only after a Mutation it ran.
-		refresh: () => { host.changed(); host.refresh(); },
+		refresh: () => { host.changed(); host.select(model.selected); host.refresh(); },
 		render: (next: IInspectorView) => renderInspectorView(container, next, model, host),
 		clearSelection: () => host.clearSelection(),
 	};

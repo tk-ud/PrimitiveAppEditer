@@ -5,10 +5,11 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_DRAFT_MARKER } from '../../browser/primitiveAppEditorInspectorBinding.js';
 import { InspectorViewSession, renderInspectorView } from '../../browser/primitiveAppEditorInspectorSession.js';
 import { INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { DataEditorTabs } from '../../common/dataEditor.js';
-import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
+import { IDynamicResolveContext, IDynamicSelection } from '../../common/dynamicResolve.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { IInspectorView, IInspectorViewContent, isInspectorEmpty, RegistryDrivenInspector } from '../../common/inspector.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
@@ -48,6 +49,7 @@ function createRawData() {
 		[BOB, { [NAME]: 'Bob', [NOTE]: '', [TITLE]: '', [HP]: 30 }],
 	]);
 	const updates: Record<string, unknown>[] = [];
+	const inserts: { readonly table: string | undefined; readonly rowUuid: string; readonly payload: Record<string, unknown> }[] = [];
 	const result = (operation: ResolverOperation, value: unknown) => ({ operation, kind: 'raw', result: value });
 	const api = {
 		select: async (request: IResolverOperationRequest) => {
@@ -61,10 +63,15 @@ function createRawData() {
 			Object.assign(rows.get(address.row_uuid)!, payload);
 			return result(ResolverOperation.Update, 1);
 		},
-		insert: async () => { throw new Error('unexpected insert'); },
+		insert: async (request: IResolverOperationRequest) => {
+			const rowUuid = (request.address as { row_uuid: string }).row_uuid;
+			inserts.push({ table: request.target.uuid ?? undefined, rowUuid, payload: request.payload as Record<string, unknown> });
+			rows.set(rowUuid, { [NAME]: null, [NOTE]: null, [TITLE]: null, [HP]: null, ...(request.payload as Record<string, unknown>) });
+			return result(ResolverOperation.Insert, { uuid: rowUuid });
+		},
 		delete: async () => { throw new Error('unexpected delete'); },
 	};
-	return { rows, updates, api };
+	return { rows, updates, inserts, api };
 }
 
 suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
@@ -80,10 +87,11 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		let services = { database } as IResolverServices;
 		let model: RegistryDrivenInspector | undefined;
 		/** One render of the Inspector view: resolve the Shared Selection with the held Inspector and render it. */
-		const render = async (rowUuid: string) => {
-			const resolved = await session.resolve(services, { uuid: rowUuid, table_uuid: PLAYER });
+		const selected: (IDynamicSelection | undefined)[] = [];
+		const render = async (rowUuid: string, draft = false) => {
+			const resolved = await session.resolve(services, { uuid: rowUuid, table_uuid: PLAYER, ...(draft ? { draft: true as const } : {}) });
 			model = resolved.model;
-			renderInspectorView(container, resolved.view, resolved.model, { refresh: () => refreshes.push(1), open: () => { }, clearSelection: () => { }, changed: () => { } });
+			renderInspectorView(container, resolved.view, resolved.model, { refresh: () => refreshes.push(1), open: () => { }, clearSelection: () => { }, changed: () => { }, select: selection => selected.push(selection) });
 			return resolved;
 		};
 		const control = (columnUuid: string) => container.querySelector<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_PROPERTY_CONTROL_MARKER}"][data-pae-item="${columnUuid}"]`)!;
@@ -98,7 +106,7 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 			return (view as IInspectorViewContent).properties!.components.find(component => component.control.columnUuid === columnUuid)!.state;
 		};
 		return {
-			raw, session, container, refreshes, apis, render, control, change, state,
+			raw, session, container, refreshes, apis, render, control, change, state, selected,
 			model: () => model!,
 			reopen: () => { services = { database: { transaction: async () => { throw new Error('unused'); } } } as unknown as IResolverServices; },
 		};
@@ -183,6 +191,53 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		assert.ok(!isInspectorEmpty(presented));
 		assert.deepStrictEqual([NOTE, TITLE].map(uuid => [view.control(uuid).value, view.state(uuid).dirty, view.state(uuid).invalid]), [['', false, false], ['', false, false]]);
 		assert.deepStrictEqual(view.raw.updates, [{ [TITLE]: '' }]);
+		view.session.dispose();
+	});
+
+	test('Row Draft: Add Row presents an unsaved Row (inspector.draft), Save INSERTs it and the Shared Selection follows the INSERTed Row', async () => {
+		const view = createView();
+		const DRAFT = '00000000-0000-4000-8000-0000000000d1';
+		await view.render(DRAFT, true);
+		const marker = (name: string) => view.container.querySelector<HTMLElement>(`[data-pae-marker="${name}"]`);
+		assert.ok(marker(INSPECTOR_DRAFT_MARKER), 'the Row Draft state is marked');
+		assert.ok(!marker(INSPECTOR_DRAFT_MARKER)!.textContent!.includes(DRAFT), 'the Row identity is never displayed');
+		assert.strictEqual(marker('inspector.header')!.textContent, 'New Player row');
+		const save = marker(INSPECTOR_ACTION_SAVE_MARKER) as HTMLButtonElement;
+		assert.strictEqual(save.disabled, true, 'empty not_null columns keep Save disabled (no default is filled in)');
+		assert.strictEqual(marker(INSPECTOR_ACTION_DELETE_MARKER), null);
+		assert.deepStrictEqual([NAME, NOTE, TITLE, HP].map(uuid => view.control(uuid).value), ['', '', '', '']);
+
+		view.change(TITLE, 'Mage');
+		view.change(HP, '12');
+		assert.strictEqual(save.disabled, false, 'Save follows the validated Edit Values');
+		assert.deepStrictEqual(view.raw.inserts, [], 'Edit Value is not a Mutation');
+		// a re-render of the same Draft keeps its Edit Values
+		await view.render(DRAFT, true);
+		assert.deepStrictEqual([view.control(TITLE).value, view.control(HP).value], ['Mage', '12']);
+
+		(view.container.querySelector(`[data-pae-marker="${INSPECTOR_ACTION_SAVE_MARKER}"]`) as HTMLButtonElement).click();
+		for (let i = 0; i < 5; i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
+		assert.deepStrictEqual(view.raw.inserts, [{ table: PLAYER, rowUuid: DRAFT, payload: { [TITLE]: 'Mage', [HP]: 12 } }]);
+		assert.deepStrictEqual(view.selected, [{ uuid: DRAFT, table_uuid: PLAYER }], 'the Shared Selection becomes the INSERTed Row');
+		// the Shared Selection now names the saved Row: it resolves the Raw Data Row, not a new Draft
+		await view.render(DRAFT);
+		assert.strictEqual(marker(INSPECTOR_DRAFT_MARKER), null);
+		assert.deepStrictEqual([view.control(TITLE).value, view.state(TITLE).dirty], ['Mage', false]);
+		view.session.dispose();
+	});
+
+	test('Row Draft is discarded by a Selection change before Save', async () => {
+		const view = createView();
+		const DRAFT = '00000000-0000-4000-8000-0000000000d2';
+		await view.render(DRAFT, true);
+		view.change(TITLE, 'Mage');
+		await view.render(ALICE);
+		assert.strictEqual(view.container.querySelector(`[data-pae-marker="${INSPECTOR_DRAFT_MARKER}"]`), null);
+		await view.render(DRAFT, true);
+		assert.strictEqual(view.control(TITLE).value, '', 'the discarded Draft is not restored');
+		assert.deepStrictEqual(view.raw.inserts, []);
 		view.session.dispose();
 	});
 });

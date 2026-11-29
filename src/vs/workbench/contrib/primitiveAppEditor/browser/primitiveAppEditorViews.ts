@@ -22,7 +22,7 @@ import { ProjectOpenState } from '../common/projectOpenSession.js';
 import { createDeployTemplateInspectorView } from '../common/buildExportConfiguration.js';
 import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode } from '../common/workbenchViews.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
-import { InspectorViewSession, renderInspectorView } from './primitiveAppEditorInspectorSession.js';
+import { InspectorViewSession, renderInspectorView, sameInspectorSelection } from './primitiveAppEditorInspectorSession.js';
 
 abstract class PrimitiveAppEditorViewPane extends ViewPane {
 
@@ -305,6 +305,11 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 			refresh: () => this.refresh(),
 			open: (target, uuid, label) => { void this.appEditor.open({ kind: 'tab', target, uuid }, label); },
 			clearSelection: () => this.appEditor.views.selection.select(undefined),
+			select: selection => {
+				if (!sameInspectorSelection(this.appEditor.views.selection.selection, selection)) {
+					this.appEditor.views.selection.select(selection);
+				}
+			},
 			changed: () => this.appEditor.notifyAuthoringDataChanged(),
 		});
 	}

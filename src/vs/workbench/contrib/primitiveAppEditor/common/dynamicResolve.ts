@@ -71,6 +71,11 @@ export interface IDynamicSelection {
 	readonly uuid: string;
 	/** Raw Data Row selection: the `table_registry` UUID owning `uuid`. */
 	readonly table_uuid?: string;
+	/**
+	 * Data Grid Row Draft (Editor UI 6): `uuid` is the new Row identity of an unsaved Row of `table_uuid` that
+	 * is not in Raw Data yet. It exists only as this Selection: changing the Selection discards it.
+	 */
+	readonly draft?: true;
 }
 
 /** The Registry / Binding snapshot the resolver reads (Registry Resolve). Read-only, never mutated. */
@@ -249,6 +254,8 @@ export interface IDynamicInspector {
 	readonly navigation?: { readonly surface: DynamicSurface | string; readonly actions: readonly IDynamicAction[] };
 	/** Row Selection only: the Address a component Save targets. */
 	readonly address?: { readonly tableUuid: string; readonly rowUuid: string };
+	/** Row Draft only: the Row of `address` is not in Raw Data yet; Save INSERTs it. */
+	readonly draft?: true;
 }
 
 /** Empty Selection: neutral state, no Mutation Target. */
@@ -440,6 +447,9 @@ export class DynamicResolver {
 
 		// UUID Resolve: the Persistent Identity only.
 		const uuid = requireSelectionUuid(selection.uuid, 'selection.uuid');
+		if (selection.table_uuid !== undefined && selection.draft === true) {
+			return this.resolveRowDraft(requireSelectionUuid(selection.table_uuid, 'selection.table_uuid'), uuid, context, api);
+		}
 		if (selection.table_uuid !== undefined) {
 			return this.resolveRow(requireSelectionUuid(selection.table_uuid, 'selection.table_uuid'), uuid, context, api);
 		}
@@ -492,6 +502,35 @@ export class DynamicResolver {
 			definition: [],
 			bindings: resolveBindings(context, { tableUuid: table.uuid, rowUuid }),
 			address: { tableUuid: table.uuid, rowUuid },
+		});
+	}
+
+	/**
+	 * Data Grid Row Draft (Editor UI 6): the unsaved Row has the new Row identity and the empty value of every
+	 * column (no default is filled in, so `not_null` is validated as for any empty value). It has no Raw Data
+	 * Row yet, hence no Binding (a Binding addresses an existing Row) and no Editor Area Open.
+	 */
+	private async resolveRowDraft(tableUuid: string, rowUuid: string, context: IDynamicResolveContext, api: Pick<IAppEditorApi, 'select'>): Promise<IDynamicInspector> {
+		const definition = this.bySource.get(DynamicSource.RawRow);
+		if (!definition) {
+			throw new DynamicResolveError('the definition has no raw_row Selection Kind (Missing Definition)');
+		}
+		const table = context.tables.find(candidate => sameUuid(candidate.uuid, tableUuid));
+		if (!table) {
+			throw new DynamicResolveError(`selection table '${tableUuid}' does not resolve to a table_registry entry (Missing Definition)`);
+		}
+		const surface = definition.sections[InspectorSection.Properties];
+		if (surface === undefined) {
+			throw new DynamicResolveError('the raw_row Selection Kind has no properties section: a Row Draft cannot be edited');
+		}
+		const components = await createEditorControls(table, {}, context.enums, createRelationSource(api, table, context.tables, context.relations));
+		return Object.freeze({
+			kind: definition.kind,
+			uuid: rowUuid,
+			label: `New ${getRegistryDisplayText(table)} row`,
+			properties: Object.freeze({ surface, components, definition: Object.freeze([]) }),
+			address: Object.freeze({ tableUuid: table.uuid, rowUuid }),
+			draft: true,
 		});
 	}
 

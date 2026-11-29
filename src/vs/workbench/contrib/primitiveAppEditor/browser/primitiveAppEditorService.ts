@@ -252,6 +252,16 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		}
 	}
 
+	async confirmDeleteRawDataRow(tableLabel: string, rowLabel: string): Promise<boolean> {
+		const result = await this.dialogService.confirm({
+			message: localize('primitiveAppEditor.dataGrid.deleteRowMessage', "Delete the row '{0}' of '{1}'?", rowLabel, tableLabel),
+			detail: localize('primitiveAppEditor.dataGrid.deleteRowDetail', "The Raw Data row is deleted from the project. The table definition is not changed."),
+			primaryButton: localize('primitiveAppEditor.dataGrid.deleteRow', "Delete"),
+			type: 'warning',
+		});
+		return result.confirmed;
+	}
+
 	async loadBuildAuthoringData(): Promise<IBuildAuthoringData> {
 		const services = this.getResolverServices();
 		const root = this.session.state.root;
