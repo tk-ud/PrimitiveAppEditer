@@ -5,7 +5,7 @@
 
 import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
-import { BuildExportConfigurationModel, checklistSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
 import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
@@ -19,6 +19,7 @@ import { Resolver } from '../common/resolver.js';
 import { loadRuntimeState } from '../common/runtimeState.js';
 import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
+import { appendGraphDiagnostics } from './primitiveAppEditorMarkers.js';
 
 type Rows = readonly (readonly [string, string])[];
 
@@ -133,9 +134,7 @@ async function renderFunctionGraph(parent: HTMLElement, appEditor: IPrimitiveApp
 			append(edges, $('li', { 'data-pae-marker': 'editor.graph.edge', 'data-pae-item': edge.uuid }, edge.label));
 		}
 	}
-	for (const diagnostic of graph.diagnostics) {
-		append(parent, $('.pae-error', undefined, diagnostic));
-	}
+	appendGraphDiagnostics(parent, graph.diagnostics);
 }
 
 async function renderDebugViewer(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
@@ -270,9 +269,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 					append(status, $('code', { 'data-pae-marker': 'build.export.start-command' }, preview.startCommand));
 				}
 			} else {
-				for (const diagnostic of preview.report.diagnostics) {
-					append(status, $('.pae-error', undefined, diagnostic));
-				}
+				mountSurfaceNodes(status, diagnosticSurfaceNodes(preview.report.diagnostics), () => { });
 			}
 			const button = append(root, $('button', { 'data-pae-marker': 'build.export.action' }, localize('primitiveAppEditor.build.action', "Build / Export / Scaffold"))) as HTMLButtonElement;
 			button.disabled = !preview.valid;

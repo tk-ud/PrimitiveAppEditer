@@ -12,7 +12,7 @@ import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
-import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, createExecutorProgramResolver, IBuildExportPlanFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, createExecutorProgramResolver, IBuildExportPlanFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
 import { BottomPanelOutput, BottomPanelSeverity, BottomPanelView, WorkbenchViewsModel } from '../../common/workbenchViews.js';
 import { DeployTemplateConfirmationRequired, DeployTemplateService, InMemoryDeployTemplateStore, templateBody } from '../../common/deployTemplateService.js';
 import { writeBuildExport, IBuildExportFileSystem } from '../../common/buildExportWriter.js';
@@ -371,7 +371,7 @@ suite('Primitive App Editor - Build / Export writer', () => {
 			const marker = node.attrs?.['data-pae-marker'] as string | undefined;
 			if (marker !== undefined) {
 				assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(marker), 'Marker without UUID');
-				(marker.endsWith('.item') ? items : containers).push(marker);
+				(/\.(item|toggle|state)$/.test(marker) ? items : containers).push(marker);
 			}
 			if (node.text !== undefined) {
 				assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(node.text) || node.tag === 'span', 'UUID is not shown as heading / text');
@@ -383,7 +383,53 @@ suite('Primitive App Editor - Build / Export writer', () => {
 		rowGroups = rows.children!.map(group => group.attrs!['data-pae-item'] as string);
 		assert.deepStrictEqual(rowGroups, [PLAYER, second], 'each table is identified by data-pae-item, not by a Marker');
 		assert.ok(rows.children!.every(group => group.attrs!['data-pae-marker'] === undefined));
-		assert.ok(items.every(marker => marker.startsWith('build.export.') && marker.endsWith('.item')));
+		assert.ok(items.every(marker => marker.startsWith('build.export.') && /\.(item|toggle|state)$/.test(marker)));
+	});
+
+	test('each checklist item Control carries the kind Marker and the item Identity; state is reflected as data-pae-state', () => {
+		const surface = new BuildExportConfigurationModel(authoring(), createDeployTemplateRegistry([]));
+		surface.setRowExcluded(ROW1, true);
+		const nodes = surfaceNodes(surface);
+		const items: IBuildSurfaceNode[] = [];
+		walk(nodes, node => {
+			if ((node.attrs?.['data-pae-marker'] as string | undefined)?.endsWith('.item')) {
+				items.push(node);
+			}
+		});
+		assert.ok(items.length > 0);
+		for (const item of items) {
+			const marker = item.attrs!['data-pae-marker'] as string;
+			const section = marker.slice(0, -'.item'.length);
+			const id = item.attrs!['data-pae-item'];
+			const controls: IBuildSurfaceNode[] = [];
+			walk(item.children ?? [], node => { if (node.attrs?.['data-pae-marker'] !== undefined) { controls.push(node); } });
+			const toggle = controls.find(node => node.attrs!['data-pae-marker'] === `${section}.toggle`)!;
+			const state = controls.find(node => node.attrs!['data-pae-marker'] === `${section}.state`)!;
+			assert.deepStrictEqual([toggle.tag, toggle.attrs!.type, toggle.attrs!['data-pae-item']], ['input', 'checkbox', id], `${section} toggle has the item identity`);
+			assert.deepStrictEqual(toggle.action, { kind: 'toggle', marker: section, id }, 'the toggle action is unchanged');
+			assert.strictEqual(state.attrs!['data-pae-item'], id);
+			assert.strictEqual(state.attrs!['data-pae-state'], state.text, 'data-pae-state reflects the displayed state');
+			assert.strictEqual(toggle.attrs!.checked, state.text === BuildItemState.Included);
+		}
+		const rowState: IBuildSurfaceNode[] = [];
+		walk(nodes, node => { if (node.attrs?.['data-pae-marker'] === 'build.export.rows.state' && node.attrs['data-pae-item'] === ROW1) { rowState.push(node); } });
+		assert.strictEqual(rowState.length, 1);
+		assert.strictEqual(rowState[0].attrs!['data-pae-state'], BuildItemState.Excluded);
+		assert.ok(String(rowState[0].attrs!.title).length > 0, 'Excluded keeps its explanation title');
+		assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(rowState[0].attrs!.title)) && !/[0-9a-f]{8}-[0-9a-f]{4}-/.test(rowState[0].text!), 'no UUID in the displayed state / title');
+	});
+
+	test('Build Validation diagnostics are mounted one per entry with the kind-fixed build.export.diagnostic Marker', () => {
+		const surface = model();
+		surface.selectTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
+		surface.outputPath = '';
+		const preview = surface.preview([]);
+		assert.strictEqual(preview.valid, false);
+		const nodes = diagnosticSurfaceNodes(preview.report.diagnostics);
+		assert.ok(nodes.length > 0);
+		assert.deepStrictEqual(nodes.map(node => node.text), [...preview.report.diagnostics]);
+		assert.ok(nodes.every(node => node.attrs!['data-pae-marker'] === 'build.export.diagnostic' && node.attrs!.class === 'pae-error' && node.attrs!['data-pae-item'] === undefined));
+		assert.deepStrictEqual(diagnosticSurfaceNodes([]), []);
 	});
 
 	test('the Target node is a read-only value for one Target and a select with the candidates for two or more, whose action updates the configuration', () => {
