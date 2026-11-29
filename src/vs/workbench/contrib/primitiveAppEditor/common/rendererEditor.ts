@@ -12,7 +12,7 @@ import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './re
 import { IAppEditorApi } from './resolver.js';
 
 /**
- * `Renderer Editor = renderer_registryのinputs構造の表示・編集` (App Editer 39).
+ * Renderer Editor = display / editing of the renderer_registry inputs structure (App Editer 39).
  *
  * ```text
  * Renderer Editor Tab       = inputs structure: list / add / remove / reorder

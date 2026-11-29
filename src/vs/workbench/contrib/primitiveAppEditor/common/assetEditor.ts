@@ -12,7 +12,7 @@ import { IDynamicResolveContext } from './dynamicResolve.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 
 /**
- * `Asset Editor = Assetのkind / source表示とPreview` (App Editer 39). The Asset is a file of the Working Directory
+ * Asset Editor = kind / source display and Preview of the Asset (App Editer 39). The Asset is a file of the Working Directory
  * registered by the Asset Scan (`<Project>/assets/ -> Directory Scan -> Asset Resolve -> Asset Registry`, App Editer
  * 29): the Tab shows the registered `kind` / `source` (/ `metadata`) and previews the file, read only. It never
  * writes the file nor the Asset Registry, and never derives an Asset from the file it reads. A Preview reads only
