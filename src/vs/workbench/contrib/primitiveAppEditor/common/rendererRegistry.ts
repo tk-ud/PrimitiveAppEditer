@@ -200,6 +200,24 @@ export function getRendererRegistryInsert(entry: IRendererRegistryEntry): { read
 	});
 }
 
+/** `UPDATE` statement and parameters replacing the stored entry of the same Machine Identity (Registry pairing by UUID). */
+export function getRendererRegistryUpdate(entry: IRendererRegistryEntry): { readonly sql: string; readonly params: readonly (string | number)[] } {
+	const row = encodeRendererRegistryRow(entry);
+	const assigned = registryColumns.filter(column => column !== 'uuid');
+	return Object.freeze({
+		sql: `UPDATE ${quoteIdentifier(rendererRegistryPhysicalTable)} SET ${assigned.map(column => `${quoteIdentifier(column)} = ?`).join(', ')} WHERE "uuid" = ?`,
+		params: Object.freeze([...assigned.map(column => row[column] as string | number), entry.uuid]),
+	});
+}
+
+/** `DELETE` statement and parameters removing the stored entry with Machine Identity `uuid`. */
+export function getRendererRegistryDelete(uuid: string): { readonly sql: string; readonly params: readonly string[] } {
+	return Object.freeze({
+		sql: `DELETE FROM ${quoteIdentifier(rendererRegistryPhysicalTable)} WHERE "uuid" = ?`,
+		params: Object.freeze([normalizeRegistryUuid(uuid)]),
+	});
+}
+
 /** Reads every `renderer_registry` entry from `project.sqlite` in Registry order (by `index`, then UUID). Each stored row is validated; UUIDs must be unique. */
 export async function readRendererRegistry(database: IProjectSqliteStatements): Promise<readonly IRendererRegistryEntry[]> {
 	assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);

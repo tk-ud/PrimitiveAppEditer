@@ -21,6 +21,8 @@ import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.j
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 import { appendDataGrid } from './primitiveAppEditorDataGrid.js';
 import { appendGraphDiagnostics } from './primitiveAppEditorMarkers.js';
+import { appendRegistryEditor } from './primitiveAppEditorRegistryEditor.js';
+import { createRegistryEditorView, RegistryEditorModel } from '../common/registryEditor.js';
 
 type Rows = readonly (readonly [string, string])[];
 
@@ -82,6 +84,23 @@ function renderDefinition(parent: HTMLElement, input: PrimitiveAppEditorInput, c
 		return;
 	}
 	append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
+}
+
+/** Registry Editor Tab: structural editing of the definition (columns / values / joins) and its Delete (editor.registry-editor). */
+function renderRegistryEditor(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): void {
+	const services = appEditor.getResolverServices();
+	const view = createRegistryEditorView(context, input.uuid);
+	if (!services || !view) {
+		append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
+		return;
+	}
+	appendRegistryEditor(parent, context, view, new RegistryEditorModel(new Resolver(services), context), {
+		selection: appEditor.views.selection,
+		pick: (title, choices) => appEditor.pickRegistryEditorChoice(title, choices),
+		confirmDelete: (kindLabel, label) => appEditor.confirmDeleteRegistryDefinition(kindLabel, label),
+		changed: () => appEditor.notifyAuthoringDataChanged(),
+		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
+	});
 }
 
 async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
@@ -419,6 +438,7 @@ export async function renderEditorSurface(parent: HTMLElement, input: PrimitiveA
 		case DataEditorTarget.DebugViewer: return renderDebugViewer(parent, appEditor, context);
 		case DataEditorTarget.BuildExport: return renderBuildExport(parent, appEditor);
 		case DataEditorTarget.DeployTemplateEditor: return renderDeployTemplateEditor(parent, input, appEditor);
+		case DataEditorTarget.RegistryEditor: return renderRegistryEditor(parent, input, appEditor, context);
 		default: return renderDefinition(parent, input, context);
 	}
 }

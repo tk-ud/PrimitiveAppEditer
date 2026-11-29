@@ -20,6 +20,7 @@ import { IViewDescriptorService } from '../../../common/views.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { ProjectOpenState } from '../common/projectOpenSession.js';
 import { createDeployTemplateInspectorView } from '../common/buildExportConfiguration.js';
+import { registryDefinitionKindLabel } from '../common/registryEditor.js';
 import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode } from '../common/workbenchViews.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
 import { InspectorViewSession, renderInspectorView, sameInspectorSelection } from './primitiveAppEditorInspectorSession.js';
@@ -126,6 +127,16 @@ export class PrimitiveAppEditorSideBarView extends PrimitiveAppEditorViewPane {
 			}
 			if (!isGroup) {
 				button.addEventListener('click', () => { void this.appEditor.activate(node); });
+			}
+			if (node.create !== undefined) {
+				// Registry Group Context Action New (Editor UI 8 / 9): an Icon Button next to the group it creates in.
+				const kind = node.create;
+				const label = localize('primitiveAppEditor.sideBar.newDefinition', "New {0}", registryDefinitionKindLabel(kind));
+				const actions = append(row, $('span.pae-actions'));
+				const create = append(actions, $('button.pae-icon-button.codicon.codicon-add', { type: 'button', title: label, 'aria-label': label, 'data-pae-marker': 'sidebar.registry.new' }));
+				create.addEventListener('click', () => {
+					this.appEditor.createRegistryDefinition(kind).catch(() => { /* reported to the Bottom Panel Diagnostics */ });
+				});
 			}
 			if (node.deployTemplateId !== undefined && node.deployTemplateActions && node.deployTemplateActions.length > 0) {
 				const templateId = node.deployTemplateId;

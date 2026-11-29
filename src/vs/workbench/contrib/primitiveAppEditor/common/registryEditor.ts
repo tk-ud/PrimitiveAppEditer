@@ -1,0 +1,495 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - Registry Editor Tab and Registry definition creation (editor.registry-editor)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
+ *  Boundary: Editor UI.md (6. Structural / Property Responsibility, 8, 10, 19), App Editer.md (6, 7, 8, 10, 11, 27, 30, 39)
+ *--------------------------------------------------------------------------------------------*/
+
+import { IDynamicResolveContext, IDynamicSelection } from './dynamicResolve.js';
+import { IEnumRegistryEntry, IEnumRegistryValue } from './enumRegistry.js';
+import { findRegistryColumn } from './registryDefinitionProperty.js';
+import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
+import { IRelationRegistryEntry, IRelationRegistryJoinInput, RelationType } from './relationRegistry.js';
+import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './rendererPrimitive.js';
+import { IAppEditorApi, IResolverResult } from './resolver.js';
+import { compareTableRegistryOrder, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { LogicalNamespace } from './projectSqlite.js';
+
+/**
+ * Registry definition creation and the Registry Editor Tab (Editor UI 9, App Editer 39):
+ *
+ * ```text
+ * Side Bar / Registry Group -> Context Action New -> Registry Service (create) -> Selection + Registry Editor Tab
+ * Registry Editor Tab       = structure: Table columns / Enum values / Relation joins (add / remove / reorder), Delete
+ * Registry Driven Inspector = individual properties (name / label / ...) of the selected definition
+ * ```
+ *
+ * Table / Relation / Enum are created from the GUI; a Renderer is created from a Primitive Renderer Catalog
+ * executor (App Editer 27). Function is never created here: function_registry is registered by the Function
+ * Scan (App Editer 30). Every Mutation is one generic Registry Definition Primitive (`create` / `alter` /
+ * `drop`) dispatched to the Resolver, whose Registry Service is the Mutation Executor; this model holds no
+ * Registry state of its own and re-reads the snapshot it is given. A new definition gets an unused snake case
+ * name (registry.identity allows duplicate names; the name only keeps the physical table name free) and the
+ * Registry generates its UUID. UUIDs are identity only and never displayed.
+ */
+
+export class RegistryEditorError extends Error {
+	constructor(message: string) {
+		super(`Primitive App Editor registry editor: ${message}`);
+		this.name = 'RegistryEditorError';
+	}
+}
+
+// #region Creation
+
+/** A Registry Group of the Primary Side Bar. */
+export const enum RegistryDefinitionKind {
+	Table = 'table',
+	Relation = 'relation',
+	Enum = 'enum',
+	Renderer = 'renderer',
+	Function = 'function',
+}
+
+/** The Registry Groups whose definitions are created from the GUI (Function: Function Scan only). */
+export const creatableRegistryDefinitionKinds: readonly RegistryDefinitionKind[] = Object.freeze([
+	RegistryDefinitionKind.Table, RegistryDefinitionKind.Relation, RegistryDefinitionKind.Enum, RegistryDefinitionKind.Renderer,
+]);
+
+export function isCreatableRegistryDefinitionKind(kind: unknown): kind is RegistryDefinitionKind {
+	return typeof kind === 'string' && (creatableRegistryDefinitionKinds as readonly string[]).includes(kind);
+}
+
+/** Human label of a Registry Group (`New <label>`). */
+export function registryDefinitionKindLabel(kind: RegistryDefinitionKind): string {
+	switch (kind) {
+		case RegistryDefinitionKind.Table: return 'Table';
+		case RegistryDefinitionKind.Relation: return 'Relation';
+		case RegistryDefinitionKind.Enum: return 'Enum';
+		case RegistryDefinitionKind.Renderer: return 'Renderer';
+		case RegistryDefinitionKind.Function: return 'Function';
+	}
+}
+
+/** The smallest unused snake case name `<prefix>_<n>` (n >= 1) among `names`. */
+export function nextRegistryName(prefix: string, names: Iterable<string>): string {
+	const used = new Set(names);
+	for (let n = 1; ; n++) {
+		const name = `${prefix}_${n}`;
+		if (!used.has(name)) {
+			return name;
+		}
+	}
+}
+
+function nextIndex(entries: readonly { readonly index: number }[]): number {
+	return entries.reduce((max, entry) => Math.max(max, entry.index), -1) + 1;
+}
+
+/** What a New Context Action needs beyond the Registry Group. */
+export interface IRegistryDefinitionCreateOptions {
+	/** Renderer: the Primitive Renderer Catalog executor. */
+	readonly executor?: string;
+	/** Relation: the `main_table` (`table_registry.uuid`). */
+	readonly mainTable?: string;
+}
+
+/** The Primitive Renderer Catalog definitions a New Renderer can use as executor. */
+export function rendererCatalogChoices(): readonly IRendererPrimitiveDefinition[] {
+	return primitiveRendererDefinitions;
+}
+
+// #endregion
+
+// #region Tab view
+
+/** Table column of the Registry Editor Tab (display only; the column's properties are edited in the Inspector). */
+export interface IRegistryEditorColumn {
+	readonly uuid: string;
+	readonly label: string;
+	readonly kind: string;
+	readonly description: string;
+	readonly first: boolean;
+	readonly last: boolean;
+}
+
+export interface IRegistryEditorEnumValue {
+	readonly position: number;
+	/** Display text: the label, else the stored value. */
+	readonly label: string;
+	readonly value: string;
+	readonly first: boolean;
+	readonly last: boolean;
+}
+
+export interface IRegistryEditorRelationJoin {
+	readonly position: number;
+	/** `Main > column = Join > column (type)` by name / label; never a UUID. */
+	readonly label: string;
+	readonly first: boolean;
+	readonly last: boolean;
+}
+
+/** What the Registry Editor Tab of one definition shows. */
+export type IRegistryEditorView =
+	| { readonly kind: RegistryDefinitionKind.Table; readonly uuid: string; readonly label: string; readonly schema: string; readonly columns: readonly IRegistryEditorColumn[]; readonly deletable: true }
+	| { readonly kind: RegistryDefinitionKind.Enum; readonly uuid: string; readonly label: string; readonly values: readonly IRegistryEditorEnumValue[]; readonly deletable: true }
+	| { readonly kind: RegistryDefinitionKind.Relation; readonly uuid: string; readonly label: string; readonly joins: readonly IRegistryEditorRelationJoin[]; readonly deletable: true }
+	| { readonly kind: RegistryDefinitionKind.Renderer; readonly uuid: string; readonly label: string; readonly executor: string; readonly inputs: readonly string[]; readonly deletable: true }
+	| { readonly kind: RegistryDefinitionKind.Function; readonly uuid: string; readonly label: string; readonly executor: string; readonly inputs: readonly string[]; readonly output: string; readonly deletable: false };
+
+function sameUuid(a: string, b: string): boolean {
+	return a.toLowerCase() === b.toLowerCase();
+}
+
+function positions<T>(items: readonly T[], map: (item: T, position: number, first: boolean, last: boolean) => unknown) {
+	return Object.freeze(items.map((item, position) => Object.freeze(map(item, position, position === 0, position === items.length - 1))));
+}
+
+function tableText(context: Pick<IDynamicResolveContext, 'tables'>, uuid: string): string {
+	const table = context.tables.find(candidate => sameUuid(candidate.uuid, uuid));
+	return table ? getRegistryDisplayText(table) : 'Missing table';
+}
+
+function columnText(context: Pick<IDynamicResolveContext, 'tables'>, uuid: string): string {
+	const found = findRegistryColumn(context.tables, uuid);
+	return found ? getRegistryDisplayText(found.column) : 'Missing column';
+}
+
+/** Relation label: the main table's name / label (a Relation has no name of its own). */
+export function relationLabel(context: Pick<IDynamicResolveContext, 'tables'>, entry: IRelationRegistryEntry): string {
+	return tableText(context, entry.main_table);
+}
+
+function sortedColumns(table: ITableRegistryEntry): ITableRegistryColumn[] {
+	return [...table.columns].sort(compareTableRegistryOrder);
+}
+
+/** The Registry Editor Tab content of the definition `uuid`; `undefined` when it is not in the Registry. */
+export function createRegistryEditorView(context: IDynamicResolveContext, uuid: string): IRegistryEditorView | undefined {
+	const table = context.tables.find(candidate => sameUuid(candidate.uuid, uuid));
+	if (table) {
+		return Object.freeze({
+			kind: RegistryDefinitionKind.Table, uuid: table.uuid, label: getRegistryDisplayText(table), schema: table.schema, deletable: true,
+			columns: positions(sortedColumns(table), (column, _position, first, last) => ({
+				uuid: column.uuid,
+				label: getRegistryDisplayText(column),
+				kind: column.kind,
+				description: [column.kind === TableColumnKind.Enum ? `enum ${column.enum ? enumText(context.enumEntries, column.enum) : '(none)'}` : column.kind, ...column.not_null ? ['not null'] : [], ...column.writable ? [] : ['read only']].join(' · '),
+				first, last,
+			})) as readonly IRegistryEditorColumn[],
+		});
+	}
+	const entry = context.enumEntries.find(candidate => sameUuid(candidate.uuid, uuid));
+	if (entry) {
+		return Object.freeze({
+			kind: RegistryDefinitionKind.Enum, uuid: entry.uuid, label: getRegistryDisplayText(entry), deletable: true,
+			values: positions(entry.values, (value, position, first, last) => ({ position, label: value.label ?? value.value, value: value.value, first, last })) as readonly IRegistryEditorEnumValue[],
+		});
+	}
+	const relation = context.relations.find(candidate => sameUuid(candidate.uuid, uuid));
+	if (relation) {
+		return Object.freeze({
+			kind: RegistryDefinitionKind.Relation, uuid: relation.uuid, label: relationLabel(context, relation), deletable: true,
+			joins: positions(relation.relations, (join, position, first, last) => ({
+				position,
+				label: `${tableText(context, relation.main_table)} > ${columnText(context, join.main_column.column_uuid)} = ${tableText(context, join.join_table)} > ${columnText(context, join.join_column.column_uuid)} (${join.relation_type})`,
+				first, last,
+			})) as readonly IRegistryEditorRelationJoin[],
+		});
+	}
+	const renderer = context.renderers.find(candidate => sameUuid(candidate.uuid, uuid));
+	if (renderer) {
+		return Object.freeze({
+			kind: RegistryDefinitionKind.Renderer, uuid: renderer.uuid, label: getRegistryDisplayText(renderer), executor: renderer.executor, deletable: true,
+			inputs: Object.freeze(renderer.inputs.map(input => `${input.name} (${input.kind})`)),
+		});
+	}
+	const fn = context.functions.find(candidate => sameUuid(candidate.uuid, uuid));
+	if (fn) {
+		return Object.freeze({
+			kind: RegistryDefinitionKind.Function, uuid: fn.uuid, label: getRegistryDisplayText(fn), executor: fn.executor, output: fn.output.kind, deletable: false,
+			inputs: Object.freeze(fn.input.map(input => `${input.name} (${input.kind})`)),
+		});
+	}
+	return undefined;
+}
+
+function enumText(entries: readonly IEnumRegistryEntry[], uuid: string): string {
+	const entry = entries.find(candidate => sameUuid(candidate.uuid, uuid));
+	return entry ? getRegistryDisplayText(entry) : 'missing enum';
+}
+
+// #endregion
+
+// #region Model
+
+type RegistryEditorApi = Pick<IAppEditorApi, 'create' | 'alter' | 'drop'>;
+
+/** The new column of a Table structural edit (its other properties are edited in the Inspector afterwards). */
+export interface IRegistryColumnCreate {
+	readonly kind: TableColumnKind;
+	/** Required for an `enum` column: the `enum_registry.uuid` it takes its values from. */
+	readonly enum?: string;
+}
+
+/**
+ * Registry Editor model of one Registry snapshot. It derives requests from the snapshot and dispatches them to
+ * the generic Registry Definition Primitives; after a Mutation the caller re-reads the snapshot (the Registry is
+ * the Authority, the model never caches a definition across Mutations).
+ */
+export class RegistryEditorModel {
+
+	constructor(
+		private readonly api: RegistryEditorApi,
+		private readonly context: IDynamicResolveContext,
+	) { }
+
+	// #region Creation
+
+	/**
+	 * Context Action New of a Registry Group: `create` of a new definition with an unused snake case name and no
+	 * structure yet (Table without columns, Enum without values, Relation without joins). Returns its UUID,
+	 * generated by the Registry. Function is rejected (Function Scan is its registration Authority).
+	 */
+	async create(kind: RegistryDefinitionKind, options: IRegistryDefinitionCreateOptions = {}): Promise<string> {
+		const context = this.context;
+		let result: IResolverResult;
+		switch (kind) {
+			case RegistryDefinitionKind.Table: {
+				const name = nextRegistryName('table', context.tables.map(table => table.name));
+				result = await this.api.create({ target: { kind: 'table' }, payload: { index: nextIndex(context.tables), schema: LogicalNamespace.Items, name, columns: [] } });
+				break;
+			}
+			case RegistryDefinitionKind.Enum: {
+				const name = nextRegistryName('enum', context.enumEntries.map(entry => entry.name));
+				result = await this.api.create({ target: { kind: 'enum' }, payload: { index: nextIndex(context.enumEntries), name, values: [] } });
+				break;
+			}
+			case RegistryDefinitionKind.Relation: {
+				const mainTable = options.mainTable === undefined ? undefined : context.tables.find(table => sameUuid(table.uuid, options.mainTable!));
+				if (!mainTable) {
+					throw new RegistryEditorError('a Relation needs its main table: select a Table of the Registry');
+				}
+				result = await this.api.create({ target: { kind: 'relation' }, payload: { index: nextIndex(context.relations), main_table: mainTable.uuid, relations: [] } });
+				break;
+			}
+			case RegistryDefinitionKind.Renderer: {
+				const definition = primitiveRendererDefinitions.find(candidate => candidate.executor === options.executor);
+				if (!definition) {
+					throw new RegistryEditorError(`a Renderer needs an executor of the Primitive Renderer Catalog (${primitiveRendererDefinitions.map(candidate => candidate.executor).join(' | ')})`);
+				}
+				const name = nextRegistryName(definition.name, context.renderers.map(entry => entry.name));
+				result = await this.api.create({ target: { kind: 'renderer' }, payload: { index: nextIndex(context.renderers), name, executor: definition.executor, inputs: definition.inputs.map(input => ({ ...input })) } });
+				break;
+			}
+			default:
+				throw new RegistryEditorError(`a ${registryDefinitionKindLabel(kind)} definition is not created from the Editor`);
+		}
+		const entry = (result.result as { readonly entry?: { readonly uuid: string } }).entry;
+		if (!entry) {
+			throw new RegistryEditorError('the Registry Service did not return the created definition');
+		}
+		return normalizeRegistryUuid(entry.uuid);
+	}
+
+	// #endregion
+
+	// #region Delete
+
+	/** Delete (after the destructive confirmation): `drop` of the definition. A Function is never deleted here. */
+	async delete(uuid: string): Promise<void> {
+		const view = createRegistryEditorView(this.context, uuid);
+		if (!view) {
+			throw new RegistryEditorError('the definition is no longer in the Registry');
+		}
+		if (!view.deletable) {
+			throw new RegistryEditorError(`a ${registryDefinitionKindLabel(view.kind)} definition is not deleted from the Editor`);
+		}
+		await this.api.drop({ target: { kind: view.kind, uuid: view.uuid } });
+	}
+
+	/** Whether `selection` addresses the definition `uuid` or something it owns (a column, a Row of the table). */
+	static isOwnedSelection(context: IDynamicResolveContext, uuid: string, selection: IDynamicSelection | undefined): boolean {
+		if (!selection) {
+			return false;
+		}
+		if (sameUuid(selection.uuid, uuid) || (selection.table_uuid !== undefined && sameUuid(selection.table_uuid, uuid))) {
+			return true;
+		}
+		const found = findRegistryColumn(context.tables, selection.uuid);
+		return !!found && sameUuid(found.table.uuid, uuid);
+	}
+
+	// #endregion
+
+	// #region Table columns
+
+	private table(uuid: string): ITableRegistryEntry {
+		const table = this.context.tables.find(candidate => sameUuid(candidate.uuid, uuid));
+		if (!table) {
+			throw new RegistryEditorError('the table is no longer in the Registry');
+		}
+		return table;
+	}
+
+	/** Add Column: `create` of a column with an unused snake case name; it is nullable and writable. Returns its UUID. */
+	async addColumn(tableUuid: string, column: IRegistryColumnCreate): Promise<string> {
+		const table = this.table(tableUuid);
+		if (column.kind === TableColumnKind.Enum && column.enum === undefined) {
+			throw new RegistryEditorError('an enum column needs the enum it takes its values from');
+		}
+		const before = new Set(table.columns.map(candidate => candidate.uuid));
+		const result = await this.api.create({
+			target: { kind: 'column' },
+			address: { table_uuid: table.uuid },
+			payload: {
+				index: nextIndex(table.columns),
+				name: nextRegistryName('column', table.columns.map(candidate => candidate.name)),
+				kind: column.kind,
+				not_null: false,
+				writable: true,
+				searchable: false,
+				enum: column.kind === TableColumnKind.Enum ? column.enum : null,
+			},
+		});
+		const after = (result.result as { readonly entry?: ITableRegistryEntry }).entry;
+		const added = after?.columns.find(candidate => !before.has(candidate.uuid));
+		if (!added) {
+			throw new RegistryEditorError('the Registry Service did not return the added column');
+		}
+		return added.uuid;
+	}
+
+	/** Remove Column: `drop` of the column (DROP COLUMN; a column a Relation references is rejected by the Registry). */
+	async removeColumn(tableUuid: string, columnUuid: string): Promise<void> {
+		const table = this.table(tableUuid);
+		const column = table.columns.find(candidate => sameUuid(candidate.uuid, columnUuid));
+		if (!column) {
+			throw new RegistryEditorError('the column is no longer in the table');
+		}
+		await this.api.drop({ target: { kind: 'column', uuid: column.uuid }, address: { table_uuid: table.uuid } });
+	}
+
+	/** Reorder: the column moves by `delta` positions; every column `index` is the new position (Registry metadata only, no DDL). */
+	async moveColumn(tableUuid: string, columnUuid: string, delta: number): Promise<void> {
+		const table = this.table(tableUuid);
+		const columns = sortedColumns(table);
+		const from = columns.findIndex(candidate => sameUuid(candidate.uuid, columnUuid));
+		if (from < 0) {
+			throw new RegistryEditorError('the column is no longer in the table');
+		}
+		const reordered = move(columns, from, delta);
+		await this.api.alter({ target: { kind: 'table', uuid: table.uuid }, payload: { columns: reordered.map((column, index) => ({ ...column, index })) } });
+	}
+
+	// #endregion
+
+	// #region Enum values
+
+	private enumEntry(uuid: string): IEnumRegistryEntry {
+		const entry = this.context.enumEntries.find(candidate => sameUuid(candidate.uuid, uuid));
+		if (!entry) {
+			throw new RegistryEditorError('the enum is no longer in the Registry');
+		}
+		return entry;
+	}
+
+	private alterValues(entry: IEnumRegistryEntry, values: readonly IEnumRegistryValue[]): Promise<IResolverResult> {
+		return this.api.alter({ target: { kind: 'enum', uuid: entry.uuid }, payload: { values: values.map(value => ({ ...value })) } });
+	}
+
+	/** Add Value: a new value with an unused snake case text (its text / label are edited in the Inspector). */
+	async addEnumValue(enumUuid: string): Promise<void> {
+		const entry = this.enumEntry(enumUuid);
+		await this.alterValues(entry, [...entry.values, { value: nextRegistryName('value', entry.values.map(value => value.value)) }]);
+	}
+
+	/** Remove Value: rejected by the Registry while Raw Data stores the value. */
+	async removeEnumValue(enumUuid: string, position: number): Promise<void> {
+		const entry = this.enumEntry(enumUuid);
+		requirePosition(entry.values, position, 'value');
+		await this.alterValues(entry, entry.values.filter((_value, index) => index !== position));
+	}
+
+	async moveEnumValue(enumUuid: string, position: number, delta: number): Promise<void> {
+		const entry = this.enumEntry(enumUuid);
+		requirePosition(entry.values, position, 'value');
+		await this.alterValues(entry, move(entry.values, position, delta));
+	}
+
+	// #endregion
+
+	// #region Relation joins
+
+	private relation(uuid: string): IRelationRegistryEntry {
+		const entry = this.context.relations.find(candidate => sameUuid(candidate.uuid, uuid));
+		if (!entry) {
+			throw new RegistryEditorError('the relation is no longer in the Registry');
+		}
+		return entry;
+	}
+
+	private alterJoins(entry: IRelationRegistryEntry, joins: readonly IRelationRegistryJoinInput[]): Promise<IResolverResult> {
+		return this.api.alter({ target: { kind: 'relation', uuid: entry.uuid }, payload: { relations: joins.map(join => ({ ...join })) } });
+	}
+
+	/** Add Join: `main_column = join_column` with the join table (validated by the Registry: tables / columns exist, type valid). */
+	async addRelationJoin(relationUuid: string, join: { readonly joinTable: string; readonly mainColumn: string; readonly joinColumn: string; readonly relationType: RelationType | string }): Promise<void> {
+		const entry = this.relation(relationUuid);
+		await this.alterJoins(entry, [...entry.relations, {
+			join_table: normalizeRegistryUuid(join.joinTable),
+			main_column: { column_uuid: normalizeRegistryUuid(join.mainColumn) },
+			join_column: { column_uuid: normalizeRegistryUuid(join.joinColumn) },
+			relation_type: join.relationType,
+		}]);
+	}
+
+	async removeRelationJoin(relationUuid: string, position: number): Promise<void> {
+		const entry = this.relation(relationUuid);
+		requirePosition(entry.relations, position, 'join');
+		await this.alterJoins(entry, entry.relations.filter((_join, index) => index !== position));
+	}
+
+	async moveRelationJoin(relationUuid: string, position: number, delta: number): Promise<void> {
+		const entry = this.relation(relationUuid);
+		requirePosition(entry.relations, position, 'join');
+		await this.alterJoins(entry, move(entry.relations, position, delta));
+	}
+
+	/** The choices of an Add Join: the main table's columns and the tables (with columns) it can join. */
+	joinChoices(relationUuid: string): { readonly mainColumns: readonly { readonly uuid: string; readonly label: string }[]; readonly tables: readonly { readonly uuid: string; readonly label: string; readonly columns: readonly { readonly uuid: string; readonly label: string }[] }[] } {
+		const entry = this.relation(relationUuid);
+		const option = (column: ITableRegistryColumn) => Object.freeze({ uuid: column.uuid, label: getRegistryDisplayText(column) });
+		const main = this.context.tables.find(candidate => sameUuid(candidate.uuid, entry.main_table));
+		return Object.freeze({
+			mainColumns: Object.freeze(main ? sortedColumns(main).map(option) : []),
+			tables: Object.freeze([...this.context.tables].sort(compareTableRegistryOrder).filter(table => table.columns.length > 0).map(table => Object.freeze({
+				uuid: table.uuid, label: getRegistryDisplayText(table), columns: Object.freeze(sortedColumns(table).map(option)),
+			}))),
+		});
+	}
+
+	// #endregion
+}
+
+/** The definitions a Renderer created from the catalog would use (for the New Renderer choice). */
+export function rendererExecutorLabel(definition: IRendererPrimitiveDefinition): string {
+	return `${definition.executor} (${definition.inputs.map(input => input.name).join(', ')})`;
+}
+
+function requirePosition(items: readonly unknown[], position: number, what: string): void {
+	if (!Number.isInteger(position) || position < 0 || position >= items.length) {
+		throw new RegistryEditorError(`there is no ${what} at position ${position + 1}`);
+	}
+}
+
+/** `items` with the element at `from` moved by `delta` (clamped to the list). */
+function move<T>(items: readonly T[], from: number, delta: number): T[] {
+	const to = Math.min(items.length - 1, Math.max(0, from + delta));
+	const next = [...items];
+	const [item] = next.splice(from, 1);
+	next.splice(to, 0, item);
+	return next;
+}
+
+// #endregion

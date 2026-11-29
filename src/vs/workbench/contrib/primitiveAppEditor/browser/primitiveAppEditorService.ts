@@ -35,8 +35,11 @@ import { IProjectOpenSessionState, loadRegistrySnapshot, ProjectOpenSession, Pro
 import { IProjectSqliteDatabaseFactoryService } from '../common/projectSqliteService.js';
 import { RawDataService } from '../common/rawData.js';
 import { RegistryService } from '../common/registryService.js';
+import { RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel, rendererCatalogChoices, rendererExecutorLabel } from '../common/registryEditor.js';
+import { getRegistryDisplayText } from '../common/registryIdentity.js';
+import { compareTableRegistryOrder } from '../common/tableRegistry.js';
+import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
-import { IResolverServices } from '../common/resolver.js';
 import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, EditorTabKind, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
 import { DeployTemplateFileStore } from '../common/deployTemplateFileStore.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
@@ -125,7 +128,22 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			return;
 		}
 		void this.loadFunctionBindings(this.generation);
+		void this.reloadRegistry(this.generation);
 		this._onDidChangeAuthoringData.fire();
+	}
+
+	/** The Side Bar lists the Registry snapshot: re-read it after an Editor Registry Mutation. */
+	private async reloadRegistry(generation: number): Promise<void> {
+		try {
+			await this.session.reloadRegistry();
+			if (generation === this.generation) {
+				this._onDidChangeProject.fire();
+			}
+		} catch (error) {
+			if (generation === this.generation) {
+				this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			}
+		}
 	}
 
 	private async loadFunctionBindings(generation: number): Promise<void> {
@@ -257,6 +275,63 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			message: localize('primitiveAppEditor.dataGrid.deleteRowMessage', "Delete the row '{0}' of '{1}'?", rowLabel, tableLabel),
 			detail: localize('primitiveAppEditor.dataGrid.deleteRowDetail', "The Raw Data row is deleted from the project. The table definition is not changed."),
 			primaryButton: localize('primitiveAppEditor.dataGrid.deleteRow', "Delete"),
+			type: 'warning',
+		});
+		return result.confirmed;
+	}
+
+	async createRegistryDefinition(kind: RegistryDefinitionKind): Promise<string | undefined> {
+		const services = this.getResolverServices();
+		if (!services) {
+			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
+		}
+		try {
+			const context = await this.loadResolveContext();
+			let options: { executor?: string; mainTable?: string } = {};
+			if (kind === RegistryDefinitionKind.Renderer) {
+				const executor = await this.pickRegistryEditorChoice(localize('primitiveAppEditor.registry.newRendererTitle', "New Renderer: select the Primitive Renderer Catalog executor"), rendererCatalogChoices().map(definition => ({ label: rendererExecutorLabel(definition), value: definition.executor })));
+				if (executor === undefined) {
+					return undefined;
+				}
+				options = { executor };
+			} else if (kind === RegistryDefinitionKind.Relation) {
+				const tables = [...context.tables].sort(compareTableRegistryOrder);
+				if (tables.length === 0) {
+					throw new Error(localize('primitiveAppEditor.registry.relationNeedsTable', "A Relation needs a main table: create a Table first."));
+				}
+				const mainTable = await this.pickRegistryEditorChoice(localize('primitiveAppEditor.registry.newRelationTitle', "New Relation: select the main table"), tables.map(table => ({ label: getRegistryDisplayText(table), description: table.name, value: table.uuid })));
+				if (mainTable === undefined) {
+					return undefined;
+				}
+				options = { mainTable };
+			}
+			const uuid = await new RegistryEditorModel(new Resolver(services), context).create(kind, options);
+			this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.registry.created', "{0} definition was created.", registryDefinitionKindLabel(kind)));
+			this.notifyAuthoringDataChanged();
+			// Selection + Registry Editor tab of the new definition (its name / label are edited in the Inspector).
+			this.views.selection.select(Object.freeze({ uuid }));
+			const created = await this.loadResolveContext();
+			const entry = [...created.tables, ...created.enumEntries, ...created.renderers].find(candidate => candidate.uuid === uuid);
+			const relation = created.relations.find(candidate => candidate.uuid === uuid);
+			const mainTable = relation && created.tables.find(table => table.uuid === relation.main_table);
+			await this.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid }, entry ? getRegistryDisplayText(entry) : mainTable ? getRegistryDisplayText(mainTable) : registryDefinitionKindLabel(kind));
+			return uuid;
+		} catch (error) {
+			this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			throw error;
+		}
+	}
+
+	async pickRegistryEditorChoice(title: string, choices: readonly { readonly label: string; readonly description?: string; readonly value: string }[]): Promise<string | undefined> {
+		const picked = await this.quickInputService.pick(choices.map(choice => ({ label: choice.label, ...(choice.description === undefined ? {} : { description: choice.description }), value: choice.value })), { title, placeHolder: title });
+		return picked?.value;
+	}
+
+	async confirmDeleteRegistryDefinition(kindLabel: string, label: string): Promise<boolean> {
+		const result = await this.dialogService.confirm({
+			message: localize('primitiveAppEditor.registry.deleteMessage', "Delete the {0} '{1}'?", kindLabel, label),
+			detail: localize('primitiveAppEditor.registry.deleteDetail', "The Registry definition is deleted from the project. A Table's physical table and Raw Data are dropped; a definition still referenced is not deleted."),
+			primaryButton: localize('primitiveAppEditor.registry.delete', "Delete"),
 			type: 'warning',
 		});
 		return result.confirmed;

@@ -24,6 +24,7 @@ import {
 	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
+import { createRegistryDefinitionAlterRequest, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IAppEditorApi } from './resolver.js';
 import { compareTableRegistryOrder } from './tableRegistry.js';
@@ -392,7 +393,7 @@ function functionBindingCandidateLabel(entry: IFunctionBindingEntry, context: ID
 
 // #endregion
 
-type InspectorApi = Pick<IAppEditorApi, 'select' | 'insert' | 'update' | 'delete'>;
+type InspectorApi = Pick<IAppEditorApi, 'select' | 'insert' | 'update' | 'delete'> & Partial<Pick<IAppEditorApi, 'alter'>>;
 
 /** Registry-driven Inspector of the Shared Selection Context. */
 export class RegistryDrivenInspector {
@@ -645,7 +646,7 @@ export class RegistryDrivenInspector {
 		}
 		const inspector = view.inspector;
 		const component = view.properties?.components.find(candidate => candidate.control.columnUuid === columnUuid.toLowerCase());
-		if (!inspector.address || !component) {
+		if ((!inspector.address && !inspector.definition) || !component) {
 			throw new InspectorError(`'${inspector.label}' has no property component '${columnUuid}'`);
 		}
 		const control = component.control;
@@ -656,6 +657,10 @@ export class RegistryDrivenInspector {
 		let draft: IInspectorPropertyDraft;
 		if (hasKey(parsed, { message: true })) {
 			draft = Object.freeze({ value: input, message: parsed.message });
+		} else if (inspector.definition) {
+			// A Registry definition property: the Edit Value is checked inline; the Registry Service validates the definition on Save.
+			const message = validateRegistryDefinitionProperty(control, parsed.value);
+			draft = Object.freeze({ value: parsed.value, ...(message === undefined ? {} : { message }) });
 		} else {
 			const column = this.context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid)?.columns.find(candidate => candidate.uuid === control.columnUuid);
 			const message = column ? validateEditorValue(column, parsed.value, this.context.enums) : `column '${control.label}' is not in the Registry`;
@@ -691,6 +696,11 @@ export class RegistryDrivenInspector {
 		const edited = (this.current.properties?.components ?? []).filter(component => !component.control.readOnly && component.state.dirty);
 		if (!save?.enabled || edited.length === 0) {
 			throw new InspectorError('nothing to save');
+		}
+		if (this.current.inspector.definition) {
+			// One Registry Mutation of the definition for every edited property.
+			await this.saveDefinitionProperties(new Map(edited.map(component => [component.control.columnUuid, component.state.value])));
+			return;
 		}
 		for (const component of edited) {
 			await this.saveProperty(component.control.columnUuid, component.state.value);
@@ -734,10 +744,52 @@ export class RegistryDrivenInspector {
 		return uuid;
 	}
 
-	/** Properties Section Save: the generic `update` of one column of the Selected Row. */
+	/**
+	 * Properties Section Save of a Selected Registry definition: one generic `alter` of the definition with the
+	 * edited individual properties (name / label, column kind / not_null / ..., enum value texts). The structure
+	 * is not changed here (Registry Editor Tab); the Registry Service validates and executes the Mutation.
+	 */
+	private async saveDefinitionProperties(edits: ReadonlyMap<string, unknown>): Promise<void> {
+		const { content, context } = await this.target();
+		const inspector = content.inspector;
+		const target = inspector.definition;
+		if (!target) {
+			throw new InspectorError(`'${inspector.label}' is not a Registry definition`);
+		}
+		for (const [key, value] of edits) {
+			const control = inspector.properties?.components.find(candidate => candidate.columnUuid === key);
+			if (!control) {
+				throw new InspectorError(`'${inspector.label}' has no property component '${key}'`);
+			}
+			const message = validateRegistryDefinitionProperty(control, value);
+			if (message !== undefined) {
+				throw new InspectorError(`property '${control.label}': ${message}`);
+			}
+		}
+		if (!this.api.alter) {
+			throw new InspectorError('the Inspector has no Registry Definition operation (alter)');
+		}
+		let request;
+		try {
+			request = createRegistryDefinitionAlterRequest(target, context, edits);
+		} catch (error) {
+			throw new InspectorError(inlineMessage(error));
+		}
+		await this.api.alter(request);
+		for (const key of edits.keys()) {
+			this.drafts.delete(key);
+		}
+		await this.refresh();
+	}
+
+	/** Properties Section Save: the generic `update` of one column of the Selected Row (`alter` of a Selected Registry definition). */
 	async saveProperty(columnUuid: string, value: unknown): Promise<void> {
 		const { content, context } = await this.target();
 		const inspector = content.inspector;
+		if (inspector.definition) {
+			await this.saveDefinitionProperties(new Map([[columnUuid.toLowerCase(), value]]));
+			return;
+		}
 		if (!inspector.address) {
 			throw new InspectorError(`'${inspector.label}' is not a Raw Data Row: its properties have no Mutation Target`);
 		}
@@ -988,6 +1040,7 @@ function openTarget(inspector: IDynamicInspector): { readonly target: DataEditor
 		case 'table': return { target: DataEditorTarget.PhysicalTable, uuid: inspector.uuid };
 		case 'relation': return { target: DataEditorTarget.RelationGraph, uuid: inspector.uuid };
 		case 'function_binding': return { target: DataEditorTarget.FunctionGraph, uuid: functionGraphTabUuid };
+		case 'column': return inspector.definition?.tableUuid ? { target: DataEditorTarget.RegistryEditor, uuid: inspector.definition.tableUuid } : undefined;
 		default: return undefined;
 	}
 }

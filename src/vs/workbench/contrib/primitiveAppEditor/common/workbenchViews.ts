@@ -18,6 +18,7 @@ import { debugViewerTabUuid } from './debugViewer.js';
 import { DeployTemplateOrigin } from './deployProjection.js';
 import { functionGraphTabUuid } from './functionGraph.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
+import { RegistryDefinitionKind } from './registryEditor.js';
 import { collectFunctionBindingKeys, IFunctionBindingEntry } from './functionBinding.js';
 import { IFunctionProgram } from './functionProgramScan.js';
 import { IRegistrySnapshot } from './projectOpenSession.js';
@@ -268,6 +269,8 @@ export interface ISideBarNode {
 	readonly deployTemplateId?: string;
 	/** Row actions of a Deploy Template node (Duplicate any Valid Template; Delete a user Template). */
 	readonly deployTemplateActions?: readonly DeployTemplateAction[];
+	/** Registry Group Context Action New (Editor UI 9): the kind of definition the group creates. Absent: no New (Function). */
+	readonly create?: RegistryDefinitionKind;
 	readonly open?: SideBarOpen;
 	readonly children: readonly ISideBarNode[];
 }
@@ -293,8 +296,8 @@ function node(id: string, label: string, extra: Partial<Omit<ISideBarNode, 'id' 
 	return Object.freeze({ id, label, ...extra, children: Object.freeze([...children]) });
 }
 
-function group(id: string, label: string, children: readonly ISideBarNode[]): ISideBarNode {
-	return node(id, label, {}, children);
+function group(id: string, label: string, children: readonly ISideBarNode[], create?: RegistryDefinitionKind): ISideBarNode {
+	return node(id, label, create === undefined ? {} : { create }, children);
 }
 
 function tab(target: DataEditorTarget, uuid: string): SideBarOpen {
@@ -382,22 +385,23 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 			return Object.freeze([
 				group('registry:table', localize('primitiveAppEditor.sideBar.table', "Table"), tables.map(table => node(`table:${table.uuid}`, getRegistryDisplayText(table), {
 					uuid: table.uuid, selection: Object.freeze({ uuid: table.uuid }), open: tab(DataEditorTarget.RegistryEditor, table.uuid),
-				}))),
+				})), RegistryDefinitionKind.Table),
 				group('registry:column', localize('primitiveAppEditor.sideBar.column', "Column"), tables.map(table => node(`column-table:${table.uuid}`, getRegistryDisplayText(table), {
 					uuid: table.uuid, selection: Object.freeze({ uuid: table.uuid }),
 				}, [...table.columns].sort((a, b) => a.index - b.index).map(column => node(`column:${column.uuid}`, getRegistryDisplayText(column), {
 					uuid: column.uuid, description: column.kind, selection: Object.freeze({ uuid: table.uuid }), open: tab(DataEditorTarget.RegistryEditor, table.uuid),
 				}))))),
-				group('registry:relation', localize('primitiveAppEditor.sideBar.relation', "Relation"), dataEntryChildren(data, DataEditorSection.Relation)),
+				// A Relation's joins are Registry structure: the Registry view opens its Registry Editor Tab.
+				group('registry:relation', localize('primitiveAppEditor.sideBar.relation', "Relation"), dataEntryChildren(data, DataEditorSection.Relation).map(child => Object.freeze({ ...child, open: tab(DataEditorTarget.RegistryEditor, child.uuid!) })), RegistryDefinitionKind.Relation),
 				group('registry:enum', localize('primitiveAppEditor.sideBar.enum', "Enum"), byIndex(registry.enums).map(entry => node(`enum:${entry.uuid}`, getRegistryDisplayText(entry), {
 					uuid: entry.uuid, selection: Object.freeze({ uuid: entry.uuid }), open: tab(DataEditorTarget.RegistryEditor, entry.uuid),
-				}))),
+				})), RegistryDefinitionKind.Enum),
 				group('registry:function', localize('primitiveAppEditor.sideBar.function', "Function"), byIndex(registry.functions).map(entry => node(`function:${entry.uuid}`, getRegistryDisplayText(entry), {
 					uuid: entry.uuid, selection: Object.freeze({ uuid: entry.uuid }), open: tab(DataEditorTarget.RegistryEditor, entry.uuid),
 				}))),
 				group('registry:renderer', localize('primitiveAppEditor.sideBar.renderer', "Renderer"), byIndex(registry.renderers).map(entry => node(`renderer:${entry.uuid}`, getRegistryDisplayText(entry), {
 					uuid: entry.uuid, selection: Object.freeze({ uuid: entry.uuid }), open: tab(DataEditorTarget.RegistryEditor, entry.uuid),
-				}))),
+				})), RegistryDefinitionKind.Renderer),
 			]);
 		case ActivityBarItem.Data:
 			return Object.freeze([

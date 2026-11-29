@@ -18,6 +18,8 @@ import { functionGraphTabUuid } from '../../common/functionGraph.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { IRegistrySnapshot } from '../../common/projectOpenSession.js';
 import { createRendererRegistryEntry } from '../../common/rendererRegistry.js';
+import { RegistryDefinitionKind } from '../../common/registryEditor.js';
+import { createRelationRegistryEntry } from '../../common/relationRegistry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import {
@@ -116,6 +118,23 @@ suite('Primitive App Editor - workbench views', () => {
 		assert.ok(enemyColumns.every(entry => entry.selection?.uuid === ENEMY), 'a column selects its table (the Resolver has no column kind)');
 		assert.ok(tree[0].children.every(entry => entry.open?.kind === 'tab' && entry.open.target === DataEditorTarget.RegistryEditor));
 		assert.ok(flatten(tree).every(entry => !entry.label.match(/^[0-9a-f]{8}-/)), 'no label is a UUID');
+	});
+
+	test('Registry Groups carry the Context Action New for Table / Relation / Enum / Renderer, never for Column / Function (editor.registry-editor)', () => {
+		const tree = createSideBarTree(ActivityBarItem.Registry, context());
+		assert.deepStrictEqual(tree.map(entry => [entry.label, entry.create]), [
+			['Table', RegistryDefinitionKind.Table], ['Column', undefined], ['Relation', RegistryDefinitionKind.Relation],
+			['Enum', RegistryDefinitionKind.Enum], ['Function', undefined], ['Renderer', RegistryDefinitionKind.Renderer],
+		]);
+		assert.ok(flatten(tree).filter(entry => entry.uuid).every(entry => entry.create === undefined), 'only a group creates');
+		// an empty group still offers New
+		const empty = createSideBarTree(ActivityBarItem.Registry, { ...context(), registry: { ...context().registry!, tables: [], enums: [], renderers: [] } });
+		assert.deepStrictEqual(empty.filter(entry => entry.create !== undefined).map(entry => [entry.label, entry.children.length]), [['Table', 0], ['Relation', 0], ['Enum', 0], ['Renderer', 0]]);
+
+		// a Relation's joins are Registry structure: the Registry view opens its Registry Editor Tab
+		const relation = createRelationRegistryEntry({ uuid: BINDING.replace('d1', 'd9'), index: 0, main_table: ENEMY, relations: [] }, undefined, now);
+		const withRelation = createSideBarTree(ActivityBarItem.Registry, { ...context(), registry: { ...context().registry!, relations: [relation] } });
+		assert.deepStrictEqual(withRelation[2].children.map(entry => [entry.label, entry.uuid, entry.open]), [['Enemy', relation.uuid, { kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: relation.uuid }]]);
 	});
 
 	test('Data lists Physical Table and Raw Data which open the Data Editor', () => {

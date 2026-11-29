@@ -1,0 +1,319 @@
+/*---------------------------------------------------------------------------------------------
+ *  Primitive App Editor - Registry Editor Tab and Registry definition creation on project.sqlite (editor.registry-editor)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import { promises as fs } from 'fs';
+import { tmpdir } from 'os';
+import { DisposableStore } from '../../../../../base/common/lifecycle.js';
+import { join } from '../../../../../base/common/path.js';
+import { URI } from '../../../../../base/common/uri.js';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { FileService } from '../../../../../platform/files/common/fileService.js';
+import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskFileSystemProvider.js';
+import { NullLogService } from '../../../../../platform/log/common/log.js';
+import { DataEditorSelection, DataEditorTabs, DataEditorTarget } from '../../common/dataEditor.js';
+import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
+import { EditorDdlMigrator } from '../../common/editorDdl.js';
+import { editorDdlResources } from '../../common/editorDdlResources.js';
+import { EnumRegistryIndex, readEnumRegistry } from '../../common/enumRegistry.js';
+import { FunctionBindingService, readFunctionBindings } from '../../common/functionBinding.js';
+import { FunctionDependencyService } from '../../common/functionDependency.js';
+import { createFunctionExecutorCatalog, createFunctionRegistryEntry, getFunctionRegistryInsert, readFunctionRegistry } from '../../common/functionRegistry.js';
+import { IInspectorViewContent, InspectorCommand, isInspectorEmpty, RegistryDrivenInspector } from '../../common/inspector.js';
+import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDirectory.js';
+import { listPhysicalTables, ProjectSqliteStorage } from '../../common/projectSqlite.js';
+import { RawDataService } from '../../common/rawData.js';
+import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel } from '../../common/registryEditor.js';
+import { RegistryService } from '../../common/registryService.js';
+import { readRelationRegistry } from '../../common/relationRegistry.js';
+import { readRendererBindings, readRendererRegistry, RendererBindingService } from '../../common/rendererRegistry.js';
+import { IResolverServices, Resolver } from '../../common/resolver.js';
+import { readTableRegistry, TableColumnKind } from '../../common/tableRegistry.js';
+import { ProjectSqliteDatabaseFactory } from '../../node/projectSqliteDatabase.js';
+
+const FN = '00000000-0000-4000-8000-0000000000f1';
+const catalog = createFunctionExecutorCatalog(['math.identity']);
+const now = () => new Date('2026-11-29T00:00:00Z');
+
+suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry-editor)', () => {
+	const disposables = new DisposableStore();
+	const factory = new ProjectSqliteDatabaseFactory();
+	const storages: ProjectSqliteStorage[] = [];
+	let fileService: FileService;
+	let tempRoot: string;
+	let root: URI;
+
+	setup(async () => {
+		fileService = disposables.add(new FileService(new NullLogService()));
+		disposables.add(fileService.registerProvider('file', disposables.add(new DiskFileSystemProvider(new NullLogService()))));
+		tempRoot = await fs.mkdtemp(join(tmpdir(), 'pae-registry-editor-'));
+		root = URI.file(join(tempRoot, 'game'));
+	});
+
+	teardown(async () => {
+		await Promise.all(storages.splice(0).map(storage => storage.close()));
+		disposables.clear();
+		await fs.rm(tempRoot, { recursive: true, force: true });
+	});
+
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	async function open() {
+		const storage = new ProjectSqliteStorage(factory);
+		storages.push(storage);
+		const migrator = new EditorDdlMigrator(storage, editorDdlResources);
+		const done = async () => { };
+		const result = await openProjectDirectory(fileService, root, {
+			createStorage: context => storage.createStorage(context),
+			openStorage: context => storage.openStorage(context),
+			editorDdlScan: context => migrator.editorDdlScan(context),
+			schemaVersionResolve: context => migrator.schemaVersionResolve(context),
+			migrationApply: context => migrator.migrationApply(context),
+			registryLoad: done,
+			functionScan: done,
+			assetScan: done,
+		});
+		assert.strictEqual(result.status, ProjectOpenStatus.Ready);
+		const services: IResolverServices = {
+			database: storage.database,
+			registry: new RegistryService(storage.database),
+			rawData: new RawDataService(storage.database),
+			functionBinding: new FunctionBindingService(storage.database, catalog, { now }),
+			functionDependency: new FunctionDependencyService(storage.database, { now }),
+			rendererBinding: new RendererBindingService(storage.database, { now }),
+		};
+		const resolver = new Resolver(services);
+		const fn = createFunctionRegistryEntry({
+			uuid: FN, index: 0, name: 'identity', executor: 'math.identity',
+			input: [{ name: 'x', kind: 'double' }], constructor: [], parameters: [], output: { kind: 'double' },
+		}, undefined, now);
+		const insert = getFunctionRegistryInsert(fn, catalog);
+		await storage.database.run(insert.sql, insert.params);
+		const loadContext = async (): Promise<IDynamicResolveContext> => {
+			const enumEntries = await readEnumRegistry(storage.database);
+			return {
+				tables: await readTableRegistry(storage.database), enums: new EnumRegistryIndex(enumEntries), enumEntries,
+				relations: await readRelationRegistry(storage.database), functions: await readFunctionRegistry(storage.database, catalog),
+				renderers: await readRendererRegistry(storage.database), assets: [],
+				functionBindings: await readFunctionBindings(storage.database), rendererBindings: await readRendererBindings(storage.database),
+			};
+		};
+		/** The model of the current Registry snapshot (the Registry is re-read after every Mutation). */
+		const editor = async () => new RegistryEditorModel(resolver, await loadContext());
+		const selection = new DataEditorSelection();
+		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
+		return { storage, resolver, loadContext, editor, selection, inspector };
+	}
+
+	const content = (view: unknown) => {
+		assert.ok(!isInspectorEmpty(view as never));
+		return view as IInspectorViewContent;
+	};
+	const columnsOf = async (storage: ProjectSqliteStorage, table: string) => (await storage.database.all(`PRAGMA table_info("${table}")`)).map(row => String(row.name));
+
+	test('New: Table / Relation / Enum / Renderer are created with an unused snake case name; Function is not created from the Editor', async () => {
+		const { storage, editor, loadContext } = await open();
+		assert.deepStrictEqual(creatableRegistryDefinitionKinds, [RegistryDefinitionKind.Table, RegistryDefinitionKind.Relation, RegistryDefinitionKind.Enum, RegistryDefinitionKind.Renderer]);
+		assert.strictEqual(nextRegistryName('table', ['table_1', 'table_3']), 'table_2');
+
+		const first = await (await editor()).create(RegistryDefinitionKind.Table);
+		const second = await (await editor()).create(RegistryDefinitionKind.Table);
+		let context = await loadContext();
+		assert.deepStrictEqual(context.tables.map(table => [table.uuid, table.name, table.columns.length]), [[first, 'table_1', 0], [second, 'table_2', 0]]);
+		assert.ok((await listPhysicalTables(storage.database)).includes('items__table_1'), 'the Registry Service projects the new table (CREATE TABLE)');
+
+		const enumUuid = await (await editor()).create(RegistryDefinitionKind.Enum);
+		const relationUuid = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: first });
+		const rendererUuid = await (await editor()).create(RegistryDefinitionKind.Renderer, { executor: 'Gauge' });
+		context = await loadContext();
+		assert.deepStrictEqual(context.enumEntries.map(entry => [entry.uuid, entry.name, entry.values.length]), [[enumUuid, 'enum_1', 0]]);
+		assert.deepStrictEqual(context.relations.map(entry => [entry.uuid, entry.main_table, entry.relations.length]), [[relationUuid, first, 0]]);
+		assert.deepStrictEqual(context.renderers.map(entry => [entry.uuid, entry.name, entry.executor, entry.inputs.map(input => input.name)]), [[rendererUuid, 'gauge_1', 'Gauge', ['value']]]);
+
+		await assert.rejects((await editor()).create(RegistryDefinitionKind.Renderer, { executor: 'custom.program' }), /Primitive Renderer Catalog/);
+		await assert.rejects((await editor()).create(RegistryDefinitionKind.Relation), /main table/);
+		await assert.rejects((await editor()).create(RegistryDefinitionKind.Function), /not created from the Editor/);
+		assert.strictEqual((await loadContext()).functions.length, 1, 'function_registry is registered by the Function Scan only');
+		const fnView = createRegistryEditorView(await loadContext(), FN)!;
+		assert.strictEqual(fnView.kind, RegistryDefinitionKind.Function);
+		assert.strictEqual(fnView.deletable, false);
+		await assert.rejects((await editor()).delete(FN), /not deleted from the Editor/);
+	});
+
+	test('Inspector edits name / label of a new Table; duplicate labels are allowed and identified by UUID', async () => {
+		const { editor, inspector, selection, loadContext, storage } = await open();
+		const tables: string[] = [];
+		for (let i = 0; i < 3; i++) {
+			const uuid = await (await editor()).create(RegistryDefinitionKind.Table);
+			tables.push(uuid);
+			selection.select({ uuid });
+			let view = content(await inspector.refresh());
+			assert.deepStrictEqual(view.properties!.components.map(component => [component.control.columnUuid, component.control.label, component.state.value]), [['name', 'Name', `table_${i + 1}`], ['label', 'Label', null]]);
+			assert.ok(!view.header.label.includes(uuid));
+			view = content(inspector.editProperty('label', 'Enemy'));
+			const save = view.header.actions.find(action => action.command === InspectorCommand.Save);
+			assert.ok(save && !save.disabled, 'Header Save is enabled for a valid edited property');
+			await inspector.save();
+		}
+		const context = await loadContext();
+		assert.deepStrictEqual(context.tables.map(table => [table.uuid, table.label]), tables.map(uuid => [uuid, 'Enemy']));
+		assert.deepStrictEqual(createRegistryEditorView(context, tables[1])?.label, 'Enemy');
+
+		// name: required, no surrounding whitespace (inline); a rename is a physical rename of the same uuid
+		selection.select({ uuid: tables[0] });
+		await inspector.refresh();
+		let view = content(inspector.editProperty('name', ''));
+		assert.strictEqual(view.properties!.components[0].state.message, 'A value is required.');
+		assert.strictEqual(view.header.actions.find(action => action.command === InspectorCommand.Save)?.disabled, true);
+		view = content(inspector.editProperty('name', ' enemy '));
+		assert.match(view.properties!.components[0].state.message!, /whitespace/);
+		inspector.editProperty('name', 'enemy');
+		await inspector.save();
+		assert.strictEqual((await loadContext()).tables.find(table => table.uuid === tables[0])?.name, 'enemy');
+		const physical = await listPhysicalTables(storage.database);
+		assert.ok(physical.includes('items__enemy') && !physical.includes('items__table_1'));
+
+		// an emptied label is removed (the name is shown)
+		inspector.editProperty('label', '');
+		await inspector.save();
+		assert.strictEqual((await loadContext()).tables.find(table => table.uuid === tables[0])?.label, undefined);
+	});
+
+	test('Table structure: Add Column (kind) / reorder / column properties in the Inspector / Remove Column / Delete Table', async () => {
+		const { editor, inspector, selection, loadContext, storage, resolver } = await open();
+		const table = await (await editor()).create(RegistryDefinitionKind.Table);
+		const hp = await (await editor()).addColumn(table, { kind: TableColumnKind.Int });
+		const name = await (await editor()).addColumn(table, { kind: TableColumnKind.Text });
+		await assert.rejects((await editor()).addColumn(table, { kind: TableColumnKind.Enum }), /enum/);
+		let view = createRegistryEditorView(await loadContext(), table)!;
+		assert.ok(view.kind === RegistryDefinitionKind.Table);
+		assert.deepStrictEqual(view.columns.map(column => [column.uuid, column.label, column.kind, column.first, column.last]), [[hp, 'column_1', 'int', true, false], [name, 'column_2', 'text', false, true]]);
+		assert.deepStrictEqual(await columnsOf(storage, 'items__table_1'), ['uuid', 'column_1', 'column_2']);
+
+		// reorder: Registry index only (no DDL), Raw Data kept
+		await resolver.insert({ target: { kind: 'raw', uuid: table }, payload: { column_1: 7, column_2: 'Alice' } });
+		await (await editor()).moveColumn(table, name, -1);
+		view = createRegistryEditorView(await loadContext(), table)! as typeof view;
+		assert.ok(view.kind === RegistryDefinitionKind.Table);
+		assert.deepStrictEqual(view.columns.map(column => column.uuid), [name, hp]);
+		assert.deepStrictEqual((await loadContext()).tables[0].columns.map(column => [column.uuid, column.index]).sort(), [[hp, 1], [name, 0]].sort());
+
+		// column Selection: the Inspector edits its individual properties (label / kind / ...) as one alter
+		selection.select({ uuid: hp });
+		const inspected = content(await inspector.refresh());
+		assert.strictEqual(inspected.inspector.kind, 'column');
+		assert.deepStrictEqual(inspected.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'kind', 'enum', 'not_null', 'writable', 'searchable']);
+		assert.deepStrictEqual(inspected.navigation!.open.map(open => [open.target, open.uuid]), [[DataEditorTarget.RegistryEditor, table]]);
+		inspector.editProperty('label', 'HP');
+		inspector.editProperty('kind', 'text');
+		await inspector.save();
+		let column = (await loadContext()).tables[0].columns.find(candidate => candidate.uuid === hp)!;
+		assert.deepStrictEqual([column.label, column.kind, column.enum], ['HP', 'text', null]);
+		const rows = (await resolver.select({ target: { kind: 'raw', uuid: table } })).result as { values: Record<string, unknown> }[];
+		assert.deepStrictEqual(rows.map(row => row.values[hp]), ['7'], 'Type migration of the stored value');
+		inspector.editProperty('not_null', true);
+		await inspector.save();
+		column = (await loadContext()).tables[0].columns.find(candidate => candidate.uuid === hp)!;
+		assert.strictEqual(column.not_null, true);
+
+		// Remove Column: DROP COLUMN
+		await (await editor()).removeColumn(table, name);
+		assert.deepStrictEqual(await columnsOf(storage, 'items__table_1'), ['uuid', 'column_1']);
+
+		// Delete Table: DROP TABLE; the Selection of a column of it is owned by the table
+		const context = await loadContext();
+		assert.ok(RegistryEditorModel.isOwnedSelection(context, table, { uuid: hp }));
+		assert.ok(RegistryEditorModel.isOwnedSelection(context, table, { uuid: '00000000-0000-4000-8000-0000000000b9', table_uuid: table }));
+		assert.ok(!RegistryEditorModel.isOwnedSelection(context, table, { uuid: FN }));
+		await (await editor()).delete(table);
+		assert.deepStrictEqual((await loadContext()).tables, []);
+		assert.ok(!(await listPhysicalTables(storage.database)).includes('items__table_1'));
+	});
+
+	test('Enum structure: Add / reorder / Remove Value; value text / label and name in the Inspector; referenced enum is not deleted', async () => {
+		const { editor, inspector, selection, loadContext, resolver } = await open();
+		const entry = await (await editor()).create(RegistryDefinitionKind.Enum);
+		await (await editor()).addEnumValue(entry);
+		await (await editor()).addEnumValue(entry);
+		assert.deepStrictEqual((await loadContext()).enumEntries[0].values, [{ value: 'value_1' }, { value: 'value_2' }]);
+
+		selection.select({ uuid: entry });
+		const view = content(await inspector.refresh());
+		assert.deepStrictEqual(view.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'value:0', 'label:0', 'value:1', 'label:1']);
+		inspector.editProperty('label', 'Team');
+		inspector.editProperty('value:0', 'red');
+		inspector.editProperty('label:0', 'Red');
+		inspector.editProperty('value:1', 'blue');
+		await inspector.save();
+		assert.deepStrictEqual((await loadContext()).enumEntries[0].label, 'Team');
+		assert.deepStrictEqual((await loadContext()).enumEntries[0].values, [{ value: 'red', label: 'Red' }, { value: 'blue' }]);
+
+		await (await editor()).moveEnumValue(entry, 1, -1);
+		let tabView = createRegistryEditorView(await loadContext(), entry)!;
+		assert.ok(tabView.kind === RegistryDefinitionKind.Enum);
+		assert.deepStrictEqual(tabView.values.map(value => [value.label, value.value]), [['blue', 'blue'], ['Red', 'red']]);
+
+		// a value still stored in Raw Data cannot be removed; the referenced enum cannot be deleted
+		const table = await (await editor()).create(RegistryDefinitionKind.Table);
+		await (await editor()).addColumn(table, { kind: TableColumnKind.Enum, enum: entry });
+		await resolver.insert({ target: { kind: 'raw', uuid: table }, payload: { column_1: 'red' } });
+		await assert.rejects((await editor()).removeEnumValue(entry, 1));
+		await assert.rejects((await editor()).delete(entry), /referenced/);
+		await (await editor()).removeEnumValue(entry, 0);
+		tabView = createRegistryEditorView(await loadContext(), entry)!;
+		assert.ok(tabView.kind === RegistryDefinitionKind.Enum);
+		assert.deepStrictEqual(tabView.values.map(value => value.value), ['red']);
+
+		await (await editor()).delete(table);
+		await (await editor()).delete(entry);
+		assert.deepStrictEqual((await loadContext()).enumEntries, []);
+	});
+
+	test('Relation structure: Add / reorder / Remove Join (validated by the Registry) and Delete', async () => {
+		const { editor, loadContext } = await open();
+		const player = await (await editor()).create(RegistryDefinitionKind.Table);
+		const team = await (await editor()).create(RegistryDefinitionKind.Table);
+		const playerTeam = await (await editor()).addColumn(player, { kind: TableColumnKind.Uuid });
+		const teamId = await (await editor()).addColumn(team, { kind: TableColumnKind.Uuid });
+		const relation = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: player });
+		const choices = (await editor()).joinChoices(relation);
+		assert.deepStrictEqual(choices.mainColumns.map(column => column.uuid), [playerTeam]);
+		assert.deepStrictEqual(choices.tables.map(table => table.uuid), [player, team]);
+
+		await (await editor()).addRelationJoin(relation, { joinTable: team, mainColumn: playerTeam, joinColumn: teamId, relationType: 'left' });
+		await (await editor()).addRelationJoin(relation, { joinTable: player, mainColumn: playerTeam, joinColumn: playerTeam, relationType: 'inner' });
+		await assert.rejects((await editor()).addRelationJoin(relation, { joinTable: team, mainColumn: playerTeam, joinColumn: teamId, relationType: 'cross' }));
+		let view = createRegistryEditorView(await loadContext(), relation)!;
+		assert.ok(view.kind === RegistryDefinitionKind.Relation);
+		assert.deepStrictEqual(view.joins.map(join => join.label), ['table_1 > column_1 = table_2 > column_1 (left)', 'table_1 > column_1 = table_1 > column_1 (inner)']);
+
+		await (await editor()).moveRelationJoin(relation, 1, -1);
+		await (await editor()).removeRelationJoin(relation, 1);
+		view = createRegistryEditorView(await loadContext(), relation)!;
+		assert.ok(view.kind === RegistryDefinitionKind.Relation);
+		assert.deepStrictEqual(view.joins.map(join => join.label), ['table_1 > column_1 = table_1 > column_1 (inner)']);
+		// a column a Relation references cannot be removed
+		await assert.rejects((await editor()).removeColumn(player, playerTeam));
+
+		await (await editor()).delete(relation);
+		assert.deepStrictEqual((await loadContext()).relations, []);
+	});
+
+	test('Renderer: name / label in the Inspector, Delete rejected while a renderer_binding references it', async () => {
+		const { editor, inspector, selection, loadContext, resolver } = await open();
+		const renderer = await (await editor()).create(RegistryDefinitionKind.Renderer, { executor: 'Text' });
+		selection.select({ uuid: renderer });
+		content(await inspector.refresh());
+		inspector.editProperty('label', 'Score');
+		await inspector.save();
+		assert.strictEqual((await loadContext()).renderers[0].label, 'Score');
+
+		const binding = (await resolver.insert({ target: { kind: 'renderer_binding' }, payload: { renderer: { uuid: renderer }, bindings: {} } })).result as { uuid: string };
+		await assert.rejects((await editor()).delete(renderer), /referenced/);
+		await resolver.delete({ target: { kind: 'renderer_binding', uuid: binding.uuid } });
+		await (await editor()).delete(renderer);
+		assert.deepStrictEqual((await loadContext()).renderers, []);
+	});
+});

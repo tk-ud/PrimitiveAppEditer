@@ -141,6 +141,26 @@ export class ProjectOpenSession {
 		});
 	}
 
+	/**
+	 * Re-runs `Registry Load` on the open `project.sqlite` after an Editor Registry Mutation, so the snapshot the
+	 * Workbench lists follows the Registry (the Authority). It is not a Project Open state change: the state stays
+	 * Ready and no state listener is notified (the caller reports the Registry change). Without a Ready Project nothing
+	 * is read; a failing load rejects and keeps the previous snapshot.
+	 */
+	reloadRegistry(): Promise<IRegistrySnapshot | undefined> {
+		return this.sequence(async () => {
+			const storage = this.storage;
+			if (!storage || this._state.state !== ProjectOpenState.Ready) {
+				return undefined;
+			}
+			const registry = await loadRegistrySnapshot(storage, this.executorCatalog);
+			if (this.storage === storage && this._state.state === ProjectOpenState.Ready) {
+				this._state = Object.freeze({ ...this._state, registry });
+			}
+			return registry;
+		});
+	}
+
 	private sequence<T>(operation: () => Promise<T>): Promise<T> {
 		const result = this.queue.then(operation);
 		this.queue = result.then(() => undefined, () => undefined);
