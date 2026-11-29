@@ -18,7 +18,7 @@ import { debugViewerTabUuid } from './debugViewer.js';
 import { DeployTemplateOrigin } from './deployProjection.js';
 import { functionGraphTabUuid } from './functionGraph.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
-import { IFunctionBindingEntry } from './functionBinding.js';
+import { collectFunctionBindingKeys, IFunctionBindingEntry } from './functionBinding.js';
 import { IFunctionProgram } from './functionProgramScan.js';
 import { IRegistrySnapshot } from './projectOpenSession.js';
 import { compareTableRegistryOrder } from './tableRegistry.js';
@@ -360,7 +360,7 @@ function pathTree<T>(items: readonly T[], pathOf: (item: T) => string, leaf: (it
  * Registry   Table / Column / Relation / Enum / Function / Renderer (-> Registry Editor)
  * Data       Physical Table / Raw Data (+ Relation / Binding Discovery) (-> Data Editor)
  * Assets     Asset Tree (-> Asset Editor)
- * Functions  Function Registry / Function Binding / Dependency Graph (-> Function Graph)
+ * Functions  Function Registry / Function Binding / Input (read-only key Discovery) / Dependency Graph (-> Function Graph)
  * Renderer   Renderer Registry / Renderer Binding (-> Renderer Editor)
  * Debug      Debug Viewer
  * Build      Build Log
@@ -408,7 +408,11 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 			return Object.freeze([group('assets:tree', localize('primitiveAppEditor.sideBar.assetTree', "Asset Tree"), pathTree(context.assets, asset => asset.source, (asset, name, id) => node(id, getRegistryDisplayText(asset) || name, {
 				uuid: asset.uuid, description: asset.kind, selection: Object.freeze({ uuid: asset.uuid }), open: tab(DataEditorTarget.AssetEditor, asset.uuid),
 			}), 'asset'))]);
-		case ActivityBarItem.Functions:
+		case ActivityBarItem.Functions: {
+			const functionBindingNodes = new Map(createDataEditorNavigation(data)
+				.filter(section => section.section === DataEditorSection.FunctionBinding)
+				.flatMap(section => section.entries)
+				.map(entry => [entry.uuid, entry] as const));
 			return Object.freeze([
 				group('functions:registry', localize('primitiveAppEditor.sideBar.functionRegistry', "Function Registry"), byIndex(registry.functions).map(entry => node(`function-registry:${entry.uuid}`, getRegistryDisplayText(entry), {
 					uuid: entry.uuid, selection: Object.freeze({ uuid: entry.uuid }), open: tab(DataEditorTarget.FunctionGraph, functionGraphTabUuid),
@@ -417,8 +421,17 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 					.filter(section => section.section === DataEditorSection.FunctionBinding)
 					.flatMap(section => section.entries)
 					.map(entry => dataEntryNode({ ...entry, open: Object.freeze({ surface: DynamicSurface.EditorArea, target: DataEditorTarget.FunctionGraph, uuid: functionGraphTabUuid }) }))),
+				// Input Discovery (read only): the input / event keys the Function Bindings reference. A key has no
+				// Item Identity of its own and is never created here; its bindings are the Items that author it.
+				group('functions:input', localize('primitiveAppEditor.sideBar.input', "Input"), collectFunctionBindingKeys(context.functionBindings).map(reference => node(`input:${reference.source}:${reference.key}`, reference.key, {
+					description: reference.source,
+				}, reference.bindings.flatMap(uuid => {
+					const entry = functionBindingNodes.get(uuid);
+					return entry ? [Object.freeze({ ...dataEntryNode({ ...entry, open: Object.freeze({ surface: DynamicSurface.EditorArea, target: DataEditorTarget.FunctionGraph, uuid: functionGraphTabUuid }) }), id: `input:${reference.source}:${reference.key}:${uuid}` })] : [];
+				})))),
 				node('functions:dependency-graph', localize('primitiveAppEditor.sideBar.dependencyGraph', "Dependency Graph"), { open: tab(DataEditorTarget.FunctionGraph, functionGraphTabUuid) }),
 			]);
+		}
 		case ActivityBarItem.Renderer:
 			return Object.freeze([
 				group('renderer:registry', localize('primitiveAppEditor.sideBar.rendererRegistry', "Renderer Registry"), byIndex(registry.renderers).map(entry => node(`renderer-registry:${entry.uuid}`, getRegistryDisplayText(entry), {

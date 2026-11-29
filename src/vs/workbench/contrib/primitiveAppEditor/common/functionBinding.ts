@@ -99,6 +99,16 @@ export interface IFunctionBindingArgument {
 	readonly address?: IFunctionBindingAddress;
 	/** `source: function_output`: `function_binding.uuid` of the producing binding. */
 	readonly function_binding_uuid?: string;
+	/**
+	 * `source: input | event`: the Application-defined input / event name (text) the Runtime resolves each
+	 * frame. It is not a physical key / button assignment (that stays an Application responsibility).
+	 */
+	readonly key?: string;
+}
+
+/** `source: input | event`: the sources that name an Application-defined input / event by `key`. */
+export function isFunctionBindingKeySource(source: unknown): source is FunctionBindingSource.Input | FunctionBindingSource.Event {
+	return source === FunctionBindingSource.Input || source === FunctionBindingSource.Event;
 }
 
 export interface IFunctionBindingTarget {
@@ -219,6 +229,15 @@ function createArgument(raw: unknown, where: string): IFunctionBindingArgument {
 			argument = { source, function_binding_uuid: requireUuid(raw.function_binding_uuid, 'function_binding_uuid', where) };
 			break;
 		}
+		case FunctionBindingSource.Input:
+		case FunctionBindingSource.Event: {
+			allowed.add('key');
+			if (typeof raw.key !== 'string' || raw.key.trim() === '') {
+				throw new FunctionBindingError(`${where}: source ${source} requires a key (the Application-defined ${source} name)`);
+			}
+			argument = { source, key: raw.key };
+			break;
+		}
 		default:
 			argument = { source };
 	}
@@ -324,6 +343,49 @@ export function validateFunctionBindings(entries: readonly IFunctionBindingEntry
 		}
 		uuids.add(entry.uuid);
 	}
+}
+
+// #endregion
+
+// #region Input Discovery
+
+/** One referenced Application-defined input / event name and the bindings that reference it. */
+export interface IFunctionBindingKeyReference {
+	readonly source: FunctionBindingSource.Input | FunctionBindingSource.Event;
+	readonly key: string;
+	/** `function_binding.uuid` of every binding with an `inputs` / `parameters` element of this source and key, in binding order. */
+	readonly bindings: readonly string[];
+}
+
+/**
+ * Input Discovery: the distinct `source: input | event` keys the bindings reference (read only). The list is
+ * derived from `function_binding` and never stored: a key exists only while a Function Binding names it, and it is
+ * created / changed only through that Function Binding. Ordered by source (input, then event), then key.
+ */
+export function collectFunctionBindingKeys(entries: readonly IFunctionBindingEntry[]): readonly IFunctionBindingKeyReference[] {
+	const references = new Map<string, { source: FunctionBindingSource.Input | FunctionBindingSource.Event; key: string; bindings: string[] }>();
+	for (const entry of [...entries].sort(compareTableRegistryOrder)) {
+		for (const field of ['inputs', 'parameters'] as const) {
+			for (const argument of Object.values(entry[field])) {
+				if (!isFunctionBindingKeySource(argument.source) || argument.key === undefined) {
+					continue;
+				}
+				const id = `${argument.source}\u0000${argument.key}`;
+				let reference = references.get(id);
+				if (!reference) {
+					reference = { source: argument.source, key: argument.key, bindings: [] };
+					references.set(id, reference);
+				}
+				if (!reference.bindings.includes(entry.uuid)) {
+					reference.bindings.push(entry.uuid);
+				}
+			}
+		}
+	}
+	const order = (source: string) => source === FunctionBindingSource.Input ? 0 : 1;
+	return Object.freeze([...references.values()]
+		.sort((a, b) => order(a.source) - order(b.source) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+		.map(reference => Object.freeze({ source: reference.source, key: reference.key, bindings: Object.freeze(reference.bindings) })));
 }
 
 // #endregion

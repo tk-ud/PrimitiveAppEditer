@@ -6,6 +6,7 @@
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
+	collectFunctionBindingKeys,
 	createFunctionBindingAddress,
 	createFunctionBindingEntry,
 	decodeFunctionBindingRow,
@@ -80,6 +81,34 @@ suite('Primitive App Editor - function_binding contract', () => {
 		bad({ x: { source: 'function_output' } }, /function_binding_uuid must be a UUID/);
 		bad({ x: { source: 'time', address: addr } }, /does not take 'address'/);
 		bad({ x: 'time' as never }, /must be an object with a source/);
+		bad({ x: { source: 'input' } }, /source input requires a key/);
+		bad({ x: { source: 'event', key: '  ' } }, /source event requires a key/);
+		bad({ x: { source: 'input', key: 1 as never } }, /source input requires a key/);
+		bad({ x: { source: 'input', key: 'jump', value: 1 } }, /does not take 'value'/);
+		bad({ x: { source: 'time', key: 'jump' } }, /does not take 'key'/);
+	});
+
+	test('input / event sources name the Application-defined input / event by key and round-trip', () => {
+		const entry = createFunctionBindingEntry(input({
+			inputs: { x: { source: 'input', key: 'jump' } },
+			parameters: { a: { source: 'event', key: 'save_requested' } },
+		}), undefined, now);
+		assert.deepStrictEqual(entry.inputs.x, { source: 'input', key: 'jump' });
+		assert.deepStrictEqual(entry.parameters.a, { source: 'event', key: 'save_requested' });
+		assert.deepStrictEqual(decodeFunctionBindingRow(encodeFunctionBindingRow(entry)), entry);
+	});
+
+	test('Input Discovery collects the distinct referenced keys per source, with their bindings', () => {
+		const V = '00000000-0000-4000-8000-0000000000d2';
+		const first = createFunctionBindingEntry(input({ inputs: { x: { source: 'input', key: 'jump' } }, parameters: { a: { source: 'event', key: 'save_requested' } } }), undefined, now);
+		const second = createFunctionBindingEntry(input({ uuid: V, index: 1, inputs: { x: { source: 'input', key: 'jump' } }, parameters: { a: { source: 'input', key: 'crouch' } } }), undefined, now);
+		const plain = createFunctionBindingEntry(input({ uuid: '00000000-0000-4000-8000-0000000000d3', index: 2 }), undefined, now);
+		assert.deepStrictEqual(collectFunctionBindingKeys([plain, second, first]), [
+			{ source: 'input', key: 'crouch', bindings: [V] },
+			{ source: 'input', key: 'jump', bindings: [U, V] },
+			{ source: 'event', key: 'save_requested', bindings: [U] },
+		]);
+		assert.deepStrictEqual(collectFunctionBindingKeys([plain]), []);
 	});
 
 	test('index, execution, merge and constructor are validated', () => {

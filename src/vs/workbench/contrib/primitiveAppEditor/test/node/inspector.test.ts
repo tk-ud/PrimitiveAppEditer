@@ -195,9 +195,10 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		await assert.rejects(inspector.saveFunctionBinding({ inputs: { x: 'nonsense' } }), /source must be/);
 		await assert.rejects(inspector.saveFunctionBinding({ inputs: { y: 'time' } }), /no input 'y'/);
 		await assert.rejects(inspector.saveFunctionBinding({}), /nothing to save/);
-		await inspector.saveFunctionBinding({ execution: 'tick', merge: 'overlay', inputs: { x: 'input' } });
+		await assert.rejects(inspector.saveFunctionBinding({ inputs: { x: 'input' } }), /source input requires a key/);
+		await inspector.saveFunctionBinding({ execution: 'tick', merge: 'overlay', inputs: { x: { source: 'input', key: 'jump' } } });
 		const updated = (await readFunctionBindings(storage.database))[0];
-		assert.deepStrictEqual([updated.execution.kind, updated.target.merge.kind, updated.inputs.x.source], ['tick', 'overlay', 'input']);
+		assert.deepStrictEqual([updated.execution.kind, updated.target.merge.kind, updated.inputs.x], ['tick', 'overlay', { source: 'input', key: 'jump' }]);
 		await assert.rejects(inspector.saveProperty(FATIGUE, 1), /not a Raw Data Row/);
 
 		// Open Action reuses the Editor Area tab; Graph Node selection shares the same Inspector (no second one)
@@ -342,6 +343,25 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		]);
 		fb = content(inspector.view).properties!.functionBinding!;
 		assert.deepStrictEqual([fb.dirty, fb.save.disabled, headerSave(inspector.view).disabled], [false, true, true]);
+
+		// source: input | event names the Application-defined input / event by key: required, edited here, kept per source
+		fb = content(inspector.editFunctionBinding({ inputs: { x: 'input' } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].source, fb.inputs[0].key, fb.invalid], ['input', undefined, true]);
+		assert.ok(fb.message && /requires a key/.test(fb.message), `key is required: ${fb.message}`);
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'input', key: '' } } })).properties!.functionBinding!;
+		assert.strictEqual(fb.invalid, true, 'an emptied key is no key');
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'input', key: 'jump' } } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].source, fb.inputs[0].key, fb.invalid, fb.dirty], ['input', 'jump', false, true]);
+		await inspector.save();
+		assert.deepStrictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!.inputs, { x: { source: 'input', key: 'jump' } });
+		fb = content(inspector.view).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].key, fb.dirty], ['jump', false]);
+		assert.strictEqual(content(inspector.editFunctionBinding({ inputs: { x: 'input' } })).properties!.functionBinding!.dirty, false, 'a bare source keeps the stored key of the same source');
+		fb = content(inspector.editFunctionBinding({ inputs: { x: 'event' } })).properties!.functionBinding!;
+		assert.deepStrictEqual([fb.inputs[0].source, fb.inputs[0].key, fb.invalid], ['event', undefined, true], 'the key of another source is not taken over');
+		fb = content(inspector.editFunctionBinding({ inputs: { x: { source: 'event', key: 'save_requested' } } })).properties!.functionBinding!;
+		await inspector.save();
+		assert.deepStrictEqual((await readFunctionBindings(storage.database)).find(b => b.uuid === consumer)!.inputs, { x: { source: 'event', key: 'save_requested' } });
 
 		// A source change keeps the stored member only for the same source; a state address is kept
 		selection.select({ uuid: producer });

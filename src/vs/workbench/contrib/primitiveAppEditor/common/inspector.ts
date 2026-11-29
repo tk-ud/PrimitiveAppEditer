@@ -21,7 +21,7 @@ import {
 } from './inspectorProperty.js';
 import {
 	createFunctionBindingEntry, FunctionBindingSource, functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress,
-	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingSource,
+	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
@@ -166,6 +166,8 @@ export interface IInspectorArgument {
 	readonly detail?: string;
 	/** `source: function_output`: the producer `function_binding.uuid` (Item Identity of the select, never displayed). */
 	readonly producer?: string;
+	/** `source: input | event`: the Application-defined input / event name (edited here, listed by Input Discovery). */
+	readonly key?: string;
 }
 
 export interface IInspectorViewContent {
@@ -237,13 +239,15 @@ export interface IRendererBindingInitial {
 
 /**
  * Edit of one `inputs` / `parameters` element: the `source`, plus the member that source needs when it is
- * edited here (`value` of `constant`, the producer of `function_output`). A bare string is the `source` only.
+ * edited here (`value` of `constant`, the producer of `function_output`, the `key` of `input` / `event`). A bare
+ * string is the `source` only.
  * A `state` address is kept from the stored element; it is not authored by the compact component.
  */
 export type IFunctionBindingArgumentPatch = string | {
 	readonly source: string;
 	readonly value?: unknown;
 	readonly function_binding_uuid?: string;
+	readonly key?: string;
 };
 
 /** Patch of the compact Function Binding component. */
@@ -327,6 +331,10 @@ function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctio
 			} else if (edit.source === FunctionBindingSource.FunctionOutput) {
 				const producer = edit.function_binding_uuid ?? (stored.source === FunctionBindingSource.FunctionOutput ? stored.function_binding_uuid : undefined);
 				next = producer === undefined ? { source: edit.source } : { source: edit.source, function_binding_uuid: normalizeRegistryUuid(producer) };
+			} else if (isFunctionBindingKeySource(edit.source)) {
+				// An edited key (also an emptied one) replaces the stored one; a bare source change keeps the stored key of the same source.
+				const key = Object.prototype.hasOwnProperty.call(edit, 'key') ? edit.key : stored.source === edit.source ? stored.key : undefined;
+				next = key === undefined || key === '' ? { source: edit.source } : { source: edit.source, key };
 			} else {
 				// `source` only: a source's own member that is not edited here (a `state` address) is kept when the source is unchanged.
 				next = stored.source === edit.source ? stored : { source: edit.source };
@@ -556,10 +564,11 @@ export class RegistryDrivenInspector {
 		const argument = (group: 'inputs' | 'parameters') => ([name, value]: [string, IFunctionBindingArgument]): IInspectorArgument => {
 			// An invalid draft is presented over the stored element so the edited source / value stays visible.
 			const edit = message !== undefined ? this.functionBindingDraft?.[group]?.[name] : undefined;
-			const edited: { readonly source: string; readonly value?: unknown; readonly function_binding_uuid?: string } = edit === undefined ? value : typeof edit === 'string' ? { source: edit } : edit;
+			const edited: { readonly source: string; readonly value?: unknown; readonly function_binding_uuid?: string; readonly key?: string } = edit === undefined ? value : typeof edit === 'string' ? { source: edit } : edit;
 			const source = String(edited.source);
 			const constant = source !== FunctionBindingSource.Constant ? undefined : Object.prototype.hasOwnProperty.call(edited, 'value') ? edited.value : value.source === FunctionBindingSource.Constant ? value.value : undefined;
 			const producer = source === FunctionBindingSource.FunctionOutput ? (edited.function_binding_uuid ?? (value.source === FunctionBindingSource.FunctionOutput ? value.function_binding_uuid : undefined)) : undefined;
+			const key = isFunctionBindingKeySource(source) ? (Object.prototype.hasOwnProperty.call(edited, 'key') ? edited.key : value.source === source ? value.key : undefined) : undefined;
 			const address = source === FunctionBindingSource.State ? (value.source === FunctionBindingSource.State ? value.address : undefined) : undefined;
 			const display = address && resolveFunctionBindingAddressDisplay(address, context.tables);
 			const detail = display ? `${display.table} > ${display.column}` : producer !== undefined ? producers.find(candidate => candidate.uuid === producer)?.label : undefined;
@@ -568,6 +577,7 @@ export class RegistryDrivenInspector {
 				...(constant === undefined ? {} : { value: constant }),
 				...(detail === undefined ? {} : { detail }),
 				...(producer === undefined ? {} : { producer }),
+				...(key === undefined ? {} : { key }),
 			});
 		};
 		const target = resolveFunctionBindingAddressDisplay(entry.target.address, context.tables);
@@ -844,7 +854,7 @@ export class RegistryDrivenInspector {
 
 	/**
 	 * Compact component of the Selected Function Binding: `UPDATE function_binding` of execution.kind,
-	 * argument `source` (with the `constant` value / `function_output` producer) and merge. The Persistence
+	 * argument `source` (with the `constant` value / `function_output` producer / `input` | `event` key) and merge. The Persistence
 	 * timing / policy is not decided here; a `state` address is kept and edited by the detailed Component.
 	 */
 	async saveFunctionBinding(patch: IFunctionBindingComponentPatch): Promise<void> {

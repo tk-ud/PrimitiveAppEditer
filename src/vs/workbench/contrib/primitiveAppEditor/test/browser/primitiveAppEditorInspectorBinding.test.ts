@@ -8,7 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import {
 	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
 	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
-	INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
+	INSPECTOR_FUNCTION_BINDING_KEY_MARKER, INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorBinding.js';
 import { INSPECTOR_PROPERTY_CONTROL_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { renderInspectorView } from '../../browser/primitiveAppEditorInspectorSession.js';
@@ -233,6 +233,14 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 
 		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER)!, 'input');
 		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'input');
+		// source: input requires the Application-defined input name (key): invalid until it is set
+		assert.strictEqual(save().disabled, true);
+		assert.strictEqual(view.container.querySelector('.pae-function-binding')!.getAttribute('data-pae-state'), 'invalid');
+		const key = () => view.labelled<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_KEY_MARKER, 'x');
+		assert.strictEqual(key().value, '');
+		key().value = 'jump';
+		key().dispatchEvent(new Event('change'));
+		assert.strictEqual(key().value, 'jump');
 		const parameter = view.labelled<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, 'a');
 		parameter.value = '0.25';
 		parameter.dispatchEvent(new Event('change'));
@@ -247,13 +255,17 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		assert.strictEqual(view.container.querySelector('.pae-function-binding')!.getAttribute('data-pae-state'), 'invalid');
 		assert.strictEqual(save().disabled, true);
 		view.choose(view.labelled<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER, 'x'), 'input');
+		assert.strictEqual(save().disabled, true, 'a source change back to input starts without the key of another source');
+		key().value = 'jump';
+		key().dispatchEvent(new Event('change'));
 		assert.strictEqual(save().disabled, false);
 
 		save().click();
 		await view.settle();
 		const updated = view.project.functionBindings()[0];
-		assert.deepStrictEqual([updated.execution.kind, updated.inputs, updated.parameters, updated.target.merge.kind], ['input', { x: { source: 'input' } }, { a: { source: 'constant', value: 0.25 } }, 'overlay']);
+		assert.deepStrictEqual([updated.execution.kind, updated.inputs, updated.parameters, updated.target.merge.kind], ['input', { x: { source: 'input', key: 'jump' } }, { a: { source: 'constant', value: 0.25 } }, 'overlay']);
 		assert.strictEqual(save().disabled, true);
+		assert.strictEqual(key().value, 'jump', 'the stored key is presented after Save');
 
 		// Header Delete (destructive) = DELETE of the Selected Binding; the stale Selection is cleared -> neutral
 		const remove = view.marker<HTMLButtonElement>(INSPECTOR_ACTION_DELETE_MARKER)!;

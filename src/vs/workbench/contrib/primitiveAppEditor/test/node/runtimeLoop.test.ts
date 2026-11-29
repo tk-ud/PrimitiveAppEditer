@@ -139,25 +139,43 @@ suite('Primitive App Editor - runtime execution loop on project.sqlite', () => {
 	test('time / progress / input sources and execution.kind triggers', async () => {
 		const { storage, bindings } = await open();
 		await bindings.insert(binding(A, 0, { x: { source: 'time' } }));
-		await bindings.insert({ ...binding(D, 1, { x: { source: 'input' } }), execution: { kind: 'input' } });
+		await bindings.insert({ ...binding(D, 1, { x: { source: 'input', key: 'jump' } }), execution: { kind: 'input' } });
 		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, catalog);
 		const loop = new RuntimeLoop(state, plan);
 		const fatigue = () => state.entities.get(ROW)!.properties.get(FATIGUE);
 
 		assert.deepStrictEqual(loop.step({ time: 4, progress: 0 }).executed, [A]);
 		assert.strictEqual(fatigue(), 4);
-		assert.deepStrictEqual(loop.step({ time: 5, progress: 0, input: { x: 7 } }).executed, [A, D]);
+		// The input is resolved by its Application-defined key, never by the argument name.
+		assert.deepStrictEqual(loop.step({ time: 5, progress: 0, input: { jump: 7 } }).executed, [A, D]);
 		assert.strictEqual(fatigue(), 7);
+		// execution.kind input triggers on an input the binding names by key: another input does not trigger it.
+		assert.deepStrictEqual(loop.step({ time: 6, progress: 0, input: { x: 9 } }).executed, [A]);
+		assert.strictEqual(fatigue(), 6);
+	});
+
+	test('event source and execution.kind event resolve the frame events by key', async () => {
+		const { storage, bindings } = await open();
+		// The resolved event value is not a double for Linear: a recording dispatcher observes it and returns a double.
+		await bindings.insert({ ...binding(D, 0, { x: { source: 'event', key: 'save_requested' } }), execution: { kind: 'event' } });
+		const seen: unknown[] = [];
+		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, catalog, { dispatch: (_name, args) => { seen.push(args.x); return 3; } });
+		const loop = new RuntimeLoop(state, plan);
+
+		assert.deepStrictEqual(loop.step({ time: 1, progress: 0, events: ['hit'] }).executed, [], 'an event of another key does not trigger');
+		assert.deepStrictEqual(loop.step({ time: 2, progress: 0, events: ['hit', 'save_requested', { key: 'save_requested', slot: 1 }] }).executed, [D]);
+		assert.deepStrictEqual(seen, [['save_requested', { key: 'save_requested', slot: 1 }]]);
+		assert.strictEqual(state.entities.get(ROW)!.properties.get(FATIGUE), 3);
 	});
 
 	test('a rejected frame leaves the Runtime State unchanged', async () => {
 		const { storage, bindings } = await open();
 		await bindings.insert(binding(A, 0, { x: { source: 'time' } }));
-		await bindings.insert(binding(D, 1, { x: { source: 'input' } }));
+		await bindings.insert(binding(D, 1, { x: { source: 'input', key: 'jump' } }));
 		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, catalog);
 		const loop = new RuntimeLoop(state, plan);
 
-		assert.throws(() => loop.step({ time: 9, progress: 1 }), /frame input has no value 'x'/);
+		assert.throws(() => loop.step({ time: 9, progress: 1 }), /frame input has no value 'jump'/);
 		assert.throws(() => loop.step({ time: Number.NaN, progress: 1 }), /finite numbers/);
 		assert.strictEqual(state.entities.get(ROW)!.properties.get(FATIGUE), 2);
 		assert.strictEqual(state.time, 0);
