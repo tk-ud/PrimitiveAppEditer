@@ -2470,6 +2470,30 @@ section:
           - "Persistence Save / Load primitives (App Editer.md §17 Persistence Primitive) are not implemented: their Function Definition Contract (§15: formula / signature / input / output) is not specified. Save has no defined input (name / kind of the saved value) or output; Load's output is registry.current.data (json) but the Runtime Target Merge Dispatch (§21) only defines double / vector / quaternion / bool / text, and every Function Binding requires a target. §15 forbids completing undefined definitions, so a design change is needed to fix the Save / Load input / output kinds (and whether Save's UPSERT + Save Event is committed by the host after the in-memory frame, given the Runtime Loop never writes SQLite)."
           - "GUI step cp.inspector.function-binding-component 'Save primitiveのBinding (key slot1) を追加 -> Save' depends on the Save primitive above."
 
+      - id: "editor.function-binding-key-normalization"
+        title: "function_binding input / event key normalization in the model (canonical key = trimmed text, internal whitespace / case unchanged; applied once in the function_binding model to every path: INSERT / UPDATE via API, Inspector patch and UI input store the trimmed key, stored Raw Data is normalized on read; empty after trim (absent / '' / whitespace only) is invalid -> Inline Message, Save disabled; Runtime resolves the normalized key by exact match against frame input / event names, which are not normalized; Input Discovery groups keys after normalization) with tests fixing each path - fix of editor.inspector-runtime-persistence-binding (Issue #189, PR #188 audit)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§19 Key Normalization"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Source"
+              - "§22 Function Runtime"
+              - "§26 Input Discovery"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§11 Function Runtime / Persistence Binding"
+              - "§15 UI Responsibility Boundary"
+        depends_on:
+          - "editor.inspector-runtime-persistence-binding"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "editor.data-grid-structural"
         title: "Data Grid structural editing (Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on validated Save, Draft discarded on Selection change, Delete Row by Item Identity with destructive confirmation, cell values display-only; markers editor.grid.add-row / editor.grid.delete-row (+item) / inspector.draft) - GUI Debug Tool.md §17 designed: cp.data.grid-structural-edit"
         reference:
