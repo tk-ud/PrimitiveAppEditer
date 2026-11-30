@@ -79,3 +79,13 @@
 .pae-editor .pae-function-graph .pae-graph-node-detail { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 0 8px; margin: 0 0 4px 12px; opacity: 0.85; }
 .pae-editor .pae-function-graph .pae-graph-node-detail dd { margin: 0; overflow-wrap: anywhere; }
 .pae-editor .pae-function-graph .pae-graph-candidate .pae-label { font-style: italic; opacity: 0.8; }
+
+/* Debug Viewer (editor.debug-viewer-surface) */
+.pae-editor .pae-debug-preview, .pae-editor .pae-debug-camera { display: flex; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.pae-editor .pae-debug-canvas { position: relative; overflow: hidden; max-width: 100%; border: 1px solid var(--vscode-panel-border); background: var(--vscode-editorWidget-background); }
+.pae-editor .pae-debug-canvas-item { position: absolute; transform-origin: top left; min-width: 24px; padding: 2px 4px; border: 1px solid var(--vscode-focusBorder); border-radius: 2px; cursor: pointer; white-space: nowrap; }
+.pae-editor .pae-debug-canvas-item:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.pae-editor .pae-debug-gauge { width: 120px; }
+.pae-editor .pae-debug-gauge-bar { position: absolute; inset: 0 auto 0 0; background: var(--vscode-progressBar-background); opacity: 0.4; pointer-events: none; }
+.pae-editor .pae-debug-canvas-item .pae-label { position: relative; }
+.pae-editor .pae-debug-properties { margin: 0 0 4px 12px; }

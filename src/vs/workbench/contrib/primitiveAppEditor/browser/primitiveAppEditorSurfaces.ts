@@ -16,10 +16,16 @@ import { FunctionGraphModel } from '../common/functionGraph.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { Resolver } from '../common/resolver.js';
-import { loadRuntimeState } from '../common/runtimeState.js';
+import { createPrimitiveRendererExecutorCatalog } from '../common/rendererPrimitive.js';
+import { loadRendererRuntime, RendererRuntime } from '../common/rendererRuntime.js';
+import { loadRuntimeExecutionPlan } from '../common/runtimeExecutionPlan.js';
+import { RuntimeLoop } from '../common/runtimeLoop.js';
+import { RuntimeOutputProducer } from '../common/runtimeOutput.js';
+import { IRuntimeState, loadRuntimeState } from '../common/runtimeState.js';
 import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 import { appendDataGrid } from './primitiveAppEditorDataGrid.js';
+import { appendDebugViewer } from './primitiveAppEditorDebugViewer.js';
 import { appendFunctionGraph } from './primitiveAppEditorFunctionGraph.js';
 import { appendRegistryEditor } from './primitiveAppEditorRegistryEditor.js';
 import { createRegistryEditorView, RegistryEditorModel } from '../common/registryEditor.js';
@@ -165,20 +171,49 @@ async function renderFunctionGraph(parent: HTMLElement, appEditor: IPrimitiveApp
 	});
 }
 
+/** The Bottom Panel producer of the rendered Debug Viewer's Runtime Loop; a re-render replaces it (one Debug Viewer tab per project). */
+let debugViewerOutput: RuntimeOutputProducer | undefined;
+
+/**
+ * Debug Viewer Tab (editor.debug-viewer-surface): Load builds the Runtime State, the Execution Plan and the Renderer
+ * Runtime from `project.sqlite` once; the Runtime Loop is connected to the Bottom Panel producer. A rejected Load keeps
+ * the Surface usable read only (no Preview / no Canvas) and shows why. Nothing here writes Raw Data / SQLite.
+ */
 async function renderDebugViewer(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
 	const database = appEditor.session.database;
 	if (!database) {
 		return;
 	}
-	const state = await loadRuntimeState(database);
-	const viewer = new DebugViewer({ state, tables: context.tables, enums: context.enums }, appEditor.views.selection);
-	const view = viewer.runtimeState();
-	append(parent, $('h2', undefined, localize('primitiveAppEditor.debugViewer', "Debug Viewer")));
-	const list = append(parent, $('ul', { 'data-pae-marker': 'editor.debug.entities' }));
-	for (const entity of view.entities) {
-		const item = append(list, $('li', { tabIndex: 0, 'data-pae-marker': 'editor.debug.entity', 'data-pae-item': entity.row_uuid }, `${entity.table} · ${entity.label}`));
-		item.addEventListener('click', () => viewer.selectEntity(entity.row_uuid));
+	debugViewerOutput?.dispose();
+	debugViewerOutput = undefined;
+	const diagnostics: string[] = [];
+	let state: IRuntimeState;
+	let loop: RuntimeLoop | undefined;
+	try {
+		const loaded = await loadRuntimeExecutionPlan(database, appEditor.executorCatalog);
+		state = loaded.state;
+		loop = new RuntimeLoop(loaded.state, loaded.plan);
+	} catch (error) {
+		diagnostics.push(localize('primitiveAppEditor.debug.planRejected', "Runtime Load rejected; Preview is unavailable: {0}", error instanceof Error ? error.message : String(error)));
+		state = await loadRuntimeState(database);
 	}
+	let rendering: RendererRuntime | undefined;
+	try {
+		rendering = await loadRendererRuntime(database, state, context.assets, createPrimitiveRendererExecutorCatalog());
+	} catch (error) {
+		diagnostics.push(localize('primitiveAppEditor.debug.rendererRejected', "Renderer Load rejected; the Application Canvas is empty: {0}", error instanceof Error ? error.message : String(error)));
+	}
+	const output = loop ? appEditor.connectRuntimeOutput(loop, context.tables) : undefined;
+	debugViewerOutput = output;
+	const viewer = new DebugViewer({ state, tables: context.tables, enums: context.enums, loop, rendering, output }, appEditor.views.selection);
+	appendDebugViewer(parent, viewer, {
+		diagnostics,
+		rendererLabel: uuid => {
+			const renderer = context.renderers.find(candidate => candidate.uuid === uuid);
+			return renderer ? getRegistryDisplayText(renderer) : localize('primitiveAppEditor.missingDefinitionShort', "Missing definition");
+		},
+		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
+	});
 }
 
 // #region Build / Export Configuration
