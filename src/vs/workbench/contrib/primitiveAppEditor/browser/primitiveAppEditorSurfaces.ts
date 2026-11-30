@@ -20,7 +20,7 @@ import { loadRuntimeState } from '../common/runtimeState.js';
 import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 import { appendDataGrid } from './primitiveAppEditorDataGrid.js';
-import { appendGraphDiagnostics } from './primitiveAppEditorMarkers.js';
+import { appendFunctionGraph } from './primitiveAppEditorFunctionGraph.js';
 import { appendRegistryEditor } from './primitiveAppEditorRegistryEditor.js';
 import { createRegistryEditorView, RegistryEditorModel } from '../common/registryEditor.js';
 import { createRendererEditorView, RendererEditorModel } from '../common/rendererEditor.js';
@@ -150,27 +150,19 @@ async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInpu
 	});
 }
 
+/** Function Graph Tab: Node detail, Dependency connect / delete, executable state and diagnostics (editor.function-graph-edges). */
 async function renderFunctionGraph(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
 	const services = appEditor.getResolverServices();
 	if (!services) {
 		return;
 	}
 	const model = new FunctionGraphModel(new Resolver(services), () => ({ functions: context.functions, tables: context.tables }));
-	const graph = await model.load();
-	append(parent, $('h2', undefined, localize('primitiveAppEditor.functionGraph', "Function Graph")));
-	const nodes = append(parent, $('ul', { 'data-pae-marker': 'editor.graph.nodes' }));
-	for (const node of graph.nodes) {
-		const item = append(nodes, $('li', { tabIndex: 0, 'data-pae-marker': 'editor.graph.node', 'data-pae-item': node.uuid }, `${node.label} · ${node.state.execution}${node.state.target ? ` → ${node.state.target}` : ''}`));
-		item.addEventListener('click', () => model.selectNode(node.uuid, appEditor.views.selection));
-	}
-	if (graph.edges.length > 0) {
-		append(parent, $('h3', undefined, localize('primitiveAppEditor.dependencies', "Dependencies")));
-		const edges = append(parent, $('ul', { 'data-pae-marker': 'editor.graph.edges' }));
-		for (const edge of graph.edges) {
-			append(edges, $('li', { 'data-pae-marker': 'editor.graph.edge', 'data-pae-item': edge.uuid }, edge.label));
-		}
-	}
-	appendGraphDiagnostics(parent, graph.diagnostics);
+	await model.load();
+	appendFunctionGraph(parent, model, {
+		selection: appEditor.views.selection,
+		changed: () => appEditor.notifyAuthoringDataChanged(),
+		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
+	});
 }
 
 async function renderDebugViewer(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {

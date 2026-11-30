@@ -74,3 +74,8 @@
 .pae-editor .pae-icon-button.pae-destructive { color: var(--vscode-errorForeground); }
 .pae-editor td.pae-grid-row-actions { border: none; padding: 0 4px; }
 .pae-inspector .pae-inspector-draft { font-style: italic; opacity: 0.8; }
+.pae-editor .pae-function-graph li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pae-editor .pae-function-graph li.pae-selected { background: var(--vscode-list-inactiveSelectionBackground); }
+.pae-editor .pae-function-graph .pae-graph-node-detail { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 0 8px; margin: 0 0 4px 12px; opacity: 0.85; }
+.pae-editor .pae-function-graph .pae-graph-node-detail dd { margin: 0; overflow-wrap: anywhere; }
+.pae-editor .pae-function-graph .pae-graph-candidate .pae-label { font-style: italic; opacity: 0.8; }
