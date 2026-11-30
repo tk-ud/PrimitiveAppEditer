@@ -10,7 +10,7 @@ import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
 import { DeployTemplateControlKind, DeployTemplateDraft, draftForNewTemplate, draftForTemplate, findDeployTemplateTabEntry, NEW_DEPLOY_TEMPLATE_TAB } from '../common/deployTemplateService.js';
-import { DebugViewer } from '../common/debugViewer.js';
+import { DebugViewer, DebugViewerOutputOwnership } from '../common/debugViewer.js';
 import { IDynamicResolveContext } from '../common/dynamicResolve.js';
 import { FunctionGraphModel } from '../common/functionGraph.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
@@ -171,21 +171,21 @@ async function renderFunctionGraph(parent: HTMLElement, appEditor: IPrimitiveApp
 	});
 }
 
-/** The Bottom Panel producer of the rendered Debug Viewer's Runtime Loop; a re-render replaces it (one Debug Viewer tab per project). */
-let debugViewerOutput: RuntimeOutputProducer | undefined;
+/** The one Debug Viewer render generation / Bottom Panel producer owner (one Debug Viewer tab per project). */
+export const debugViewerOutputs = new DebugViewerOutputOwnership<RuntimeOutputProducer>();
 
-/**
- * Debug Viewer Tab (editor.debug-viewer-surface): Load builds the Runtime State, the Execution Plan and the Renderer
- * Runtime from `project.sqlite` once; the Runtime Loop is connected to the Bottom Panel producer. A rejected Load keeps
- * the Surface usable read only (no Preview / no Canvas) and shows why. Nothing here writes Raw Data / SQLite.
- */
-async function renderDebugViewer(parent: HTMLElement, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<void> {
-	const database = appEditor.session.database;
-	if (!database) {
-		return;
-	}
-	debugViewerOutput?.dispose();
-	debugViewerOutput = undefined;
+/** What a Debug Viewer Load produced; a rejected step leaves its part undefined and says why in `diagnostics`. */
+export interface IDebugViewerLoad {
+	readonly state: IRuntimeState;
+	readonly loop: RuntimeLoop | undefined;
+	readonly rendering: RendererRuntime | undefined;
+	readonly diagnostics: readonly string[];
+}
+
+export type DebugViewerDatabase = NonNullable<IPrimitiveAppEditorService['session']['database']>;
+
+/** Load: Runtime State, Execution Plan and Renderer Runtime from `project.sqlite`, read only. */
+async function loadDebugViewer(database: DebugViewerDatabase, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext): Promise<IDebugViewerLoad> {
 	const diagnostics: string[] = [];
 	let state: IRuntimeState;
 	let loop: RuntimeLoop | undefined;
@@ -203,17 +203,50 @@ async function renderDebugViewer(parent: HTMLElement, appEditor: IPrimitiveAppEd
 	} catch (error) {
 		diagnostics.push(localize('primitiveAppEditor.debug.rendererRejected', "Renderer Load rejected; the Application Canvas is empty: {0}", error instanceof Error ? error.message : String(error)));
 	}
-	const output = loop ? appEditor.connectRuntimeOutput(loop, context.tables) : undefined;
-	debugViewerOutput = output;
-	const viewer = new DebugViewer({ state, tables: context.tables, enums: context.enums, loop, rendering, output }, appEditor.views.selection);
+	return { state, loop, rendering, diagnostics };
+}
+
+/**
+ * Debug Viewer Tab (editor.debug-viewer-surface): Load builds the Runtime State, the Execution Plan and the Renderer
+ * Runtime from `project.sqlite` once; the Runtime Loop is connected to the Bottom Panel producer. A rejected Load keeps
+ * the Surface usable read only (no Preview / no Canvas) and shows why. Nothing here writes Raw Data / SQLite.
+ *
+ * Runtime Output Ownership (editor.debug-viewer-output-generation): the render takes its generation synchronously at
+ * its start (disposing the earlier generations' producer) and, after Load, `adopt` re-checks the generation and the
+ * Project right before `connectRuntimeOutput`. A superseded render or one whose Project was switched / closed during
+ * Load connects no producer and does not mount its Surface; its Runtime Loop never writes to the Bottom Panel.
+ * Returns whether the Surface was adopted.
+ */
+export async function renderDebugViewer(
+	parent: HTMLElement,
+	appEditor: IPrimitiveAppEditorService,
+	loadContext: () => Promise<IDynamicResolveContext>,
+	ownership: DebugViewerOutputOwnership<RuntimeOutputProducer> = debugViewerOutputs,
+	load: (database: DebugViewerDatabase, appEditor: IPrimitiveAppEditorService, context: IDynamicResolveContext) => Promise<IDebugViewerLoad> = loadDebugViewer,
+): Promise<boolean> {
+	const generation = ownership.begin();
+	const database = appEditor.session.database;
+	if (!database) {
+		return false;
+	}
+	const context = await loadContext();
+	const loaded = await load(database, appEditor, context);
+	const { loop } = loaded;
+	// No await between the check and the registration (App Editer.md 39 Debug Viewer Runtime Output Ownership).
+	const adoption = ownership.adopt(generation, () => appEditor.session.database === database, loop ? () => appEditor.connectRuntimeOutput(loop, context.tables) : undefined);
+	if (!adoption.adopted) {
+		return false;
+	}
+	const viewer = new DebugViewer({ state: loaded.state, tables: context.tables, enums: context.enums, loop, rendering: loaded.rendering, output: adoption.output }, appEditor.views.selection);
 	appendDebugViewer(parent, viewer, {
-		diagnostics,
+		diagnostics: [...loaded.diagnostics],
 		rendererLabel: uuid => {
 			const renderer = context.renderers.find(candidate => candidate.uuid === uuid);
 			return renderer ? getRegistryDisplayText(renderer) : localize('primitiveAppEditor.missingDefinitionShort', "Missing definition");
 		},
 		report: message => appEditor.output.append(BottomPanelView.Diagnostics, message, BottomPanelSeverity.Error),
 	});
+	return true;
 }
 
 // #region Build / Export Configuration
@@ -488,11 +521,15 @@ export async function renderEditorSurface(parent: HTMLElement, input: PrimitiveA
 		append(parent, $('.pae-empty', undefined, localize('primitiveAppEditor.editor.noProject', "Open a folder to use it as a project.")));
 		return;
 	}
+	if (input.target === DataEditorTarget.DebugViewer) {
+		// The render generation is taken before any await, in the same order as the Editor pane's own generation.
+		await renderDebugViewer(parent, appEditor, () => appEditor.loadResolveContext());
+		return;
+	}
 	const context = await appEditor.loadResolveContext();
 	switch (input.target) {
 		case DataEditorTarget.DataGrid: return renderDataGrid(parent, input, appEditor, context);
 		case DataEditorTarget.FunctionGraph: return renderFunctionGraph(parent, appEditor, context);
-		case DataEditorTarget.DebugViewer: return renderDebugViewer(parent, appEditor, context);
 		case DataEditorTarget.BuildExport: return renderBuildExport(parent, appEditor);
 		case DataEditorTarget.DeployTemplateEditor: return renderDeployTemplateEditor(parent, input, appEditor);
 		case DataEditorTarget.RegistryEditor: return renderRegistryEditor(parent, input, appEditor, context);
