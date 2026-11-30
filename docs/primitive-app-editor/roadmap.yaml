@@ -2786,6 +2786,30 @@ section:
           - "commits c0b34cc7 (editor.debug-viewer-surface), b0eaef89 (CI eslint fix)"
         remaining: []
 
+      - id: "editor.debug-viewer-output-generation"
+        title: "Debug Viewer Tab Runtime Output producer ownership by render generation (each render advances a generation and disposes the producers of earlier generations; after Load, the generation and the Project are re-checked synchronously right before connectRuntimeOutput: a superseded render or one whose Project was switched / closed during Load connects no producer and its Surface is not adopted; at most one connected Debug Viewer producer, owned by the latest render; a discarded render's Runtime Loop never writes to the Bottom Panel; the existing disconnect on Project switch / Close is unchanged; no Raw Data / SQLite write) with tests fixing concurrent re-render (the earlier producer is disposed, only the latest is connected) and Project switch during Load - fix of editor.debug-viewer-surface (Issue #201, PR #200 audit)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§39 Debug Viewer Runtime Output Ownership"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§39 Views State Consistency"
+              - "§39 Debug Viewer Tab"
+              - "§39 Debug Viewer"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§14 Debug Viewer and Bottom Panel"
+              - "§15 UI Responsibility Boundary"
+        depends_on:
+          - "editor.debug-viewer-surface"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "workbench.status-bar-runtime-build"
         title: "Status Bar Runtime (Stopped / Running / Paused) and Build (Not Built / Invalid / Exported / Failed) entries as projection-only status without Authoring Control; Status Bar item ids status.primitiveAppEditor.runtime / status.primitiveAppEditor.build) - GUI Debug Tool.md §17 designed: cp.workbench.status-bar"
         reference:

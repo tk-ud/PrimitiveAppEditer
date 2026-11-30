@@ -3211,6 +3211,17 @@ Asset Editor    = Assetのkind / source表示とPreview (Assetの実体はWorkin
 Debug Viewer    = Runtime / Canvas / Preview表示
 ```
 
+##### Debug Viewer Runtime Output Ownership
+
+Debug Viewer Tabの描画は、Runtime LoopをBottom Panelへ接続するproducerの寿命(接続・破棄の時点)を管理する。producerの接続はruntime側 (`workbench.runtime-output` の `connectRuntimeOutput`) が行い、Bottom PanelのViewsはproducerを持たない (Views State Consistency) ことは変わらない。以下の「所有」は、この寿命管理を指す。描画はLoad (Runtime State / Execution Plan / Renderer Runtime) の非同期処理を含むため、Views State Consistencyの世代規則をproducerの所有にも適用する。
+
+- Debug Viewer Tabの描画は世代(generation)を持つ。描画開始ごとに世代を進め、それ以前の世代が所有するproducerを破棄する。
+- Load完了後、producerを接続する直前に世代を再確認する。後続の描画が開始されている(自身が最新世代でない)場合、またはLoad中にProjectの切替・Closeが起きた場合、その描画はproducerを接続せず、Surfaceも採用しない。接続の判定と所有の登録は同期的に一体で行い、その間にawaitを挟まない。
+- 接続済みのDebug Viewer producerは常に高々1つで、最新世代の描画が所有するものに限る。参照から外れたproducerを接続したまま残さない。
+- 破棄・不採用となった描画のRuntime LoopはBottom Panel (Runtime State / Event Log / Function Output) へ出力しない。
+- Project切替・Close時に全producerを切断する既存規則 (`workbench.runtime-output`) は変更しない。本規則は同一Project内の再描画・再入と、Load中のProject切替に対する所有を補う。
+- 世代規則はDebug Viewer TabのRuntime Memory / producerの所有のみを対象とし、Raw Data / SQLiteへ書き込まない (Debug ViewerはAuthorityではない)。
+
 #### Tab / Inspector Property Boundary
 
 選択した1件の個別Property (name / label / kind / not_null / writable / Raw Dataの値 / Bindingの詳細値等) はRegistry Driven Inspectorで編集し、Tab側に同じ編集Controlを重複させない (`Editor UI.md` §6)。
