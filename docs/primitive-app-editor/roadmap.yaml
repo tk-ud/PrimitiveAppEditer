@@ -2894,8 +2894,14 @@ section:
           - "editor.function-graph-edges"
           - "editor.debug-viewer-surface"
           - "workbench.status-bar-runtime-build"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/: GUI Map YAML for all 17 designed Checkpoints of GUI Debug Tool.md §17 (cp.registry.duplicate-name-selection, cp.data.grid-selection, cp.editor.surfaces-content, cp.renderer.asset-navigation, cp.build.export-checklists, cp.build.export-scaffold, cp.build.deploy-template-registrar, cp.workbench.project-switch, cp.inspector.property-edit, cp.inspector.binding-section, cp.inspector.function-binding-component, cp.data.grid-structural-edit, cp.registry.definition-edit, cp.function-graph.edge-edit, cp.debug-viewer.canvas-preview, cp.workbench.status-bar, cp.completion.authoring-flow)"
+          - "bundles / condition.require use registered roadmap bundle ids (planned: prefix resolved, status implemented), checkpoint.writes as designed, preconditions.workspace fixture:<designed Fixture name>, item identities transcribed from the fixed Fixture Generator UUIDs (gui-fixtures/fixtures.ts), new items identified by capture new_item"
+          - "tools/primitive-app-editor/gui-debugger/tests/test_designed_maps.py: parses the §17 designed block and checks every designed Checkpoint has a map loadable by the GUI Map loader (§9 Validation) whose bundles / condition.require / writes / Fixture name follow the design; checks every kind: marker and status.primitiveAppEditor.* locator value of every shipped map is rendered by the PAE UI code (literal or templated data-pae-marker, Editor UI.md §19)"
+          - "python -m unittest discover -s tests -t . (tools/primitive-app-editor/gui-debugger): 102 tests OK (18 skipped: Playwright / PySide6 / node prerequisites); CI .github/workflows/gui-debugger.yml runs the same suite"
+          - "Maps are validated only, not executed; GUI execution stays in README GUI Verification Cycle step 4. Designed steps not expressible with the implemented UI / fixtures are documented in each map header for Owner triage (step 5)"
+          - "Required integration fix: none in producer code; gui_map.py capture registration comment corrected to the §9 Validation rule (captures are visible from later steps only)"
         remaining: []
 
 future:
