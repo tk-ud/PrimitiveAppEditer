@@ -131,13 +131,13 @@ suite('PrimitiveAppEditor - Runtime / Build Status Bar status', () => {
 			const entry = toRuntimeStatusEntry(status);
 			assert.ok(entry.text.endsWith(`Runtime: ${status}`), entry.text);
 			assert.ok(entry.ariaLabel && entry.tooltip && entry.name);
-			assert.strictEqual('command' in entry, false);
+			assert.ok(!Object.keys(entry).includes('command'));
 		}
 		for (const status of [BuildStatus.NotBuilt, BuildStatus.Invalid, BuildStatus.Exported, BuildStatus.Failed]) {
 			const entry = toBuildStatusEntry(status);
 			assert.ok(entry.text.endsWith(`Build: ${status}`), entry.text);
 			assert.ok(entry.ariaLabel && entry.tooltip && entry.name);
-			assert.strictEqual('command' in entry, false);
+			assert.ok(!Object.keys(entry).includes('command'));
 		}
 		assert.strictEqual(toBuildStatusEntry(BuildStatus.Failed, 'disk full').tooltip, 'disk full');
 		assert.strictEqual(toBuildStatusEntry(BuildStatus.Invalid).kind, 'warning');
