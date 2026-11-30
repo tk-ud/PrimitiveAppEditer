@@ -1,0 +1,353 @@
+# Checkpoint: Deploy Template Registrar (Build view Deploy Templates + Deploy Template Editor) creates / duplicates / deletes
+# user Templates, keeps the built-in Template read-only, reveals the Build / Export Selection in the Inspector and shows an
+# Invalid user Template with Delete only
+# (Deploy Configuration.md §3.3 / §4 Template Registrar / §4 Inspector Reveal, GUI Debug Tool.md §17 designed
+# cp.build.deploy-template-registrar).
+# Write Checkpoint (checkpoint.writes: profile): Save / Duplicate / Delete write the Editor-wide Template Registry of the
+# user-data-dir, so it runs only with --fixtures in a Workbench started with --user-data-dir <fixtures>/empty-project+invalid-template.user-data.
+# Profile: one GUI Map declares one preconditions.profile, but the designed steps use profile clean (Registrar flow) and
+# profile invalid-template (Invalid item display). The whole map uses "invalid-template": that profile is the clean
+# registry plus one schema-violating user Template `fixture-invalid-template` (gui-fixtures/fixtures.ts INVALID_TEMPLATE_ID,
+# listed under its id with the description "Invalid"), so every designed step is observable in it. User Templates are
+# identified by their label / id text and the Diagnostics entries, never by the number of Side Bar items, so the extra
+# Invalid item does not change any assertion.
+# Side Bar Template nodes (`sidebar.node` within the Build view) have no data-pae-item; their text is the label and the
+# origin description ("Built-in" / "User" / "Invalid") in separate flex items, i.e. "<label> <description>" after
+# whitespace normalization. Template ids of the Side Bar row actions are `sidebar.deploy-template.<action>` + data-pae-item.
+# Deploy Template Editor fields: `deploy-template.field` data-pae-item is the Schema path (not a UUID, Editor UI.md §19);
+# the editable input has no Marker of its own, so it is addressed by a justified css locator (see markers).
+# Workbench start (operator, like files.simpleDialog.enable of §17): the Delete confirmation is the Code OSS confirm dialog;
+# the native OS dialog cannot be operated over CDP, so the profile User/settings.json must contain
+# "window.dialogStyle": "custom". The custom dialog focuses its primary button ("Delete"), which Enter activates.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.deploy-template-registrar"
+    title: "Deploy Template Registrar creates, duplicates, selects and deletes user Templates"
+    bundles:
+      - "build.deploy-template-registrar"
+      - "build.deploy-selection-lifecycle"
+      - "build.deploy-inspector-reveal"
+    condition:
+      require:
+        - { bundle: "build.deploy-template-registrar", status: ["implemented"] }
+        - { bundle: "build.deploy-selection-lifecycle", status: ["implemented"] }
+        - { bundle: "build.deploy-inspector-reveal", status: ["implemented"] }
+    regression: true
+    writes: "profile"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (generated with --profile-kind invalid-template; opened by the Tool with --fixtures)"
+    profile: "invalid-template"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    row.duplicate: { kind: "marker", value: "sidebar.deploy-template.duplicate", within: "view.build" }
+    row.delete: { kind: "marker", value: "sidebar.deploy-template.delete", within: "view.build" }
+
+    tpl.editor: { kind: "marker", value: "deploy-template.editor", within: "editor" }
+    tpl.readonly: { kind: "marker", value: "deploy-template.readonly", within: "tpl.editor" }
+    tpl.invalid: { kind: "marker", value: "deploy-template.invalid", within: "tpl.editor" }
+    tpl.save: { kind: "marker", value: "deploy-template.save", within: "tpl.editor" }
+    tpl.duplicate: { kind: "marker", value: "deploy-template.duplicate", within: "tpl.editor" }
+    tpl.delete: { kind: "marker", value: "deploy-template.delete", within: "tpl.editor" }
+    tpl.validation: { kind: "marker", value: "deploy-template.validation", within: "tpl.editor" }
+    tpl.fields: { kind: "marker", value: "deploy-template.fields", within: "tpl.editor" }
+    tpl.field: { kind: "marker", value: "deploy-template.field", within: "tpl.fields" }
+    tpl.id-input:
+      kind: "css"
+      value: "[data-pae-item=\"id\"] > input[type=\"text\"]"
+      within: "tpl.fields"
+      justification: >-
+        The text Control of a Deploy Template field has no Marker of its own: deploy-template.field (data-pae-item = Schema
+        path) is on its container (browser/primitiveAppEditorSurfaces.ts renderDeployTemplateEditor). `type` must act on the
+        input element itself and `item` only narrows the final locator, so the input is the direct child of the field whose
+        Schema path is `id`.
+    tpl.label-input:
+      kind: "css"
+      value: "[data-pae-item=\"label\"] > input[type=\"text\"]"
+      within: "tpl.fields"
+      justification: >-
+        Same as tpl.id-input for the field whose Schema path is `label`.
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    template: { kind: "marker", value: "build.export.template", within: "surface" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.template: { kind: "marker", value: "inspector.deploy-template", within: "inspector" }
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    diagnostics: { kind: "marker", value: "panel.diagnostics", within: "view.panel" }
+    diagnostics.entry: { kind: "marker", value: "panel.entry", within: "diagnostics" }
+
+    quick-input:
+      kind: "css"
+      value: ".quick-input-widget .quick-input-box input.input"
+      justification: >-
+        The Code OSS Quick Input (quickInputService.input of Duplicate) has no part / view / status id and no Marker; its
+        accessible name is derived from the prompt text. The input element of the single Quick Input widget is addressed
+        structurally to check the proposed id before it is accepted.
+    dialog.message:
+      kind: "css"
+      value: "[id=\"monaco-dialog-message-text\"]"
+      justification: >-
+        The Code OSS custom confirm dialog (base/browser/ui/dialog/dialog.ts) has no Workbench part id and no Marker; its
+        accessible name concatenates the icon label and the message. The fixed DOM id of its message element is used to
+        check that the Delete confirmation is shown.
+
+  inputs:
+    builtin_node: "Docker Compose (default) Built-in"
+    invalid_template_id: "fixture-invalid-template"
+    invalid_node: "fixture-invalid-template Invalid"
+    bad_id: "Invalid Id"
+    new_id: "pae-gui-template"
+    new_label: "GUI Template"
+    new_node: "GUI Template User"
+    copy_id: "pae-gui-template-copy"
+    copy_label: "GUI Template (copy)"
+    copy_node: "GUI Template (copy) User"
+    copy_choice: "GUI Template (copy) · user"
+    registered: "Deploy Template 'pae-gui-template' was registered."
+    duplicated: "Deploy Template 'pae-gui-template-copy' was created from 'pae-gui-template'."
+    delete_message: "Delete the Deploy Template 'pae-gui-template'?"
+    deleted: "Deploy Template 'pae-gui-template' was deleted."
+
+  steps:
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open the Bottom Panel (Diagnostics receives the Registrar results)"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "diagnostics" }
+
+    # --- built-in Template: read-only ---
+    - id: "s03"
+      title: "The built-in Template opens read-only without Save / Delete"
+      action: "click"
+      target: "node.build"
+      item: { text: "{{ inputs.builtin_node }}" }
+      expect:
+        - { assert: "visible", target: "tpl.readonly" }
+        - { assert: "absent", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.delete" }
+        - { assert: "visible", target: "tpl.duplicate" }
+      report:
+        summary: "Built-in Deploy Template is not read-only in the Deploy Template Editor"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+
+    # --- New Deploy Template: invalid value -> Save disabled -> fix -> Save ---
+    - id: "s04"
+      title: "New Deploy Template starts as an invalid draft with Save disabled"
+      action: "click"
+      target: "node.build"
+      item: { text: "New Deploy Template" }
+      expect:
+        - { assert: "visible", target: "tpl.save" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.readonly" }
+    - id: "s05"
+      title: "Type an invalid id"
+      action: "type"
+      target: "tpl.id-input"
+      value: "{{ inputs.bad_id }}"
+    - id: "s06"
+      title: "Commit the id: the draft stays invalid"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "text_equals", target: "tpl.id-input", source: "input_value", value: "{{ inputs.bad_id }}" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "tpl.save" }
+    - id: "s07"
+      title: "Type the label"
+      action: "type"
+      target: "tpl.label-input"
+      value: "{{ inputs.new_label }}"
+    - id: "s08"
+      title: "With the invalid id the draft stays invalid and Save disabled"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "tpl.save" }
+      report:
+        summary: "Invalid Deploy Template draft is not rejected (Save not disabled)"
+        category: "template-validation"
+        suspected_bundles: ["build.deploy-template-registrar"]
+    # Fix the id: focus the id input, select and delete its text, type the valid id.
+    - id: "s09"
+      title: "Focus the id"
+      action: "focus"
+      target: "tpl.id-input"
+      expect:
+        - { assert: "focused", target: "tpl.id-input" }
+    - id: "s10"
+      title: "Select the id text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s11"
+      title: "Delete the id text"
+      action: "press"
+      value: "Backspace"
+    - id: "s12"
+      title: "Type a valid id"
+      action: "type"
+      target: "tpl.id-input"
+      value: "{{ inputs.new_id }}"
+    - id: "s13"
+      title: "The corrected draft validates and Save is enabled"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "text_equals", target: "tpl.id-input", source: "input_value", value: "{{ inputs.new_id }}" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "tpl.save" }
+      report:
+        summary: "Corrected Deploy Template draft does not validate"
+        category: "template-validation"
+        suspected_bundles: ["build.deploy-template-registrar"]
+    - id: "s14"
+      title: "Save registers the user Template: Side Bar User item and Diagnostics entry"
+      action: "click"
+      target: "tpl.save"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.new_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.registered }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Saving a new Deploy Template does not register a user Template"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+
+    # --- Duplicate (Quick Input id) -> select it in Build / Export -> Inspector Referenced by Selection ---
+    # After Save the Editor shows the new user Template; Duplicate proposes "<id>-copy" in the Quick Input.
+    - id: "s15"
+      title: "Duplicate asks for the new id in the Quick Input"
+      action: "click"
+      target: "tpl.duplicate"
+      expect:
+        - { assert: "visible", target: "quick-input" }
+        - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ inputs.copy_id }}" }
+      report:
+        summary: "Duplicate does not ask for the id of the new Template"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+    - id: "s16"
+      title: "Accepting the id creates the copy as a user Template"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.copy_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.duplicated }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.duplicate", item: { identity: "{{ inputs.copy_id }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.copy_id }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Duplicate does not create a user Template"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+    - id: "s17"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+    - id: "s18"
+      title: "Selecting the user Template reveals it in the Inspector as Referenced by Selection"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.copy_choice }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "visible", target: "inspector.template" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.copy_label }}" }
+        - { assert: "text_contains", target: "inspector.template", value: "Yes (Build / Export Configuration)" }
+      report:
+        summary: "Inspector does not reveal the selected user Template as Referenced by Selection"
+        category: "inspector"
+        suspected_bundles: ["build.deploy-inspector-reveal", "build.deploy-selection-lifecycle"]
+
+    # --- Delete -> confirmation dialog -> removed from the list ---
+    - id: "s19"
+      title: "Open the first user Template"
+      action: "click"
+      target: "node.build"
+      item: { text: "{{ inputs.new_node }}" }
+      expect:
+        - { assert: "visible", target: "tpl.delete" }
+        - { assert: "absent", target: "tpl.readonly" }
+    - id: "s20"
+      title: "Delete asks for confirmation"
+      action: "click"
+      target: "tpl.delete"
+      expect:
+        - { assert: "visible", target: "dialog.message" }
+        - { assert: "text_equals", target: "dialog.message", value: "{{ inputs.delete_message }}" }
+      report:
+        summary: "Deleting a user Deploy Template does not ask for confirmation"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+    - id: "s21"
+      title: "Confirming removes the Template from the list"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "dialog.message" }
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.new_node }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.deleted }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.copy_node }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Confirmed Delete does not remove the user Deploy Template"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+
+    # --- profile invalid-template: Invalid item -> deploy-template.invalid + Delete only ---
+    - id: "s22"
+      title: "The Invalid user Template offers Delete only in the Side Bar"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.invalid_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.duplicate", item: { identity: "{{ inputs.invalid_template_id }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.invalid_template_id }}" }, op: "eq", value: 1 }
+    - id: "s23"
+      title: "The Invalid user Template opens with its diagnostic and Delete only"
+      action: "click"
+      target: "node.build"
+      item: { text: "{{ inputs.invalid_node }}" }
+      expect:
+        - { assert: "visible", target: "tpl.invalid" }
+        - { assert: "visible", target: "tpl.delete" }
+        - { assert: "absent", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.duplicate" }
+        - { assert: "absent", target: "tpl.readonly" }
+        - { assert: "absent", target: "tpl.fields" }
+      report:
+        summary: "Invalid user Deploy Template is not shown as Invalid with Delete only"
+        category: "template-registrar"
+        suspected_bundles: ["build.deploy-template-registrar"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Deploy Template Registrar check failed"
+    category: "template-registrar"
+    suspected_bundles: ["build.deploy-template-registrar"]

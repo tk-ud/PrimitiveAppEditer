@@ -1,0 +1,169 @@
+# Checkpoint: Build / Export / Scaffold runs from the Build / Export Configuration Surface and never overwrites a Scaffold file
+# (Deploy Configuration.md §4 UI operation flow 6-7 / §5 Scaffold rules, Editor UI.md §13 / §14,
+# GUI Debug Tool.md §17 designed cp.build.export-scaffold).
+# Write Checkpoint (checkpoint.writes: working-directory): the action writes build/output into the Working Directory, so it
+# runs only with --fixtures on a freshly generated empty-project fixture (§17 Per-Checkpoint Workspace write contract).
+# A fixture directory where this Checkpoint already ran has build/output/compose.yml and must be regenerated.
+# Observed in the GUI: the action runs, the Build Log has the success entries, and the re-Validation shows the next adopted
+# Scaffold name. The non-overwrite of existing file contents and the determinism of the generated files are the
+# responsibility of the contract tests (deployProjection / buildExportWriter) and the Deploy E2E (completion.end-to-end),
+# not of this Checkpoint (designed note).
+# Build Log entries (common/buildExportWriter.ts) are `panel.entry` items of the Build Log view; their paths are joined with
+# the Output Path (build/output/...). The entry counts assume the Build Log of this window session is empty before s04
+# (fresh fixture: no earlier Build / Export ran for this Working Directory).
+# "Build / Export: writing N files": N (Application Output + Scaffold files) is not fixed by the design, and item.text is an
+# exact match, so that entry is not asserted; the start of the run is covered by the Scaffold / finished entries.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.export-scaffold"
+    title: "Build / Export / Scaffold writes the Scaffold and adopts the next unused name on re-run"
+    bundles:
+      - "build.deploy"
+      - "build.deploy-projection"
+      - "tooling.gui-fixtures"
+      - "tooling.gui-debugger-workspace-switch"
+    condition:
+      require:
+        - { bundle: "build.deploy", status: ["implemented"] }
+        - { bundle: "build.deploy-projection", status: ["implemented"] }
+        - { bundle: "tooling.gui-fixtures", status: ["implemented"] }
+        - { bundle: "tooling.gui-debugger-workspace-switch", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (freshly generated disposable Working Directory without build/output; opened by the Tool with --fixtures)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    template: { kind: "marker", value: "build.export.template", within: "surface" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface" }
+    file: { kind: "marker", value: "build.export.file", within: "validation" }
+    start-command: { kind: "marker", value: "build.export.start-command", within: "validation" }
+    action: { kind: "marker", value: "build.export.action", within: "surface" }
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    build-log: { kind: "marker", value: "panel.build_log", within: "view.panel" }
+    build-log.entry: { kind: "marker", value: "panel.entry", within: "build-log" }
+    build-log.error:
+      kind: "css"
+      value: "li.error"
+      within: "build-log"
+      justification: >-
+        The Build Log severity is only the entry class (li.error / li.warning, browser/primitiveAppEditorViews.ts
+        PrimitiveAppEditorPanelView); there is no Marker or attribute for it. Used only to assert that no Error entry exists.
+
+  inputs:
+    builtin_template: "Docker Compose (default) · builtin"
+    scaffold_first: "Scaffold: build/output/compose.yml"
+    scaffold_second: "Scaffold: build/output/compose-001.yml"
+    finished: "Build / Export finished. The Editor does not run the generated files."
+    exists_second: "Scaffold file already exists and is not overwritten: build/output/compose-001.yml"
+
+  steps:
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open the Build Log so the action results are visible"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "build-log" }
+    - id: "s03"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+    - id: "s04"
+      title: "Template selection validates: compose.yml and its start command"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "count", target: "file", item: { text: "compose.yml" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "start-command", value: "docker compose -f compose.yml up -d" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "Built-in Template does not validate before the first Build / Export"
+        category: "build-validation"
+        suspected_bundles: ["build.deploy", "build.deploy-projection"]
+    - id: "s05"
+      title: "First Build / Export / Scaffold logs the Scaffold of compose.yml and finishes without Error"
+      action: "click"
+      target: "action"
+      timeout_ms: 30000
+      expect:
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.scaffold_first }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.finished }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.error", op: "eq", value: 0 }
+      report:
+        summary: "First Build / Export / Scaffold did not finish with the Scaffold entries"
+        category: "build-export"
+        suspected_bundles: ["build.deploy", "build.deploy-projection"]
+    # The Surface re-validates against the written files after the action (renderBuildExport -> listOutputFiles).
+    - id: "s06"
+      title: "Re-Validation after the first run adopts compose-001.yml"
+      action: "wait"
+      timeout_ms: 10000
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "count", target: "file", item: { text: "compose-001.yml (compose.yml)" }, op: "eq", value: 1 }
+        - { assert: "count", target: "file", item: { text: "compose.yml" }, op: "eq", value: 0 }
+        - { assert: "text_equals", target: "start-command", value: "docker compose -f compose-001.yml up -d" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "Re-Validation does not adopt the next unused Scaffold name after the first run"
+        category: "scaffold-naming"
+        suspected_bundles: ["build.deploy-projection"]
+    - id: "s07"
+      title: "Second Build / Export / Scaffold writes compose-001.yml and reports no 'already exists' Error"
+      action: "click"
+      target: "action"
+      timeout_ms: 30000
+      expect:
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.scaffold_second }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.finished }}" }, op: "eq", value: 2 }
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.exists_second }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "build-log.error", op: "eq", value: 0 }
+      report:
+        summary: "Re-run of Build / Export / Scaffold did not succeed with the sequenced Scaffold name"
+        category: "build-export"
+        suspected_bundles: ["build.deploy", "build.deploy-projection"]
+    - id: "s08"
+      title: "Re-Validation after the re-run adopts compose-002.yml"
+      action: "wait"
+      timeout_ms: 10000
+      expect:
+        - { assert: "count", target: "file", item: { text: "compose-002.yml (compose.yml)" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "start-command", value: "docker compose -f compose-002.yml up -d" }
+      report:
+        summary: "Re-Validation does not adopt compose-002.yml after the re-run"
+        category: "scaffold-naming"
+        suspected_bundles: ["build.deploy-projection"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Build / Export / Scaffold check failed"
+    category: "build-export"
+    suspected_bundles: ["build.deploy"]
