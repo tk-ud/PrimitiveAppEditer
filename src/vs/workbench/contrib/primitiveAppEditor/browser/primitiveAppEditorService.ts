@@ -38,7 +38,9 @@ import { RegistryService } from '../common/registryService.js';
 import { IAssetPreview, loadAssetPreview } from '../common/assetEditor.js';
 import { RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel, rendererCatalogChoices, rendererExecutorLabel } from '../common/registryEditor.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
-import { compareTableRegistryOrder } from '../common/tableRegistry.js';
+import { compareTableRegistryOrder, ITableRegistryEntry } from '../common/tableRegistry.js';
+import { RuntimeLoop } from '../common/runtimeLoop.js';
+import { RuntimeOutputProducer } from '../common/runtimeOutput.js';
 import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
 import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, EditorTabKind, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
@@ -66,6 +68,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	readonly onDidChangeDeployTemplates: Event<void> = this._onDidChangeDeployTemplates.event;
 	private readonly buildDeploySelection = new DeploySelectionHolder();
 	private functionBindings: readonly IFunctionBindingEntry[] = [];
+	private readonly runtimeOutputs = new Set<RuntimeOutputProducer>();
 	private generation = 0;
 
 	constructor(
@@ -86,6 +89,20 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.session = new ProjectOpenSession(fileService, databaseFactory, editorDdlResources, this.executorCatalog);
 		this._register(this.session.onDidChangeState(state => this.onDidChangeState(state)));
 		this._register({ dispose: () => { void this.session.close(); } });
+		this._register({ dispose: () => this.disconnectRuntimeOutputs() });
+	}
+
+	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[]): RuntimeOutputProducer {
+		const producer: RuntimeOutputProducer = new RuntimeOutputProducer(loop, tables, this.output, () => this.runtimeOutputs.delete(producer));
+		this.runtimeOutputs.add(producer);
+		return producer;
+	}
+
+	/** The previous Project's Runtime Loops never write to the Bottom Panel again. */
+	private disconnectRuntimeOutputs(): void {
+		for (const producer of [...this.runtimeOutputs]) {
+			producer.dispose();
+		}
 	}
 
 	private onDidChangeState(state: IProjectOpenSessionState): void {
@@ -94,6 +111,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		if (this.buildDeploySelection.applyProjectState(this.views, state.state === ProjectOpenState.Ready, state.root?.toString())) {
 			this.closeProjectEditors();
 		}
+		this.disconnectRuntimeOutputs();
 		this.output.clear();
 		this.functionBindings = [];
 		switch (state.state) {
