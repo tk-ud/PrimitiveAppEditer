@@ -5,7 +5,7 @@
  *  Editor UI.md (14. Debug Viewer and Bottom Panel, 15. UI Responsibility Boundary, 19. UI Marker Regulation)
  *--------------------------------------------------------------------------------------------*/
 
-import { $, append, clearNode } from '../../../../base/browser/dom.js';
+import { $, append, clearNode, isHTMLInputElement } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import {
 	cameraStateText, DEBUG_VIEWER_MARKERS, IDebugCanvas, debugCameraPanStep, debugCameraZoomStep, debugCanvasViewport, DebugViewer,
@@ -154,7 +154,7 @@ export function appendDebugViewer(parent: HTMLElement, viewer: DebugViewer, host
 			append(item, $('span.pae-label', undefined, `${entity.table} · ${entity.label}`));
 			// Entity Selection; a Direct Manipulation Control inside the Entity does not change the Selection.
 			item.addEventListener('click', event => {
-				if (!(event.target instanceof HTMLInputElement)) {
+				if (!isHTMLInputElement(event.target)) {
 					viewer.selectEntity(entity.row_uuid);
 				}
 			});
