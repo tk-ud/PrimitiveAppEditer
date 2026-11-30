@@ -280,6 +280,18 @@ export class DebugViewer {
 		this.selectEntity(item.entities[0]);
 	}
 
+	/**
+	 * Selects the Renderer Binding a Canvas item projects (Projection Authority = Renderer Binding): the Shared
+	 * Selection Context then shows that `renderer_binding` in the Registry Driven Inspector.
+	 */
+	selectRendererBinding(bindingUuid: string): void {
+		const uuid = normalizeRegistryUuid(bindingUuid);
+		if (!this.sources.rendering?.bindings.some(item => item.binding.uuid === uuid)) {
+			throw new DebugViewerError(`canvas has no renderer binding '${bindingUuid}'`);
+		}
+		this.selection.select({ uuid });
+	}
+
 	/** Clears the Shared Selection Context. */
 	clearSelection(): void {
 		this.selection.select(undefined);
@@ -313,6 +325,157 @@ export class DebugViewer {
 			throw new DebugViewerError('no Runtime Loop to preview');
 		}
 		return this.sources.loop.step(frame);
+	}
+
+	/** Preview step: one frame of {@link nextPreviewFrame} (no Input / Event). */
+	previewStep(): IRuntimeFrameResult {
+		return this.preview(nextPreviewFrame(this.sources.state));
+	}
+
+	/** Frame display: committed frame count and the Runtime State time / progress. */
+	frame(): IDebugFrameView {
+		return Object.freeze({ frame: this.sources.loop?.frames ?? 0, time: this.sources.state.time, progress: this.sources.state.progress, previewable: this.sources.loop !== undefined });
+	}
+}
+
+// #endregion
+
+// #region Workbench Surface model (editor.debug-viewer-surface)
+
+/** Time advanced by one Preview step. */
+export const previewTimeStep = 1;
+
+/** Input Capture of a Preview step: time advances by {@link previewTimeStep}; progress is kept; no Input / Event. */
+export function nextPreviewFrame(state: Pick<IRuntimeState, 'time' | 'progress'>): IRuntimeFrameInput {
+	return Object.freeze({ time: state.time + previewTimeStep, progress: state.progress, input: Object.freeze({}), events: Object.freeze([]) });
+}
+
+export interface IDebugFrameView {
+	/** Committed frames of the Runtime Loop (0 before the first Preview step). */
+	readonly frame: number;
+	readonly time: number;
+	readonly progress: number;
+	/** A Runtime Loop is connected, so Preview can step. */
+	readonly previewable: boolean;
+}
+
+/**
+ * UI Markers of the Debug Viewer Surface (Editor UI 19). `data-pae-item` reflects a UUID read only: a Canvas item its
+ * `renderer_binding.uuid`, an Entity its Row UUID, a Direct Manipulation Control its column UUID (inside the Entity
+ * element carrying the Row UUID). Camera pan / zoom Controls share a kind Marker and are told apart by their label.
+ */
+export const DEBUG_VIEWER_MARKERS = Object.freeze({
+	canvas: 'editor.debug.canvas',
+	canvasItem: 'editor.debug.canvas.item',
+	camera: 'editor.debug.camera',
+	cameraPan: 'editor.debug.camera.pan',
+	cameraZoom: 'editor.debug.camera.zoom',
+	cameraReset: 'editor.debug.camera.reset',
+	entities: 'editor.debug.entities',
+	entity: 'editor.debug.entity',
+	manipulate: 'editor.debug.manipulate',
+	previewStep: 'editor.debug.preview.step',
+	frame: 'editor.debug.frame',
+});
+
+/** Fixed viewport of the Application Canvas (CSS pixels); the Camera centre is its centre. */
+export const debugCanvasViewport: ICameraViewport = Object.freeze({ width: 640, height: 360 });
+
+/** Camera pan distance of one pan Control (screen pixels) and zoom factor of one zoom Control. */
+export const debugCameraPanStep = 40;
+export const debugCameraZoomStep = 1.25;
+
+/** `data-pae-state` of the Camera: a read-only reflection of its view transform. */
+export function cameraStateText(state: ICameraState): string {
+	const round = (value: number) => Math.round(value * 1000) / 1000;
+	return `x=${round(state.x)} y=${round(state.y)} zoom=${round(state.zoom)}`;
+}
+
+/** World spacing of Canvas items without a placement input (Gauge / Text), stacked from the world origin. */
+const unplacedSpacing = 32;
+
+export interface IDebugCanvasLayoutItem {
+	readonly binding_uuid: string;
+	readonly executor: string;
+	/** Projection kind (`gauge` / `sprite` / `text`), or `unknown` for a projection outside the Catalog shapes. */
+	readonly kind: string;
+	/** Screen position (top-left) within {@link debugCanvasViewport}. */
+	readonly left: number;
+	readonly top: number;
+	/** Rendered scale: Projection scale x Camera zoom. */
+	readonly scale: number;
+	readonly visible: boolean;
+	/** Gauge ratio in 0..1 (value clamped), else undefined. */
+	readonly gauge?: number;
+	/** Display text from the projection (Text value, Gauge value, Sprite Asset source); never a UUID. */
+	readonly text: string;
+}
+
+function projectionShape(output: unknown): { readonly kind: string; readonly record: Readonly<Record<string, unknown>> } {
+	if (typeof output === 'object' && output !== null && typeof (output as { kind?: unknown }).kind === 'string') {
+		return { kind: (output as { kind: string }).kind, record: output as Readonly<Record<string, unknown>> };
+	}
+	return { kind: 'unknown', record: {} };
+}
+
+/**
+ * Lays the Canvas Projection out as Workbench DOM placement (App Editer 27 Application Canvas Projection). Pure:
+ * reads the Projection and the Camera only. A Sprite is placed at its position / scale; a Gauge / Text has no
+ * placement input and is stacked from the world origin in Renderer Binding order.
+ */
+export function layoutDebugCanvas(canvas: IDebugCanvas, viewport: ICameraViewport = debugCanvasViewport): readonly IDebugCanvasLayoutItem[] {
+	const { x: cx, y: cy, zoom } = canvas.camera;
+	let unplaced = 0;
+	return Object.freeze(canvas.items.map((item): IDebugCanvasLayoutItem => {
+		const { kind, record } = projectionShape(item.output);
+		const sprite = kind === 'sprite';
+		const world = sprite
+			? { x: Number(record.position_x ?? 0), y: Number(record.position_y ?? 0) }
+			: { x: 0, y: unplacedSpacing * unplaced++ };
+		// Same transform as DebugCamera.worldToScreen, on the Camera state the canvas was projected with.
+		const screen = { x: (world.x - cx) * zoom + viewport.width / 2, y: (world.y - cy) * zoom + viewport.height / 2 };
+		const scale = (sprite ? Number(record.scale ?? 1) : 1) * zoom;
+		let text = '';
+		let gauge: number | undefined;
+		if (kind === 'gauge') {
+			const value = record.value;
+			gauge = typeof value === 'number' ? Math.min(1, Math.max(0, value)) : 0;
+			text = typeof value === 'number' ? String(value) : '';
+		} else if (kind === 'text') {
+			text = typeof record.value === 'string' ? record.value : '';
+		} else if (sprite) {
+			const asset = record.asset as { readonly source?: unknown } | null | undefined;
+			text = asset && typeof asset.source === 'string' ? asset.source : '';
+		}
+		return Object.freeze({
+			binding_uuid: item.binding_uuid,
+			executor: item.executor,
+			kind,
+			left: screen.x,
+			top: screen.y,
+			scale,
+			visible: sprite ? record.visible !== false : true,
+			...(gauge === undefined ? {} : { gauge }),
+			text,
+		});
+	}));
+}
+
+/** Kinds a Direct Manipulation Control is offered for (a plain value Control); other Kinds are shown read only. */
+export function isManipulableKind(kind: TableColumnKind): boolean {
+	return kind === TableColumnKind.Int || kind === TableColumnKind.Double || kind === TableColumnKind.Bool || kind === TableColumnKind.Text;
+}
+
+/** Control text -> value of a Direct Manipulation for `kind` (number Kinds parse; an empty number is rejected by Kind validation). */
+export function parseManipulationValue(kind: TableColumnKind, text: string | boolean): unknown {
+	switch (kind) {
+		case TableColumnKind.Bool: return text === true || text === 'true';
+		case TableColumnKind.Int:
+		case TableColumnKind.Double: {
+			const trimmed = String(text).trim();
+			return trimmed === '' ? trimmed : Number(trimmed);
+		}
+		default: return String(text);
 	}
 }
 
