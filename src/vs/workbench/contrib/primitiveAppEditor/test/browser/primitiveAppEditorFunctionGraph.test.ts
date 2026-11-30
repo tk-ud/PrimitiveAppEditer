@@ -8,7 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { appendFunctionGraph, FUNCTION_GRAPH_MARKERS } from '../../browser/primitiveAppEditorFunctionGraph.js';
 import { GRAPH_DIAGNOSTIC_MARKER } from '../../browser/primitiveAppEditorMarkers.js';
 import { DataEditorSelection } from '../../common/dataEditor.js';
-import { createFunctionBindingEntry, IFunctionBindingEntry, IFunctionBindingEntryInput } from '../../common/functionBinding.js';
+import { createFunctionBindingEntry, IFunctionBindingArgument, IFunctionBindingEntry, IFunctionBindingEntryInput } from '../../common/functionBinding.js';
 import { buildFunctionExecutionPlan, createFunctionDependencyEntry, IFunctionDependencyEntry, IFunctionDependencyEntryInput } from '../../common/functionDependency.js';
 import { FunctionGraphModel } from '../../common/functionGraph.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
@@ -30,14 +30,14 @@ const fn = createFunctionRegistryEntry({
 	input: [{ name: 'x', kind: 'double' }], constructor: [], parameters: [{ name: 'a', kind: 'double' }], output: { kind: 'double' },
 }, undefined, now);
 
-function binding(uuid: string, index: number, x: IFunctionBindingEntryInput['inputs'][string]): IFunctionBindingEntry {
+function binding(uuid: string, index: number, x: IFunctionBindingArgument): IFunctionBindingEntry {
 	return createFunctionBindingEntry({
 		uuid, index, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
 		inputs: { x }, parameters: { a: { source: 'constant', value: 1 } }, target: { address: { table_uuid: TABLE, row_uuid: ROW, column_uuid: COLUMN }, merge: { kind: 'overwrite' } },
 	} as IFunctionBindingEntryInput, undefined, now);
 }
 
-const out = (uuid: string) => ({ source: 'function_output', function_binding_uuid: uuid }) as IFunctionBindingEntryInput['inputs'][string];
+const out = (uuid: string) => ({ source: 'function_output', function_binding_uuid: uuid }) as IFunctionBindingArgument;
 
 suite('PrimitiveAppEditor Function Graph edge authoring surface', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
