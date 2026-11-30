@@ -287,6 +287,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 	const authoring = await appEditor.loadBuildAuthoringData();
 	const model = new BuildExportConfigurationModel(authoring, appEditor.getDeployTemplateRegistry(), undefined, appEditor.getBuildDeploySelectionState());
 	const root = append(parent, $('div', { 'data-pae-marker': 'build.export.configuration' }));
+	const project = appEditor.session.database;
 	let generation = 0;
 
 	const render = () => {
@@ -352,6 +353,10 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 				return;
 			}
 			const preview = model.preview(existing);
+			// Status Bar Build status: the Validation result of the still open Project only (projection, workbench.status-bar-runtime-build).
+			if (appEditor.session.database === project) {
+				appEditor.buildStatus.reportValidation(preview.valid);
+			}
 			const status = append(root, $('div', { 'data-pae-marker': 'build.export.validation', 'data-pae-state': preview.valid ? 'valid' : 'invalid' }));
 			append(status, $('h3', undefined, localize('primitiveAppEditor.build.validation', "Validation")));
 			if (preview.valid) {
