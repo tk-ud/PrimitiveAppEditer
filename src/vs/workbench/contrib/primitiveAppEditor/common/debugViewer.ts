@@ -480,3 +480,66 @@ export function parseManipulationValue(kind: TableColumnKind, text: string | boo
 }
 
 // #endregion
+
+/** A Bottom Panel producer whose lifetime a Debug Viewer render owns (`RuntimeOutputProducer`). */
+export interface IDebugViewerOwnedOutput {
+	dispose(): void;
+}
+
+/** The outcome of `DebugViewerOutputOwnership.adopt`: an adopted render shows its Surface; a discarded one shows nothing. */
+export type DebugViewerAdoption<T> = { readonly adopted: true; readonly output: T | undefined } | { readonly adopted: false };
+
+/**
+ * Debug Viewer Runtime Output Ownership (App Editer.md 39): every Debug Viewer render takes a generation, and a new
+ * generation disposes the producer of every earlier one. After its Load a render calls `adopt`, which re-checks the
+ * generation and the Project and connects / registers the producer synchronously (no await in between): a superseded
+ * render, or one whose Project was switched / closed during Load, connects nothing and its Surface is not adopted. At
+ * most one connected Debug Viewer producer exists, owned by the latest generation. Only Runtime Memory / producer
+ * ownership is managed here; nothing writes Raw Data / SQLite. The Project switch / Close disconnect of every producer
+ * (`workbench.runtime-output`) is unchanged and independent.
+ */
+export class DebugViewerOutputOwnership<T extends IDebugViewerOwnedOutput = IDebugViewerOwnedOutput> {
+
+	private generation = 0;
+	private owned: { readonly generation: number; readonly output: T } | undefined;
+
+	/** The producer of the latest adopted render, if it is still owned. */
+	get output(): T | undefined {
+		return this.owned?.output;
+	}
+
+	/** Starts a render: advances the generation and disposes the producer owned by an earlier generation. */
+	begin(): number {
+		const generation = ++this.generation;
+		this.release();
+		return generation;
+	}
+
+	isCurrent(generation: number): boolean {
+		return generation === this.generation;
+	}
+
+	/**
+	 * Synchronously decides whether the render of `generation` is adopted: it must be the latest generation and its
+	 * Project must still be the current one (`projectCurrent`). Only then is `connect` called (when given) and its
+	 * producer registered as the one owned Debug Viewer producer.
+	 */
+	adopt(generation: number, projectCurrent: () => boolean, connect: (() => T) | undefined): DebugViewerAdoption<T> {
+		if (!this.isCurrent(generation) || !projectCurrent()) {
+			return { adopted: false };
+		}
+		this.release();
+		const output = connect?.();
+		if (output) {
+			this.owned = { generation, output };
+		}
+		return { adopted: true, output };
+	}
+
+	/** Disposes the owned producer (e.g. the Debug Viewer is gone); a later `begin` starts a fresh generation. */
+	release(): void {
+		const owned = this.owned;
+		this.owned = undefined;
+		owned?.output.dispose();
+	}
+}
