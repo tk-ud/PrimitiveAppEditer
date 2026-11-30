@@ -1,0 +1,147 @@
+# Checkpoint: Status Bar Runtime / Build status entries (Editor UI.md §3 Status Bar Status,
+# GUI Debug Tool.md §17 designed cp.workbench.status-bar).
+# Locators: Code OSS Status Bar item ids status.primitiveAppEditor.runtime / status.primitiveAppEditor.build
+# (common/runtimeBuildStatus.ts, Editor UI.md §19 priority 1). The display text is locale-dependent (GD-GAP-09), so the
+# locale is pinned; the codicon prefix renders no text, so the entry text is checked with text_contains.
+# Write Checkpoint (checkpoint.writes: working-directory): the Build / Export action writes build/output, so it runs only with
+# --fixtures on a freshly generated seeded-project fixture.
+# The initial "Runtime: Stopped" / "Build: Not Built" are the state of a Project with no Preview frame and no Build Validation
+# reported in this window session: run this Checkpoint before any other Checkpoint that steps the Debug Viewer Preview or
+# opens Build / Export Configuration in the same seeded-project window (or regenerate the fixture so the Tool re-opens it).
+# Runtime "Running" is transient (only while a frame executes); the observable change after a Preview step is "Paused".
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.workbench.status-bar"
+    title: "Status Bar shows the Runtime and Build status of the open Project"
+    bundles:
+      - "workbench.status-bar-runtime-build"
+    condition:
+      require:
+        - { bundle: "workbench.status-bar-runtime-build", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (freshly generated disposable Working Directory without build/output; opened by the Tool with --fixtures)"
+    markers:
+      - "status.bar"
+      - "sidebar"
+      - "editor"
+
+  markers:
+    status.bar: { kind: "part", value: "workbench.parts.statusbar" }
+    status.runtime: { kind: "status", value: "status.primitiveAppEditor.runtime", within: "status.bar" }
+    status.build: { kind: "status", value: "status.primitiveAppEditor.build", within: "status.bar" }
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.debug: { kind: "view", value: "workbench.view.primitiveAppEditor.debug", within: "sidebar" }
+    node.debug: { kind: "marker", value: "sidebar.node", within: "view.debug" }
+    surface.debug-viewer: { kind: "marker", value: "editor.debug_viewer", within: "editor" }
+    preview-step: { kind: "marker", value: "editor.debug.preview.step", within: "surface.debug-viewer" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    surface.build: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    template: { kind: "marker", value: "build.export.template", within: "surface.build" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface.build" }
+    action: { kind: "marker", value: "build.export.action", within: "surface.build" }
+
+  inputs:
+    builtin_template: "Docker Compose (default) · builtin"
+    no_template: "(no Deploy Template)"
+
+  steps:
+    - id: "s01"
+      title: "Runtime is Stopped and Build is Not Built for the opened Project"
+      action: "wait"
+      timeout_ms: 20000
+      expect:
+        - { assert: "visible", target: "status.runtime" }
+        - { assert: "text_contains", target: "status.runtime", value: "Runtime: Stopped" }
+        - { assert: "visible", target: "status.build" }
+        - { assert: "text_contains", target: "status.build", value: "Build: Not Built" }
+      report:
+        summary: "Status Bar does not show the initial Runtime / Build status"
+        category: "status-bar"
+        suspected_bundles: ["workbench.status-bar-runtime-build"]
+    - id: "s02"
+      title: "Open the App Debug view"
+      action: "command"
+      value: "View: Show App Debug"
+      expect:
+        - { assert: "visible", target: "view.debug" }
+    - id: "s03"
+      title: "Open the Debug Viewer (Preview not stepped yet)"
+      action: "click"
+      target: "node.debug"
+      item: { text: "Debug Viewer" }
+      expect:
+        - { assert: "visible", target: "surface.debug-viewer" }
+        - { assert: "enabled", target: "preview-step" }
+        - { assert: "text_contains", target: "status.runtime", value: "Runtime: Stopped" }
+    - id: "s04"
+      title: "A Preview step changes the Runtime status (Paused after the frame)"
+      action: "click"
+      target: "preview-step"
+      timeout_ms: 10000
+      expect:
+        - { assert: "text_contains", target: "status.runtime", value: "Runtime: Paused" }
+      report:
+        summary: "Runtime status does not follow the Debug Viewer Preview step"
+        category: "status-bar"
+        suspected_bundles: ["workbench.status-bar-runtime-build"]
+    - id: "s05"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s06"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface.build" }
+    - id: "s07"
+      title: "A valid selection keeps Build Not Built"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "action" }
+        - { assert: "text_contains", target: "status.build", value: "Build: Not Built" }
+    - id: "s08"
+      title: "A successful Build / Export shows Exported"
+      action: "click"
+      target: "action"
+      timeout_ms: 30000
+      expect:
+        - { assert: "text_contains", target: "status.build", value: "Build: Exported" }
+      report:
+        summary: "Build status does not show Exported after a successful Build / Export"
+        category: "status-bar"
+        suspected_bundles: ["workbench.status-bar-runtime-build"]
+    - id: "s09"
+      title: "An invalid Validation shows Invalid"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.no_template }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "text_contains", target: "status.build", value: "Build: Invalid" }
+      report:
+        summary: "Build status does not show Invalid for an invalid Build Validation"
+        category: "status-bar"
+        suspected_bundles: ["workbench.status-bar-runtime-build"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Status Bar Runtime / Build status check failed"
+    category: "status-bar"
+    suspected_bundles: ["workbench.status-bar-runtime-build"]

@@ -1,0 +1,238 @@
+# Checkpoint: the Registry-driven Function Binding component of the Inspector edits a Selected Function Binding
+# (Editor UI.md §11 incl. Function Runtime / Persistence Binding, Function Graph.md §7, App Editer.md §17 Persistence /
+# §19 Source key / §26 Input Discovery).
+# Fixture: seeded-project. Function Binding B1 = linear(x <- state Player.Fatigue of Alice, a = 1, b = 0.1),
+# execution tick, target Player / Fatigue, merge overwrite. UUIDs are transcribed from the fixture manifest
+# (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Header Save = UPDATE function_binding in the Per-Checkpoint copy.
+# Locators (browser/primitiveAppEditorInspectorBinding.ts): execution / merge markers are on their <select>; the source /
+# parameter / key markers are on the argument-name <label> (item.text = input / parameter name). `select` and `type` on a
+# label act on its associated Control (the label click focuses it; Playwright selectOption follows the label).
+# Every Edit Value re-renders the Inspector, so each step resolves its target again.
+# Scope note (designed step 3): the Save Persistence primitive is in the Function Primitive Catalog, but seeded-project
+# registers only 'linear' in function_registry and the Workbench has no Function registration UI (the Registry 'Function'
+# group has no New; common/workbenchViews.ts). The Binding Section candidates are the Registry functions only
+# (common/inspector.ts candidates()), so a Save Binding with key 'slot1' cannot be authored from this fixture. The map
+# keeps the closest observable part: the Function candidate select of the Binding Section.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.function-binding-component"
+    title: "Inspector Function Binding component edits execution, sources, parameters, key and merge"
+    writes: "working-directory"
+    bundles:
+      - "editor.inspector-surface"
+      - "editor.inspector-runtime-persistence-binding"
+    condition:
+      require:
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+        - { bundle: "editor.inspector-runtime-persistence-binding", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+    group.functions: { kind: "marker", value: "sidebar.group", within: "view.functions" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    surface.function-graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
+    graph.node.detail: { kind: "marker", value: "editor.graph.node.detail", within: "surface.function-graph" }
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    fb.execution: { kind: "marker", value: "inspector.function-binding.execution", within: "inspector" }
+    fb.source: { kind: "marker", value: "inspector.function-binding.source", within: "inspector" }
+    fb.parameter: { kind: "marker", value: "inspector.function-binding.parameter", within: "inspector" }
+    fb.key: { kind: "marker", value: "inspector.function-binding.key", within: "inspector" }
+    fb.merge: { kind: "marker", value: "inspector.function-binding.merge", within: "inspector" }
+    binding.add: { kind: "marker", value: "inspector.binding.add", within: "inspector" }
+    binding.candidate: { kind: "marker", value: "inspector.binding.candidate", within: "inspector" }
+    binding.save: { kind: "marker", value: "inspector.binding.save", within: "inspector" }
+
+  inputs:
+    binding_b1: "00000000-0000-4000-8000-000000000600"
+    player_table: "00000000-0000-4000-8000-000000000200"
+    row_alice: "00000000-0000-4000-8000-000000000210"
+    input_key: "jump"
+
+  steps:
+    # --- Designed step 1: execution.kind / input source / parameter / merge -> Save -> Graph Node updated ---
+    - id: "s01"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+    - id: "s02"
+      title: "Selecting Function Binding B1 shows its component (and opens the Function Graph)"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b1 }}" }
+      expect:
+        - { assert: "visible", target: "surface.function-graph" }
+        - { assert: "text_equals", target: "fb.execution", source: "input_value", value: "tick" }
+        - { assert: "count", target: "fb.source", item: { text: "x" }, op: "eq", value: 1 }
+        - { assert: "count", target: "fb.parameter", item: { text: "a" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "fb.merge", source: "input_value", value: "overwrite" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_contains", target: "graph.node.detail", item: { identity: "{{ inputs.binding_b1 }}" }, value: "tick · → Player / Fatigue · overwrite" }
+      report:
+        summary: "Selected Function Binding does not show the Registry-driven component"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+    - id: "s03"
+      title: "execution.kind -> event"
+      action: "select"
+      target: "fb.execution"
+      value: "event"
+    - id: "s04"
+      title: "Source of input x -> time"
+      action: "select"
+      target: "fb.source"
+      item: { text: "x" }
+      value: "time"
+    - id: "s05"
+      title: "Focus the constant value of parameter a (label click)"
+      action: "click"
+      target: "fb.parameter"
+      item: { text: "a" }
+    - id: "s06"
+      title: "Move to the end of the stored value"
+      action: "press"
+      value: "End"
+    - id: "s07"
+      title: "Clear the stored value '1'"
+      action: "press"
+      value: "Backspace"
+    - id: "s08"
+      title: "Enter 2"
+      action: "type"
+      target: "fb.parameter"
+      item: { text: "a" }
+      value: "2"
+    - id: "s09"
+      title: "Commit the parameter Edit Value"
+      action: "press"
+      value: "Tab"
+    - id: "s10"
+      title: "merge -> overlay; the edited component can be saved"
+      action: "select"
+      target: "fb.merge"
+      value: "overlay"
+      expect:
+        - { assert: "text_equals", target: "fb.execution", source: "input_value", value: "event" }
+        - { assert: "text_equals", target: "fb.merge", source: "input_value", value: "overlay" }
+        - { assert: "enabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "aria-label", op: "equals", value: "Save" }
+    - id: "s11"
+      title: "Header Save updates the Function Graph Node"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_contains", target: "graph.node.detail", item: { identity: "{{ inputs.binding_b1 }}" }, value: "event · → Player / Fatigue · overlay" }
+        - { assert: "text_contains", target: "graph.node.detail", item: { identity: "{{ inputs.binding_b1 }}" }, value: "x: double ← time" }
+      report:
+        summary: "Function Binding component Save does not update the Function Graph Node"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+
+    # --- Designed step 2: source input + key 'jump' -> Save -> Input list shows 'jump' ---
+    - id: "s12"
+      title: "Source of input x -> input: the key field appears and Save waits for a key"
+      action: "select"
+      target: "fb.source"
+      item: { text: "x" }
+      value: "input"
+      expect:
+        - { assert: "visible", target: "fb.key", item: { text: "x" } }
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s13"
+      title: "Enter the key (label click focuses the key input)"
+      action: "type"
+      target: "fb.key"
+      item: { text: "x" }
+      value: "{{ inputs.input_key }}"
+    - id: "s14"
+      title: "Commit the key Edit Value"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s15"
+      title: "Header Save stores source input with key 'jump'"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_contains", target: "graph.node.detail", item: { identity: "{{ inputs.binding_b1 }}" }, value: "x: double ← input" }
+    # The Input group node is a Side Bar group (it has the referencing bindings as children): its label 'jump' and
+    # description 'input' are flex items, so the normalized text is "jump input". B1 is listed once under Function
+    # Binding and once under the 'jump' key.
+    - id: "s16"
+      title: "The Functions view Input list shows 'jump' referenced by B1"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "count", target: "group.functions", item: { text: "jump input" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.functions", item: { identity: "{{ inputs.binding_b1 }}" }, op: "eq", value: 2 }
+      report:
+        summary: "Input Discovery does not list the key authored in the Function Binding component"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.inspector-runtime-persistence-binding"]
+
+    # --- Designed step 3 (closest observable): a Save primitive Binding (key 'slot1') cannot be authored from
+    # seeded-project (no 'save' entry in function_registry, see header). Only the Binding Section Function candidate
+    # select that would offer it is checked.
+    - id: "s17"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s18"
+      title: "Raw Data 'Player' opens the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+    - id: "s19"
+      title: "Select row Alice"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "visible", target: "binding.add" }
+    - id: "s20"
+      title: "Add Binding offers the Registry Function candidates; nothing is saved without a candidate"
+      action: "click"
+      target: "binding.add"
+      expect:
+        - { assert: "visible", target: "binding.candidate" }
+        - { assert: "disabled", target: "binding.save" }
+      report:
+        summary: "Binding Section candidate select for Function (Persistence) Bindings is missing"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.inspector-runtime-persistence-binding", "editor.inspector-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Inspector Function Binding component check failed"
+    category: "inspector-function-binding"
+    suspected_bundles: ["editor.inspector-surface", "editor.inspector-runtime-persistence-binding"]

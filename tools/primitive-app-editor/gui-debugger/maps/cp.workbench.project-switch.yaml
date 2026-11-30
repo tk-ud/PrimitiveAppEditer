@@ -1,0 +1,241 @@
+# Checkpoint: Views State Consistency across a Project switch (App Editer.md §39 Views State Consistency,
+# GUI Debug Tool.md §17 designed cp.workbench.project-switch): a Row Selection, a Deploy Template Selection and an open
+# Data Grid tab of seeded-project are not carried into seeded-project-b.
+# Fixtures: the run starts in seeded-project (preconditions.workspace) and switches to seeded-project-b mid-run with the
+# Workbench GUI Open Folder (the same keystrokes as the Tool's Per-Checkpoint Workspace switch, gui_debugger/driver.py
+# open_folder / README.md Per-Checkpoint Workspace: Command Palette "File: Open Folder..." -> simple dialog path -> Enter).
+# Workbench start (§17): files.simpleDialog.enable: true and --disable-workspace-trust, otherwise the switch cannot be
+# operated over CDP.
+#
+# Fixture path input (cannot be resolved statically): `inputs.seeded_project_b_dir` must be the absolute path of the
+# seeded-project-b fixture directory generated for this run (<fixtures>/seeded-project-b). GUI Map inputs are static and the
+# Runner offers no substitution of the --fixtures root, so the value below is the convention
+# /tmp/pae-gui-fixtures/seeded-project-b (generate the fixtures under /tmp/pae-gui-fixtures, or edit the input before the run).
+#
+# Known Runner limitation (reported): Open Folder in a window that already has a folder reloads the Workbench window. The
+# Tool re-establishes the CDP connection after a reload only in the Per-Checkpoint Workspace precondition, not between steps,
+# so the steps after s11 can end as connection_error / a driver error during the reload until the Runner supports a
+# step-level workspace switch (tooling.gui-debugger-workspace-switch).
+#
+# inspector.empty (designed markers_to_add) is not observable after the switch: the reload discards the Inspector View
+# Container, which registers again only on the first reveal trigger (a Registry or Deploy Template Selection,
+# browser/primitiveAppEditorViews.contribution.ts), and any trigger makes the Inspector non-empty. The closest observation is
+# that no Inspector content of the previous Selection (header / properties / Deploy Template) exists.
+# "Template selection cleared" is observed on the Build / Export Configuration Template select (the Deploy Selection holder).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.workbench.project-switch"
+    title: "Project switch clears the Selection, Template selection and tabs of the previous Project"
+    bundles:
+      - "workbench.views-state-consistency"
+      - "build.deploy-selection-lifecycle"
+      - "workbench.ui-marker-completion"
+      - "tooling.gui-debugger-workspace-switch"
+    condition:
+      require:
+        - { bundle: "workbench.views-state-consistency", status: ["implemented"] }
+        - { bundle: "build.deploy-selection-lifecycle", status: ["implemented"] }
+        - { bundle: "workbench.ui-marker-completion", status: ["implemented"] }
+        - { bundle: "tooling.gui-debugger-workspace-switch", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (switches to the seeded-project-b fixture of inputs.seeded_project_b_dir mid-run)"
+    markers:
+      - "sidebar"
+      - "editor"
+      - "status.bar"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+    status.bar: { kind: "part", value: "workbench.parts.statusbar" }
+    status.project: { kind: "status", value: "status.primitiveAppEditor.project", within: "status.bar" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    surface.build: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    template: { kind: "marker", value: "build.export.template", within: "surface.build" }
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+    tab.grid: { kind: "role", value: "tab:Player", within: "editor" }
+    tab.build: { kind: "role", value: "tab:Build / Export Configuration", within: "editor" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.properties: { kind: "marker", value: "inspector.properties", within: "inspector" }
+    inspector.template: { kind: "marker", value: "inspector.deploy-template", within: "inspector" }
+
+    quick-input:
+      kind: "css"
+      value: ".quick-input-widget .quick-input-box input.input"
+      justification: >-
+        The Code OSS simple Open Folder dialog is a Quick Input without part / view / status id or Marker; its accessible name
+        is derived from placeholder and title. The `type` action needs the input element itself to enter the folder path.
+
+  inputs:
+    # seeded-project fixed UUIDs (fixtures.ts S.player / S.team / S.playerRows); seeded-project-b monster = fixed(0xb00).
+    player_table: "00000000-0000-4000-8000-000000000200"
+    team_table: "00000000-0000-4000-8000-000000000100"
+    player_row_1: "00000000-0000-4000-8000-000000000210"
+    monster_table: "00000000-0000-4000-8000-000000000b00"
+    builtin_template: "Docker Compose (default) · builtin"
+    builtin_template_id: "docker-compose-default"
+    # Absolute path of <fixtures>/seeded-project-b with a trailing separator (see header).
+    seeded_project_b_dir: "/tmp/pae-gui-fixtures/seeded-project-b/"
+
+  steps:
+    # --- seeded-project: Template selection + Row selection + Grid tab ---
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface.build" }
+    - id: "s03"
+      title: "Select the built-in Deploy Template"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "text_equals", target: "template", source: "input_value", value: "{{ inputs.builtin_template_id }}" }
+        - { assert: "visible", target: "inspector.template" }
+    - id: "s04"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    # Raw Data and Physical Table entries share the table uuid; the Raw Data entry is the one without a description.
+    - id: "s05"
+      title: "Raw Data 'Player' opens the Data Grid tab"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+        - { assert: "count", target: "tab.grid", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.build", op: "eq", value: 1 }
+    - id: "s06"
+      title: "Selecting a row shows it in the Inspector"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.player_row_1 }}" }
+      expect:
+        - { assert: "visible", target: "inspector.header" }
+        - { assert: "visible", target: "inspector.properties" }
+      report:
+        summary: "Row Selection is not shown in the Inspector before the Project switch"
+        category: "selection"
+        suspected_bundles: ["workbench.views-state-consistency"]
+
+    # --- switch to seeded-project-b (Workbench GUI Open Folder, simple dialog) ---
+    - id: "s07"
+      title: "Run File: Open Folder... (simple dialog)"
+      action: "command"
+      value: "File: Open Folder..."
+      expect:
+        - { assert: "visible", target: "quick-input" }
+      report:
+        summary: "Open Folder simple dialog is not shown (files.simpleDialog.enable missing?)"
+        category: "project-switch"
+        suspected_bundles: ["tooling.gui-debugger-workspace-switch"]
+    - id: "s08"
+      title: "Select the proposed path"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s09"
+      title: "Clear the proposed path"
+      action: "press"
+      value: "Backspace"
+    - id: "s10"
+      title: "Type the seeded-project-b fixture path"
+      action: "type"
+      target: "quick-input"
+      value: "{{ inputs.seeded_project_b_dir }}"
+      expect:
+        - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ inputs.seeded_project_b_dir }}" }
+    - id: "s11"
+      title: "Open the folder (the Workbench window reloads)"
+      action: "press"
+      value: "Enter"
+    - id: "s12"
+      title: "seeded-project-b reaches Project: Ready"
+      action: "wait"
+      timeout_ms: 60000
+      expect:
+        - { assert: "text_contains", target: "status.project", value: "Project: Ready" }
+      report:
+        summary: "Project switch to seeded-project-b did not reach Ready"
+        category: "project-switch"
+        suspected_bundles: ["tooling.gui-debugger-workspace-switch", "workbench.views-state-consistency"]
+
+    # --- seeded-project-b: nothing of seeded-project is carried over ---
+    - id: "s13"
+      title: "No Selection, Template Inspector or tab of the previous Project remains"
+      action: "wait"
+      expect:
+        - { assert: "absent", target: "inspector.header" }
+        - { assert: "absent", target: "inspector.properties" }
+        - { assert: "absent", target: "inspector.template" }
+        - { assert: "absent", target: "grid" }
+        - { assert: "absent", target: "surface.build" }
+        - { assert: "count", target: "tab.grid", op: "eq", value: 0 }
+        - { assert: "count", target: "tab.build", op: "eq", value: 0 }
+      report:
+        summary: "Selection / tabs of the previous Project are carried into the switched Project"
+        category: "views-state"
+        suspected_bundles: ["workbench.views-state-consistency"]
+    - id: "s14"
+      title: "Registry lists only the seeded-project-b table"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.monster_table }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.player_table }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.team_table }}" }, op: "eq", value: 0 }
+      report:
+        summary: "Registry view still lists items of the previous Project"
+        category: "views-state"
+        suspected_bundles: ["workbench.views-state-consistency"]
+    - id: "s15"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s16"
+      title: "Build / Export Configuration has no Deploy Template selected"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface.build" }
+        - { assert: "text_equals", target: "template", source: "input_value", value: "" }
+      report:
+        summary: "Deploy Template Selection of the previous Project is carried into the switched Project"
+        category: "views-state"
+        suspected_bundles: ["build.deploy-selection-lifecycle"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Project switch views state check failed"
+    category: "views-state"
+    suspected_bundles: ["workbench.views-state-consistency"]

@@ -1,0 +1,333 @@
+# Checkpoint: Core Flow through the Editor GUI on an empty project (App Editer.md §37 Core Flow):
+# Table / column creation -> row add + value input -> Function Binding add -> Dependency -> Preview step ->
+# Build / Export valid -> Scaffold.
+# Fixture empty-project (GUI Debug Tool.md §17). Write Checkpoint: Registry / Raw Data (project.sqlite) and Build Output /
+# Scaffold files (Working Directory). New definitions get Registry names table_1 / column_1 (nextRegistryName) and
+# their UUIDs are captured (new_item).
+# Not expressed exactly: "Function Binding add" and "Dependency confirm". Binding candidates are the function_registry
+# entries (Inspector candidates.functions), and an empty project has none: function_registry is not populated by the
+# Function Scan (it only validates existing entries) and the Registry Function group has no New (Editor UI.md §9).
+# So no Function Binding, Graph Node or Dependency can be created from empty-project through the GUI. The map checks the
+# observable part: the Binding Add candidate select opens on the selected row (s12), the Function Graph is executable
+# with no Node / unsaved Dependency (s14), and Preview steps with no function executed (s16 / s18).
+# Out of scope (note): starting / verifying the generated Application is the Deploy E2E of completion.end-to-end.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.completion.authoring-flow"
+    title: "Core authoring flow from an empty project to a scaffolded Build / Export through the Editor GUI"
+    bundles:
+      - "completion.end-to-end"
+      - "editor.registry-editor"
+      - "editor.data-grid-structural"
+      - "editor.inspector-surface"
+      - "editor.function-graph-edges"
+      - "editor.debug-viewer-surface"
+    condition:
+      require:
+        - { bundle: "completion.end-to-end", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+        - { bundle: "editor.data-grid-structural", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+        - { bundle: "editor.function-graph-edges", status: ["implemented"] }
+        - { bundle: "editor.debug-viewer-surface", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (new empty disposable Working Directory without build/output; write Checkpoint)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    view.debug: { kind: "view", value: "workbench.view.primitiveAppEditor.debug", within: "sidebar" }
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+    node.debug: { kind: "marker", value: "sidebar.node", within: "view.debug" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    # Registry Group Context Action New: one Icon Button per creatable group (Table / Relation / Enum / Renderer),
+    # without text; the Table one is resolved by its accessible name.
+    registry.new: { kind: "marker", value: "sidebar.registry.new", within: "view.registry" }
+    registry.new-table: { kind: "role", value: "button:New Table", within: "view.registry" }
+
+    # Registry Editor Tab
+    registry.add-column: { kind: "marker", value: "editor.registry.add-column", within: "editor" }
+    registry.columns: { kind: "marker", value: "editor.registry.columns", within: "editor" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "registry.columns" }
+    # Workbench Quick Pick of the column kind (no DOM id): list accessible name = "<placeholder> - <title>".
+    pick.kind: { kind: "role", value: "listbox:Add Column: select the kind - Add Column: select the kind" }
+    pick.kind-double: { kind: "role", value: "option:double", within: "pick.kind" }
+
+    # Data Grid + Inspector
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.add-row: { kind: "marker", value: "editor.grid.add-row", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.draft: { kind: "marker", value: "inspector.draft", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.binding-add: { kind: "marker", value: "inspector.binding.add", within: "inspector" }
+    inspector.binding-candidate: { kind: "marker", value: "inspector.binding.candidate", within: "inspector" }
+
+    # Function Graph
+    graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
+    graph.executable: { kind: "marker", value: "editor.graph.executable", within: "graph" }
+    graph.node: { kind: "marker", value: "editor.graph.node", within: "graph" }
+    graph.candidate: { kind: "marker", value: "editor.graph.candidate", within: "graph" }
+
+    # Debug Viewer
+    debug: { kind: "marker", value: "editor.debug_viewer", within: "editor" }
+    debug.entity: { kind: "marker", value: "editor.debug.entity", within: "debug" }
+    debug.step: { kind: "marker", value: "editor.debug.preview.step", within: "debug" }
+    debug.frame: { kind: "marker", value: "editor.debug.frame", within: "debug" }
+
+    # Build / Export Configuration
+    build: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    build.template: { kind: "marker", value: "build.export.template", within: "build" }
+    build.validation: { kind: "marker", value: "build.export.validation", within: "build" }
+    build.file: { kind: "marker", value: "build.export.file", within: "build.validation" }
+    build.action: { kind: "marker", value: "build.export.action", within: "build" }
+
+    # Bottom Panel
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    entry.build-log: { kind: "marker", value: "panel.entry", within: "panel.build-log" }
+    panel.build-log: { kind: "marker", value: "panel.build_log", within: "view.panel" }
+    panel.function-output: { kind: "marker", value: "panel.function_output", within: "view.panel" }
+    panel.event-log: { kind: "marker", value: "panel.event_log", within: "view.panel" }
+    entry.function-output: { kind: "marker", value: "panel.entry", within: "panel.function-output" }
+    entry.event-log: { kind: "marker", value: "panel.entry", within: "panel.event-log" }
+
+  inputs:
+    table_name: "table_1"
+    column_name: "column_1"
+    cell_value: "0.5"
+    builtin_template: "Docker Compose (default) · builtin"
+    build_finished: "Build / Export finished. The Editor does not run the generated files."
+
+  steps:
+    # Views are opened through their View Container command: clicking an already active Activity Bar item would
+    # collapse the Primary Side Bar (Code OSS toggle convention) depending on what the previous Checkpoint left open.
+    - id: "s01"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    - id: "s02"
+      title: "New Table creates a Table and opens its Registry Editor Tab"
+      action: "click"
+      target: "registry.new-table"
+      capture: { name: "new_table", mode: "new_item", target: "node.registry" }
+      expect:
+        # Table group + Column group list the new Table (captured identity is used from s06 on).
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.table_name }}" }, op: "eq", value: 2 }
+        - { assert: "visible", target: "registry.add-column" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 0 }
+      report:
+        summary: "Registry Table creation does not open the Registry Editor Tab"
+        category: "registry-edit"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s03"
+      title: "Add Column asks for the column kind"
+      action: "click"
+      target: "registry.add-column"
+      expect:
+        - { assert: "visible", target: "pick.kind-double" }
+    - id: "s04"
+      title: "Choosing double adds the column"
+      action: "click"
+      target: "pick.kind-double"
+      capture: { name: "new_column", mode: "new_item", target: "registry.column" }
+      expect:
+        - { assert: "count", target: "registry.column", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "registry.column", value: "{{ inputs.column_name }}" }
+      report:
+        summary: "Add Column does not add the column to the Table"
+        category: "registry-edit"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s05"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    # Raw Data and Physical Table nodes share the table uuid; the Raw Data node text is exactly the label.
+    - id: "s06"
+      title: "Raw Data of the new Table opens the empty Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ captures.new_table }}", text: "{{ inputs.table_name }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 0 }
+    - id: "s07"
+      title: "Add Row opens a Row Draft in the Inspector (not yet in the Grid)"
+      action: "click"
+      target: "grid.add-row"
+      expect:
+        - { assert: "visible", target: "inspector.draft" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 0 }
+      report:
+        summary: "Add Row does not open a Row Draft"
+        category: "data-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+    - id: "s08"
+      title: "Enter the column value"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ captures.new_column }}" }
+      value: "{{ inputs.cell_value }}"
+    - id: "s09"
+      title: "Commit the value (change on blur)"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s10"
+      title: "Save adds the row to the Grid"
+      action: "click"
+      target: "inspector.save"
+      capture: { name: "new_row", mode: "new_item", target: "grid.row" }
+      expect:
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "grid.row", value: "{{ inputs.cell_value }}" }
+      report:
+        summary: "Row Draft Save does not add the row"
+        category: "data-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+    - id: "s11"
+      title: "Select the saved row"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ captures.new_row }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "table_1 #1" }
+    # Function Binding add: see the header comment (no function_registry entry exists in empty-project).
+    - id: "s12"
+      title: "Binding Add opens the Binding candidate select of the row"
+      action: "click"
+      target: "inspector.binding-add"
+      expect:
+        - { assert: "attribute", target: "inspector.binding-add", name: "aria-expanded", op: "equals", value: "true" }
+        - { assert: "visible", target: "inspector.binding-candidate" }
+      report:
+        summary: "Inspector Binding Add does not open the candidate select"
+        category: "binding"
+        suspected_bundles: ["editor.inspector-surface"]
+    - id: "s13"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+    - id: "s14"
+      title: "The Function Graph has no unsaved Dependency and is executable"
+      action: "click"
+      target: "node.functions"
+      item: { text: "Dependency Graph" }
+      expect:
+        - { assert: "visible", target: "graph" }
+        - { assert: "count", target: "graph.node", op: "eq", value: 0 }
+        - { assert: "absent", target: "graph.candidate" }
+        - { assert: "attribute", target: "graph.executable", name: "data-pae-state", op: "equals", value: "true" }
+      report:
+        summary: "Function Graph of the authored project is not executable"
+        category: "graph"
+        suspected_bundles: ["editor.function-graph-edges"]
+    - id: "s15"
+      title: "Open the Debug view"
+      action: "command"
+      value: "View: Show App Debug"
+      expect:
+        - { assert: "visible", target: "view.debug" }
+    - id: "s16"
+      title: "Debug Viewer shows the authored row as a Runtime entity"
+      action: "click"
+      target: "node.debug"
+      item: { text: "Debug Viewer" }
+      expect:
+        - { assert: "visible", target: "debug" }
+        - { assert: "count", target: "debug.entity", item: { identity: "{{ captures.new_row }}" }, op: "eq", value: 1 }
+        - { assert: "enabled", target: "debug.step" }
+    - id: "s17"
+      title: "Preview step advances one frame"
+      action: "click"
+      target: "debug.step"
+      expect:
+        - { assert: "text_contains", target: "debug.frame", value: "Frame 1 · time 1" }
+      report:
+        summary: "Preview step of the authored project does not advance"
+        category: "preview"
+        suspected_bundles: ["editor.debug-viewer-surface"]
+    - id: "s18"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s19"
+      title: "The Bottom Panel shows the frame output"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "view.panel" }
+        - { assert: "count", target: "entry.event-log", item: { text: "Frame 1: no input or event" }, op: "eq", value: 1 }
+        - { assert: "count", target: "entry.function-output", item: { text: "Frame 1: no function executed" }, op: "eq", value: 1 }
+      report:
+        summary: "Preview frame output is not shown in the Bottom Panel"
+        category: "preview"
+        suspected_bundles: ["editor.debug-viewer-surface"]
+    - id: "s20"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "build" }
+    - id: "s21"
+      title: "The built-in Deploy Template validates the authored project"
+      action: "select"
+      target: "build.template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "attribute", target: "build.validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "count", target: "build.file", item: { text: "compose.yml" }, op: "eq", value: 1 }
+        - { assert: "enabled", target: "build.action" }
+      report:
+        summary: "Build Validation rejects the authored project"
+        category: "build-validation"
+        suspected_bundles: ["completion.end-to-end"]
+    - id: "s22"
+      title: "Build / Export / Scaffold writes the output and the Scaffold files"
+      action: "click"
+      target: "build.action"
+      timeout_ms: 30000
+      expect:
+        - { assert: "count", target: "entry.build-log", item: { text: "{{ inputs.build_finished }}" }, op: "eq", value: 1 }
+        # After the first Scaffold the next adopted name is sequenced (Deploy Configuration.md §5): the file exists.
+        - { assert: "count", target: "build.file", item: { text: "compose-001.yml (compose.yml)" }, op: "eq", value: 1 }
+      report:
+        summary: "Build / Export / Scaffold of the authored project fails"
+        category: "build-export"
+        suspected_bundles: ["completion.end-to-end"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Core authoring flow through the Editor GUI failed"
+    category: "authoring-flow"
+    suspected_bundles: ["completion.end-to-end"]

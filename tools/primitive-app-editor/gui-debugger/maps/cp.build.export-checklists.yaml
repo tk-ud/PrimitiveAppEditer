@@ -1,0 +1,237 @@
+# Checkpoint: Build / Export Configuration checklists (Seed / Raw Data tables / rows / Assets / Functions / Scripts / Config),
+# Output Path validation and Deploy Selection retention across a Surface re-open
+# (Editor UI.md §13 / §19, App Editer.md §31 Build Target Filter, GUI Debug Tool.md §17 designed cp.build.export-checklists).
+# Fixture: seeded-project (player 3 rows / team 2 rows, assets/image/goblin.png, functions/player.ts, scripts/setup.ts,
+# config/app.json). Item identities are the fixture UUIDs / Working Directory paths (tools/primitive-app-editor/gui-fixtures/fixtures.ts).
+# Checklist Controls carry `build.export.<section>.toggle` / `.state` (data-pae-state Included | Excluded) / `.item` plus
+# data-pae-item (common/buildExportConfiguration.ts itemNodes); the sections used are raw-data / rows / assets / functions /
+# scripts / config. Raw Data rows are grouped per included table, so `rows.item` only lists rows of included tables.
+# Scope: Configure / Validate only; the Build / Export / Scaffold action is not executed (no write).
+# "Host change -> kept after re-open": the Surface Model is rebuilt on re-open from the Project-lifetime Deploy Selection
+# (host + Template). The Output Path is not part of that Selection and is back to its default (build/output) after re-open.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.export-checklists"
+    title: "Build / Export checklists select Seed rows and files, validate Output Path and keep the Deploy Selection"
+    bundles:
+      - "build.deploy"
+      - "build.deploy-ui-conformance"
+      - "build.deploy-row-label"
+      - "build.validation"
+      - "workbench.ui-marker-completion"
+    condition:
+      require:
+        - { bundle: "build.deploy", status: ["implemented"] }
+        - { bundle: "build.deploy-ui-conformance", status: ["implemented"] }
+        - { bundle: "build.deploy-row-label", status: ["implemented"] }
+        - { bundle: "build.validation", status: ["implemented"] }
+        - { bundle: "workbench.ui-marker-completion", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    seed: { kind: "marker", value: "build.export.seed", within: "surface" }
+    raw-data.item: { kind: "marker", value: "build.export.raw-data.item", within: "surface" }
+    raw-data.state: { kind: "marker", value: "build.export.raw-data.state", within: "surface" }
+    rows.item: { kind: "marker", value: "build.export.rows.item", within: "surface" }
+    rows.toggle: { kind: "marker", value: "build.export.rows.toggle", within: "surface" }
+    rows.state: { kind: "marker", value: "build.export.rows.state", within: "surface" }
+    assets.item: { kind: "marker", value: "build.export.assets.item", within: "surface" }
+    assets.state: { kind: "marker", value: "build.export.assets.state", within: "surface" }
+    functions.item: { kind: "marker", value: "build.export.functions.item", within: "surface" }
+    functions.state: { kind: "marker", value: "build.export.functions.state", within: "surface" }
+    scripts.item: { kind: "marker", value: "build.export.scripts.item", within: "surface" }
+    scripts.state: { kind: "marker", value: "build.export.scripts.state", within: "surface" }
+    config.item: { kind: "marker", value: "build.export.config.item", within: "surface" }
+    config.state: { kind: "marker", value: "build.export.config.state", within: "surface" }
+    output-path: { kind: "marker", value: "build.export.output-path", within: "surface" }
+    host: { kind: "marker", value: "build.export.host", within: "surface" }
+    template: { kind: "marker", value: "build.export.template", within: "surface" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface" }
+    diagnostic: { kind: "marker", value: "build.export.diagnostic", within: "validation" }
+    action: { kind: "marker", value: "build.export.action", within: "surface" }
+
+  inputs:
+    # seeded-project fixed UUIDs (fixtures.ts S.player / S.team / S.playerRows): fixed(n) = 00000000-0000-4000-8000-<n hex>
+    player_table: "00000000-0000-4000-8000-000000000200"
+    team_table: "00000000-0000-4000-8000-000000000100"
+    player_row_1: "00000000-0000-4000-8000-000000000210"
+    player_row_2: "00000000-0000-4000-8000-000000000211"
+    # Working Directory paths are the item identity of the Functions / Scripts / Config checklists.
+    function_file: "functions/player.ts"
+    script_file: "scripts/setup.ts"
+    config_file: "config/app.json"
+    builtin_template: "Docker Compose (default) · builtin"
+    builtin_template_id: "docker-compose-default"
+    excluded_hint: "Not exported to the Production Application. Select it to include it."
+    changed_host: "windows_wsl2"
+
+  steps:
+    # The view is opened through its View Container command (clicking an active Activity Bar item would collapse it).
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Build / Export Configuration lists the Raw Data tables player / team as Included (Seed is on for a Project with rows)"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "raw-data.item", op: "eq", value: 2 }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+      report:
+        summary: "Build / Export Raw Data tables checklist does not list the seeded tables"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy", "build.deploy-ui-conformance"]
+    # Designed "Seed ON": Seed starts on; it is switched off and on again so the Control itself is exercised.
+    - id: "s03"
+      title: "Seed off excludes every Raw Data table and hides the row checklist"
+      action: "click"
+      target: "seed"
+      expect:
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "count", target: "rows.item", op: "eq", value: 0 }
+      report:
+        summary: "Seed toggle does not exclude the Raw Data tables"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy"]
+    - id: "s04"
+      title: "Seed on includes player / team and lists their rows (3 + 2)"
+      action: "click"
+      target: "seed"
+      expect:
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "count", target: "rows.item", op: "eq", value: 5 }
+      report:
+        summary: "Seed on does not include the Raw Data tables and rows"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy"]
+    - id: "s05"
+      title: "Excluding player 'Row 2' shows Excluded with its explanation; the row is shown by label, not UUID"
+      action: "click"
+      target: "rows.toggle"
+      item: { identity: "{{ inputs.player_row_2 }}" }
+      expect:
+        - { assert: "attribute", target: "rows.state", item: { identity: "{{ inputs.player_row_2 }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "rows.state", item: { identity: "{{ inputs.player_row_2 }}" }, name: "title", op: "equals", value: "{{ inputs.excluded_hint }}" }
+        - { assert: "text_equals", target: "rows.item", item: { identity: "{{ inputs.player_row_2 }}" }, value: "Row 2 Excluded" }
+        - { assert: "attribute", target: "rows.state", item: { identity: "{{ inputs.player_row_1 }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "rows.state", item: { identity: "{{ inputs.player_row_1 }}" }, name: "title", op: "absent" }
+      report:
+        summary: "Raw Data row exclusion is not shown as Excluded with its label and explanation"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy-row-label", "build.deploy-ui-conformance"]
+    # The asset uuid is assigned by the Asset Scan (not a fixed fixture UUID), so Assets is checked by count.
+    - id: "s06"
+      title: "Assets / Functions / Scripts / Config list the fixture files as Included"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "assets.item", op: "ge", value: 1 }
+        - { assert: "count", target: "assets.state", op: "ge", value: 1 }
+        - { assert: "count", target: "functions.item", item: { identity: "{{ inputs.function_file }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "functions.state", item: { identity: "{{ inputs.function_file }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "count", target: "scripts.item", item: { identity: "{{ inputs.script_file }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_file }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "count", target: "config.item", item: { identity: "{{ inputs.config_file }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "config.state", item: { identity: "{{ inputs.config_file }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+      report:
+        summary: "Assets / Functions / Scripts / Config checklists do not list the Working Directory files"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy"]
+    - id: "s07"
+      title: "With the built-in Template the configuration validates"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "seeded-project does not validate with the built-in Deploy Template"
+        category: "build-validation"
+        suspected_bundles: ["build.deploy", "build.validation"]
+    # Output Path is applied on `change`: select its text, delete it and leave the field (Tab) to commit the empty value.
+    - id: "s08"
+      title: "Focus the Output Path"
+      action: "focus"
+      target: "output-path"
+      expect:
+        - { assert: "focused", target: "output-path" }
+    - id: "s09"
+      title: "Select the Output Path text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s10"
+      title: "Delete the Output Path text"
+      action: "press"
+      value: "Backspace"
+    - id: "s11"
+      title: "An empty Output Path is invalid: action disabled and the diagnostic shown"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "output-path", source: "input_value", value: "" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "action" }
+        - { assert: "count", target: "diagnostic", op: "ge", value: 1 }
+        - { assert: "text_contains", target: "diagnostic", value: "output_path" }
+      report:
+        summary: "Empty Output Path is not rejected by Build Validation"
+        category: "build-validation"
+        suspected_bundles: ["build.validation", "build.deploy"]
+    - id: "s12"
+      title: "Change the Deploy host"
+      action: "select"
+      target: "host"
+      value: "{{ inputs.changed_host }}"
+      expect:
+        - { assert: "text_equals", target: "host", source: "input_value", value: "{{ inputs.changed_host }}" }
+    # The Build / Export tab is the active editor (focus is in its host select), so Close Editor closes it.
+    - id: "s13"
+      title: "Close the Build / Export Configuration tab"
+      action: "command"
+      value: "View: Close Editor"
+      expect:
+        - { assert: "absent", target: "surface" }
+    - id: "s14"
+      title: "Re-opened Surface keeps the host and the Template selection"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "text_equals", target: "host", source: "input_value", value: "{{ inputs.changed_host }}" }
+        - { assert: "text_equals", target: "template", source: "input_value", value: "{{ inputs.builtin_template_id }}" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+      report:
+        summary: "Deploy host / Template selection is not kept when the Surface is re-opened"
+        category: "build-selection"
+        suspected_bundles: ["build.deploy", "build.deploy-ui-conformance"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Build / Export checklist check failed"
+    category: "build-checklist"
+    suspected_bundles: ["build.deploy"]

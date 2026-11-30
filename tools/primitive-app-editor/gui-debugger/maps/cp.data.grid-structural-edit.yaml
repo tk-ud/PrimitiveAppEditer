@@ -1,0 +1,180 @@
+# Checkpoint: Data Grid structural editing — Add Row is a Row Draft in the Inspector, Save INSERTs it, Delete Row removes it
+# (Editor UI.md §6 Structural / Property Responsibility / Data Grid Row Draft, App Editer.md §12 / §26;
+# GUI Debug Tool.md §17 designed cp.data.grid-structural-edit).
+# Writes the Working Directory (project.sqlite Raw Data of player): a fixture directory generated for this run only.
+# The row added in s04 is deleted again in s05, so the player table ends with its 3 fixture rows.
+# Fixture seeded-project: player has 3 rows; only name is not_null, serial is writable=false (disabled Control).
+# Workbench launch prerequisite (in addition to §17): Delete Row asks for confirmation with the Workbench dialog
+# (IDialogService.confirm). The default `window.dialogStyle: native` opens an OS dialog that CDP cannot operate, so the
+# user-data-dir settings must set `"window.dialogStyle": "custom"` (in-DOM dialog with a 'Delete' button).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.data.grid-structural-edit"
+    title: "Data Grid Add Row drafts in the Inspector, Save adds the row, Delete Row removes it"
+    bundles:
+      - "editor.data-grid-structural"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.data-grid-structural", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable copy generated for this run; player 3 rows; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Data Grid (primitiveAppEditorDataGrid.ts).
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    grid.add-row: { kind: "marker", value: "editor.grid.add-row", within: "surface.data" }
+    grid: { kind: "marker", value: "editor.grid", within: "surface.data" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+    grid.delete-row: { kind: "marker", value: "editor.grid.delete-row", within: "grid" }
+
+    # Inspector shell (primitiveAppEditorInspectorBinding.ts / ...InspectorProperties.ts / ...Markers.ts).
+    inspector.root: { kind: "marker", value: "inspector.root", within: "inspector" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.draft: { kind: "marker", value: "inspector.draft", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.empty: { kind: "marker", value: "inspector.empty", within: "inspector" }
+
+    # Code OSS custom dialog (window.dialogStyle custom): the primary button of the Delete Row confirmation. The dialog
+    # has no DOM id / UI Marker; the button is resolved by ARIA role + accessible name under the fixed locale.
+    confirm.delete: { kind: "role", value: "button:Delete" }
+
+  inputs:
+    player: "00000000-0000-4000-8000-000000000200"     # manifest tables.player.uuid
+    player_label: "Player"
+    col_name: "00000000-0000-4000-8000-000000000201"   # player.name (text, not_null)
+    row_alice: "00000000-0000-4000-8000-000000000210"  # player rows[0]
+    new_name: "Dave"
+
+  steps:
+    - id: "s01"
+      title: "Open Raw Data 'Player' in the Data Grid"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "The Data Grid shows the 3 fixture rows"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player }}", text: "{{ inputs.player_label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "visible", target: "grid.add-row" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+    - id: "s03"
+      title: "Add Row opens a Row Draft in the Inspector; the Grid is unchanged"
+      action: "click"
+      target: "grid.add-row"
+      expect:
+        - { assert: "visible", target: "inspector.draft" }
+        - { assert: "attribute", target: "inspector.draft", name: "data-pae-state", op: "equals", value: "unsaved" }
+        - { assert: "text_equals", target: "inspector.header", value: "New Player row" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+      report:
+        summary: "Add Row does not open a Row Draft in the Inspector (or INSERTs immediately)"
+        category: "structural-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+    - id: "s04"
+      title: "Enter the required name of the Draft"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.col_name }}" }
+      value: "{{ inputs.new_name }}"
+      expect:
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.col_name }}" }, source: "input_value", value: "{{ inputs.new_name }}" }
+    # The property Control commits its Edit Value on `change` (blur); Tab leaves the field.
+    - id: "s05"
+      title: "Commit the Edit Value; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+    - id: "s06"
+      title: "Save INSERTs the Draft: the Grid gets the new row and the Inspector selects it"
+      action: "click"
+      target: "inspector.save"
+      capture: { name: "new_row", mode: "new_item", target: "grid.row" }
+      expect:
+        - { assert: "count", target: "grid.row", op: "eq", value: 4 }
+        - { assert: "absent", target: "inspector.draft" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_name }}" }
+      report:
+        summary: "Row Draft Save does not add the row to the Data Grid"
+        category: "structural-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+    # A capture is referenced from the step after the capturing step (§9 Validation).
+    - id: "s06b"
+      title: "The captured new row carries the entered name"
+      action: "wait"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ captures.new_row }}" }, value: "{{ inputs.new_name }}" }
+    - id: "s07"
+      title: "Delete Row of the new row asks for confirmation"
+      action: "click"
+      target: "grid.delete-row"
+      item: { identity: "{{ captures.new_row }}" }
+      expect:
+        - { assert: "visible", target: "confirm.delete" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 4 }
+      report:
+        summary: "Delete Row does not ask for confirmation (requires window.dialogStyle custom)"
+        category: "structural-edit"
+        suspected_bundles: ["editor.data-grid-structural"]
+    - id: "s08"
+      title: "Confirming deletes the row and the Inspector returns to the empty state"
+      action: "click"
+      target: "confirm.delete"
+      expect:
+        - { assert: "count", target: "grid.row", item: { identity: "{{ captures.new_row }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+        - { assert: "visible", target: "inspector.empty" }
+      report:
+        summary: "Confirmed Delete Row does not remove the row / clear the Inspector"
+        category: "structural-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+    - id: "s09"
+      title: "Add Row again opens a new Draft"
+      action: "click"
+      target: "grid.add-row"
+      expect:
+        - { assert: "visible", target: "inspector.draft" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+    - id: "s10"
+      title: "Selecting another row discards the Draft; the Grid row count is unchanged"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "absent", target: "inspector.draft" }
+        - { assert: "text_equals", target: "inspector.header", value: "Alice" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+      report:
+        summary: "Selecting another row does not discard the Row Draft"
+        category: "structural-edit"
+        suspected_bundles: ["editor.data-grid-structural", "editor.inspector-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Data Grid structural edit check failed"
+    category: "structural-edit"
+    suspected_bundles: ["editor.data-grid-structural"]

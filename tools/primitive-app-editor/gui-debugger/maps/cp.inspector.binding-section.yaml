@@ -1,0 +1,235 @@
+# Checkpoint: the Inspector Binding Section adds and deletes Function / Renderer Bindings of the Selected Row
+# (Editor UI.md §5 Binding Section / §8 Icon Button / §11 Binding Section Authoring / §12, Function Graph.md §6 Node).
+# Fixture: seeded-project. Row Carol of 'Player' is referenced by no Binding (B1 / Gauge reference Alice, B2 Bob), so its
+# Binding list starts empty. Function Graph has 2 Nodes (B1, B2). Function 'linear' and Renderer 'gauge' are the only
+# Registry candidates (labels = Registry name). UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Save = INSERT function_binding / renderer_binding, Delete = DELETE, in the Per-Checkpoint copy.
+# Locators: Binding Section markers (browser/primitiveAppEditorInspectorBinding.ts). The Initial Binding Definition
+# selects (Target, '<input> column', Renderer input) carry no Marker; they are resolved by ARIA role + accessible name
+# (their <label for>) under the fixed locale, scoped to the Inspector. New Bindings are identified by `capture new_item`.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.binding-section"
+    title: "Inspector Binding Section adds and deletes Function and Renderer Bindings"
+    writes: "working-directory"
+    bundles:
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+    view.renderer: { kind: "view", value: "workbench.view.primitiveAppEditor.renderer", within: "sidebar" }
+    node.renderer: { kind: "marker", value: "sidebar.node", within: "view.renderer" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+    surface.function-graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
+    graph.node: { kind: "marker", value: "editor.graph.node", within: "surface.function-graph" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    binding: { kind: "marker", value: "inspector.binding", within: "inspector" }
+    binding.add: { kind: "marker", value: "inspector.binding.add", within: "inspector" }
+    binding.candidate: { kind: "marker", value: "inspector.binding.candidate", within: "inspector" }
+    binding.save: { kind: "marker", value: "inspector.binding.save", within: "inspector" }
+    binding.delete: { kind: "marker", value: "inspector.binding.delete", within: "inspector" }
+    initial.target: { kind: "role", value: "combobox:Target", within: "inspector" }
+    initial.x-column: { kind: "role", value: "combobox:x column", within: "inspector" }
+    initial.renderer-value: { kind: "role", value: "combobox:value", within: "inspector" }
+
+  inputs:
+    player_table: "00000000-0000-4000-8000-000000000200"
+    row_carol: "00000000-0000-4000-8000-000000000212"
+    function_candidate: "linear"
+    renderer_candidate: "gauge"
+    target_column: "Fatigue"
+    renderer_input: "Column: Fatigue"
+
+  steps:
+    # --- Designed step 1: row -> Add -> candidate (Function) -> Initial Definition -> Save -> +1 Binding / +1 Graph Node ---
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "Raw Data 'Player' opens the Data Grid (the Physical Table node of the same table reads 'Player 10 columns')"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+    - id: "s03"
+      title: "Row Carol has no Bindings; Add is a collapsed Icon Button"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_carol }}" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+        - { assert: "visible", target: "binding.add" }
+        - { assert: "attribute", target: "binding.add", name: "aria-label", op: "equals", value: "Add Binding" }
+        - { assert: "attribute", target: "binding.add", name: "aria-expanded", op: "equals", value: "false" }
+    - id: "s04"
+      title: "Add opens the candidate select; Save Binding is disabled until a candidate is chosen"
+      action: "click"
+      target: "binding.add"
+      expect:
+        - { assert: "attribute", target: "binding.add", name: "aria-expanded", op: "equals", value: "true" }
+        - { assert: "visible", target: "binding.candidate" }
+        - { assert: "disabled", target: "binding.save" }
+        - { assert: "attribute", target: "binding.save", name: "aria-label", op: "equals", value: "Save Binding" }
+    - id: "s05"
+      title: "Choose the Function candidate: its Initial Binding Definition appears"
+      action: "select"
+      target: "binding.candidate"
+      value: "{{ inputs.function_candidate }}"
+      expect:
+        - { assert: "visible", target: "initial.target" }
+        - { assert: "visible", target: "initial.x-column" }
+        - { assert: "enabled", target: "binding.save" }
+    - id: "s06"
+      title: "Write target: Carol's Fatigue column"
+      action: "select"
+      target: "initial.target"
+      value: "{{ inputs.target_column }}"
+    - id: "s07"
+      title: "Input x reads Carol's Fatigue (state)"
+      action: "select"
+      target: "initial.x-column"
+      value: "{{ inputs.target_column }}"
+    - id: "s08"
+      title: "Save Binding inserts the Function Binding"
+      action: "click"
+      target: "binding.save"
+      capture: { name: "function_binding", target: "binding", mode: "new_item" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 1 }
+      report:
+        summary: "Binding Section Save does not add the Function Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+    # A capture is referable from the next step on (loader rule), so the captured item is checked in its own step.
+    - id: "s08b"
+      title: "The new Function Binding is listed with a destructive Delete Icon Button"
+      action: "wait"
+      expect:
+        - { assert: "visible", target: "binding", item: { identity: "{{ captures.function_binding }}" } }
+        - { assert: "attribute", target: "binding.delete", item: { identity: "{{ captures.function_binding }}" }, name: "class", op: "contains", value: "pae-destructive" }
+    - id: "s09"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+    - id: "s10"
+      title: "The Function Graph has one more Node, the new Binding"
+      action: "click"
+      target: "node.functions"
+      item: { text: "Dependency Graph" }
+      expect:
+        - { assert: "visible", target: "surface.function-graph" }
+        - { assert: "count", target: "graph.node", op: "eq", value: 3 }
+        - { assert: "count", target: "graph.node", item: { identity: "{{ captures.function_binding }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Function Binding added in the Inspector is not a Function Graph Node"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+
+    # --- Designed step 2: Delete (destructive) -> removed from the list, Node count restored ---
+    - id: "s11"
+      title: "Delete the new Function Binding"
+      action: "click"
+      target: "binding.delete"
+      item: { identity: "{{ captures.function_binding }}" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+        - { assert: "count", target: "graph.node", op: "eq", value: 2 }
+        - { assert: "absent", target: "graph.node", item: { identity: "{{ captures.function_binding }}" } }
+      report:
+        summary: "Binding Section Delete does not remove the Function Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+
+    # --- Designed step 3: the same for a Renderer Binding ---
+    - id: "s12"
+      title: "Add opens the candidate select again"
+      action: "click"
+      target: "binding.add"
+      expect:
+        - { assert: "visible", target: "binding.candidate" }
+        - { assert: "disabled", target: "binding.save" }
+    - id: "s13"
+      title: "Choose the Renderer candidate: its input select appears"
+      action: "select"
+      target: "binding.candidate"
+      value: "{{ inputs.renderer_candidate }}"
+      expect:
+        - { assert: "visible", target: "initial.renderer-value" }
+        - { assert: "enabled", target: "binding.save" }
+    - id: "s14"
+      title: "Renderer input 'value' reads Carol's Fatigue"
+      action: "select"
+      target: "initial.renderer-value"
+      value: "{{ inputs.renderer_input }}"
+    - id: "s15"
+      title: "Save Binding inserts the Renderer Binding"
+      action: "click"
+      target: "binding.save"
+      capture: { name: "renderer_binding", target: "binding", mode: "new_item" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 1 }
+      report:
+        summary: "Binding Section Save does not add the Renderer Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+    # A capture is referable from the next step on (loader rule), so the captured item is checked in its own step.
+    - id: "s15b"
+      title: "The new Renderer Binding is listed with a destructive Delete Icon Button"
+      action: "wait"
+      expect:
+        - { assert: "visible", target: "binding", item: { identity: "{{ captures.renderer_binding }}" } }
+        - { assert: "attribute", target: "binding.delete", item: { identity: "{{ captures.renderer_binding }}" }, name: "class", op: "contains", value: "pae-destructive" }
+    - id: "s16"
+      title: "The Renderer view lists the new Renderer Binding"
+      action: "command"
+      value: "View: Show Renderer"
+      expect:
+        - { assert: "visible", target: "view.renderer" }
+        - { assert: "count", target: "node.renderer", item: { identity: "{{ captures.renderer_binding }}" }, op: "eq", value: 1 }
+    - id: "s17"
+      title: "Delete the new Renderer Binding"
+      action: "click"
+      target: "binding.delete"
+      item: { identity: "{{ captures.renderer_binding }}" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+        - { assert: "absent", target: "node.renderer", item: { identity: "{{ captures.renderer_binding }}" } }
+      report:
+        summary: "Binding Section Delete does not remove the Renderer Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.inspector-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Inspector Binding Section check failed"
+    category: "inspector-binding"
+    suspected_bundles: ["editor.inspector-surface"]
