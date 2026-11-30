@@ -1,0 +1,278 @@
+# Checkpoint: Registry Driven Inspector edits a Raw Data Row through Registry-driven property Components
+# (Editor UI.md §2 / §4 Empty Selection / §6 Component Dispatch / §7 Inspector Layout / §8 Icon Button / §16 Explanation,
+# App Editer.md §25 Kind Dispatch / §39 Inspector).
+# Fixture: seeded-project. Table 'Player' (10 columns: text / int / double / bool / date / timestamp / json / enum /
+# uuid->team / serial writable=false), Raw Data rows Alice / Bob / Carol. UUIDs are transcribed from the fixture manifest
+# (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Save updates player.level of row Alice in the Per-Checkpoint Working Directory copy.
+# Locators: Inspector = Secondary Side Bar part (`workbench.parts.auxiliarybar`) > `inspector.root`; property rows /
+# Controls / help / Inline Message carry the column UUID as Item Identity (browser/primitiveAppEditorInspectorProperties.ts).
+# Scope notes:
+# - The Inspector View Container joins the Secondary Side Bar only on its first reveal trigger (a Registry Selection or a
+#   Deploy Template Selection; browser/primitiveAppEditorViews.contribution.ts). The empty state is therefore reached
+#   without touching Authoring Data: Build / Export Configuration selects the built-in Template (reveal) and then
+#   "(no Deploy Template)" (clears the Template Selection; the Registry Selection is already cleared by the Template
+#   selection), which leaves no Selection -> `inspector.empty`.
+# - Text inputs are cleared with End + Backspace (one Backspace per stored character) so `type` replaces the value
+#   instead of appending; Tab commits the `change` event the Component listens to.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.property-edit"
+    title: "Inspector property Components edit, validate and save a Raw Data Row"
+    writes: "working-directory"
+    bundles:
+      - "editor.registry-ui-surface"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.registry-ui-surface", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    build.surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    build.template: { kind: "marker", value: "build.export.template", within: "build.surface" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.empty: { kind: "marker", value: "inspector.empty", within: "inspector" }
+    inspector.deploy-template: { kind: "marker", value: "inspector.deploy-template", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.delete: { kind: "marker", value: "inspector.action.delete", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+    property.help: { kind: "marker", value: "inspector.property.help", within: "inspector" }
+
+  inputs:
+    builtin_template: "Docker Compose (default) · builtin"
+    no_template: "(no Deploy Template)"
+    player_table: "00000000-0000-4000-8000-000000000200"
+    col_name: "00000000-0000-4000-8000-000000000201"
+    col_level: "00000000-0000-4000-8000-000000000202"
+    col_fatigue: "00000000-0000-4000-8000-000000000203"
+    col_active: "00000000-0000-4000-8000-000000000204"
+    col_birthday: "00000000-0000-4000-8000-000000000205"
+    col_joined_at: "00000000-0000-4000-8000-000000000206"
+    col_profile: "00000000-0000-4000-8000-000000000207"
+    col_job: "00000000-0000-4000-8000-000000000208"
+    col_team: "00000000-0000-4000-8000-000000000209"
+    col_serial: "00000000-0000-4000-8000-00000000020a"
+    row_alice: "00000000-0000-4000-8000-000000000210"
+
+  steps:
+    # --- Designed step 1: no Selection -> inspector.empty, no Save / Delete ---
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open Build / Export Configuration"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "build.template" }
+    - id: "s03"
+      title: "Start from no Deploy Template (the select change fires even if the built-in one was preselected)"
+      action: "select"
+      target: "build.template"
+      value: "{{ inputs.no_template }}"
+    - id: "s04"
+      title: "Selecting the built-in Template reveals the Inspector"
+      action: "select"
+      target: "build.template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "visible", target: "inspector.deploy-template" }
+    - id: "s05"
+      title: "Clearing the Template leaves no Selection: the Inspector is empty and has no Save / Delete"
+      action: "select"
+      target: "build.template"
+      value: "{{ inputs.no_template }}"
+      expect:
+        - { assert: "visible", target: "inspector.empty" }
+        - { assert: "text_equals", target: "inspector.empty", value: "Select an item to inspect it." }
+        - { assert: "absent", target: "inspector.save" }
+        - { assert: "absent", target: "inspector.delete" }
+        - { assert: "absent", target: "property" }
+      report:
+        summary: "Inspector without a Selection is not the empty state or still offers Save / Delete"
+        category: "inspector-empty"
+        suspected_bundles: ["editor.inspector-surface"]
+
+    # --- Designed step 2: Grid row selection -> one Kind-dispatched Control per column ---
+    - id: "s06"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s07"
+      title: "Raw Data 'Player' opens the Data Grid (the Physical Table node of the same table reads 'Player 10 columns')"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+    - id: "s08"
+      title: "Selecting row Alice shows one Control per column, dispatched by Kind"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "count", target: "property", op: "eq", value: 10 }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_name }}" }, name: "type", op: "equals", value: "text" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, name: "type", op: "equals", value: "number" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, name: "step", op: "equals", value: "1" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_fatigue }}" }, name: "step", op: "equals", value: "any" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_active }}" }, name: "type", op: "equals", value: "checkbox" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_birthday }}" }, name: "type", op: "equals", value: "date" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, name: "type", op: "equals", value: "datetime-local" }
+        # json -> textarea (rows=3); enum / uuid -> select (no type attribute). The element tag is not observable.
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_profile }}" }, name: "rows", op: "equals", value: "3" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_job }}" }, name: "type", op: "absent" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_team }}" }, name: "type", op: "absent" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, source: "input_value", value: "1" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "absent", target: "inspector.delete" }
+      report:
+        summary: "Row selection does not show Kind-dispatched property Components"
+        category: "inspector-property"
+        suspected_bundles: ["editor.registry-ui-surface", "editor.inspector-surface"]
+
+    # --- Designed step 3: int column change -> Save (Icon Button, title / aria-label) -> Grid updated ---
+    - id: "s09"
+      title: "Focus the Level Control"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+    - id: "s10"
+      title: "Move to the end of the stored value"
+      action: "press"
+      value: "End"
+    - id: "s11"
+      title: "Clear the stored value '1'"
+      action: "press"
+      value: "Backspace"
+    - id: "s12"
+      title: "Enter 42"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+      value: "42"
+    - id: "s13"
+      title: "Commit the Edit Value: Save becomes enabled, the Grid is unchanged until Save"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, source: "input_value", value: "42" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_level }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save" }
+        - { assert: "attribute", target: "inspector.save", name: "aria-label", op: "equals", value: "Save" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 1 " }
+    - id: "s14"
+      title: "Save updates the Data Grid"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 42 " }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Inspector Save does not update the Raw Data shown in the Data Grid"
+        category: "inspector-save"
+        suspected_bundles: ["editor.inspector-surface", "editor.registry-ui-surface"]
+
+    # --- Designed step 4: invalid value -> Inline Message, Save disabled, Grid unchanged ---
+    - id: "s15"
+      title: "Focus the Level Control again"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+    - id: "s16"
+      title: "Move to the end of '42'"
+      action: "press"
+      value: "End"
+    - id: "s17"
+      title: "Delete '2'"
+      action: "press"
+      value: "Backspace"
+    - id: "s18"
+      title: "Delete '4'"
+      action: "press"
+      value: "Backspace"
+    - id: "s19"
+      title: "Enter a non-integer value"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+      value: "1.5"
+    - id: "s20"
+      title: "The invalid value is an Inline Message, Save is disabled and the Grid keeps the saved value"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "visible", target: "property.message", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.col_level }}" }, value: "Not a valid int value." }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_level }}" }, name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, name: "aria-invalid", op: "equals", value: "true" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save (correct the invalid value first)" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 42 " }
+      report:
+        summary: "Invalid property value is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.registry-ui-surface", "editor.inspector-surface"]
+
+    # --- Designed step 5: writable=false column is disabled, its explanation stays reachable ---
+    - id: "s21"
+      title: "The read-only Serial Control is disabled; its help Icon Button gives the explanation"
+      action: "wait"
+      expect:
+        - { assert: "disabled", target: "property.control", item: { identity: "{{ inputs.col_serial }}" } }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-readonly", op: "equals", value: "true" }
+        - { assert: "enabled", target: "property.help", item: { identity: "{{ inputs.col_serial }}" } }
+        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "title", op: "equals", value: "Serial: text (read-only)" }
+        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-label", op: "equals", value: "Serial: text (read-only). Show details" }
+    - id: "s22"
+      title: "The help Icon Button opens the details"
+      action: "click"
+      target: "property.help"
+      item: { identity: "{{ inputs.col_serial }}" }
+      expect:
+        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-expanded", op: "equals", value: "true" }
+      report:
+        summary: "Read-only column is editable or its explanation is not reachable"
+        category: "inspector-property"
+        suspected_bundles: ["editor.registry-ui-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Inspector property edit check failed"
+    category: "inspector-property"
+    suspected_bundles: ["editor.registry-ui-surface", "editor.inspector-surface"]
