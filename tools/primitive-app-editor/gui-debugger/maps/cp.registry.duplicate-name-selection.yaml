@@ -1,0 +1,134 @@
+# Checkpoint: two Tables displayed with the same label 'Enemy' are told apart by Item Identity only
+# (Editor UI.md §4 / §7 / §9 / §19 Item Identity, App Editer.md §7; GUI Debug Tool.md §17 designed
+# cp.registry.duplicate-name-selection, replaces the §9 example cp.registry.duplicate-name-table).
+# Fixture registry-duplicate-name: Table A (name enemy, column HP) and Table B (name enemy_2, columns Name / Speed),
+# both labelled 'Enemy'. The Side Bar shows only the label, so every Table node is addressed by data-pae-item
+# (fixture UUIDs in inputs); the label is only an additional text check.
+# Scope: selection / identification only (no Mutation).
+# Note (designed "properties show A's columns"): a Table Selection presents its individual properties Name / Label in the
+# Inspector (registryDefinitionProperty.ts identityControls); the column list is not an Inspector Component. A / B are
+# therefore told apart in the Inspector by the Name property (enemy / enemy_2), and B's columns are checked on the
+# Physical Table surface that Inspector Open shows (s04).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.duplicate-name-selection"
+    title: "Same-label Registry Tables are selected and inspected by Item Identity"
+    bundles:
+      - "workbench.views"
+      - "registry.identity"
+      - "resolver.dynamic"
+      - "editor.inspector"
+    condition:
+      require:
+        - { bundle: "workbench.views", status: ["implemented"] }
+        - { bundle: "registry.identity", status: ["implemented"] }
+        - { bundle: "resolver.dynamic", status: ["implemented"] }
+        - { bundle: "editor.inspector", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:registry-duplicate-name (two Tables labelled 'Enemy' with different columns, one row each; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.open: { kind: "marker", value: "inspector.open", within: "inspector" }
+
+    # Inspector Open of a Table opens its Physical Table definition (Data Editor tab kind, primitiveAppEditorEditor.ts
+    # sets data-pae-marker `editor.${tabKind}` = editor.data_editor; primitiveAppEditorSurfaces.ts renderDefinition).
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    definition: { kind: "marker", value: "editor.definition", within: "editor" }
+    # Every tab of the two Tables is named by the shared label (the Side Bar click opens each Table's Registry Editor tab,
+    # Inspector Open adds the Physical Table tab). Tabs have no DOM id: ARIA role + accessible name under the fixed locale.
+    tab.enemy: { kind: "role", value: "tab:Enemy", within: "editor" }
+
+  inputs:
+    enemy_a: "00000000-0000-4000-8000-000000000900"  # Table A (name enemy), manifest tables["Enemy#1"]
+    enemy_b: "00000000-0000-4000-8000-000000000a00"  # Table B (name enemy_2), manifest tables["Enemy#2"]
+    label: "Enemy"
+    # Item Identity of the definition property Control: the fixed Registry field key (registryDefinitionProperty.ts).
+    prop_name: "name"
+
+  steps:
+    - id: "s01"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.label }}" }, op: "eq", value: 2 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.enemy_a }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.enemy_b }}" }, op: "eq", value: 1 }
+    - id: "s02"
+      title: "Selecting Table A selects only A and the Inspector presents A"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_a }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.enemy_a }}" }, name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.enemy_b }}" }, name: "aria-selected", op: "absent" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "enemy" }
+      report:
+        summary: "Selecting the first same-label Table does not select / inspect it by Item Identity"
+        category: "selection"
+        suspected_bundles: ["workbench.views", "registry.identity", "resolver.dynamic", "editor.inspector"]
+    - id: "s03"
+      title: "Selecting Table B selects only B and the Inspector presents B"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_b }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.enemy_b }}" }, name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.enemy_a }}" }, name: "aria-selected", op: "absent" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "enemy_2" }
+      report:
+        summary: "Selecting the second same-label Table does not switch the Selection / Inspector to it"
+        category: "selection"
+        suspected_bundles: ["workbench.views", "registry.identity", "resolver.dynamic", "editor.inspector"]
+    - id: "s04"
+      title: "Inspector Open shows B's definition in one Editor Area tab"
+      action: "click"
+      target: "inspector.open"
+      expect:
+        - { assert: "visible", target: "surface.data" }
+        - { assert: "count", target: "definition", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "definition", value: "Speed" }
+        # 2 Registry Editor tabs (s02 / s03 Side Bar clicks) + 1 Physical Table tab.
+        - { assert: "count", target: "tab.enemy", op: "eq", value: 3 }
+      report:
+        summary: "Inspector Open does not open the selected Table's definition"
+        category: "surface"
+        suspected_bundles: ["editor.inspector", "workbench.views"]
+    - id: "s05"
+      title: "Opening again reuses the definition tab"
+      action: "click"
+      target: "inspector.open"
+      expect:
+        - { assert: "visible", target: "surface.data" }
+        - { assert: "count", target: "definition", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.enemy", op: "eq", value: 3 }
+      report:
+        summary: "Inspector Open opens a duplicate definition tab"
+        category: "tab-reuse"
+        suspected_bundles: ["workbench.views"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Same-label Registry Table selection / identification failed"
+    category: "registry"
+    suspected_bundles: ["workbench.views", "registry.identity"]

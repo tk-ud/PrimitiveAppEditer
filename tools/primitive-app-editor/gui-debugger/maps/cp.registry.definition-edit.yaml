@@ -1,0 +1,378 @@
+# Checkpoint: Registry definitions are created / structured / deleted from the GUI (Side Bar New -> Registry Editor Tab
+# structure + Inspector properties), and the changes reach the Data view and the Physical Table definition
+# (Editor UI.md §6 / §9 Registry Definition Creation / §19, App Editer.md §6 / §7 / §8 / §10 / §11 / §26 / §39 Editor Tabs;
+# GUI Debug Tool.md §17 designed cp.registry.definition-edit).
+# Writes the Working Directory (project.sqlite Registry / physical tables): a fixture directory generated for this run only.
+# The created Table is deleted again in the last steps, so the fixture ends with its two 'Enemy' Tables.
+# Fixture registry-duplicate-name: two Tables labelled 'Enemy' (names enemy / enemy_2) and no Enum, so the Add Column kind
+# Quick Pick offers uuid / text / int / double / bool / date / timestamp / json.
+# Identities: the new Table and its columns get Registry-generated UUIDs, captured with new_item. A new definition gets the
+# smallest unused snake case name (registryEditor.ts nextRegistryName): table_1, column_1, column_2; with no label their
+# display text is the name.
+# Workbench launch prerequisite (in addition to §17): the Table Delete confirmation is a Workbench dialog
+# (IDialogService.confirm); the user-data-dir settings must set `"window.dialogStyle": "custom"` so it is in the DOM.
+# Notes on the implemented UI (designed markers_to_add):
+#   - sidebar.registry.new is an Icon Button without text (Accessible Label / Tooltip "New <Group>"), so the Group is chosen
+#     with the ARIA role + accessible name, not with item.text; the Marker itself is used for the count of New actions.
+#   - editor.registry.move-column carries the column's Item Identity on both the up and the down button; the direction is
+#     chosen with the accessible name "Move <column> up" (primitiveAppEditorRegistryEditor.ts).
+#   - Column kind is chosen in the Workbench Quick Pick (not a <select>).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.definition-edit"
+    title: "Registry Table is created, structured, relabelled and deleted from the GUI"
+    bundles:
+      - "editor.registry-editor"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:registry-duplicate-name (disposable copy generated for this run; two Tables labelled 'Enemy'; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    registry.new: { kind: "marker", value: "sidebar.registry.new", within: "view.registry" }
+    new.table: { kind: "role", value: "button:New Table", within: "view.registry" }
+    new.function: { kind: "role", value: "button:New Function", within: "view.registry" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Registry Editor Tab (primitiveAppEditorRegistryEditor.ts; surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.columns: { kind: "marker", value: "editor.registry.columns", within: "surface.registry" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "registry.columns" }
+    registry.add-column: { kind: "marker", value: "editor.registry.add-column", within: "surface.registry" }
+    registry.move-column: { kind: "marker", value: "editor.registry.move-column", within: "registry.columns" }
+    registry.remove-column: { kind: "marker", value: "editor.registry.remove-column", within: "registry.columns" }
+    registry.delete: { kind: "marker", value: "editor.registry.delete", within: "surface.registry" }
+    move.column_2.up: { kind: "role", value: "button:Move column_2 up", within: "registry.columns" }
+    move.column_1.up: { kind: "role", value: "button:Move column_1 up", within: "registry.columns" }
+
+    # Data Editor tab (Raw Data Grid / Physical Table definition).
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    grid: { kind: "marker", value: "editor.grid", within: "surface.data" }
+    definition: { kind: "marker", value: "editor.definition", within: "surface.data" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.open: { kind: "marker", value: "inspector.open", within: "inspector" }
+
+    # Code OSS Workbench Quick Pick of the column kind. It has no DOM id / UI Marker; its input is resolved by ARIA role +
+    # accessible name, which quickInput.ts composes as "<placeHolder> - <title>" (both are the pick title in
+    # PrimitiveAppEditorService.pickRegistryEditorChoice).
+    quickpick.kind: { kind: "role", value: "textbox:Add Column: select the kind - Add Column: select the kind" }
+    # Code OSS custom dialog (window.dialogStyle custom): primary button of the Delete confirmation.
+    confirm.delete: { kind: "role", value: "button:Delete" }
+
+  inputs:
+    label: "Enemy"
+    new_table_name: "table_1"
+    column_kind: "text"
+    column_label: "Attack"
+    # Item Identity of the definition property Controls: the fixed Registry field keys (registryDefinitionProperty.ts).
+    prop_name: "name"
+    prop_label: "label"
+
+  steps:
+    # --- Designed step 1: New -> Registry Editor Tab + Selection -> Inspector label 'Enemy' -> 3 same labels ---
+    - id: "s01"
+      title: "Open the Registry view; Table / Relation / Enum / Renderer offer New"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "visible", target: "new.table" }
+        - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    - id: "s02"
+      title: "New Table creates a definition, selects it and opens its Registry Editor tab"
+      action: "click"
+      target: "new.table"
+      capture: { name: "new_table", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "visible", target: "registry.add-column" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 0 }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_table_name }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.new_table_name }}" }
+      report:
+        summary: "Side Bar New Table does not create / select / open the new definition"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s03"
+      title: "Enter the label 'Enemy' in the Inspector"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_label }}" }
+      value: "{{ inputs.label }}"
+    # The property Control commits its Edit Value on `change` (blur); Tab leaves the field.
+    - id: "s04"
+      title: "Commit the label; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s05"
+      title: "Save the label; the name stays the unused snake case name"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.new_table_name }}" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.new_table }}", text: "{{ inputs.label }}" }, op: "ge", value: 1 }
+      report:
+        summary: "Inspector label Save of the new Table fails"
+        category: "registry-property"
+        suspected_bundles: ["editor.inspector-surface", "editor.registry-editor"]
+    # Counted in the Data view: its Raw Data entries are exactly the Table label (the Physical Table entries carry a column
+    # count description). In the Registry view a Table without columns is also listed as a leaf of the Column group.
+    - id: "s06"
+      title: "Three Tables now display the same label 'Enemy'"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+        - { assert: "count", target: "node.data", item: { text: "{{ inputs.label }}" }, op: "eq", value: 3 }
+        - { assert: "count", target: "node.data", item: { identity: "{{ captures.new_table }}", text: "{{ inputs.label }}" }, op: "eq", value: 1 }
+      report:
+        summary: "The new same-label Table is not listed next to the existing ones"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+
+    # --- Designed step 2: add columns (kind select) -> reorder -> column label in the Inspector -> Data / Physical Table ---
+    - id: "s07"
+      title: "Add Column asks for the column kind"
+      action: "click"
+      target: "registry.add-column"
+      expect:
+        - { assert: "visible", target: "quickpick.kind" }
+    - id: "s08"
+      title: "Filter the kind Quick Pick to 'text'"
+      action: "type"
+      target: "quickpick.kind"
+      value: "{{ inputs.column_kind }}"
+    - id: "s09"
+      title: "Pick the kind: column_1 is added and selected"
+      action: "press"
+      value: "Enter"
+      capture: { name: "column_1", mode: "new_item", target: "registry.column" }
+      expect:
+        - { assert: "count", target: "registry.column", op: "eq", value: 1 }
+        - { assert: "text_equals", target: "inspector.header", value: "column_1" }
+      report:
+        summary: "Add Column with the selected kind does not add the column"
+        category: "registry-structure"
+        suspected_bundles: ["editor.registry-editor"]
+    # A capture is referenced from the step after the capturing step (§9 Validation).
+    - id: "s09b"
+      title: "column_1 has the picked kind"
+      action: "wait"
+      expect:
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.column_1 }}" }, value: "column_1" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.column_1 }}" }, value: "{{ inputs.column_kind }}" }
+    - id: "s10"
+      title: "Add a second column"
+      action: "click"
+      target: "registry.add-column"
+      expect:
+        - { assert: "visible", target: "quickpick.kind" }
+    - id: "s11"
+      title: "Filter the kind Quick Pick to 'text' again"
+      action: "type"
+      target: "quickpick.kind"
+      value: "{{ inputs.column_kind }}"
+    - id: "s12"
+      title: "Pick the kind: column_2 is added last"
+      action: "press"
+      value: "Enter"
+      capture: { name: "column_2", mode: "new_item", target: "registry.column" }
+      expect:
+        - { assert: "count", target: "registry.column", op: "eq", value: 2 }
+        - { assert: "enabled", target: "move.column_2.up" }
+        - { assert: "disabled", target: "move.column_1.up" }
+      report:
+        summary: "A second column is not appended"
+        category: "registry-structure"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s12b"
+      title: "column_2 is the selected column"
+      action: "wait"
+      expect:
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.column_2 }}" }, value: "column_2" }
+        - { assert: "attribute", target: "registry.column", item: { identity: "{{ captures.column_2 }}" }, name: "aria-selected", op: "equals", value: "true" }
+    # Order is observed through the first / last state of the move buttons (no DOM position is used).
+    - id: "s13"
+      title: "Move column_2 up: it becomes the first column"
+      action: "click"
+      target: "move.column_2.up"
+      expect:
+        - { assert: "disabled", target: "move.column_2.up" }
+        - { assert: "enabled", target: "move.column_1.up" }
+        - { assert: "count", target: "registry.move-column", item: { identity: "{{ captures.column_2 }}" }, op: "eq", value: 2 }
+      report:
+        summary: "Column reorder does not change the column order"
+        category: "registry-structure"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s14"
+      title: "Select column_1; the Inspector presents the column"
+      action: "click"
+      target: "registry.column"
+      item: { identity: "{{ captures.column_1 }}" }
+      expect:
+        - { assert: "attribute", target: "registry.column", item: { identity: "{{ captures.column_1 }}" }, name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "text_equals", target: "inspector.header", value: "column_1" }
+    - id: "s15"
+      title: "Enter the column label in the Inspector"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_label }}" }
+      value: "{{ inputs.column_label }}"
+    - id: "s16"
+      title: "Commit the column label"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s17"
+      title: "Save the column label; the Registry Editor Tab shows it"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.column_label }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.column_1 }}" }, value: "{{ inputs.column_label }}" }
+      report:
+        summary: "Inspector column label Save is not reflected in the Registry Editor Tab"
+        category: "registry-property"
+        suspected_bundles: ["editor.inspector-surface", "editor.registry-editor"]
+    - id: "s18"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s19"
+      title: "Raw Data of the new Table shows the relabelled column in the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ captures.new_table }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "text_contains", target: "grid", value: "{{ inputs.column_label }}" }
+        - { assert: "text_contains", target: "grid", value: "column_2" }
+      report:
+        summary: "Registry column changes are not reflected in the Data Grid"
+        category: "registry-propagation"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s20"
+      title: "Inspector Open shows the Physical Table definition with the relabelled column"
+      action: "click"
+      target: "inspector.open"
+      expect:
+        - { assert: "visible", target: "definition" }
+        - { assert: "text_contains", target: "definition", value: "{{ inputs.column_label }}" }
+        - { assert: "text_contains", target: "definition", value: "column_2" }
+      report:
+        summary: "Registry column changes are not reflected in the Physical Table definition"
+        category: "registry-propagation"
+        suspected_bundles: ["editor.registry-editor"]
+
+    # --- Designed step 3: remove column -> delete Table (confirmation) -> gone from Registry / Data ---
+    - id: "s21"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    # With columns the new Table is a group of the Column group, so its sidebar.node is the Table group entry only.
+    - id: "s22"
+      title: "Reopen the Registry Editor tab of the new Table"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ captures.new_table }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 2 }
+    - id: "s23"
+      title: "Remove column_2"
+      action: "click"
+      target: "registry.remove-column"
+      item: { identity: "{{ captures.column_2 }}" }
+      expect:
+        - { assert: "count", target: "registry.column", item: { identity: "{{ captures.column_2 }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "registry.column", op: "eq", value: 1 }
+      report:
+        summary: "Remove Column does not remove the column"
+        category: "registry-structure"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s24"
+      title: "Delete Table asks for confirmation"
+      action: "click"
+      target: "registry.delete"
+      expect:
+        - { assert: "visible", target: "confirm.delete" }
+      report:
+        summary: "Table Delete does not ask for confirmation (requires window.dialogStyle custom)"
+        category: "registry-delete"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s25"
+      title: "Confirming deletes the Table from the Registry view"
+      action: "click"
+      target: "confirm.delete"
+      expect:
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.new_table }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "group.registry", item: { identity: "{{ captures.new_table }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.label }}" }, op: "eq", value: 2 }
+      report:
+        summary: "Confirmed Table Delete does not remove the definition from the Registry"
+        category: "registry-delete"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s26"
+      title: "The deleted Table is gone from the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+        - { assert: "count", target: "node.data", item: { identity: "{{ captures.new_table }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.data", item: { text: "{{ inputs.label }}" }, op: "eq", value: 2 }
+      report:
+        summary: "The deleted Table is still listed in the Data view"
+        category: "registry-delete"
+        suspected_bundles: ["editor.registry-editor"]
+
+    # --- Designed step 4: the Function Group has no New ---
+    - id: "s27"
+      title: "The Function group has no New action"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "group.registry", item: { text: "Function" }, op: "eq", value: 1 }
+        - { assert: "count", target: "new.function", op: "eq", value: 0 }
+        - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+      report:
+        summary: "The Function Registry Group offers New (Function is registered by the Function Scan only)"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Registry definition create / structure / delete check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-editor"]

@@ -1,0 +1,161 @@
+# Checkpoint: Data -> Raw Data opens the Data Grid; a Row click drives the Registry Driven Inspector; the tab is reused
+# (App Editer.md §25 Kind Dispatch / §26, Editor UI.md §10 Shared Selection; GUI Debug Tool.md §17 designed cp.data.grid-selection).
+# Fixture seeded-project: player has 3 rows (Alice / Bob / Carol), job is an enum (warrior -> 'Warrior', mage -> 'Mage'),
+# team is a uuid column joined to team (Red / Blue). Rows / Raw Data entries are addressed by data-pae-item (fixture UUIDs).
+# The Data view lists player twice (Physical Table and Raw Data, same Item Identity); the Raw Data entry is the one whose
+# text is exactly the label (the Physical Table entry carries a '<n> columns' description).
+# Scope: display / selection only (no Mutation).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.data.grid-selection"
+    title: "Data Grid shows Raw Data by Kind Dispatch and Row selection drives the Inspector"
+    bundles:
+      - "editor.data-ui"
+      - "editor.registry-ui"
+      - "editor.inspector"
+      - "workbench.views"
+    condition:
+      require:
+        - { bundle: "editor.data-ui", status: ["implemented"] }
+        - { bundle: "editor.registry-ui", status: ["implemented"] }
+        - { bundle: "editor.inspector", status: ["implemented"] }
+        - { bundle: "workbench.views", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (player 3 rows / team 2 rows, enum job, relation player -> team; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    group.data: { kind: "marker", value: "sidebar.group", within: "view.data" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Data Editor tab surface (primitiveAppEditorEditor.ts `editor.${tabKind}`) and the Data Grid (primitiveAppEditorDataGrid.ts).
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+    tab.player: { kind: "role", value: "tab:Player", within: "editor" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.open: { kind: "marker", value: "inspector.open", within: "inspector" }
+
+  inputs:
+    player: "00000000-0000-4000-8000-000000000200"         # manifest tables.player.uuid
+    player_label: "Player"
+    col_name: "00000000-0000-4000-8000-000000000201"       # player.name
+    col_job: "00000000-0000-4000-8000-000000000208"        # player.job (enum job)
+    row_alice: "00000000-0000-4000-8000-000000000210"      # player rows[0] (job warrior, team Red)
+    row_bob: "00000000-0000-4000-8000-000000000211"        # player rows[1] (job mage, team Blue)
+    row_carol: "00000000-0000-4000-8000-000000000212"      # player rows[2]
+
+  steps:
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+        - { assert: "count", target: "group.data", item: { text: "Raw Data" }, op: "eq", value: 1 }
+    - id: "s02"
+      title: "Raw Data 'Player' opens the Data Grid with 3 rows and the enum label"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player }}", text: "{{ inputs.player_label }}" }
+      expect:
+        - { assert: "visible", target: "surface.data" }
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+        - { assert: "count", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "grid.row", item: { identity: "{{ inputs.row_bob }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "grid.row", item: { identity: "{{ inputs.row_carol }}" }, op: "eq", value: 1 }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Warrior" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_bob }}" }, value: "Mage" }
+        - { assert: "count", target: "tab.player", op: "eq", value: 1 }
+      report:
+        summary: "Raw Data does not open as a Data Grid with Kind Dispatch display labels"
+        category: "data-grid"
+        suspected_bundles: ["editor.data-ui", "workbench.views"]
+    # Designed: the uuid column shows the related row label (team 'Red' / 'Blue'), never the UUID. Expected to FAIL on the
+    # current implementation: renderDataGrid (primitiveAppEditorSurfaces.ts) constructs DataGridModel without an
+    # IEditorRelationSource, so a uuid cell has no displayValue and shows the stored UUID; moreover the relation option
+    # value is the team row UUID while player.team stores team.id (createRelationSource in editorControls.ts), so the
+    # lookup would not match either. Kept as a non-blocking step so the remaining selection steps still run.
+    - id: "s03"
+      title: "The uuid column shows the related row label instead of the UUID"
+      action: "wait"
+      timeout_ms: 3000
+      continue_on_error: true
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Red" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_bob }}" }, value: "Blue" }
+      report:
+        summary: "Data Grid uuid (relation) column does not show the related row label"
+        category: "data-grid"
+        suspected_bundles: ["editor.data-ui"]
+    - id: "s04"
+      title: "Row click updates the Inspector header and properties"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "Alice" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.col_name }}" }, source: "input_value", value: "Alice" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.col_job }}" }, source: "input_value", value: "warrior" }
+      report:
+        summary: "Data Grid Row selection does not update the Inspector"
+        category: "selection"
+        suspected_bundles: ["editor.data-ui", "editor.inspector", "editor.registry-ui"]
+    - id: "s05"
+      title: "Another Row click replaces the Inspector content"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_bob }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "Bob" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.col_name }}" }, source: "input_value", value: "Bob" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.col_job }}" }, source: "input_value", value: "mage" }
+      report:
+        summary: "Data Grid Row selection does not switch the Inspector"
+        category: "selection"
+        suspected_bundles: ["editor.data-ui", "editor.inspector"]
+    - id: "s06"
+      title: "Inspector Open of the Row reuses the Data Grid tab"
+      action: "click"
+      target: "inspector.open"
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "tab.player", op: "eq", value: 1 }
+      report:
+        summary: "Inspector Open of a Row opens a duplicate Data Grid tab"
+        category: "tab-reuse"
+        suspected_bundles: ["workbench.views", "editor.inspector"]
+    - id: "s07"
+      title: "Opening Raw Data 'Player' again reuses the Data Grid tab"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player }}", text: "{{ inputs.player_label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.player", op: "eq", value: 1 }
+      report:
+        summary: "Raw Data opens a duplicate Data Grid tab"
+        category: "tab-reuse"
+        suspected_bundles: ["workbench.views"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Data Grid display / selection check failed"
+    category: "data-grid"
+    suspected_bundles: ["editor.data-ui"]
