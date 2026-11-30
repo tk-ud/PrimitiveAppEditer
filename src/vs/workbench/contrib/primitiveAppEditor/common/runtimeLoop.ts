@@ -5,6 +5,7 @@
  *  Boundary: App Editer.md (24. Runtime State)
  *--------------------------------------------------------------------------------------------*/
 
+import { onUnexpectedError } from '../../../../base/common/errors.js';
 import { Composition } from './authority.js';
 import { IPersistencePrimitiveRequest, PersistenceOperation, persistenceOperationOf } from './functionPrimitive.js';
 import { FunctionBindingExecutionKind, FunctionBindingSource, IFunctionBindingArgument, IFunctionBindingEntry } from './functionBinding.js';
@@ -343,16 +344,65 @@ export function executeRuntimeFrame(
 	});
 }
 
+/**
+ * One stepped frame as its observers see it: the Input Capture and either the committed Frame Result or the
+ * rejection. `frame` numbers the committed frames from 1; a rejected frame carries the number the frame would
+ * have had and leaves the count (and the Runtime State) unchanged.
+ */
+export interface IRuntimeFrameEvent {
+	readonly frame: number;
+	readonly input: IRuntimeFrameInput;
+	readonly result?: IRuntimeFrameResult;
+	readonly error?: unknown;
+}
+
 /** Holds a loaded Runtime State and its Execution Plan and advances it frame by frame. */
 export class RuntimeLoop {
+
+	private committed = 0;
+	private readonly listeners = new Set<(event: IRuntimeFrameEvent) => void>();
 
 	constructor(
 		readonly state: IRuntimeState,
 		readonly plan: readonly IRuntimeExecutionPlanStep[],
 	) { }
 
+	/** The number of committed frames. */
+	get frames(): number {
+		return this.committed;
+	}
+
 	/** Input Capture -> Execution Plan -> Function Execute -> Target Merge -> Next State. */
 	step(frame: IRuntimeFrameInput): IRuntimeFrameResult {
-		return executeRuntimeFrame(this.state, this.plan, frame);
+		let result: IRuntimeFrameResult;
+		try {
+			result = executeRuntimeFrame(this.state, this.plan, frame);
+		} catch (error) {
+			this.fire({ frame: this.committed + 1, input: frame, error });
+			throw error;
+		}
+		this.committed++;
+		this.fire({ frame: this.committed, input: frame, result });
+		return result;
+	}
+
+	/**
+	 * Observes every stepped frame after it committed (or was rejected). Observers only read: the frame is
+	 * already final, and an observer failure never undoes or rejects it.
+	 */
+	onDidStep(listener: (event: IRuntimeFrameEvent) => void): () => void {
+		this.listeners.add(listener);
+		return () => { this.listeners.delete(listener); };
+	}
+
+	private fire(event: IRuntimeFrameEvent): void {
+		for (const listener of [...this.listeners]) {
+			try {
+				listener(event);
+			} catch (error) {
+				// An observer cannot change the outcome of a frame.
+				onUnexpectedError(error);
+			}
+		}
 	}
 }

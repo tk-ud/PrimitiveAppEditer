@@ -16,6 +16,9 @@ import { IFunctionExecutorCatalog } from './functionRegistry.js';
 import { ProjectOpenSession } from './projectOpenSession.js';
 import { RegistryDefinitionKind } from './registryEditor.js';
 import { IResolverServices } from './resolver.js';
+import { RuntimeLoop } from './runtimeLoop.js';
+import { RuntimeOutputProducer } from './runtimeOutput.js';
+import { ITableRegistryEntry } from './tableRegistry.js';
 import { BottomPanelOutput, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from './workbenchViews.js';
 
 /**
@@ -121,6 +124,13 @@ export interface IPrimitiveAppEditorService {
 	 * Scaffold files are never overwritten (an existing file rejects); the Editor never executes a generated file.
 	 */
 	exportBuild(plan: readonly IBuildExportPlanFile[]): Promise<void>;
+
+	/**
+	 * Connects the Bottom Panel Runtime State / Function Output / Event Log producers to a Runtime Loop of the open
+	 * Project: every frame it steps is written to {@link output}. Disconnected by `dispose()` and on every Project
+	 * Open state change (switch / Close), so a previous Project's loop never writes to the Bottom Panel.
+	 */
+	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[]): RuntimeOutputProducer;
 
 	/** Tree / List Select: Shared Selection Context + optional Editor Area / Bottom Panel Open. */
 	activate(node: ISideBarNode): Promise<void>;

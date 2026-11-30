@@ -213,6 +213,8 @@ export interface IDebugViewerSources {
 	readonly loop?: RuntimeLoop;
 	/** Present when the Application Canvas has Renderer Bindings to project. */
 	readonly rendering?: RendererRuntime;
+	/** Present when the Bottom Panel Runtime State producer is connected (it shows Direct Manipulation writes). */
+	readonly output?: { manipulated(address: IFunctionBindingAddress, value: unknown): void };
 }
 
 /** One Renderer Projection on the Application Canvas, with the Entities its Memory Handles read. */
@@ -300,6 +302,7 @@ export class DebugViewer {
 			throw new DebugViewerError(`column '${getRegistryDisplayText(handle.column)}': ${message}`);
 		}
 		handle.set(value);
+		this.sources.output?.manipulated(handle.address, value);
 	}
 
 	// Preview
