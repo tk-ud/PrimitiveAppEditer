@@ -17,6 +17,7 @@ import { ProjectOpenSession } from './projectOpenSession.js';
 import { RegistryDefinitionKind } from './registryEditor.js';
 import { IResolverServices } from './resolver.js';
 import { RuntimeLoop } from './runtimeLoop.js';
+import { BuildStatusProjection, RuntimeStatusProjection } from './runtimeBuildStatus.js';
 import { RuntimeOutputProducer } from './runtimeOutput.js';
 import { ITableRegistryEntry } from './tableRegistry.js';
 import { BottomPanelOutput, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from './workbenchViews.js';
@@ -35,6 +36,18 @@ export interface IPrimitiveAppEditorService {
 	readonly views: WorkbenchViewsModel;
 	readonly output: BottomPanelOutput;
 	readonly executorCatalog: IFunctionExecutorCatalog;
+
+	/**
+	 * Status Bar Runtime status (workbench.status-bar-runtime-build): the Debug Viewer Preview Runtime Loop state of
+	 * the loop connected by {@link connectRuntimeOutput}; reset (Stopped) on every Project Open state change.
+	 */
+	readonly runtimeStatus: RuntimeStatusProjection;
+
+	/**
+	 * Status Bar Build status (workbench.status-bar-runtime-build): Build Validation results reported by the Build /
+	 * Export Configuration Surface and the {@link exportBuild} result; reset (Not Built) on every Project Open state change.
+	 */
+	readonly buildStatus: BuildStatusProjection;
 
 	/** Fires when the Project Open state or the Function Bindings the Side Bar lists change. */
 	readonly onDidChangeProject: Event<void>;

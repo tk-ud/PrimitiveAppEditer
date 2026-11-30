@@ -40,6 +40,7 @@ import { RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorMode
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { compareTableRegistryOrder, ITableRegistryEntry } from '../common/tableRegistry.js';
 import { RuntimeLoop } from '../common/runtimeLoop.js';
+import { BuildStatusProjection, RuntimeStatusProjection } from '../common/runtimeBuildStatus.js';
 import { RuntimeOutputProducer } from '../common/runtimeOutput.js';
 import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
@@ -69,6 +70,9 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private readonly buildDeploySelection = new DeploySelectionHolder();
 	private functionBindings: readonly IFunctionBindingEntry[] = [];
 	private readonly runtimeOutputs = new Set<RuntimeOutputProducer>();
+	/** Status Bar projections (workbench.status-bar-runtime-build): Runtime / Build results only, never their Authority. */
+	readonly runtimeStatus = this._register(new RuntimeStatusProjection());
+	readonly buildStatus = this._register(new BuildStatusProjection());
 	private generation = 0;
 
 	constructor(
@@ -93,7 +97,9 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	}
 
 	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[]): RuntimeOutputProducer {
-		const producer: RuntimeOutputProducer = new RuntimeOutputProducer(loop, tables, this.output, () => this.runtimeOutputs.delete(producer));
+		// The Runtime Status follows the connected (Debug Viewer owned) loop until its producer is disconnected.
+		const detachStatus = this.runtimeStatus.attach(loop);
+		const producer: RuntimeOutputProducer = new RuntimeOutputProducer(loop, tables, this.output, () => { this.runtimeOutputs.delete(producer); detachStatus(); });
 		this.runtimeOutputs.add(producer);
 		return producer;
 	}
@@ -112,6 +118,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			this.closeProjectEditors();
 		}
 		this.disconnectRuntimeOutputs();
+		this.runtimeStatus.reset();
+		this.buildStatus.reset();
 		this.output.clear();
 		this.functionBindings = [];
 		switch (state.state) {
@@ -449,10 +457,24 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		if (!root) {
 			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
 		}
-		await writeBuildExport(plan, {
-			exists: path => this.fileService.exists(joinPath(root, path)),
-			write: async (path, content) => { await this.fileService.writeFile(joinPath(root, path), VSBuffer.fromString(content)); },
-		}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity));
+		const database = this.session.database;
+		try {
+			await writeBuildExport(plan, {
+				exists: path => this.fileService.exists(joinPath(root, path)),
+				write: async (path, content) => { await this.fileService.writeFile(joinPath(root, path), VSBuffer.fromString(content)); },
+			}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity));
+		} catch (error) {
+			this.reportBuildAction(root, database, status => status.reportFailed(error));
+			throw error;
+		}
+		this.reportBuildAction(root, database, status => status.reportExported());
+	}
+
+	/** The Build Status records the Action result only while the Project it ran for is still the open one. */
+	private reportBuildAction(root: URI, database: unknown, report: (status: BuildStatusProjection) => void): void {
+		if (this.session.state.root?.toString() === root.toString() && this.session.database === database) {
+			report(this.buildStatus);
+		}
 	}
 
 	getResolverServices(): IResolverServices | undefined {

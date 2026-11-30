@@ -12,6 +12,7 @@ import { IStatusbarEntry, IStatusbarEntryAccessor, IStatusbarService, StatusbarA
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { IProjectOpenSessionState, ProjectOpenSession, ProjectOpenState } from '../common/projectOpenSession.js';
 import { PROJECT_STATUS_ENTRY_ID, toProjectStatusEntry } from '../common/projectStatusEntry.js';
+import { BUILD_STATUS_ENTRY_ID, RUNTIME_STATUS_ENTRY_ID, toBuildStatusEntry, toRuntimeStatusEntry } from '../common/runtimeBuildStatus.js';
 import { IProjectSqliteDatabaseFactoryService, UnavailableProjectSqliteDatabaseFactory } from '../common/projectSqliteService.js';
 
 registerSingleton(IProjectSqliteDatabaseFactoryService, UnavailableProjectSqliteDatabaseFactory, InstantiationType.Delayed);
@@ -30,15 +31,19 @@ export class ProjectOpenContribution extends Disposable implements IWorkbenchCon
 
 	readonly session: ProjectOpenSession;
 	private readonly statusEntry = this._register(new MutableDisposable<IStatusbarEntryAccessor>());
+	private readonly runtimeEntry = this._register(new MutableDisposable<IStatusbarEntryAccessor>());
+	private readonly buildEntry = this._register(new MutableDisposable<IStatusbarEntryAccessor>());
 
 	constructor(
 		@IWorkspaceContextService private readonly contextService: IWorkspaceContextService,
 		@IStatusbarService private readonly statusbarService: IStatusbarService,
-		@IPrimitiveAppEditorService appEditor: IPrimitiveAppEditorService,
+		@IPrimitiveAppEditorService private readonly appEditor: IPrimitiveAppEditorService,
 	) {
 		super();
 		this.session = appEditor.session;
 		this._register(this.session.onDidChangeState(state => this.updateStatus(state)));
+		this._register(appEditor.runtimeStatus.onDidChange(() => this.updateRuntimeBuildStatus()));
+		this._register(appEditor.buildStatus.onDidChange(() => this.updateRuntimeBuildStatus()));
 		this._register(this.contextService.onDidChangeWorkbenchState(() => this.openWorkspaceFolder()));
 		this._register(this.contextService.onDidChangeWorkspaceFolders(() => this.openWorkspaceFolder()));
 		this.openWorkspaceFolder();
@@ -59,13 +64,31 @@ export class ProjectOpenContribution extends Disposable implements IWorkbenchCon
 	private updateStatus(state: IProjectOpenSessionState): void {
 		if (state.state === ProjectOpenState.None) {
 			this.statusEntry.clear();
+			this.runtimeEntry.clear();
+			this.buildEntry.clear();
 			return;
 		}
-		const entry = this.toEntry(state);
-		if (this.statusEntry.value) {
-			this.statusEntry.value.update(entry);
+		this.show(this.statusEntry, this.toEntry(state), PROJECT_STATUS_ENTRY_ID, 100);
+		this.updateRuntimeBuildStatus();
+	}
+
+	/**
+	 * Runtime / Build entries (Editor UI.md 3 Status Bar Status): independent entries next to the Project entry,
+	 * status only (no command), projected from the service's Runtime / Build status while a Project is open.
+	 */
+	private updateRuntimeBuildStatus(): void {
+		if (this.session.state.state === ProjectOpenState.None) {
+			return;
+		}
+		this.show(this.runtimeEntry, toRuntimeStatusEntry(this.appEditor.runtimeStatus.status), RUNTIME_STATUS_ENTRY_ID, 99);
+		this.show(this.buildEntry, toBuildStatusEntry(this.appEditor.buildStatus.status, this.appEditor.buildStatus.detail), BUILD_STATUS_ENTRY_ID, 98);
+	}
+
+	private show(slot: MutableDisposable<IStatusbarEntryAccessor>, entry: IStatusbarEntry, id: string, priority: number): void {
+		if (slot.value) {
+			slot.value.update(entry);
 		} else {
-			this.statusEntry.value = this.statusbarService.addEntry(entry, PROJECT_STATUS_ENTRY_ID, StatusbarAlignment.LEFT, 100);
+			slot.value = this.statusbarService.addEntry(entry, id, StatusbarAlignment.LEFT, priority);
 		}
 	}
 

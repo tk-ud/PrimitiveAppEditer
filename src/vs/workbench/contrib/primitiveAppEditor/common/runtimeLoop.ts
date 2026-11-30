@@ -361,6 +361,7 @@ export class RuntimeLoop {
 
 	private committed = 0;
 	private readonly listeners = new Set<(event: IRuntimeFrameEvent) => void>();
+	private readonly willStepListeners = new Set<(frame: number) => void>();
 
 	constructor(
 		readonly state: IRuntimeState,
@@ -374,6 +375,7 @@ export class RuntimeLoop {
 
 	/** Input Capture -> Execution Plan -> Function Execute -> Target Merge -> Next State. */
 	step(frame: IRuntimeFrameInput): IRuntimeFrameResult {
+		this.notify(this.willStepListeners, this.committed + 1);
 		let result: IRuntimeFrameResult;
 		try {
 			result = executeRuntimeFrame(this.state, this.plan, frame);
@@ -395,10 +397,23 @@ export class RuntimeLoop {
 		return () => { this.listeners.delete(listener); };
 	}
 
+	/**
+	 * Observes the start of every frame (`frame` = the number the frame will have if it commits), before Input
+	 * Capture is executed. Observers only read; they cannot change or reject the frame (workbench.status-bar-runtime-build).
+	 */
+	onWillStep(listener: (frame: number) => void): () => void {
+		this.willStepListeners.add(listener);
+		return () => { this.willStepListeners.delete(listener); };
+	}
+
 	private fire(event: IRuntimeFrameEvent): void {
-		for (const listener of [...this.listeners]) {
+		this.notify(this.listeners, event);
+	}
+
+	private notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T): void {
+		for (const listener of [...listeners]) {
 			try {
-				listener(event);
+				listener(value);
 			} catch (error) {
 				// An observer cannot change the outcome of a frame.
 				onUnexpectedError(error);

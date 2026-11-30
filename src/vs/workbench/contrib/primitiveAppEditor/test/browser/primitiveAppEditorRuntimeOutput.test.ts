@@ -23,6 +23,7 @@ import { UnavailableProjectSqliteDatabaseFactory } from '../../common/projectSql
 import { RuntimeLoop } from '../../common/runtimeLoop.js';
 import { createRuntimeState } from '../../common/runtimeState.js';
 import { BottomPanelView } from '../../common/workbenchViews.js';
+import { BuildStatus, RuntimeStatus } from '../../common/runtimeBuildStatus.js';
 
 const runtimeViews = [BottomPanelView.RuntimeState, BottomPanelView.FunctionOutput, BottomPanelView.EventLog];
 
@@ -94,6 +95,47 @@ suite('PrimitiveAppEditor service - Bottom Panel runtime output connection', () 
 			assert.strictEqual(c.connected, false);
 			loopC.step({ time: 2, progress: 0 });
 			assert.strictEqual(service.output.get(BottomPanelView.RuntimeState).length, 1);
+		} finally {
+			service.dispose();
+		}
+	});
+	test('Status Bar Runtime / Build status follow the connected loop and the Build / Export result; a Project switch resets them (workbench.status-bar-runtime-build)', async () => {
+		const service = createService();
+		try {
+			await service.session.open(URI.file('/projects/a'));
+			assert.deepStrictEqual([service.runtimeStatus.status, service.buildStatus.status], [RuntimeStatus.Stopped, BuildStatus.NotBuilt]);
+
+			// Preview step of the connected (Debug Viewer) loop: Stopped -> Running -> Paused.
+			const loop = createLoop();
+			const producer = service.connectRuntimeOutput(loop, []);
+			const runtime: RuntimeStatus[] = [];
+			const listener = service.runtimeStatus.onDidChange(status => runtime.push(status));
+			loop.step({ time: 1, progress: 0 });
+			assert.deepStrictEqual(runtime, [RuntimeStatus.Running, RuntimeStatus.Paused]);
+			// The producer disconnect (a new Debug Viewer render generation) stops projecting the loop.
+			producer.dispose();
+			assert.strictEqual(service.runtimeStatus.status, RuntimeStatus.Stopped);
+			listener.dispose();
+
+			// Build / Export Action results.
+			service.buildStatus.reportValidation(false);
+			assert.strictEqual(service.buildStatus.status, BuildStatus.Invalid);
+			service.buildStatus.reportValidation(true);
+			await service.exportBuild([{ path: 'build/app/index.txt', content: 'x', scaffold: false }]);
+			assert.strictEqual(service.buildStatus.status, BuildStatus.Exported);
+			await assert.rejects(service.exportBuild([{ path: 'outside.txt', content: 'x', scaffold: false }]));
+			assert.strictEqual(service.buildStatus.status, BuildStatus.Failed);
+			assert.ok(service.buildStatus.detail?.includes('outside.txt'));
+
+			// Project switch: both reset.
+			const stepped = createLoop();
+			service.connectRuntimeOutput(stepped, []);
+			stepped.step({ time: 1, progress: 0 });
+			assert.strictEqual(service.runtimeStatus.status, RuntimeStatus.Paused);
+			await service.session.open(URI.file('/projects/b'));
+			assert.deepStrictEqual([service.runtimeStatus.status, service.buildStatus.status], [RuntimeStatus.Stopped, BuildStatus.NotBuilt]);
+			stepped.step({ time: 2, progress: 0 });
+			assert.strictEqual(service.runtimeStatus.status, RuntimeStatus.Stopped, 'the previous Project\'s loop is not projected');
 		} finally {
 			service.dispose();
 		}
