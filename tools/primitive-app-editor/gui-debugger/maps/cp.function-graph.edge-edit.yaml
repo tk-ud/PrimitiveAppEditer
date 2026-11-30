@@ -1,0 +1,148 @@
+# Checkpoint: Function Graph Edge authoring — an unsaved Dependency is a connection candidate, Connect / Edge Delete
+# change the saved Dependencies and the executable state (Function Graph.md §6 Node / §8 Edge / §9 Graph Mutation).
+# Fixture seeded-project-pending-dependency (GUI Debug Tool.md §17): seeded-project + B3 (input x = function_output of
+# B1, no function_dependency). The Graph is not executable until B1 -> B3.x is saved. Only this Checkpoint uses it.
+# Write Checkpoint: Connect = INSERT function_dependency, Edge Delete = DELETE function_dependency (project.sqlite).
+# Every Node shows the Function label "linear" and every Edge / candidate the text "linear → linear.x", so Nodes,
+# Edges and candidates are identified by item.identity (Node / candidate / Connect = function_binding uuid,
+# Edge / Edge Delete = function_dependency uuid). The Edge created by Connect is captured (new_item).
+# Not expressed: designed step 4 "cycle connection -> diagnostic". A candidate exists only for an input already
+# declared function_output of its producer (FunctionGraphModel.pendingEdges); a cycle candidate needs B1.x re-declared
+# as function_output of B2 / B3 in the Inspector Function Binding component first. That producer <select> has no UI
+# Marker and B2 / B3 have the same option label ("linear → Player > Fatigue"), so the producer cannot be chosen without
+# selecting among same-named candidates (§8 Prohibited). s05 checks the observable part: no cycle diagnostic is shown
+# for the acyclic Graph after the Mutations.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.function-graph.edge-edit"
+    title: "Function Graph connects and deletes Dependencies and reflects the executable state"
+    bundles:
+      - "editor.function-graph-edges"
+    condition:
+      require:
+        - { bundle: "editor.function-graph-edges", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project-pending-dependency (seeded-project + B3 with an unsaved Dependency on B1; write Checkpoint)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+
+    surface: { kind: "marker", value: "editor.function_graph", within: "editor" }
+    executable: { kind: "marker", value: "editor.graph.executable", within: "surface" }
+    nodes: { kind: "marker", value: "editor.graph.nodes", within: "surface" }
+    node: { kind: "marker", value: "editor.graph.node", within: "nodes" }
+    node.detail: { kind: "marker", value: "editor.graph.node.detail", within: "nodes" }
+    edge: { kind: "marker", value: "editor.graph.edge", within: "surface" }
+    edge.delete: { kind: "marker", value: "editor.graph.edge.delete", within: "surface" }
+    candidate: { kind: "marker", value: "editor.graph.candidate", within: "surface" }
+    connect: { kind: "marker", value: "editor.graph.connect", within: "surface" }
+    diagnostic: { kind: "marker", value: "editor.graph.diagnostic", within: "surface" }
+
+  inputs:
+    # fixture.manifest.json of seeded-project-pending-dependency (gui-fixtures/fixtures.ts, object S)
+    binding_b1: "00000000-0000-4000-8000-000000000600"
+    binding_b2: "00000000-0000-4000-8000-000000000601"
+    binding_b3: "00000000-0000-4000-8000-000000000602"
+    dependency_d1: "00000000-0000-4000-8000-000000000700"
+    candidate_text: "linear → linear.x"
+    pending_input: "x: double ← output of linear (unsaved Dependency)"
+    connected_input: "x: double ← output of linear"
+
+  steps:
+    # The view is opened through its View Container command: clicking an already active Activity Bar item would
+    # collapse the Primary Side Bar (Code OSS toggle convention) depending on what the previous Checkpoint left open.
+    - id: "s01"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+    - id: "s02"
+      title: "The unsaved Dependency B1 -> B3 is a candidate, the Graph is not executable, Nodes show their detail"
+      action: "click"
+      target: "node.functions"
+      item: { text: "Dependency Graph" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "node", op: "eq", value: 3 }
+        - { assert: "count", target: "edge", op: "eq", value: 1 }
+        - { assert: "count", target: "edge", item: { identity: "{{ inputs.dependency_d1 }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "candidate", op: "eq", value: 1 }
+        - { assert: "text_equals", target: "candidate", item: { identity: "{{ inputs.binding_b3 }}" }, value: "{{ inputs.candidate_text }}" }
+        - { assert: "attribute", target: "executable", name: "data-pae-state", op: "equals", value: "false" }
+        - { assert: "text_equals", target: "executable", value: "Not executable: 1 unsaved Dependency(s) (Load / Build rejects)" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "Input" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "{{ inputs.pending_input }}" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "Parameter" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "Output" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "Binding State" }
+        - { assert: "absent", target: "diagnostic" }
+      report:
+        summary: "Unsaved Dependency is not shown as a connection candidate of a non-executable Graph"
+        category: "graph-candidate"
+        suspected_bundles: ["editor.function-graph-edges"]
+    - id: "s03"
+      title: "Connect saves the Dependency: Edge +1 and the Graph becomes executable"
+      action: "click"
+      target: "connect"
+      item: { identity: "{{ inputs.binding_b3 }}" }
+      capture: { name: "new_edge", mode: "new_item", target: "edge" }
+      expect:
+        - { assert: "count", target: "edge", op: "eq", value: 2 }
+        - { assert: "absent", target: "candidate" }
+        - { assert: "attribute", target: "executable", name: "data-pae-state", op: "equals", value: "true" }
+        - { assert: "text_equals", target: "executable", value: "Executable" }
+        - { assert: "count", target: "edge", item: { text: "{{ inputs.candidate_text }}" }, op: "eq", value: 2 }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "{{ inputs.connected_input }}" }
+      report:
+        summary: "Connect does not save the Dependency or the Graph stays not executable"
+        category: "graph-mutation"
+        suspected_bundles: ["editor.function-graph-edges"]
+    - id: "s04"
+      title: "Edge Delete returns it to a candidate and the Graph is not executable again"
+      action: "click"
+      target: "edge.delete"
+      item: { identity: "{{ captures.new_edge }}" }
+      expect:
+        - { assert: "count", target: "edge", op: "eq", value: 1 }
+        - { assert: "absent", target: "edge", item: { identity: "{{ captures.new_edge }}" } }
+        - { assert: "count", target: "edge", item: { identity: "{{ inputs.dependency_d1 }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "candidate", item: { identity: "{{ inputs.binding_b3 }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "executable", name: "data-pae-state", op: "equals", value: "false" }
+        - { assert: "text_contains", target: "node.detail", item: { identity: "{{ inputs.binding_b3 }}" }, value: "{{ inputs.pending_input }}" }
+      report:
+        summary: "Edge Delete does not return the Dependency to a candidate"
+        category: "graph-mutation"
+        suspected_bundles: ["editor.function-graph-edges"]
+    # Designed step 4 (cycle connection -> editor.graph.diagnostic) is not expressible with the implemented UI; see
+    # the header comment. Only the absence of a diagnostic on the acyclic Graph is observed.
+    - id: "s05"
+      title: "No cycle diagnostic is shown for the acyclic Graph"
+      action: "wait"
+      expect:
+        - { assert: "absent", target: "diagnostic" }
+        - { assert: "count", target: "node", item: { identity: "{{ inputs.binding_b1 }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node", item: { identity: "{{ inputs.binding_b2 }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Function Graph shows an editing-state diagnostic for an acyclic Graph"
+        category: "graph-diagnostic"
+        suspected_bundles: ["editor.function-graph-edges"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Function Graph Edge authoring check failed"
+    category: "graph-mutation"
+    suspected_bundles: ["editor.function-graph-edges"]

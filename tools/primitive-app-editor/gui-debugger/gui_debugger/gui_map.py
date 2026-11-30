@@ -248,7 +248,7 @@ def validate_map(data: Any, file_stem: str, known_bundles: set[str] | None) -> l
 				elif "item" in cap:
 					problems.append(f"{where}: capture.mode new_item must not have item")
 				if isinstance(name, str) and name:
-					captures.add(name)  # visible from later steps (and expectations of this step)
+					captures.add(name)  # visible from later steps only (§9 Validation: defined by an earlier step capture)
 		_validate_report(step.get("report"), f"{where}.report", problems, markers=None, optional=True)
 	_validate_report(gm.get("report"), "report", problems, markers=None, optional=False)
 	return problems
