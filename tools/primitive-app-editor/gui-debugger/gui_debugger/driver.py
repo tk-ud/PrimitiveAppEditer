@@ -24,6 +24,8 @@ _CONTEXT_JS = """() => {
 	const w = c.workspace;
 	return { workspace_uri: (w && w.uri) ? w.uri : null, multi_root: !!(w && w.configPath), user_data_dir: c.userDataDir || null };
 }"""
+# Navigation identity of the current document (Window Reload Step, §10). Read-only.
+_DOCUMENT_JS = "() => String(performance.timeOrigin)"
 OPEN_FOLDER_COMMAND = "File: Open Folder..."  # Code OSS workbench.action.files.openFolder (en)
 
 _CONNECTION_HINTS = ("Target closed", "Target page, context or browser has been closed", "Connection closed", "has been disconnected", "Browser has been closed")
@@ -131,6 +133,29 @@ class PlaywrightDriver:
 			if "closed" in str(e) or "Navigat" in str(e):
 				return  # the window started reloading for the new folder
 			self._raise(e)
+
+	# ---- Window Reload Step (§10) ----
+	def document_token(self) -> str:
+		"""Identity of the current Workbench document (read-only: its navigation time origin changes on every reload)."""
+		if self.page is None:
+			raise ConnectionLost("no Workbench page selected")
+		try:
+			return str(self.page.evaluate(_DOCUMENT_JS))
+		except Exception as e:
+			self._raise(e)
+
+	def wait_navigation(self, token: str, timeout_ms: int) -> bool:
+		"""True once the page left the recorded document (new document, or the old one torn down); False on timeout."""
+		deadline = time.monotonic() + timeout_ms / 1000.0
+		while True:
+			try:
+				if self.page is None or str(self.page.evaluate(_DOCUMENT_JS)) != token:
+					return True
+			except Exception:
+				return True  # execution context destroyed / target closed: the document is navigating away
+			if time.monotonic() >= deadline:
+				return False
+			time.sleep(0.1)
 
 	def reconnect(self, window: str | None, timeout_ms: int) -> None:
 		"""Re-establish CDP after the window reload and select the Workbench page again."""

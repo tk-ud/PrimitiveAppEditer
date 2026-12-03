@@ -221,6 +221,8 @@ def validate_map(data: Any, file_stem: str, known_bundles: set[str] | None) -> l
 		_validate_refs({"value": step.get("value")}, where, inputs, captures, problems)
 		if "timeout_ms" in step and (isinstance(step["timeout_ms"], bool) or not isinstance(step["timeout_ms"], int) or step["timeout_ms"] < 0):
 			problems.append(f"{where}: timeout_ms must be a non-negative integer")
+		if "reloads" in step and not isinstance(step["reloads"], bool):
+			problems.append(f"{where}: reloads must be a boolean")
 		for i, exp in enumerate(step.get("expect") or []):
 			_validate_expectation(exp, f"{where}.expect[{i}]", markers, inputs, captures, problems)
 		if action == "wait" and not step.get("expect"):

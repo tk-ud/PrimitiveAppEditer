@@ -115,6 +115,13 @@ class DesignedCheckpointMaps(unittest.TestCase):
 				modes = [s["capture"]["mode"] for s in gm.steps if isinstance(s.get("capture"), dict)]
 				self.assertIn("new_item", modes)
 
+	def test_project_switch_declares_its_window_reload_step(self):
+		"""cp.workbench.project-switch s11 (Open Folder -> Enter) reloads the window (§10 Window Reload Step); no other step does."""
+		gm = self.load("cp.workbench.project-switch")
+		self.assertEqual([s["id"] for s in gm.steps if s.get("reloads") is True], ["s11"])
+		s11 = next(s for s in gm.steps if s["id"] == "s11")
+		self.assertEqual((s11["action"], s11["value"], s11.get("expect")), ("press", "Enter", None))
+
 
 class MarkerValuesAsImplemented(unittest.TestCase):
 	"""Every Primitive App Editor locator of every shipped GUI Map is rendered by the UI code (Editor UI.md §19)."""
