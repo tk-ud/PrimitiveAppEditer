@@ -88,6 +88,25 @@ suite('PrimitiveAppEditor Data Grid structural editing', () => {
 		assert.ok(!remove.some(button => (button.title + button.getAttribute('aria-label')).includes(ALICE) || (button.title + button.getAttribute('aria-label')).includes(BOB)));
 	});
 
+	test('uuid cells resolve through the relation source by join_column value: label, Empty Value, or an unresolved indication without the UUID', async () => {
+		const TEAM_COLUMN = '00000000-0000-4000-8000-0000000000c4';
+		const RED_KEY = '00000000-0000-4000-8000-000000000120';
+		const MISSING_KEY = '00000000-0000-4000-8000-000000000129';
+		const CAROL = '00000000-0000-4000-8000-0000000000b3';
+		const teamTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TEAM_COLUMN, index: 1, name: 'team', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, enum: null }] };
+		const rows = [{ uuid: ALICE, values: { [NAME]: 'Alice', [TEAM_COLUMN]: RED_KEY.toUpperCase() } }, { uuid: BOB, values: { [NAME]: 'Bob', [TEAM_COLUMN]: null } }, { uuid: CAROL, values: { [NAME]: 'Carol', [TEAM_COLUMN]: MISSING_KEY } }];
+		const api = {
+			select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: rows }),
+			delete: async () => ({ operation: ResolverOperation.Delete, kind: 'raw', result: 0 }),
+		};
+		const model = new DataGridModel(api, teamTable, new EnumRegistryIndex([]), { options: async () => [{ value: RED_KEY, label: 'Red' }] });
+		await model.load();
+		const container = document.createElement('div');
+		appendDataGrid(container, model, { selection: new DataEditorSelection(), confirmDeleteRow: async () => false, changed: () => { }, report: () => { } });
+		assert.deepStrictEqual([...container.querySelectorAll<HTMLElement>(`[data-pae-marker="${DATA_GRID_ROW_MARKER}"]`)].map(row => [...row.querySelectorAll('td')].slice(0, 2).map(cell => cell.textContent)), [['Alice', 'Red'], ['Bob', ''], ['Carol', 'Unresolved value']]);
+		assert.ok(![RED_KEY, MISSING_KEY].some(key => container.textContent!.toLowerCase().includes(key)), 'no relation UUID is displayed');
+	});
+
 	test('Delete Row: confirmation -> DELETE by Item Identity; the Selected Row is cleared; cancel deletes nothing', async () => {
 		const grid = await createGrid(true);
 		grid.marker(DATA_GRID_ROW_MARKER, BOB)!.click();

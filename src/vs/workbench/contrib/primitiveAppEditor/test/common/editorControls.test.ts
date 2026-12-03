@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { createEditorControl, createEditorControls, createEditorUpdateRequest, createRelationSource, dispatchEditorControl, EditorControlError, EditorControlType, resolveRelationTargetTable, resolveRowLabel, saveEditorValue, validateEditorValue } from '../../common/editorControls.js';
+import { createEditorControl, createEditorControls, createEditorUpdateRequest, createRelationSource, dispatchEditorControl, EditorControlError, EditorControlType, resolveRelationOptionLabel, resolveRelationTarget, resolveRowLabel, saveEditorValue, validateEditorValue } from '../../common/editorControls.js';
 import { createEnumRegistryEntry, EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { createRelationRegistryEntry } from '../../common/relationRegistry.js';
 import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
@@ -17,6 +17,8 @@ const ENEMY = id(0xa1);
 const PLAYER = id(0xa2);
 const R1 = id(0xb1);
 const P1 = id(0xb2);
+/** The related row's join_column (pid) value: not its Row Identity (App Editer 25 Relation Value Resolve). */
+const PK1 = id(0xe2);
 
 const enums = new EnumRegistryIndex([createEnumRegistryEntry({ uuid: ELEMENT, index: 0, name: 'element', values: [{ value: 'fire', label: 'Fire' }, { value: 'water' }] })]);
 const col = (n: number, index: number, name: string, kind: TableColumnKind, extra: object = {}) => ({ uuid: id(n), index, name, kind, not_null: false, writable: true, searchable: true, ...extra });
@@ -91,19 +93,24 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 	});
 
 	test('relation / select resolves the target table from relation_registry and labels rows without the UUID', async () => {
-		assert.strictEqual(resolveRelationTargetTable(column(0xca), enemy, [relation]), PLAYER);
-		assert.strictEqual(resolveRelationTargetTable(player.columns[1], player, [relation]), ENEMY);
-		assert.strictEqual(resolveRelationTargetTable(column(0xc1), enemy, [relation]), undefined);
+		assert.deepStrictEqual(resolveRelationTarget(column(0xca), enemy, [relation]), { tableUuid: PLAYER, columnUuid: id(0xc8) });
+		// only a relation whose main_column is the column resolves it (the join_column side has no relation/select target)
+		assert.strictEqual(resolveRelationTarget(player.columns[1], player, [relation]), undefined);
+		assert.strictEqual(resolveRelationTarget(column(0xc1), enemy, [relation]), undefined);
 		assert.strictEqual(resolveRowLabel(player, { [id(0xc6)]: 'Alice' }, 0), 'Alice');
 		assert.strictEqual(resolveRowLabel(player, { [id(0xc6)]: '' }, 1), 'Player #2');
 
 		const requests: IResolverOperationRequest[] = [];
-		const api = { select: async (request: IResolverOperationRequest) => { requests.push(request); return { operation: ResolverOperation.Select, kind: 'raw', result: [{ uuid: P1, values: { [id(0xc6)]: 'Alice' } }] }; } };
+		const api = { select: async (request: IResolverOperationRequest) => { requests.push(request); return { operation: ResolverOperation.Select, kind: 'raw', result: [{ uuid: P1, values: { [id(0xc6)]: 'Alice', [id(0xc8)]: PK1.toUpperCase() } }, { uuid: id(0xb3), values: { [id(0xc6)]: 'Nobody' } }] }; } };
 		const source = createRelationSource(api, enemy, [enemy, player], [relation]);
-		const control = await createEditorControl(column(0xca), P1.toUpperCase(), enums, source);
-		assert.deepStrictEqual(control.options, [{ value: P1, label: 'Alice' }]);
+		const control = await createEditorControl(column(0xca), PK1.toUpperCase(), enums, source);
+		// option value = the related row's join_column value; a row without one is not selectable
+		assert.deepStrictEqual(control.options, [{ value: PK1, label: 'Alice' }]);
 		assert.strictEqual(control.displayValue, 'Alice');
 		assert.deepStrictEqual(requests.map(request => request.target), [{ kind: 'raw', uuid: PLAYER }]);
+		// the related row's Row Identity is not a relation value: unresolved, no label
+		assert.strictEqual((await createEditorControl(column(0xca), P1, enums, source)).displayValue, undefined);
+		assert.deepStrictEqual([PK1, P1, null, ''].map(value => resolveRelationOptionLabel(control.options!, value)), ['Alice', undefined, undefined, undefined]);
 		assert.strictEqual((await createEditorControl(column(0xca), P1, enums)).options, undefined);
 	});
 
