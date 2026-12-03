@@ -3036,8 +3036,18 @@ section:
         depends_on:
           - "tooling.gui-debugger-step-reload"
           - "tooling.gui-fixtures-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "commit f028f2f9: Per-Checkpoint Fixture layout <root>/<checkpoint id>/<fixture>[+<profile>] (gui-debugger/gui_debugger/workspace.py FixtureLayout.working_directory / fixture_paths); profile user-data-dir stays <root>/<fixture>+<profile>.user-data"
+          - "fixture.manifest.json `checkpoint` is matched in addition to generator / fixture / profile (workspace.check_manifest); a directory already run on in the Tool session is refused (WorkspaceGate.used shared by Session.used_fixture_dirs), so no Fixture directory is shared between Checkpoints or reused by a later Run"
+          - "GUI Map templating {{ fixtures.<name> }} (gui_map.REF_RE / expectations.substitute / runner.CheckpointRun.fixtures) resolves to the running Checkpoint's own Fixture directory; validation rejects non-Fixture names and fixtures refs as item.identity; without --fixtures the Checkpoint is precondition_failed; referenced directories are manifest-checked before any step"
+          - "maps/cp.workbench.project-switch.yaml types {{ fixtures.seeded-project-b }}/ (inputs.seeded_project_b_dir /tmp convention removed); expectations unchanged"
+          - "GUI Debug Tool CLI --fixture-plan <file> (cli.write_fixture_plan / workspace.fixture_plan) writes the Fixture Plan from the GUI Maps without importing the Tool window or connecting CDP"
+          - "Fixture Generator generate.ts --plan <file> <new-empty-root> (gui-fixtures/fixtures.ts parseFixturePlan / generateFixturePlan): validates layout paths, refuses an existing root, generates each planned Fixture with manifest checkpoint id, each profile once, removes the root on failure; the GUI Debug Tool still never creates or copies a Working Directory"
+          - "tests: python3 -m unittest discover -s tests -t . (tools/primitive-app-editor/gui-debugger) -> 131 tests OK (skipped=20 PySide6/Playwright); new tests/test_fixture_plan.py + updated tests/test_workspace.py (checkpoint id match, other-Checkpoint directory refused, no reuse across Regression Runs, each Checkpoint opens a distinct folder)"
+          - "tests: node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts -> 20 pass (new suite 'Fixture Plan (Per-Checkpoint Workspace)'); eslint clean on gui-fixtures TS"
+          - "end-to-end: python -m gui_debugger --fixture-plan plan.json on the shipped maps -> 22 fixtures / 1 profile; generate.ts --plan plan.json <root> generated them; every shipped map's workspace / {{ fixtures }} directory passes check_manifest with its checkpoint id"
+          - "No earlier producer required an integration fix beyond tooling.gui-debugger-workspace-switch / tooling.gui-fixtures, which this bundle fixes by design (layout + manifest checkpoint)"
         remaining: []
 
       - id: "tooling.gui-maps-conformance"

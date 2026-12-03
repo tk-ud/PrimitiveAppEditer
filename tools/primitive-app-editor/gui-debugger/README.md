@@ -38,10 +38,17 @@ Checkpoints that save Authoring Data must only be pointed at a disposable Workin
 
 ## Per-Checkpoint Workspace (§17)
 
+Every Checkpoint runs on its own Fixture directory: `<fixtures>/<checkpoint id>/<fixture>` (`<fixtures>/<checkpoint id>/<fixture>+<profile>`
+when `preconditions.profile` is set). A directory is never shared between Checkpoints nor reused from an earlier Run (the Tool refuses a
+directory it already ran a Checkpoint on in this session), so each Checkpoint opens a different folder, the Workbench window reloads and no
+write (unsaved rows, Build Output) or window session state (Selection, Deploy Selection, Build / Runtime status) of an earlier Checkpoint
+carries over. Only the profile user-data-dir `<fixtures>/<fixture>+<profile>.user-data` is shared (it is fixed at Workbench start).
+
 Before the first step of every Checkpoint whose `preconditions.workspace` is `fixture:<name>[ <free text>]`, the Tool
 
-1. reads `<fixtures>/<fixture>/fixture.manifest.json` (`<fixtures>/<fixture>+<profile>/` when `preconditions.profile` is set) and requires
-   `generator: tooling.gui-fixtures` and `fixture: <name>` (and `profile.name: <profile>`),
+1. reads the Checkpoint's `fixture.manifest.json` and requires `generator: tooling.gui-fixtures`, `fixture: <name>`,
+   `checkpoint: <checkpoint id>` (and `profile.name: <profile>`); every `{{ fixtures.<other> }}` directory the steps use
+   (`<fixtures>/<checkpoint id>/<other>`) is checked the same way,
 2. for `preconditions.profile`, requires the connected Workbench user-data-dir to be `<fixtures>/<fixture>+<profile>.user-data`,
 3. opens the directory through the Workbench GUI when another folder is open (Command Palette `File: Open Folder...` -> path -> Enter),
    re-establishes the CDP connection after the window reload and requires the Workbench to have exactly that folder open,
@@ -55,15 +62,20 @@ A write Checkpoint declares `checkpoint.writes: working-directory | profile` (th
 with a `fixture:<name>` workspace (`writes: profile` also needs `preconditions.profile: clean | invalid-template`). It runs only with `--fixtures`.
 Without `--fixtures`, a Checkpoint without `writes` keeps the single-fixture operation (the operator opened the fixture before the run).
 
-Prepare the fixtures with the Fixture Generator, then start the Workbench with the Code OSS simple Open Folder dialog (the native OS dialog
-cannot be operated over CDP) and without the workspace trust prompt:
+`{{ fixtures.<name> }}` in a step / expectation value resolves to the running Checkpoint's own `<fixtures>/<checkpoint id>/<name>`
+(`cp.workbench.project-switch` types `{{ fixtures.seeded-project-b }}/` into the Open Folder dialog). Without `--fixtures` it cannot be
+resolved and the Checkpoint is `precondition_failed`.
+
+Write the Fixture Plan of the GUI Maps (no Tool window, no CDP), build it into a new root with the Fixture Generator (the Tool never creates
+or copies a Working Directory), then start the Workbench with the Code OSS simple Open Folder dialog (the native OS dialog cannot be
+operated over CDP) and without the workspace trust prompt. Generate a new root for every Regression Run:
 
 ```text
-node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts empty-project <fixtures>/empty-project
-node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts empty-project <fixtures>/empty-project+clean \
-    --profile <fixtures>/empty-project+clean.user-data --profile-kind clean
-# user-data-dir User/settings.json: { "files.simpleDialog.enable": true }
-scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust [--user-data-dir <fixtures>/empty-project+clean.user-data]
+python -m gui_debugger --fixture-plan <plan.json>
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts --plan <plan.json> <fixtures>
+# <fixtures>/<fixture>+<profile>.user-data/User/settings.json: { "files.simpleDialog.enable": true, "window.dialogStyle": "custom" }
+scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust --skip-welcome \
+    [--user-data-dir <fixtures>/<fixture>+<profile>.user-data] <fixtures>/<first checkpoint id>/<fixture>
 python -m gui_debugger --port 9222 --fixtures <fixtures>
 ```
 

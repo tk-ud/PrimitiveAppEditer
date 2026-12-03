@@ -49,13 +49,17 @@ class WorkbenchDriver(FakeDriver):
 			raise ConnectionLost(self.reconnect_error)
 
 
-def write_fixture(root: Path, name: str, fixture: str, profile: str | None = None, generator: str = "tooling.gui-fixtures") -> Path:
-	d = root / name
+def write_fixture(root: Path, name: str, fixture: str, profile: str | None = None, generator: str = "tooling.gui-fixtures",
+				  checkpoint: str | None = "cp.x.y") -> Path:
+	"""A Fixture Generator output at the Per-Checkpoint layout <root>/<checkpoint>/<name> (+ <root>/<name>.user-data)."""
+	d = (root / checkpoint / name) if checkpoint else (root / name)
 	d.mkdir(parents=True)
 	manifest = {"generator": generator, "version": 1, "fixture": fixture, "tables": {}}
+	if checkpoint:
+		manifest["checkpoint"] = checkpoint
 	if profile:
 		manifest["profile"] = {"name": profile, "deploy_template_store": "x", "templates": {}}
-		(root / f"{name}.user-data").mkdir()
+		(root / f"{name}.user-data").mkdir(exist_ok=True)
 	(d / "fixture.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 	return d
 
@@ -122,18 +126,28 @@ class Manifest(unittest.TestCase):
 			self.assertIn("does not exist", workspace.check_manifest(root / "missing", "empty-project", None))
 			(root / "plain").mkdir()
 			self.assertIn("not a Fixture Generator output", workspace.check_manifest(root / "plain", "empty-project", None))
-			bad = write_fixture(root, "bad", "empty-project", generator="someone")
+			bad = write_fixture(root, "bad", "empty-project", generator="someone", checkpoint=None)
 			self.assertIn("generator is not", workspace.check_manifest(bad, "empty-project", None))
-			d = write_fixture(root, "empty-project", "empty-project")
+			d = write_fixture(root, "empty-project", "empty-project", checkpoint=None)
 			self.assertIsNone(workspace.check_manifest(d, "empty-project", None))
 			self.assertIn("does not match preconditions.workspace fixture 'seeded-project'", workspace.check_manifest(d, "seeded-project", None))
 			self.assertIn("profile 'None' does not match", workspace.check_manifest(d, "empty-project", "clean"))
-			pd = write_fixture(root, "empty-project+clean", "empty-project", "clean")
+			pd = write_fixture(root, "empty-project+clean", "empty-project", "clean", checkpoint=None)
 			self.assertIsNone(workspace.check_manifest(pd, "empty-project", "clean"))
 			self.assertIn("does not match preconditions.profile 'invalid-template'", workspace.check_manifest(pd, "empty-project", "invalid-template"))
 			(root / "broken").mkdir()
 			(root / "broken" / "fixture.manifest.json").write_text("{", encoding="utf-8")
 			self.assertIn("is not readable", workspace.check_manifest(root / "broken", "empty-project", None))
+
+	def test_checkpoint_id_is_matched(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			d = write_fixture(root, "seeded-project", "seeded-project", checkpoint="cp.a.b")
+			self.assertIsNone(workspace.check_manifest(d, "seeded-project", None, "cp.a.b"))
+			self.assertIn("checkpoint 'cp.a.b' does not match the running Checkpoint 'cp.c.d'",
+						  workspace.check_manifest(d, "seeded-project", None, "cp.c.d"))
+			legacy = write_fixture(root, "legacy", "seeded-project", checkpoint=None)  # generated without a Fixture Plan
+			self.assertIn("checkpoint 'None' does not match", workspace.check_manifest(legacy, "seeded-project", None, "cp.a.b"))
 
 	def test_folder_from_uri(self):
 		self.assertEqual(workspace.folder_from_uri({"scheme": "file", "path": "/tmp/a"}), "/tmp/a")
@@ -166,7 +180,7 @@ class Gate(unittest.TestCase):
 		self.assertEqual((d.opened, d.reconnects), ([], 0))
 
 	def test_manifest_mismatch_fails_before_any_gui_operation(self):
-		(self.root / "registry-duplicate-name").mkdir()  # not a generator output
+		(self.root / "cp.x.y" / "registry-duplicate-name").mkdir()  # not a generator output
 		d = WorkbenchDriver(folder="/x")
 		problem = gate(self.root).prepare(self.WRITE, {"workspace": "fixture:registry-duplicate-name"}, d)
 		self.assertIn("not a Fixture Generator output", problem)
@@ -197,6 +211,7 @@ class Gate(unittest.TestCase):
 		cp = {"id": "cp.x.y", "writes": "profile"}
 		d = WorkbenchDriver(folder="/x", user_data_dir="/other/profile")
 		self.assertIn("is not the 'clean' profile", gate(self.root).prepare(cp, pre, d))
+		self.assertEqual(pd, self.root / "cp.x.y" / "empty-project+clean")
 		self.assertEqual(d.opened, [])
 		d = WorkbenchDriver(folder="/x", user_data_dir=str(self.root / "empty-project+clean.user-data"))
 		self.assertIsNone(gate(self.root).prepare(cp, pre, d))
@@ -214,6 +229,37 @@ class Gate(unittest.TestCase):
 		self.assertIsNone(gate(self.root).prepare(self.READ, {"workspace": "fixture:seeded-project"}, d))
 		self.assertEqual(d.opened, [str(self.seeded)])
 
+	def test_fixture_of_another_checkpoint_is_refused(self):
+		write_fixture(self.root, "empty-project", "empty-project", checkpoint="cp.other.one")
+		d = WorkbenchDriver(folder="/x")
+		problem = gate(self.root).prepare({"id": "cp.other.one", "writes": None}, {"workspace": "fixture:empty-project"}, d)
+		self.assertIsNone(problem)
+		# the same directory relabelled for another Checkpoint (shared / copied) does not pass the manifest match
+		shared = self.root / "cp.other.two" / "empty-project"
+		shared.parent.mkdir()
+		shared.symlink_to(self.root / "cp.other.one" / "empty-project", target_is_directory=True)
+		problem = gate(self.root).prepare({"id": "cp.other.two", "writes": None}, {"workspace": "fixture:empty-project"}, d)
+		self.assertIn("does not match the running Checkpoint 'cp.other.two'", problem)
+
+	def test_directory_is_never_reused_in_a_session(self):
+		used: set[str] = set()
+		d = WorkbenchDriver(folder="/x")
+		self.assertIsNone(gate(self.root, used=used).prepare(self.READ, {"workspace": "fixture:empty-project"}, d))
+		d.folder = "/elsewhere"
+		problem = gate(self.root, used=used).prepare(self.READ, {"workspace": "fixture:empty-project"}, d)
+		self.assertIn("was already used by an earlier run", problem)
+		self.assertEqual(d.opened, [str(self.empty)])
+
+	def test_fixture_references_are_checked_and_need_fixtures_root(self):
+		cp = {"id": "cp.x.y", "writes": None, "fixture_refs": ["seeded-project-b"]}
+		d = WorkbenchDriver(folder="/x")
+		self.assertIn("{{ fixtures.seeded-project-b }}: fixture directory", gate(self.root).prepare(cp, {"workspace": "fixture:empty-project"}, d))
+		self.assertEqual(d.opened, [])
+		self.assertIn("no fixtures directory configured (--fixtures): {{ fixtures.seeded-project-b }}",
+					  gate(None).prepare(cp, {"workspace": "fixture:empty-project"}, d))
+		write_fixture(self.root, "seeded-project-b", "seeded-project-b")
+		self.assertIsNone(gate(self.root).prepare(cp, {"workspace": "fixture:empty-project"}, d))
+
 	def test_reconnect_failure_propagates_as_connection_lost(self):
 		d = WorkbenchDriver(folder="/x")
 		d.reconnect_error = "CDP reconnect after workspace switch failed"
@@ -226,7 +272,7 @@ class RunnerIntegration(unittest.TestCase):
 		self.tmp = tempfile.TemporaryDirectory()
 		self.addCleanup(self.tmp.cleanup)
 		self.root = Path(self.tmp.name, "fixtures")
-		self.empty = write_fixture(self.root, "empty-project", "empty-project")
+		self.empty = write_fixture(self.root, "empty-project", "empty-project", checkpoint="cp.test.sample")
 
 	def make_run(self, driver, writes="working-directory", root="default", workspace_value="fixture:empty-project"):
 		m = fresh_map()
@@ -285,8 +331,8 @@ class RegressionAcrossFixtures(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as tmp:
 			tmp = Path(tmp)
 			root = tmp / "fixtures"
-			empty = write_fixture(root, "empty-project", "empty-project")
-			seeded = write_fixture(root, "seeded-project", "seeded-project")
+			dirs = {cp_id: write_fixture(root, fixture, fixture, checkpoint=cp_id)
+					for cp_id, fixture in (("cp.test.a", "empty-project"), ("cp.test.b", "seeded-project"), ("cp.test.c", "empty-project"))}
 			(tmp / "roadmap.yaml").write_text(minimal_roadmap({"b.one": "implemented"}), encoding="utf-8")
 			maps = tmp / "maps"
 			maps.mkdir()
@@ -300,8 +346,15 @@ class RegressionAcrossFixtures(unittest.TestCase):
 			s = Session(Config(str(tmp / "roadmap.yaml"), str(maps), artifacts_dir=str(tmp / "runs"), fixtures_dir=str(root), workspace_timeout_ms=500), d)
 			results = s.regression()
 			self.assertEqual([(r.checkpoint, r.result) for r in results], [("cp.test.a", "passed"), ("cp.test.b", "passed"), ("cp.test.c", "passed")])
-			self.assertEqual(d.opened, [str(empty), str(seeded), str(empty)])
+			# cp.test.a and cp.test.c use the same fixture but never the same directory: every Checkpoint reloads the window
+			self.assertEqual(d.opened, [str(dirs["cp.test.a"]), str(dirs["cp.test.b"]), str(dirs["cp.test.c"])])
+			self.assertEqual(len(set(d.opened)), 3)
 			self.assertEqual(d.reconnects, 3)
+			# a second Regression Run on the same root reuses no Fixture directory
+			again = s.regression()
+			self.assertEqual({r.result for r in again}, {"precondition_failed"})
+			self.assertTrue(all("already used" in r.message for r in again))
+			self.assertEqual(len(d.opened), 3)
 
 
 if __name__ == "__main__":

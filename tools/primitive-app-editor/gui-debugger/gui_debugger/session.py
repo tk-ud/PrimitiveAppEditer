@@ -25,6 +25,7 @@ class Config:
 	window: str | None = None
 	fixtures_dir: str | None = None  # pre-generated Fixture root (§17 Per-Checkpoint Workspace)
 	workspace_timeout_ms: int = 30000
+	fixture_plan: str | None = None  # --fixture-plan <file>: write the Fixture Plan and exit (§17 Verification Fixture)
 
 
 @dataclass
@@ -54,6 +55,7 @@ class Session:
 		self.artifacts: RunArtifacts | None = None
 		self.final_results: dict[str, CheckpointResult] = {}  # final result per Checkpoint id within the current Run Artifact
 		self.diagnostics_state = "idle"
+		self.used_fixture_dirs: set[str] = set()  # §17: a Checkpoint's Fixture directory is run on once per --fixtures root
 		self.commit = repository_commit(Path(config.roadmap).resolve().parent)
 
 	def reload(self) -> list[CheckpointRow]:
@@ -89,7 +91,7 @@ class Session:
 			return CheckpointResult(checkpoint_id, "not_applicable", [], [], reason)
 		artifacts = self.artifacts or self.new_run_artifacts()
 		layout = FixtureLayout(self.config.fixtures_dir) if self.config.fixtures_dir else None
-		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log)
+		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log, used=self.used_fixture_dirs)
 		return CheckpointRun(gm, self.driver, artifacts, self.statuses, repository_commit=self.commit, tool_version=TOOL_VERSION,
 							 workspace=gate, reload_timeout_ms=self.config.workspace_timeout_ms)
 

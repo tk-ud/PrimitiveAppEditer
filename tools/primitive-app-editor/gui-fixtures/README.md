@@ -7,7 +7,24 @@ It is a separate CLI from the GUI Debug Tool: the GUI Debug Tool never creates o
 npm ci --ignore-scripts
 npm rebuild @vscode/sqlite3          # Node.js build of the native SQLite binding
 node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts --plan <fixture-plan.json> <new-empty-root>
 ```
+
+## Fixture Plan (`--plan`, §17 Per-Checkpoint Workspace)
+
+The GUI Debug Tool writes the Fixture Plan of its GUI Maps (`python -m gui_debugger --fixture-plan <file>`): one entry per Checkpoint and
+fixture it uses (its `preconditions.workspace` and every `{{ fixtures.<name> }}`) and the profiles. `--plan` builds all of them into
+`<new-empty-root>`, which must not exist:
+
+```text
+<root>/<checkpoint id>/<fixture>             the Checkpoint's own Working Directory (fixture.manifest.json `checkpoint: <checkpoint id>`)
+<root>/<checkpoint id>/<fixture>+<profile>   ... with preconditions.profile
+<root>/<fixture>+<profile>.user-data         the profile user-data-dir, generated once and shared by the run
+```
+
+Every path must be exactly that layout name (a plan cannot point outside the root or list a directory twice); a malformed plan is refused
+with exit code 2 before anything is written, and a failed generation removes the root. Two Checkpoints using the same fixture get two
+separate directories with the same content (only `checkpoint` differs in the manifest).
 
 `generate.ts` compiles `fixtures.ts` together with the App Editor Services it imports from `src/` into `.build/gui-fixtures/` (repository TypeScript) and runs it there.
 The repository TypeScript compiler is started as `<node> node_modules/typescript/lib/tsc.js` with the running Node.js, not through the OS shell shim `node_modules/.bin/tsc` (`tsc.cmd` on Windows cannot be spawned without a shell), so the same command line works on Windows / macOS / Linux.

@@ -1,16 +1,19 @@
 """Per-Checkpoint Workspace (GUI Debug Tool.md §17 Per-Checkpoint Workspace).
 
-Before a Checkpoint's steps run, the Tool opens the `preconditions.workspace` Fixture directory in the connected Workbench
-through the Workbench GUI (Code OSS Open Folder), re-establishes the CDP connection after the window reload and confirms
-`Project: Ready`. A write Checkpoint (`checkpoint.writes`) runs only when
+Before a Checkpoint's steps run, the Tool opens the Checkpoint's own `preconditions.workspace` Fixture directory
+(<root>/<checkpoint id>/<fixture>[+<profile>], never shared between Checkpoints) in the connected Workbench through the
+Workbench GUI (Code OSS Open Folder), re-establishes the CDP connection after the window reload and confirms
+`Project: Ready`. A Checkpoint runs only when
 
-  1. the Working Directory is a Fixture Generator output whose fixture.manifest.json names the `preconditions.workspace` fixture,
+  1. the Working Directory is a Fixture Generator output whose fixture.manifest.json names the `preconditions.workspace`
+     fixture and the Checkpoint id (and the profile),
   2. the connected Workbench has exactly that directory open,
   3. the Status Bar Project state is Ready,
   (+ `writes: profile`) the connected Workbench user-data-dir is the profile generated together with that fixture.
 
 Any failed condition is `precondition_failed` (no step runs, no diagnostics). The Tool only reads fixture.manifest.json; it
-never creates or changes a Working Directory / project.sqlite / user-data-dir (§14).
+never creates, copies or changes a Working Directory / project.sqlite / user-data-dir (§14). The Fixture Plan
+(`fixture_plan`) only lists what the Fixture Generator (gui-fixtures/generate.ts --plan) has to build before the run.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Iterable, Protocol
 
 FIXTURE_GENERATOR = "tooling.gui-fixtures"  # fixture.manifest.json `generator` (gui-fixtures/fixtures.ts FIXTURE_GENERATOR)
 FIXTURE_MANIFEST_FILE = "fixture.manifest.json"
@@ -33,6 +36,7 @@ PROJECT_STATUS_CHAIN = [{"kind": "status", "value": "status.primitiveAppEditor.p
 PROJECT_READY_TEXT = "Project: Ready"  # en display text (preconditions.locale: en), same contract as cp.workbench.project-open
 
 _FIXTURE_RE = re.compile(r"^\s*fixture:([a-z0-9][a-z0-9-]*)(?:\s|$)")
+FIXTURE_PLAN_VERSION = 1
 
 
 def fixture_name(workspace: Any) -> str | None:
@@ -87,29 +91,46 @@ def folder_from_uri(uri: Any) -> str | None:
 	return path
 
 
+def working_directory_name(fixture: str, profile: str | None = None) -> str:
+	return f"{fixture}+{profile}" if profile else fixture
+
+
+def profile_directory_name(fixture: str, profile: str) -> str:
+	return f"{fixture}+{profile}.user-data"
+
+
 @dataclass(frozen=True)
 class FixtureLayout:
-	"""Where the pre-generated fixtures live (Fixture Generator output, created before the run).
+	"""Where the pre-generated fixtures live (Fixture Generator output of the Fixture Plan, created before the run).
 
-	  <root>/<fixture>                      Working Directory (no profile)
-	  <root>/<fixture>+<profile>            Working Directory generated with --profile
-	  <root>/<fixture>+<profile>.user-data  its user-data-dir (Workbench --user-data-dir)
+	  <root>/<checkpoint id>/<fixture>             the Checkpoint's own Working Directory (no profile)
+	  <root>/<checkpoint id>/<fixture>+<profile>   the Checkpoint's own Working Directory (preconditions.profile)
+	  <root>/<checkpoint id>/<other fixture>       {{ fixtures.<other fixture> }} switch target inside the Checkpoint
+	  <root>/<fixture>+<profile>.user-data         that profile's user-data-dir (Workbench --user-data-dir)
 	"""
 
 	root: str
 
-	def working_directory(self, fixture: str, profile: str | None = None) -> Path:
-		return Path(self.root).resolve() / (f"{fixture}+{profile}" if profile else fixture)
+	def working_directory(self, checkpoint: str, fixture: str, profile: str | None = None) -> Path:
+		return Path(self.root).resolve() / checkpoint / working_directory_name(fixture, profile)
 
 	def profile_directory(self, fixture: str, profile: str) -> Path:
-		return Path(self.root).resolve() / f"{fixture}+{profile}.user-data"
+		return Path(self.root).resolve() / profile_directory_name(fixture, profile)
+
+	def fixture_paths(self, checkpoint: str, names: Iterable[str]) -> dict[str, str]:
+		"""{{ fixtures.<name> }} -> absolute path of the Checkpoint's own <name> Fixture directory (§9 Expectation)."""
+		return {name: str(self.working_directory(checkpoint, name)) for name in names}
 
 
-def check_manifest(directory: Path, fixture: str, profile: str | None) -> str | None:
-	"""Condition 1: the directory is a Fixture Generator output of `fixture` (and of `profile`). Returns a problem or None."""
+def check_manifest(directory: Path, fixture: str, profile: str | None, checkpoint: str | None = None) -> str | None:
+	"""Condition 1: the directory is a Fixture Generator output of `fixture` for `checkpoint` (and of `profile`).
+
+	Returns a problem or None. `checkpoint` None skips the Checkpoint id match (only used by callers that check a
+	directory outside a Checkpoint)."""
 	path = directory / FIXTURE_MANIFEST_FILE
 	if not directory.is_dir():
-		return f"fixture directory {directory} does not exist (generate it with gui-fixtures/generate.ts before the run)"
+		return (f"fixture directory {directory} does not exist (write the Fixture Plan with --fixture-plan and generate it with "
+				f"gui-fixtures/generate.ts --plan <file> <new-empty-root> before the run)")
 	try:
 		manifest = json.loads(path.read_text(encoding="utf-8"))
 	except FileNotFoundError:
@@ -124,6 +145,9 @@ def check_manifest(directory: Path, fixture: str, profile: str | None) -> str | 
 		recorded = (manifest.get("profile") or {}).get("name") if isinstance(manifest.get("profile"), dict) else None
 		if recorded != profile:
 			return f"{path}: profile '{recorded}' does not match preconditions.profile '{profile}'"
+	if checkpoint is not None and manifest.get("checkpoint") != checkpoint:
+		return (f"{path}: checkpoint '{manifest.get('checkpoint')}' does not match the running Checkpoint '{checkpoint}' "
+				f"(each Checkpoint runs on its own Fixture directory generated from the Fixture Plan)")
 	return None
 
 
@@ -139,9 +163,12 @@ class WorkspaceGate:
 	"""Opens and verifies the Checkpoint's Fixture Working Directory. ConnectionLost propagates (connection_error)."""
 
 	def __init__(self, layout: FixtureLayout | None, *, timeout_ms: int = 30000, poll_interval_s: float = 0.25,
-				 clock: Callable[[], float] | None = None, sleep: Callable[[float], None] | None = None, log: Callable[..., None] | None = None):
+				 clock: Callable[[], float] | None = None, sleep: Callable[[float], None] | None = None, log: Callable[..., None] | None = None,
+				 used: set[str] | None = None):
 		import time
 		self.layout, self.timeout_ms, self.poll_interval_s = layout, timeout_ms, poll_interval_s
+		# Fixture directories already run on in this Tool session (shared by the Session): never reused (§17)
+		self.used = used if used is not None else set()
 		self.clock, self.sleep = clock or time.monotonic, sleep or time.sleep
 		self.log = log or (lambda *a, **k: None)
 
@@ -159,6 +186,15 @@ class WorkspaceGate:
 		writes = checkpoint.get("writes")
 		fixture = fixture_name(pre.get("workspace"))
 		profile = pre.get("profile")
+		refs = sorted(set(checkpoint.get("fixture_refs") or ()))  # {{ fixtures.<name> }} switch targets
+		if refs and self.layout is None:
+			return (f"no fixtures directory configured (--fixtures): {{{{ fixtures.{refs[0]} }}}} cannot be resolved to the "
+					f"Checkpoint's own Fixture directory")
+		checkpoint_id = checkpoint.get("id")
+		for name in refs:
+			problem = check_manifest(self.layout.working_directory(checkpoint_id, name), name, None, checkpoint_id)
+			if problem:
+				return f"{{{{ fixtures.{name} }}}}: {problem}"
 		if fixture is None:
 			# validated maps never reach here with writes; free-text workspace stays the operator's responsibility
 			return "write Checkpoint without a preconditions.workspace fixture" if writes else None
@@ -166,10 +202,13 @@ class WorkspaceGate:
 			if writes or profile:
 				return "no fixtures directory configured (--fixtures): a write / profile Checkpoint cannot verify its Fixture Working Directory"
 			return None  # single-fixture operation: the operator opened the fixture before the run
-		directory = self.layout.working_directory(fixture, profile)
-		problem = check_manifest(directory, fixture, profile)
+		directory = self.layout.working_directory(checkpoint_id, fixture, profile)
+		problem = check_manifest(directory, fixture, profile, checkpoint_id)
 		if problem:
 			return problem
+		if normalize_path(directory) in self.used:
+			return (f"fixture directory {directory} was already used by an earlier run of {checkpoint_id} in this session; a Fixture "
+					f"directory is never reused (generate a new root from the Fixture Plan and restart with --fixtures <new root>)")
 		ctx = driver.workbench_context()
 		if profile is not None:
 			expected = self.layout.profile_directory(fixture, profile)
@@ -193,6 +232,7 @@ class WorkspaceGate:
 			return f"connected Workbench folder {ctx.get('folder')!r} is not the fixture directory {directory}"
 		if profile is not None and not same_path(ctx.get("user_data_dir"), self.layout.profile_directory(fixture, profile)):
 			return "connected Workbench user-data-dir changed during the workspace switch"
+		self.used.add(normalize_path(directory))
 		return None
 
 	@staticmethod
@@ -200,3 +240,49 @@ class WorkspaceGate:
 		if driver.count(PROJECT_STATUS_CHAIN, None) != 1:
 			return False
 		return PROJECT_READY_TEXT in (driver.observe(PROJECT_STATUS_CHAIN, None).get("text") or "")
+
+
+# ---- Fixture Plan (§17 Verification Fixture) ----
+
+def fixture_references(value: Any) -> list[str]:
+	"""Every {{ fixtures.<name> }} name in a GUI Map node (strings inside dicts / lists, recursively)."""
+	from .gui_map import REF_RE  # local import: gui_map imports this module
+	out: list[str] = []
+	if isinstance(value, str):
+		out.extend(name for scope, name in REF_RE.findall(value) if scope == "fixtures")
+	elif isinstance(value, dict):
+		for v in value.values():
+			out.extend(fixture_references(v))
+	elif isinstance(value, list):
+		for v in value:
+			out.extend(fixture_references(v))
+	return out
+
+
+def fixture_plan(maps: Iterable[Any]) -> dict:
+	"""The Fixture Plan of one Regression Run: every Checkpoint's own Fixture directories and the shared profiles.
+
+	`maps` are loaded GuiMap objects. Paths are relative to the --fixtures root (§17 Per-Checkpoint Workspace layout); the
+	Fixture Generator (generate.ts --plan <file> <new-empty-root>) builds them, the Tool never does."""
+	fixtures: list[dict] = []
+	profiles: dict[str, dict] = {}
+	for gm in sorted(maps, key=lambda m: m.checkpoint_id):
+		pre = gm.preconditions or {}
+		fixture = fixture_name(pre.get("workspace"))
+		profile = pre.get("profile") if fixture else None
+		entries: list[tuple[str, str | None]] = []
+		if fixture:
+			entries.append((fixture, profile))
+		for name in sorted(set(fixture_references(gm.raw.get("gui_map", {}).get("steps")))):
+			if (name, None) not in entries:
+				entries.append((name, None))
+		for name, prof in entries:
+			entry = {"checkpoint": gm.checkpoint_id, "fixture": name,
+					 "path": f"{gm.checkpoint_id}/{working_directory_name(name, prof)}"}
+			if prof:
+				user_data = profile_directory_name(name, prof)
+				entry["profile"] = {"name": prof, "path": user_data}
+				profiles.setdefault(user_data, {"fixture": name, "name": prof, "path": user_data})
+			fixtures.append(entry)
+	return {"version": FIXTURE_PLAN_VERSION, "generator": FIXTURE_GENERATOR, "fixtures": fixtures,
+			"profiles": [profiles[k] for k in sorted(profiles)]}
