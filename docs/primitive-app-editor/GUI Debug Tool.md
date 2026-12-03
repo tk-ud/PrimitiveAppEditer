@@ -262,6 +262,8 @@ CLI
   = Launch (roadmap path / GUI Map directory / connection endpoint等の起動設定)
   = --fixtures <root>: 事前生成済みFixture Working Directoryのroot (§17 Per-Checkpoint Workspace Fixture配置規約)
   = --workspace-timeout-ms <ms>: Checkpointごとの Open Folder / CDP再接続 / Project Ready待機の上限 (既定 30000)
+      (§10 Window Reload Stepのnavigation待機 / 再接続にも適用する)
+  = --fixture-plan <file>: GUI MapからFixture Plan (§17 Verification Fixture) を書いて終了する (Windowを開かない)
 
 CLI
   != Run / Step / Pause / Stop / Retry操作
@@ -647,6 +649,7 @@ gui_map:
       value: "{{ inputs.<name> }}"
       timeout_ms: 5000
       continue_on_error: false          # true の場合のみFailed後に次stepへ継続可能
+      reloads: false                    # true の場合、actionがWorkbench windowをreloadする (§10 Window Reload Step)
       capture:                          # §8 Item Identity
         name: "<capture name>"
         mode: "item | new_item"
@@ -774,8 +777,13 @@ attribute op
 count op
   = 解決件数 <op> value (整数比較)
 
-value内の {{ inputs.<name> }} / {{ captures.<name> }}
+value内の {{ inputs.<name> }} / {{ captures.<name> }} / {{ fixtures.<fixture name> }}
   = 比較前に置換する
+
+{{ fixtures.<fixture name> }}
+  = 実行中Checkpointの専用Fixtureディレクトリ (§17 Per-Checkpoint Workspace Fixture配置規約) の絶対path
+  = Checkpoint途中でWorking Directoryを切り替えるstep (例: Project切替) の入力に使用する
+  = --fixtures未指定時は解決できず、参照するCheckpointはprecondition_failedとする
 ```
 
 期待結果はstepのtimeout_ms内で成立するまで再評価し、timeout時点の最終観測値を`measured.actual`、比較式を`measured.expected`として記録する (§12 Roadmap Diagnostics)。
@@ -862,6 +870,8 @@ GUI Map読込時に以下を検証し、不正なGUI Mapは実行しない。
 - item.identityが UUID形式 / inputs参照 / captures参照 のいずれか
 - {{ inputs.<name> }} がinputsに定義済み
 - {{ captures.<name> }} が参照stepより前のstepのcaptureで定義済み、capture.nameが一意
+- {{ fixtures.<name> }} の<name>が§17 Verification Fixtureのfixture名
+- step.reloadsが存在する場合 boolean
 - capture.mode: item でitemが存在し、new_item でitemが存在しない
 - css locatorにjustificationが存在
 - role locator使用時にpreconditions.localeが存在
@@ -945,9 +955,49 @@ Stop要求
 ```text
 Regression Run
   = Checkpoint単位で実行し、Failedでも次Checkpointへ進む
+  = 1つのCheckpoint / stepのErrorでRun全体を中断しない
+    (全Checkpointの結果確定後にresult.yamlを書く。未実行のCheckpointを実行済みとして扱わない)
 ```
 
 Tool UIはCheckpointの実行可否・結果・診断を表示するのみとし、Bundle statusを表示上でも変更しない。
+
+### Window Reload Step
+
+Checkpoint途中でWorkbench windowをreloadさせる操作 (Open Folderによる同一window内のProject切替等) は、stepの`reloads: true`で宣言する。
+
+```text
+reloads: true のstep
+  1. reload前のWorkbench document (navigation) を記録してactionを実行する
+  2. 記録したdocumentからのnavigationを --workspace-timeout-ms 内で待機する
+     (navigationが起きない場合はoperation_error。reload前の画面でexpectを評価しない)
+  3. CDP接続 / Workbench pageの選択を再確立する (Per-Checkpoint Workspaceの再接続と同一規則)
+  4. 再確立後のpageでexpectを評価する
+
+reloads 未指定のstep
+  = reloadを想定しない。step中のnavigationは下記Step Errorとして扱う
+  != reload前の画面で成立したexpectをreload後のstepへ持ち越す
+```
+
+```text
+CDP再確立の失敗
+  = connection_error (§11。diagnosticsを記録しない)
+```
+
+### Step Error
+
+step実行中 (Marker解決 / 操作 / expect評価) に発生したErrorは、そのstepの結果として確定する。
+
+```text
+Locator未解決 / 一意解決失敗   -> marker_not_found / marker_ambiguous
+期待結果不一致                 -> expectation_failed
+接続断 (CDP / browser closed)  -> connection_error
+上記以外のDriver Error
+  (detached / not interactable / execution context destroyed by navigation 等)
+                               -> operation_error (stepをfailedとし、Screenshotとdiagnosticsを記録する)
+
+Driver ErrorをCheckpoint外へ送出しない
+  = Checkpoint結果 (failed) を確定し、Regression Runは次Checkpointへ進む
+```
 
 ---
 
@@ -1656,6 +1706,15 @@ Fixture Generator (tooling.gui-fixtures)
   = UUID / timestampは固定値 (同じ入力から同じFixture)
   = 出力先は毎回新しい空ディレクトリ (既存ディレクトリへの上書きを拒否)
   = <dir>/fixture.manifest.json に固定UUIDを出力 (GUI Map inputsの転記元)
+  = Windows / macOS / Linuxの各OSで同じ引数で実行できる (repository TypeScriptの起動はOSのshell shimに依存しない)
+
+Fixture Plan (Regression Run 1回分のFixture一式)
+  = GUI Debug Tool CLI: python -m gui_debugger.cli --fixture-plan <file>
+      GUI Map (maps/) を読み、Checkpointごとの専用Fixture (下記Per-Checkpoint Workspace配置規約) の一覧をJSONで書く
+      (Window / CDP接続を開始しない。Run / Checkpoint選択の操作UIではない)
+  = Fixture Generator: generate.ts --plan <file> <new-empty-root>
+      Planの全Fixture / profileを新しい空のroot配下に生成し、各manifestへcheckpoint idを記録する
+  = GUI Debug ToolはFixtureを生成・複製しない (§14)。Planは生成対象の一覧のみ
 ```
 
 ```yaml
@@ -1671,7 +1730,7 @@ fixtures:
     function: "Linear (Function Primitive Catalog)"
     binding: "B1 (state -> player.fatigue overwrite)、B2 (function_output of B1、dependency保存済み)。未保存Dependencyを含まない (Load / Build / Preview可能な正常系)"
     renderer: "Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)"
-    files: "assets/image/goblin.png (App Editer.md §3 Working Directoryのimage分類。Asset Scan対象)、functions/player.ts、scripts/setup.ts、config/app.json"
+    files: "assets/image/goblin.png (App Editer.md §3 Working Directoryのimage分類。Asset Scan対象)、functions/linear.ts (executor LinearのProgram。Build Function Executor Validate (App Editer.md §31) を満たす)、functions/player.ts、scripts/setup.ts、config/app.json"
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
 profiles:
@@ -1687,22 +1746,40 @@ Checkpointごとに`preconditions.workspace`のFixtureが異なる。1回のRegr
 
 ```text
 Regression Run (--fixtures 指定時)
-  -> Checkpointごとに preconditions.workspace のFixture (事前生成済みディレクトリ) を開く
-     (接続中Workbenchが別Folderを開いている場合のみ。Command Palette 'File: Open Folder...' -> path -> Enter)
+  -> Checkpointごとに、そのCheckpoint専用のFixture (事前生成済みディレクトリ) を開く
+     (Command Palette 'File: Open Folder...' -> path -> Enter)
   -> Window reload後にCDP接続を再確立し、Workbenchがそのディレクトリを開いていることを確認する
   -> Project: Ready を確認してから step を実行する
 ```
 
-Fixture配置規約 (`--fixtures <root>`、Fixture Generatorで実行前に生成する):
+Checkpoint間の検証独立性:
 
 ```text
-<root>/<fixture>                      profileなしのWorking Directory
-<root>/<fixture>+<profile>            --profile付きで生成したWorking Directory (preconditions.profile 指定時)
-<root>/<fixture>+<profile>.user-data  そのprofileのuser-data-dir (Workbench --user-data-dir)
+Checkpoint専用Fixture
+  = Fixture (Working Directory) はCheckpointごとに別ディレクトリとし、複数Checkpointで共有しない
+  = 先行Checkpointの書込 (未保存行 / Build Output等) を後続Checkpointが観測しない
+  = Checkpointごとに別Folderを開くため、毎回Workbench windowがreloadされ、
+    先行Checkpointのwindow session状態 (Selection / Deploy Selection / Build・Runtime status等) を持ち越さない
+  != 同一Fixtureディレクトリの再利用 (同一Run内の別Checkpoint / 過去Runのいずれも)
+
+user-data-dir (profile)
+  = Workbench起動単位で共有し、Checkpoint単位では分離しない (--user-data-dirは起動時のみ指定できる)
+  = writes: profile のCheckpointの書込は同一Run内の後続Checkpointから観測され得る。
+    後続CheckpointのexpectはEditor共通Template Registryのuser Template件数に依存しない
+```
+
+Fixture配置規約 (`--fixtures <root>`、Fixture Plan (§17 Verification Fixture) で実行前に生成する):
+
+```text
+<root>/<checkpoint id>/<fixture>             Checkpoint専用のWorking Directory (profileなし)
+<root>/<checkpoint id>/<fixture>+<profile>   Checkpoint専用のWorking Directory (preconditions.profile 指定時)
+<root>/<checkpoint id>/<other fixture>       {{ fixtures.<other fixture> }} (§9) で参照するCheckpoint途中の切替先
+<root>/<fixture>+<profile>.user-data         そのprofileのuser-data-dir (Workbench --user-data-dir)
 
 fixture.manifest.json の照合
   = generator: tooling.gui-fixtures
   = fixture: <preconditions.workspaceのfixture名>
+  = checkpoint: <実行するCheckpoint id>
   = profile.name: <preconditions.profile> (profile指定時)
 ```
 
@@ -1716,7 +1793,8 @@ Authoring Data / Build Outputを書き込むCheckpoint (書込Checkpoint) の実
 
 実行条件 (全て成立した場合のみstepを実行する)
   1. Fixtureの実体: 対象Working DirectoryがFixture Generatorで生成されたもので、
-     fixture.manifest.jsonのFixture名がpreconditions.workspaceのFixture名と一致する
+     fixture.manifest.jsonのFixture名がpreconditions.workspaceのFixture名、
+     checkpointが実行するCheckpoint idと一致する
   2. 対象Workspace: 接続中Workbenchが開いているWorking Directoryが、そのFixtureディレクトリと一致する
   3. Project Ready: Status BarのProject状態がReady
 
@@ -1738,14 +1816,75 @@ files.simpleDialog.enable: true (user-data-dir の User/settings.json)
   = Open FolderをWorkbench内のsimple dialogで行う (OSネイティブdialogはCDPで操作できない)
   != 設定されていない場合: Folder切替が成立せず precondition_failed
 
+window.dialogStyle: "custom" (user-data-dir の User/settings.json)
+  = Workbench dialog (IDialogService confirm / message: Table削除確認、Deploy Template削除確認等) をWorkbench DOM内に表示する
+  != 設定されていない場合: OSネイティブdialogとなりCDPで観測・操作できず、dialog Markerがmarker_not_foundになる
+
 --disable-workspace-trust (scripts/code.sh 起動引数)
   = Folder切替時のWorkspace Trust promptを出さない (Fixtureは事前生成済みの使い捨てディレクトリに限る)
 
+--skip-welcome (scripts/code.sh 起動引数)
+  = 初回起動のWelcome / onboarding modalを出さない
+  != 設定されていない場合: modalがkeyboard focusを持ち、Open Folder等のkey操作がmodal内のbuttonを押す
+     (外部サービスのsign-inフローを開始し得る)。検証用Workbenchで外部accountへsign-inしない
+
+--user-data-dir <root>/<fixture>+<profile>.user-data (scripts/code.sh 起動引数)
+  = Fixture Generatorが生成した専用profileで起動する。通常使用のprofileで起動しない
+  = 上記User/settings.jsonはこのuser-data-dirに置く
+
 起動例
-  scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust [--user-data-dir <root>/<fixture>+<profile>.user-data]
+  scripts/code.sh --remote-debugging-port=9222 --locale=en --disable-workspace-trust --skip-welcome --user-data-dir <root>/<fixture>+<profile>.user-data <初回に開くFixtureディレクトリ>
 ```
 
+GUI Verification Cycle step 4 (Run #3) で、上記の起動引数・settingsにより実行した20 CheckpointのPer-Checkpoint Workspace切替とWorkbench dialogの観測が成立したことを確認した (Run #1はwelcome modal、Run #2はnative dialogにより不成立)。
+
 これらはCode OSS既存の設定 / 起動引数であり、Code OSS本体を改変しない。Open Folderのキー操作と再接続はstand-in契約testでのみ検証済みで、実機Workbenchでの挙動はGUI Map Checkpointで観測する (§16 / README.md GUI Verification Cycle)。
+
+### Designed Checkpoint Operation Conformance
+
+`designed` CheckpointのGUI Mapは、実装済みWorkbench / Code OSS既存の操作で対象Controlへ到達する手順を持つ。操作手順・識別手順の補正はexpectを変更しない。
+
+```text
+共通規則
+  = 既存stepのid / assert / target / item / 比較値は変更しない (diagnostics fingerprintの継続性)
+  = 不足する操作は新しいstepとして挿入する (新しいstep idは既存idと重複させない)
+  = 表示条件 (hover等) を満たす前に評価されていたexpectは、内容を変えずに表示条件を満たすstepへ移す
+  = 識別は§8 Locator規約に従う (role locatorはlocale固定時のみ。非表示要素は解決しない)
+```
+
+Registry Group Context Action New (Editor UI.md §8 / §9):
+
+```text
+実装
+  = Registry Group行のIcon Button (data-pae-marker: sidebar.registry.new、Accessible Label "New <Group>")
+  = Group行 (li) のhover / focus-within の間だけ表示する
+
+GUI Map操作
+  = New <Group> を観測・操作する前に、そのGroup行 (sidebar.group、item.text: Group表示label) をhoverするstepを置く
+  = New <Group> の role locator (button:New <Group>) はhover後のstepで解決する
+
+cp.registry.definition-edit
+  = s01 (View: Show Registry) の後に Table Group行のhover stepを挿入する
+  = s01 の { assert: visible, target: new.table } はhover stepへ移す (registry.new の件数照合はs01に残す)
+  = s02 (New Table click) は変更しない
+
+cp.completion.authoring-flow
+  = s01 (View: Show Registry) と s02 (registry.new-table click) の間に Table Group行のhover stepを挿入する
+  = s02 は変更しない
+```
+
+Code Editor preview tab (Code OSS既存のEditor tab):
+
+```text
+Code OSS
+  = 単一clickで開いたEditorはpreview tabで、tabのAccessible Nameは "<name>, preview"
+  = preview tabのdouble clickでpinし、Accessible Nameは "<name>" になる
+  = Command Paletteの View: Keep Editor は対象Editorを確定できない場合がある (pinされない)
+
+cp.editor.surfaces-content
+  = s09 の action を、Code Editorのpreview tab (role tab:player.ts, preview、within editor) の double_click に変える
+  = s09 の expect (tab.code-editor / tab.debug-viewer / tab.function-graph の件数) は変更しない
+```
 
 ### completion.end-to-endとの責務境界
 
@@ -1792,4 +1931,49 @@ PR #179 (tooling.gui-debugger-workspace-switch) の実装とSSOTの差分を本�
 
 roadmap.yaml = 変更しない (status / evidence / remaining不変)
 実装コード  = 変更しない
+```
+
+### 解決済み: GUI Verification Cycle step 4 不具合の設計反映 (設計変更, GUI Verification Cycle step 5 / Owner指示)
+
+```text
+step 4 (11012829f32, Run #1〜#3) の不具合を分析し、契約違反の所在を判定して修正Bundleを追加した
+
+GUI Debug Tool (tooling.gui-debugger-step-reload)
+  §10 Window Reload Step = Checkpoint途中のwindow reloadをstep.reloadsで宣言し、navigation待機 + CDP再確立後にexpectを評価
+                           (Run #3: cp.workbench.project-switch s12がreload前の画面で成立し、s13でexecution context destroyedが発生)
+  §10 Step Error         = 未分類のDriver Errorをoperation_errorとしてstepに確定し、Regression Runを中断しない
+                           (Run #3: DriverErrorがRun外へ送出され、result.yaml未出力 / cp.workbench.status-bar未実行)
+  §9 Schema / Validation = step.reloads
+
+Checkpoint間の検証独立性 (tooling.gui-verification-isolation)
+  §17 Per-Checkpoint Workspace = Checkpoint専用Fixture (<root>/<checkpoint id>/<fixture>)、manifest.checkpoint照合
+                                 (Run #2: 書込Checkpointが同一Fixtureを共有し、未保存行 / Build status等が後続へ連鎖)
+  §17 Verification Fixture     = Fixture Plan (--fixture-plan / generate.ts --plan)
+  §9 Expectation               = {{ fixtures.<name> }} (Checkpoint途中の切替先Fixture path)
+  §17 Workbench起動前提        = window.dialogStyle: custom / --skip-welcome / 専用--user-data-dir
+                                 (Run #1: welcome modal、Run #2: native dialog。Run #3で成立を確認)
+
+Fixture (tooling.gui-fixtures-conformance)
+  §17 Verification Fixture seeded-project = functions/linear.ts (executor LinearのProgram)
+                                 (「Load / Build / Preview可能な正常系」に反し、Build Function Executor Validateが
+                                  "executor 'Linear' has no Program" で不成立)
+  Fixture GeneratorのOS非依存起動 (Windowsでnode_modules/.bin/tscのspawnが失敗)
+
+GUI Map (tooling.gui-maps-conformance。実装仕様: §17 Designed Checkpoint Operation Conformance)
+  cp.registry.definition-edit / cp.completion.authoring-flow
+    = Registry GroupのContext Action New (hover / focus-withinで表示するIcon Button) をhoverしてから操作する
+      (role locatorは非表示要素を解決しない。Editor UI.md §8 / §9は表示方法を規定せず、実装は契約に適合)
+  cp.editor.surfaces-content
+    = Code Editorのpreview tabをCode OSS既存の操作 (tab double click) でpinしてからtab名を照合する
+      (Command Paletteの View: Keep Editor は対象Editorを確定できず、tabのaccessible nameは "player.ts, preview" のまま)
+
+Product (editor.data-grid-relation-display)
+  App Editer.md §25 Relation Value Resolve = uuid (relation) 列の値はrelationのjoin_column値として解決し、関連行labelを表示する
+                                 (cp.data.grid-selection s03: Data GridがUUIDを表示)
+
+期待値 (expect) は変更しない。GUI Mapの変更は操作手順 / 識別手順 / Fixture pathの参照方法に限る
+diagnostics.gui_debug.records = 13件をOwner承認のdesign_changeで planned 6 / wontfix 7 に更新 (削除なし)
+  cp.workbench.status-bar s01 = 連鎖のみとは未確定 (Run #3未実施) のため planned (tooling.gui-verification-isolation)。
+                                独立Fixtureでの再検証成功を確認してからresolvedにする
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 ```
