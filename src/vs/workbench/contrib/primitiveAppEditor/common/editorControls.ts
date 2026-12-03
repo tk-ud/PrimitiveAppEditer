@@ -77,7 +77,7 @@ export function dispatchEditorControl(kind: TableColumnKind): EditorControlType 
 
 // #region Control model
 
-/** A select option: `value` is stored (enum value / row UUID), `label` is shown. */
+/** A select option: `value` is stored (enum value / related row's `join_column` value), `label` is shown. */
 export interface IEditorControlOption {
 	readonly value: string;
 	readonly label: string;
@@ -173,7 +173,7 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		displayValue = typeof stored === 'string' ? getEnumValueLabel(entry, stored) : undefined;
 	} else if (column.kind === TableColumnKind.Uuid) {
 		options = await relations?.options(column);
-		displayValue = typeof stored === 'string' ? options?.find(option => option.value === normalizeRegistryUuid(stored))?.label : undefined;
+		displayValue = options === undefined ? undefined : resolveRelationOptionLabel(options, stored);
 	}
 
 	return Object.freeze({
@@ -213,22 +213,48 @@ export async function createEditorControls(
 
 // #region relation / select
 
+/** The related side of a `uuid` column: the `join_table` and the `join_column` its value matches. */
+export interface IRelationTarget {
+	readonly tableUuid: string;
+	readonly columnUuid: string;
+}
+
 /**
- * The table a `uuid` column selects from, derived from `relation_registry`: the other side of a join
- * that references the column. Absent when the Registry defines no relation for it (never guessed).
+ * Relation Value Resolve (App Editer 25): the related side of a `uuid` column, derived from the
+ * `relation_registry` joins that use the column as `main_column`. Absent when the Registry defines no
+ * such relation, or more than one (never guessed).
  */
-export function resolveRelationTargetTable(column: Pick<ITableRegistryColumn, 'uuid'>, mainTable: Pick<ITableRegistryEntry, 'uuid'>, relations: readonly IRelationRegistryEntry[]): string | undefined {
-	const targets = new Set<string>();
+export function resolveRelationTarget(column: Pick<ITableRegistryColumn, 'uuid'>, mainTable: Pick<ITableRegistryEntry, 'uuid'>, relations: readonly IRelationRegistryEntry[]): IRelationTarget | undefined {
+	const targets = new Map<string, IRelationTarget>();
 	for (const relation of relations) {
+		if (relation.main_table !== mainTable.uuid) {
+			continue;
+		}
 		for (const join of relation.relations) {
-			if (relation.main_table === mainTable.uuid && join.main_column.column_uuid === column.uuid) {
-				targets.add(join.join_table);
-			} else if (join.join_table === mainTable.uuid && join.join_column.column_uuid === column.uuid) {
-				targets.add(relation.main_table);
+			if (join.main_column.column_uuid === column.uuid) {
+				targets.set(`${join.join_table}:${join.join_column.column_uuid}`, Object.freeze({ tableUuid: join.join_table, columnUuid: join.join_column.column_uuid }));
 			}
 		}
 	}
-	return targets.size === 1 ? [...targets][0] : undefined;
+	return targets.size === 1 ? [...targets.values()][0] : undefined;
+}
+
+/** Comparable form of a relation value: a UUID is compared normalized, any other string as it is. */
+function normalizeRelationValue(value: string): string {
+	return isRegistryUuid(value) ? normalizeRegistryUuid(value) : value;
+}
+
+/**
+ * Relation Value Resolve display (App Editer 25), shared by the Registry Driven Inspector and the Data
+ * Grid: the label of the related row whose `join_column` value equals the stored value. Absent when the
+ * value is empty or no related row matches (the caller presents Empty Value / an unresolved indication).
+ */
+export function resolveRelationOptionLabel(options: readonly IEditorControlOption[], value: unknown): string | undefined {
+	if (typeof value !== 'string' || value === '') {
+		return undefined;
+	}
+	const normalized = normalizeRelationValue(value);
+	return options.find(option => option.value === normalized)?.label;
 }
 
 /**
@@ -249,14 +275,22 @@ export function resolveRowLabel(table: Pick<ITableRegistryEntry, 'name' | 'label
 export function createRelationSource(api: Pick<IAppEditorApi, 'select'>, mainTable: Pick<ITableRegistryEntry, 'uuid'>, tables: readonly ITableRegistryEntry[], relations: readonly IRelationRegistryEntry[]): IEditorRelationSource {
 	return {
 		async options(column) {
-			const targetUuid = resolveRelationTargetTable(column, mainTable, relations);
-			const target = targetUuid === undefined ? undefined : tables.find(table => table.uuid === targetUuid);
-			if (!target) {
+			const relation = resolveRelationTarget(column, mainTable, relations);
+			const target = relation === undefined ? undefined : tables.find(table => table.uuid === relation.tableUuid);
+			if (!relation || !target) {
 				return undefined;
 			}
 			const selected = await api.select({ target: { kind: 'raw', uuid: target.uuid }, payload: {} });
 			const rows = selected.result as readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[];
-			return Object.freeze(rows.map((row, position) => Object.freeze({ value: row.uuid, label: resolveRowLabel(target, row.values, position) })));
+			const options: IEditorControlOption[] = [];
+			rows.forEach((row, position) => {
+				// The option value is the related row's join_column value, never its Row Identity; a row without one cannot be selected.
+				const value = row.values[relation.columnUuid];
+				if (typeof value === 'string' && value !== '') {
+					options.push(Object.freeze({ value: normalizeRelationValue(value), label: resolveRowLabel(target, row.values, position) }));
+				}
+			});
+			return Object.freeze(options);
 		},
 	};
 }

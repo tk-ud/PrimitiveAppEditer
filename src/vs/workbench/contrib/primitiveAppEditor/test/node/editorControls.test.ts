@@ -41,6 +41,8 @@ const PID = '00000000-0000-4000-8000-0000000000c8';
 const LOCKED = '00000000-0000-4000-8000-0000000000c9';
 const R1 = '00000000-0000-4000-8000-0000000000b1';
 const P1 = '00000000-0000-4000-8000-0000000000b2';
+/** player.pid of Alice: the join_column value, not the Row Identity (App Editer 25 Relation Value Resolve). */
+const PK1 = '00000000-0000-4000-8000-0000000000e2';
 const REL = '00000000-0000-4000-8000-0000000000d5';
 
 const catalog = createFunctionExecutorCatalog(['math.identity']);
@@ -113,8 +115,8 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 			},
 		});
 		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: OWNER }, join_column: { column_uuid: PID }, relation_type: 'left' }] } });
-		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice' } });
-		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { hp: 50, element: 'fire', owner: P1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice', pid: PK1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { hp: 50, element: 'fire', owner: PK1 } });
 
 		const tables = await readTableRegistry(storage.database);
 		const enemy = tables.find(table => table.uuid === ENEMY)!;
@@ -131,7 +133,7 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 		assert.strictEqual(controls[1].displayValue, 'Fire');
 		assert.strictEqual(controls[2].label, 'Owner');
 		assert.strictEqual(controls[2].displayValue, 'Alice');
-		assert.deepStrictEqual(controls[2].options, [{ value: P1, label: 'Alice' }]);
+		assert.deepStrictEqual(controls[2].options, [{ value: PK1, label: 'Alice' }]);
 		assert.strictEqual(controls[3].readOnly, true);
 
 		// Save -> update(request); the component is re-derived from Raw Data

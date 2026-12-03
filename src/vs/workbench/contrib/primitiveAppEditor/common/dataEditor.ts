@@ -7,7 +7,7 @@
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { DynamicSurface, IDynamicSelection } from './dynamicResolve.js';
-import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource } from './editorControls.js';
+import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, resolveRelationOptionLabel } from './editorControls.js';
 import { EnumRegistryIndex, getEnumValueLabel } from './enumRegistry.js';
 import { IFunctionBindingEntry, resolveFunctionBindingAddressDisplay } from './functionBinding.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
@@ -298,6 +298,8 @@ export interface IDataGridCell {
 	readonly value: unknown;
 	/** Human text for `enum` (label) and `uuid` (related row label) cells. */
 	readonly displayValue?: string;
+	/** A `uuid` cell has a value but no related row matches it (Relation Value Resolve): shown as unresolved, never as the UUID. */
+	readonly unresolved?: boolean;
 }
 
 export interface IDataGridRow {
@@ -369,13 +371,15 @@ export class DataGridModel {
 	private cell(column: ITableRegistryColumn, raw: unknown): IDataGridCell {
 		const value = raw === undefined ? null : raw;
 		let displayValue: string | undefined;
+		let unresolved = false;
 		if (column.kind === TableColumnKind.Enum && typeof value === 'string') {
 			const entry = this.enums.resolveColumn(column);
 			displayValue = getEnumValueLabel(entry, value);
-		} else if (column.kind === TableColumnKind.Uuid && typeof value === 'string') {
-			displayValue = this.options.get(column.uuid)?.find(option => option.value === normalizeRegistryUuid(value))?.label;
+		} else if (column.kind === TableColumnKind.Uuid && value !== null && value !== '') {
+			displayValue = resolveRelationOptionLabel(this.options.get(column.uuid) ?? [], value);
+			unresolved = displayValue === undefined;
 		}
-		return Object.freeze({ columnUuid: column.uuid, value, ...(displayValue === undefined ? {} : { displayValue }) });
+		return Object.freeze({ columnUuid: column.uuid, value, ...(displayValue === undefined ? {} : { displayValue }), ...(unresolved ? { unresolved } : {}) });
 	}
 
 	/** Select a Row in the Grid: the same Shared Selection Context the Side Bar writes. */

@@ -44,6 +44,8 @@ const PID = '00000000-0000-4000-8000-0000000000c8';
 const LOCKED = '00000000-0000-4000-8000-0000000000c9';
 const R1 = '00000000-0000-4000-8000-0000000000b1';
 const P1 = '00000000-0000-4000-8000-0000000000b2';
+/** player.pid of Alice: the join_column value, not the Row Identity (App Editer 25 Relation Value Resolve). */
+const PK1 = '00000000-0000-4000-8000-0000000000e2';
 const MISSING = '00000000-0000-4000-8000-0000000000f9';
 const REL = '00000000-0000-4000-8000-0000000000d5';
 
@@ -117,7 +119,7 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 			},
 		});
 		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: OWNER }, join_column: { column_uuid: PID }, relation_type: 'left' }] } });
-		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice' } });
+		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice', pid: PK1 } });
 
 		const tables = await readTableRegistry(storage.database);
 		const enemy = tables.find(table => table.uuid === ENEMY)!;
@@ -154,12 +156,14 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 
 		// Raw Data rows (INSERTed through the generic Primitive) -> Grid load; cells are display text (enum label, related row label)
 		const GENERATED = '00000000-0000-4000-8000-0000000000b3';
-		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { hp: 50, element: 'fire', owner: P1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { hp: 50, element: 'fire', owner: PK1 } });
 		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: GENERATED }, payload: { hp: 7 } });
 		await grid.load();
 		assert.strictEqual(grid.rows.length, 2);
 		const row = grid.rows.find(candidate => candidate.uuid === R1)!;
 		assert.deepStrictEqual(row.cells.map(cell => cell.displayValue), [undefined, 'Fire', 'Alice', undefined]);
+		// a null relation value is Empty Value, not unresolved
+		assert.deepStrictEqual(grid.rows.find(candidate => candidate.uuid === GENERATED)!.cells.map(cell => cell.unresolved), [undefined, undefined, undefined, undefined]);
 		// Cell values are display only: the Grid has no cell edit / direct INSERT (Editor UI 6 Structural / Property Responsibility)
 		assert.strictEqual((grid as unknown as Record<string, unknown>).editCell, undefined);
 		assert.strictEqual((grid as unknown as Record<string, unknown>).insertRow, undefined);

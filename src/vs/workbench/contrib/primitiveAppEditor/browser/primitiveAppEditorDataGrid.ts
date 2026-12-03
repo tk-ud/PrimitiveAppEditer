@@ -63,7 +63,10 @@ export function appendDataGrid(parent: HTMLElement, model: DataGridModel, host: 
 	model.rows.forEach((row, index) => {
 		const tr = append(body, $('tr', { 'data-pae-marker': DATA_GRID_ROW_MARKER, 'data-pae-item': row.uuid }));
 		for (const cell of row.cells) {
-			append(tr, $('td', undefined, cell.displayValue ?? (cell.value === null || cell.value === undefined ? '' : String(cell.value))));
+			const text = cell.unresolved
+				? localize('primitiveAppEditor.dataGrid.unresolved', "Unresolved value")
+				: cell.displayValue ?? (cell.value === null || cell.value === undefined ? '' : String(cell.value));
+			append(tr, $('td', undefined, text));
 		}
 		const current = selection.selection;
 		if (current && !current.draft && current.uuid === row.uuid && current.table_uuid === model.table.uuid) {

@@ -12,6 +12,7 @@ import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js'
 import { DeployTemplateControlKind, DeployTemplateDraft, draftForNewTemplate, draftForTemplate, findDeployTemplateTabEntry, NEW_DEPLOY_TEMPLATE_TAB } from '../common/deployTemplateService.js';
 import { DebugViewer, DebugViewerOutputOwnership } from '../common/debugViewer.js';
 import { IDynamicResolveContext } from '../common/dynamicResolve.js';
+import { createRelationSource } from '../common/editorControls.js';
 import { FunctionGraphModel } from '../common/functionGraph.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
@@ -146,7 +147,8 @@ async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInpu
 		append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
 		return;
 	}
-	const model = new DataGridModel(new Resolver(services), table, context.enums);
+	const resolver = new Resolver(services);
+	const model = new DataGridModel(resolver, table, context.enums, createRelationSource(resolver, table, context.tables, context.relations));
 	await model.load();
 	appendDataGrid(parent, model, {
 		selection: appEditor.views.selection,

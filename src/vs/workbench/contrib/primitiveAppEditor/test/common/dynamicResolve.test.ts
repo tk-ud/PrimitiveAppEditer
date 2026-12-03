@@ -18,6 +18,8 @@ const ENEMY = id(0xa1);
 const PLAYER = id(0xa2);
 const R1 = id(0xb1);
 const P1 = id(0xb2);
+/** player.pid of Alice: the relation join_column value, not the Row Identity (App Editer 25 Relation Value Resolve). */
+const PK1 = id(0xb8);
 const R2 = id(0xb3);
 const BINDING_R2 = id(0xe6);
 const FUNCTION = id(0xe1);
@@ -28,7 +30,7 @@ const ASSET = id(0xe5);
 
 const col = (n: number, index: number, name: string, kind: TableColumnKind, extra: object = {}) => ({ uuid: id(n), index, name, kind, not_null: false, writable: true, searchable: true, ...extra });
 const enumEntry = createEnumRegistryEntry({ uuid: ELEMENT, index: 0, name: 'element', values: [{ value: 'fire', label: 'Fire' }, { value: 'water' }] });
-const player = createTableRegistryEntry({ uuid: PLAYER, index: 1, schema: 'items', name: 'player', label: 'Player', columns: [col(0xc6, 0, 'name', TableColumnKind.Text)] });
+const player = createTableRegistryEntry({ uuid: PLAYER, index: 1, schema: 'items', name: 'player', label: 'Player', columns: [col(0xc6, 0, 'name', TableColumnKind.Text), col(0xc8, 1, 'pid', TableColumnKind.Uuid)] });
 const enemy = createTableRegistryEntry({
 	uuid: ENEMY, index: 0, schema: 'items', name: 'enemy', label: 'Enemy', columns: [
 		col(0xc1, 0, 'hp', TableColumnKind.Int, { label: 'HP', not_null: true }),
@@ -37,7 +39,7 @@ const enemy = createTableRegistryEntry({
 		col(0xca, 3, 'owner', TableColumnKind.Uuid, { label: 'Owner' }),
 	],
 });
-const relation = createRelationRegistryEntry({ index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc6) }, relation_type: 'left' }] });
+const relation = createRelationRegistryEntry({ index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc8) }, relation_type: 'left' }] });
 
 function context(overrides: Partial<IDynamicResolveContext> = {}): IDynamicResolveContext {
 	const address = { table_uuid: ENEMY, row_uuid: R1, column_uuid: id(0xc1) };
@@ -71,8 +73,8 @@ function fakeApi(requests: IResolverOperationRequest[] = [], rows: Record<string
 }
 
 const rows = {
-	[ENEMY]: [{ uuid: R1, values: { [id(0xc1)]: 50, [id(0xc7)]: 'Enemy_001', [id(0xc9)]: 'fire', [id(0xca)]: P1 } }],
-	[PLAYER]: [{ uuid: P1, values: { [id(0xc6)]: 'Alice' } }],
+	[ENEMY]: [{ uuid: R1, values: { [id(0xc1)]: 50, [id(0xc7)]: 'Enemy_001', [id(0xc9)]: 'fire', [id(0xca)]: PK1 } }],
+	[PLAYER]: [{ uuid: P1, values: { [id(0xc6)]: 'Alice', [id(0xc8)]: PK1 } }],
 };
 
 suite('Primitive App Editor - Dynamic Resolve', () => {
@@ -104,7 +106,7 @@ suite('Primitive App Editor - Dynamic Resolve', () => {
 		const base = context();
 		const other = { ...base.functionBindings[0], uuid: BINDING_R2, target: { ...base.functionBindings[0].target, address: { table_uuid: ENEMY, row_uuid: R2, column_uuid: id(0xc1) } } };
 		const shared = context({ functionBindings: [...base.functionBindings, other] });
-		const twoRows = { ...rows, [ENEMY]: [...rows[ENEMY], { uuid: R2, values: { [id(0xc1)]: 7, [id(0xc7)]: 'Enemy_002', [id(0xc9)]: 'fire', [id(0xca)]: P1 } }] };
+		const twoRows = { ...rows, [ENEMY]: [...rows[ENEMY], { uuid: R2, values: { [id(0xc1)]: 7, [id(0xc7)]: 'Enemy_002', [id(0xc9)]: 'fire', [id(0xca)]: PK1 } }] };
 		for (const [row, expected] of [[R1, BINDING], [R2, BINDING_R2]]) {
 			const inspector = await resolver.resolve({ uuid: row, table_uuid: ENEMY }, shared, fakeApi([], twoRows)) as IDynamicInspector;
 			assert.deepStrictEqual(inspector.binding?.entries.map(entry => entry.uuid), [expected]);
