@@ -3078,8 +3078,15 @@ section:
               - "GUI Verification Cycle"
         depends_on:
           - "tooling.gui-maps-designed"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "commit 81f74805: tools/primitive-app-editor/gui-debugger/maps/cp.registry.definition-edit.yaml inserts s01b (action hover, target group.registry = sidebar.group within view.registry, item.text 'Table') after s01; s01's { assert: visible, target: new.table } moved to s01b, s01 keeps the registry.new count eq 4; s02 (New Table click) unchanged"
+          - "commit 81f74805: maps/cp.completion.authoring-flow.yaml adds marker group.registry (sidebar.group within view.registry) and inserts s01b (hover Table Group row, expect visible registry.new-table) between s01 and s02; s01 / s02 unchanged"
+          - "commit 81f74805: maps/cp.editor.surfaces-content.yaml adds marker tab.code-editor-preview (role tab:'player.ts, preview' within editor); s09 action changed from command 'View: Keep Editor' to double_click on tab.code-editor-preview; s09 expects (tab.code-editor / tab.debug-viewer / tab.function-graph count eq 1) unchanged"
+          - "Implementation check: primitiveAppEditorViews.ts renders sidebar.registry.new inside span.pae-actions of the Group li; primitiveAppEditor CSS shows .pae-actions only on li:hover / li:focus-within; Group label 'Table' comes from workbenchViews.ts group('registry:table', 'Table', ..., RegistryDefinitionKind.Table)"
+          - "tests/test_designed_maps.py: new test_registry_new_table_is_operated_after_hovering_the_table_group and test_code_editor_preview_tab_is_pinned_by_double_click; maps load under gui_map.load_directory (§9 Validation) and all locator values pass test_marker_and_status_values_exist_in_ui_code"
+          - "python -m unittest discover -s tests -t . (tools/primitive-app-editor/gui-debugger): Ran 133 tests, OK (skipped=20: Playwright / PySide6 / roadmap-mcp out prerequisites absent in this environment)"
+          - "No producer integration fix required; no Code OSS / product code changed. GUI observation is delegated to the GUI Verification Cycle re-run of the three Checkpoints"
         remaining: []
 
 future:
