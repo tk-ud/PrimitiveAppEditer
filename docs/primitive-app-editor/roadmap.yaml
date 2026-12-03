@@ -2957,3 +2957,485 @@ diagnostics:
         "first_seen": "2026-11-05T02:05:31Z"
         "last_seen": "2026-11-05T02:05:31Z"
         "occurrences": 1
+      - "id": "gd-20261203T022443Z-cp.build.deploy-template-registrar-s01"
+        "fingerprint": "cp.build.deploy-template-registrar|s01|marker_not_found|view.build"
+        "state": "open"
+        "checkpoint": "cp.build.deploy-template-registrar"
+        "bundles":
+          - "build.deploy-template-registrar"
+          - "build.deploy-selection-lifecycle"
+          - "build.deploy-inspector-reveal"
+        "roadmap_status":
+          "build.deploy-template-registrar": "implemented"
+          "build.deploy-selection-lifecycle": "implemented"
+          "build.deploy-inspector-reveal": "implemented"
+        "step": "s01"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Deploy Template Registrar check failed"
+          "category": "template-registrar"
+          "suspected_bundles":
+            - "build.deploy-template-registrar"
+        "measured":
+          "marker": "view.build"
+          "locator": "view:workbench.view.primitiveAppEditor.build"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'view.build' not found within 5000ms"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "b62ecc36fc88bd4f39cb7d9a4ba57559e3c66fdf"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T022436707585Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.build.deploy-template-registrar/s01.png"
+        "first_seen": "2026-12-03T02:24:43Z"
+        "last_seen": "2026-12-03T02:24:43Z"
+        "occurrences": 1
+      - "id": "gd-20261203T023815Z-cp.build.deploy-template-registrar-s20"
+        "fingerprint": "cp.build.deploy-template-registrar|s20|marker_not_found|dialog.message"
+        "state": "open"
+        "checkpoint": "cp.build.deploy-template-registrar"
+        "bundles":
+          - "build.deploy-template-registrar"
+          - "build.deploy-selection-lifecycle"
+          - "build.deploy-inspector-reveal"
+        "roadmap_status":
+          "build.deploy-template-registrar": "implemented"
+          "build.deploy-selection-lifecycle": "implemented"
+          "build.deploy-inspector-reveal": "implemented"
+        "step": "s20"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Deleting a user Deploy Template does not ask for confirmation"
+          "category": "template-registrar"
+          "suspected_bundles":
+            - "build.deploy-template-registrar"
+        "measured":
+          "marker": "dialog.message"
+          "locator": "css:[id=\"monaco-dialog-message-text\"]"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'dialog.message' not found within 5000ms"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "b62ecc36fc88bd4f39cb7d9a4ba57559e3c66fdf"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.build.deploy-template-registrar/s20.png"
+        "first_seen": "2026-12-03T02:38:15Z"
+        "last_seen": "2026-12-03T02:38:15Z"
+        "occurrences": 1
+      - "id": "gd-20261203T023834Z-cp.build.export-checklists-s07"
+        "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
+        "state": "open"
+        "checkpoint": "cp.build.export-checklists"
+        "bundles":
+          - "build.deploy"
+          - "build.deploy-ui-conformance"
+          - "build.deploy-row-label"
+          - "build.validation"
+          - "workbench.ui-marker-completion"
+        "roadmap_status":
+          "build.deploy": "implemented"
+          "build.deploy-ui-conformance": "implemented"
+          "build.deploy-row-label": "implemented"
+          "build.validation": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+        "step": "s07"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "seeded-project does not validate with the built-in Deploy Template"
+          "category": "build-validation"
+          "suspected_bundles":
+            - "build.deploy"
+            - "build.validation"
+        "measured":
+          "marker": "validation"
+          "locator": "marker:build.export.validation"
+          "expected": "data-pae-state equals 'valid'"
+          "actual": "'invalid'"
+          "error": "expectation attribute on 'validation' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "b8940a760687a01267be96ddb6e34c27bcbfdb2c"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T045732730161Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.build.export-checklists/s07.png"
+        "first_seen": "2026-12-03T02:38:34Z"
+        "last_seen": "2026-12-03T04:57:55Z"
+        "occurrences": 2
+      - "id": "gd-20261203T023858Z-cp.completion.authoring-flow-s02"
+        "fingerprint": "cp.completion.authoring-flow|s02|marker_not_found|registry.new-table"
+        "state": "open"
+        "checkpoint": "cp.completion.authoring-flow"
+        "bundles":
+          - "completion.end-to-end"
+          - "editor.registry-editor"
+          - "editor.data-grid-structural"
+          - "editor.inspector-surface"
+          - "editor.function-graph-edges"
+          - "editor.debug-viewer-surface"
+        "roadmap_status":
+          "completion.end-to-end": "implemented"
+          "editor.registry-editor": "implemented"
+          "editor.data-grid-structural": "implemented"
+          "editor.inspector-surface": "implemented"
+          "editor.function-graph-edges": "implemented"
+          "editor.debug-viewer-surface": "implemented"
+        "step": "s02"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Registry Table creation does not open the Registry Editor Tab"
+          "category": "registry-edit"
+          "suspected_bundles":
+            - "editor.registry-editor"
+        "measured":
+          "marker": "registry.new-table"
+          "locator": "role:button:New Table"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'registry.new-table' not found within 5000ms"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "d3edc60e024a5795f503454333cea56400fce120"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T045732730161Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.completion.authoring-flow/s02.png"
+        "first_seen": "2026-12-03T02:38:58Z"
+        "last_seen": "2026-12-03T04:58:19Z"
+        "occurrences": 2
+      - "id": "gd-20261203T023914Z-cp.data.grid-selection-s03"
+        "fingerprint": "cp.data.grid-selection|s03|expectation_failed|grid.row"
+        "state": "open"
+        "checkpoint": "cp.data.grid-selection"
+        "bundles":
+          - "editor.data-ui"
+          - "editor.registry-ui"
+          - "editor.inspector"
+          - "workbench.views"
+        "roadmap_status":
+          "editor.data-ui": "implemented"
+          "editor.registry-ui": "implemented"
+          "editor.inspector": "implemented"
+          "workbench.views": "implemented"
+        "step": "s03"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Data Grid uuid (relation) column does not show the related row label"
+          "category": "data-grid"
+          "suspected_bundles":
+            - "editor.data-ui"
+        "measured":
+          "marker": "grid.row"
+          "locator": "marker:editor.grid.row"
+          "expected": "text contains 'Red'"
+          "actual": "'Alice 1 0.5 true 2000-01-01 2026-11-01T00:00:00.000Z [object Object] Warrior 00000000-0000-4000-8000-000000000120 P-001'"
+          "error": "expectation text_contains on 'grid.row' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "740f04182c0974aaf7edcb0fd449100a1a917f41"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T045732730161Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.data.grid-selection/s03.png"
+        "first_seen": "2026-12-03T02:39:14Z"
+        "last_seen": "2026-12-03T04:58:35Z"
+        "occurrences": 2
+      - "id": "gd-20261203T023922Z-cp.data.grid-structural-edit-s07"
+        "fingerprint": "cp.data.grid-structural-edit|s07|marker_not_found|confirm.delete"
+        "state": "open"
+        "checkpoint": "cp.data.grid-structural-edit"
+        "bundles":
+          - "editor.data-grid-structural"
+          - "editor.inspector-surface"
+        "roadmap_status":
+          "editor.data-grid-structural": "implemented"
+          "editor.inspector-surface": "implemented"
+        "step": "s07"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Delete Row does not ask for confirmation (requires window.dialogStyle custom)"
+          "category": "structural-edit"
+          "suspected_bundles":
+            - "editor.data-grid-structural"
+        "measured":
+          "marker": "confirm.delete"
+          "locator": "role:button:Delete"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'confirm.delete' not found within 5000ms"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "80989f35cb23bf98587784a4671dff28bdf78449"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.data.grid-structural-edit/s07.png"
+        "first_seen": "2026-12-03T02:39:22Z"
+        "last_seen": "2026-12-03T02:39:22Z"
+        "occurrences": 1
+      - "id": "gd-20261203T023932Z-cp.debug-viewer.canvas-preview-s16"
+        "fingerprint": "cp.debug-viewer.canvas-preview|s16|expectation_failed|grid.row"
+        "state": "open"
+        "checkpoint": "cp.debug-viewer.canvas-preview"
+        "bundles":
+          - "renderer.primitive-catalog"
+          - "editor.debug-viewer-surface"
+          - "workbench.runtime-output"
+        "roadmap_status":
+          "renderer.primitive-catalog": "implemented"
+          "editor.debug-viewer-surface": "implemented"
+          "workbench.runtime-output": "implemented"
+        "step": "s16"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Direct Manipulation / Preview changed the Raw Data"
+          "category": "runtime-authority"
+          "suspected_bundles":
+            - "editor.debug-viewer-surface"
+        "measured":
+          "marker": "grid.row"
+          "locator": "marker:editor.grid.row"
+          "expected": "count eq 3"
+          "actual": "count == 4"
+          "error": "expectation count on 'grid.row' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "516beac96bffca4e02834b39e619b4443dc50549"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.debug-viewer.canvas-preview/s16.png"
+        "first_seen": "2026-12-03T02:39:32Z"
+        "last_seen": "2026-12-03T02:39:32Z"
+        "occurrences": 1
+      - "id": "gd-20261203T023941Z-cp.editor.surfaces-content-s05"
+        "fingerprint": "cp.editor.surfaces-content|s05|expectation_failed|debug.entity"
+        "state": "open"
+        "checkpoint": "cp.editor.surfaces-content"
+        "bundles":
+          - "editor.function-graph"
+          - "editor.debug-viewer"
+          - "workbench.views"
+          - "function.program-scan"
+          - "workbench.ui-marker-completion"
+        "roadmap_status":
+          "editor.function-graph": "implemented"
+          "editor.debug-viewer": "implemented"
+          "workbench.views": "implemented"
+          "function.program-scan": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+        "step": "s05"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Debug Viewer does not show the Runtime entities of the seeded Raw Data"
+          "category": "surface-content"
+          "suspected_bundles":
+            - "editor.debug-viewer"
+        "measured":
+          "marker": "debug.entity"
+          "locator": "marker:editor.debug.entity"
+          "expected": "count eq 5"
+          "actual": "count == 6"
+          "error": "expectation count on 'debug.entity' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "46d9b857878a2ff4808c952269ca439f8046b2c0"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.editor.surfaces-content/s05.png"
+        "first_seen": "2026-12-03T02:39:41Z"
+        "last_seen": "2026-12-03T02:39:41Z"
+        "occurrences": 1
+      - "id": "gd-20261203T024036Z-cp.inspector.property-edit-s07"
+        "fingerprint": "cp.inspector.property-edit|s07|expectation_failed|grid.row"
+        "state": "open"
+        "checkpoint": "cp.inspector.property-edit"
+        "bundles":
+          - "editor.registry-ui-surface"
+          - "editor.inspector-surface"
+        "roadmap_status":
+          "editor.registry-ui-surface": "implemented"
+          "editor.inspector-surface": "implemented"
+        "step": "s07"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Inspector property edit check failed"
+          "category": "inspector-property"
+          "suspected_bundles":
+            - "editor.registry-ui-surface"
+            - "editor.inspector-surface"
+        "measured":
+          "marker": "grid.row"
+          "locator": "marker:editor.grid.row"
+          "expected": "count eq 3"
+          "actual": "count == 4"
+          "error": "expectation count on 'grid.row' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "e27ff9fada7c84e5bf755855911d439e0b139008"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.inspector.property-edit/s07.png"
+        "first_seen": "2026-12-03T02:40:36Z"
+        "last_seen": "2026-12-03T02:40:36Z"
+        "occurrences": 1
+      - "id": "gd-20261203T024055Z-cp.registry.definition-edit-s01"
+        "fingerprint": "cp.registry.definition-edit|s01|marker_not_found|new.table"
+        "state": "open"
+        "checkpoint": "cp.registry.definition-edit"
+        "bundles":
+          - "editor.registry-editor"
+          - "editor.inspector-surface"
+        "roadmap_status":
+          "editor.registry-editor": "implemented"
+          "editor.inspector-surface": "implemented"
+        "step": "s01"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Registry definition create / structure / delete check failed"
+          "category": "registry"
+          "suspected_bundles":
+            - "editor.registry-editor"
+        "measured":
+          "marker": "new.table"
+          "locator": "role:button:New Table"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'new.table' not found within 5000ms"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "21375498b813dd3d293adfbdbbfb539800a59d14"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T045732730161Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.registry.definition-edit/s01.png"
+        "first_seen": "2026-12-03T02:40:55Z"
+        "last_seen": "2026-12-03T05:00:01Z"
+        "occurrences": 2
+      - "id": "gd-20261203T024140Z-cp.workbench.project-switch-s05"
+        "fingerprint": "cp.workbench.project-switch|s05|expectation_failed|grid.row"
+        "state": "open"
+        "checkpoint": "cp.workbench.project-switch"
+        "bundles":
+          - "workbench.views-state-consistency"
+          - "build.deploy-selection-lifecycle"
+          - "workbench.ui-marker-completion"
+          - "tooling.gui-debugger-workspace-switch"
+        "roadmap_status":
+          "workbench.views-state-consistency": "implemented"
+          "build.deploy-selection-lifecycle": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+          "tooling.gui-debugger-workspace-switch": "implemented"
+        "step": "s05"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Project switch views state check failed"
+          "category": "views-state"
+          "suspected_bundles":
+            - "workbench.views-state-consistency"
+        "measured":
+          "marker": "grid.row"
+          "locator": "marker:editor.grid.row"
+          "expected": "count eq 3"
+          "actual": "count == 4"
+          "error": "expectation count on 'grid.row' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "450ac9bc885bf4ad5a8367786d7538ccd335a962"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.workbench.project-switch/s05.png"
+        "first_seen": "2026-12-03T02:41:40Z"
+        "last_seen": "2026-12-03T02:41:40Z"
+        "occurrences": 1
+      - "id": "gd-20261203T024202Z-cp.workbench.status-bar-s01"
+        "fingerprint": "cp.workbench.status-bar|s01|expectation_failed|status.build"
+        "state": "open"
+        "checkpoint": "cp.workbench.status-bar"
+        "bundles":
+          - "workbench.status-bar-runtime-build"
+        "roadmap_status":
+          "workbench.status-bar-runtime-build": "implemented"
+        "step": "s01"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Status Bar does not show the initial Runtime / Build status"
+          "category": "status-bar"
+          "suspected_bundles":
+            - "workbench.status-bar-runtime-build"
+        "measured":
+          "marker": "status.build"
+          "locator": "status:status.primitiveAppEditor.build"
+          "expected": "text contains 'Build: Not Built'"
+          "actual": "'Build: Invalid'"
+          "error": "expectation text_contains on 'status.build' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "b5d19cd93a5876f64da58efecbbc4caac18836a0"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T023805823049Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.workbench.status-bar/s01.png"
+        "first_seen": "2026-12-03T02:42:02Z"
+        "last_seen": "2026-12-03T02:42:02Z"
+        "occurrences": 1
+      - "id": "gd-20261203T045852Z-cp.editor.surfaces-content-s09"
+        "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
+        "state": "open"
+        "checkpoint": "cp.editor.surfaces-content"
+        "bundles":
+          - "editor.function-graph"
+          - "editor.debug-viewer"
+          - "workbench.views"
+          - "function.program-scan"
+          - "workbench.ui-marker-completion"
+        "roadmap_status":
+          "editor.function-graph": "implemented"
+          "editor.debug-viewer": "implemented"
+          "workbench.views": "implemented"
+          "function.program-scan": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+        "step": "s09"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Code Editor does not open in its own tab next to the Debug Viewer"
+          "category": "tab"
+          "suspected_bundles":
+            - "workbench.views"
+        "measured":
+          "marker": "tab.code-editor"
+          "locator": "role:tab:player.ts"
+          "expected": "count eq 1"
+          "actual": "count == 0"
+          "error": "expectation count on 'tab.code-editor' failed"
+          "target":
+            "repository_commit": "11012829f32dbf1743aafa3d74de779609e1a436"
+            "gui_map_digest": "46d9b857878a2ff4808c952269ca439f8046b2c0"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261203T045732730161Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.editor.surfaces-content/s09.png"
+        "first_seen": "2026-12-03T04:58:52Z"
+        "last_seen": "2026-12-03T04:58:52Z"
+        "occurrences": 1
