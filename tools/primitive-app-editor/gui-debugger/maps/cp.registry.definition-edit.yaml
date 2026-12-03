@@ -14,6 +14,7 @@
 # Notes on the implemented UI (designed markers_to_add):
 #   - sidebar.registry.new is an Icon Button without text (Accessible Label / Tooltip "New <Group>"), so the Group is chosen
 #     with the ARIA role + accessible name, not with item.text; the Marker itself is used for the count of New actions.
+#     It is shown only while its Group row (li) is hovered / focus-within, so the Group row is hovered first (s01b).
 #   - editor.registry.move-column carries the column's Item Identity on both the up and the down button; the direction is
 #     chosen with the accessible name "Move <column> up" (primitiveAppEditorRegistryEditor.ts).
 #   - Column kind is chosen in the Workbench Quick Pick (not a <select>).
@@ -99,8 +100,16 @@ gui_map:
       value: "View: Show Registry"
       expect:
         - { assert: "visible", target: "view.registry" }
-        - { assert: "visible", target: "new.table" }
         - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    # New <Group> is shown only while its Group row is hovered / focused (Editor UI.md §9), and a role locator resolves
+    # visible elements only, so the Table Group row is hovered before New Table is observed / operated.
+    - id: "s01b"
+      title: "Hover the Table group row; its New Table action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Table" }
+      expect:
+        - { assert: "visible", target: "new.table" }
     - id: "s02"
       title: "New Table creates a definition, selects it and opens its Registry Editor tab"
       action: "click"
