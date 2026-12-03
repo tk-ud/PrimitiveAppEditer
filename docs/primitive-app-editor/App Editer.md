@@ -1783,6 +1783,25 @@ UUID Value
 
 table専用UI modelは原則作らない。
 
+### Relation Value Resolve
+
+`uuid` 列 (relation/select) の値は、その列を `main_column` とするrelation (§10) のLogical JOINで関連行へ解決する。
+
+```text
+uuid列の値 (main_column)
+  = relationのjoin_column値と一致する関連Table (join_table) の行を指す
+  != 関連行のRow Identity (Raw Data row uuid) を前提にしない (join_columnがRow Identityでない場合がある)
+
+選択肢 (relation/select)
+  value = 関連行のjoin_column値
+  label = 関連行の人間向けlabel
+
+表示 (Registry Driven Inspector / Data Grid のどちらも同じ解決を使う)
+  一致する関連行あり    -> 関連行label
+  値なし                -> Empty Value (Editor UI.md §6)
+  一致する関連行なし    -> 未解決値であることを示す表示 (UUIDをPrimary UIへ表示しない)
+```
+
 ---
 
 ## 26. Editor

@@ -2904,6 +2904,151 @@ section:
           - "Required integration fix: none in producer code; gui_map.py capture registration comment corrected to the §9 Validation rule (captures are visible from later steps only)"
         remaining: []
 
+      - id: "editor.data-grid-relation-display"
+        title: "Relation Value Resolve for uuid (relation) columns (App Editer.md §25): the relation/select options carry the related row's join_column value (not its Raw Data row uuid) with its human label, and the Data Grid resolves uuid cells through the same relation source as the Registry Driven Inspector, so a uuid cell shows the related row label (Empty Value when null, an unresolved indication without the UUID when no related row matches; the UUID is never shown in the Primary UI); no Registry / Raw Data / SQLite change, Save still writes the join_column value through the generic update; with tests fixing a relation whose join_column is not the row uuid (fixture-like player.team -> team.id) for both the Grid cell text and the Inspector select - fix of editor.data-ui (GUI Verification Cycle step 5: record gd-20261203T023914Z-cp.data.grid-selection-s03)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§25 Relation Value Resolve"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§10 relation_registry"
+              - "§25 Kind Dispatch"
+              - "§26 Editor"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Component Dispatch"
+              - "§6 Empty Value"
+              - "§10 Editor Area Regulation"
+              - "§15 UI Responsibility Boundary"
+        depends_on:
+          - "editor.data-ui"
+          - "editor.data-grid-structural"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-fixtures-conformance"
+        title: "GUI Verification Fixture Generator conformance: seeded-project gets functions/linear.ts as the Program of executor Linear so the 'Load / Build / Preview可能な正常系' fixture passes Build Function Executor Validate with the built-in Deploy Template (verified through the existing Build Validation, not by asserting file names only), and the generator starts the repository TypeScript compiler without relying on the OS shell shim (node_modules/.bin/tsc fails to spawn on Windows) so the same command line works on Windows / macOS / Linux; fixtures stay generated only through existing Services with fixed UUID / timestamp - fix of tooling.gui-fixtures (GUI Verification Cycle step 5: record gd-20261203T023834Z-cp.build.export-checklists-s07, Fixture Generator Windows spawn failure)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority"
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§30 Function / Program Scan"
+              - "§31 Build Configuration"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-fixtures"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-debugger-step-reload"
+        title: "GUI Debug Tool Window Reload Step and Step Error: a step declared reloads: true records the Workbench document before its action, waits for the navigation away from it within --workspace-timeout-ms (no navigation -> operation_error; expectations are never evaluated on the pre-reload page), re-establishes CDP / Workbench page selection with the Per-Checkpoint Workspace reconnect rule and only then evaluates expect; any other Driver Error raised while resolving / operating / evaluating a step (detached, not interactable, execution context destroyed by navigation) is settled as that step's operation_error with screenshot and diagnostics, never propagated out of the Checkpoint, so a Regression Run always finishes every Checkpoint and writes result.yaml; GUI Map validation accepts step.reloads (boolean); cp.workbench.project-switch s11 declares reloads: true (expectations unchanged); stand-in contract tests for in-Checkpoint reload and for a Driver Error ending as operation_error while the Run continues - fix of tooling.gui-debugger-workspace-switch (GUI Verification Cycle step 5: Run #3 aborted at cp.workbench.project-switch s13, cp.workbench.status-bar not run)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§10 Window Reload Step"
+              - "§10 Step Error"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§6 Electron Connection"
+              - "§9 GUI Map YAML"
+              - "§10 Execution Control"
+              - "§11 Execution Result"
+              - "§13 Run Artifacts"
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-workspace-switch"
+          - "tooling.gui-maps-designed"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-verification-isolation"
+        title: "Checkpoint verification independence: every Checkpoint runs on its own Fixture directory <root>/<checkpoint id>/<fixture>[+<profile>] (never shared between Checkpoints or reused from an earlier Run), so each Checkpoint opens a different folder, the Workbench window reloads and no write (unsaved rows, Build Output) or window-session state (Selection, Deploy Selection, Build / Runtime status) of an earlier Checkpoint carries over; fixture.manifest.json records the checkpoint id and the Tool matches it in addition to the fixture / profile names; the GUI Debug Tool CLI writes the Fixture Plan from the GUI Maps (--fixture-plan <file>, no window / CDP) and the Fixture Generator builds every planned Fixture / profile into a new empty root (generate.ts --plan <file> <root>); GUI Map templating resolves {{ fixtures.<name> }} to the Checkpoint's dedicated Fixture path (cp.workbench.project-switch uses it for seeded-project-b; expectations unchanged); the GUI Debug Tool still never creates or copies a Working Directory - fix of tooling.gui-debugger-workspace-switch / tooling.gui-fixtures (GUI Verification Cycle step 5: Run #2 cascade failures of shared seeded-project)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Per-Checkpoint Workspace"
+              - "§17 Verification Fixture"
+              - "§9 Expectation"
+              - "§5 Runtime Environment"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority"
+              - "§9 Validation"
+              - "§14 Boundary"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-step-reload"
+          - "tooling.gui-fixtures-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-conformance"
+        title: "GUI Map operation / identification conformance with the implemented Workbench, expectations unchanged: cp.registry.definition-edit and cp.completion.authoring-flow hover the Registry Group row before operating its Context Action New (the Icon Button is shown on hover / focus-within, and the role locator resolves visible elements only); cp.editor.surfaces-content pins the Code Editor preview tab with the Code OSS tab double click before matching the tab accessible name (Command Palette View: Keep Editor does not resolve the active editor, the tab stays 'player.ts, preview'); maps stay valid under the GUI Map loader (§9 Validation) - fix of tooling.gui-maps-designed (GUI Verification Cycle step 5: records gd-20261203T023858Z-cp.completion.authoring-flow-s02, gd-20261203T024055Z-cp.registry.definition-edit-s01, gd-20261203T045852Z-cp.editor.surfaces-content-s09)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Action"
+              - "§14 Boundary"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§8 Icon Button Regulation"
+              - "§9 Primary Side Bar Regulation"
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-maps-designed"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -2959,7 +3104,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T022443Z-cp.build.deploy-template-registrar-s01"
         "fingerprint": "cp.build.deploy-template-registrar|s01|marker_not_found|view.build"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.build.deploy-template-registrar"
         "bundles":
           - "build.deploy-template-registrar"
@@ -2995,7 +3140,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T023815Z-cp.build.deploy-template-registrar-s20"
         "fingerprint": "cp.build.deploy-template-registrar|s20|marker_not_found|dialog.message"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.build.deploy-template-registrar"
         "bundles":
           - "build.deploy-template-registrar"
@@ -3031,7 +3176,10 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T023834Z-cp.build.export-checklists-s07"
         "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-fixtures-conformance"
         "checkpoint": "cp.build.export-checklists"
         "bundles":
           - "build.deploy"
@@ -3072,7 +3220,10 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T023858Z-cp.completion.authoring-flow-s02"
         "fingerprint": "cp.completion.authoring-flow|s02|marker_not_found|registry.new-table"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-conformance"
         "checkpoint": "cp.completion.authoring-flow"
         "bundles":
           - "completion.end-to-end"
@@ -3114,7 +3265,10 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T023914Z-cp.data.grid-selection-s03"
         "fingerprint": "cp.data.grid-selection|s03|expectation_failed|grid.row"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "editor.data-grid-relation-display"
         "checkpoint": "cp.data.grid-selection"
         "bundles":
           - "editor.data-ui"
@@ -3152,7 +3306,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T023922Z-cp.data.grid-structural-edit-s07"
         "fingerprint": "cp.data.grid-structural-edit|s07|marker_not_found|confirm.delete"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.data.grid-structural-edit"
         "bundles":
           - "editor.data-grid-structural"
@@ -3186,7 +3340,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T023932Z-cp.debug-viewer.canvas-preview-s16"
         "fingerprint": "cp.debug-viewer.canvas-preview|s16|expectation_failed|grid.row"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.debug-viewer.canvas-preview"
         "bundles":
           - "renderer.primitive-catalog"
@@ -3222,7 +3376,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T023941Z-cp.editor.surfaces-content-s05"
         "fingerprint": "cp.editor.surfaces-content|s05|expectation_failed|debug.entity"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.editor.surfaces-content"
         "bundles":
           - "editor.function-graph"
@@ -3262,7 +3416,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024036Z-cp.inspector.property-edit-s07"
         "fingerprint": "cp.inspector.property-edit|s07|expectation_failed|grid.row"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.inspector.property-edit"
         "bundles":
           - "editor.registry-ui-surface"
@@ -3297,7 +3451,10 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024055Z-cp.registry.definition-edit-s01"
         "fingerprint": "cp.registry.definition-edit|s01|marker_not_found|new.table"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-conformance"
         "checkpoint": "cp.registry.definition-edit"
         "bundles":
           - "editor.registry-editor"
@@ -3331,7 +3488,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T024140Z-cp.workbench.project-switch-s05"
         "fingerprint": "cp.workbench.project-switch|s05|expectation_failed|grid.row"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.workbench.project-switch"
         "bundles":
           - "workbench.views-state-consistency"
@@ -3369,7 +3526,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024202Z-cp.workbench.status-bar-s01"
         "fingerprint": "cp.workbench.status-bar|s01|expectation_failed|status.build"
-        "state": "open"
+        "state": "wontfix"
         "checkpoint": "cp.workbench.status-bar"
         "bundles":
           - "workbench.status-bar-runtime-build"
@@ -3401,7 +3558,10 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T045852Z-cp.editor.surfaces-content-s09"
         "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-conformance"
         "checkpoint": "cp.editor.surfaces-content"
         "bundles":
           - "editor.function-graph"
