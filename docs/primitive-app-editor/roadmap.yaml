@@ -2999,8 +2999,17 @@ section:
         depends_on:
           - "tooling.gui-debugger-workspace-switch"
           - "tooling.gui-maps-designed"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "commit 3328436b: tools/primitive-app-editor/gui-debugger/gui_debugger/runner.py _perform_reloading: a step with reloads: true records driver.document_token() before its action, waits driver.wait_navigation(token, --workspace-timeout-ms) (no navigation -> operation_error 'no navigation', expect not evaluated on the pre-reload page), then driver.reconnect(preconditions.window, --workspace-timeout-ms) (Per-Checkpoint Workspace reconnect rule; ConnectionLost -> connection_error without diagnostics) and only then evaluates expect; an action error raised while the window navigates is tolerated (logged as step_reloaded action_error)"
+          - "runner.py _execute_current: any other exception (Driver Error: detached / not interactable / execution context destroyed by an undeclared navigation) while resolving / operating / evaluating a step is settled as that step's operation_error with screenshot and roadmap diagnostics record, never propagated out of the Checkpoint; _check_preconditions: a DriverError during window / marker checks is precondition_failed, so Session.regression finishes every Checkpoint and writes result.yaml (fixes Run #3 abort at cp.workbench.project-switch s13)"
+          - "session.py passes Config.workspace_timeout_ms (--workspace-timeout-ms) as CheckpointRun reload_timeout_ms; driver.py PlaywrightDriver.document_token (read-only performance.timeOrigin) / wait_navigation"
+          - "gui_map.py validate_map: step.reloads must be a boolean (tests/test_step_reload.py Validation)"
+          - "maps/cp.workbench.project-switch.yaml s11 declares reloads: true, expectations unchanged; tests/test_designed_maps.py test_project_switch_declares_its_window_reload_step"
+          - "tests/test_step_reload.py (scripted stand-in contract): token -> wait_navigation -> reconnect before expect queries, no-navigation operation_error without expect evaluation, reconnect failure connection_error, undeclared reload operation_error, Driver Errors in resolve / evaluate / observe and non-driver exceptions -> operation_error, precondition DriverError -> precondition_failed, Session.regression continues past an operation_error Checkpoint and writes result.yaml with all 3 Checkpoints"
+          - "tests/test_step_reload_driver.py (stand-in Chromium page over CDP, not the real Workbench): in-Checkpoint reload via Enter reconnects and passes on the reloaded document after a preceding Checkpoint ended as operation_error (Run continues, result.yaml has both), reload step without navigation -> operation_error"
+          - "python3 -m unittest discover -s tests -t . (tools/primitive-app-editor/gui-debugger): 117 tests OK with Python Playwright 1.49.1 + /opt/pw-browsers chromium (1 skipped); 117 tests OK (20 skipped) with PyYAML only as in .github/workflows/gui-debugger.yml"
+          - "No earlier producer bundle required an integration fix beyond the runner / driver of tooling.gui-debugger-workspace-switch reused here (PlaywrightDriver.reconnect unchanged)"
         remaining: []
 
       - id: "tooling.gui-verification-isolation"
