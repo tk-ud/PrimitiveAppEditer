@@ -1840,6 +1840,52 @@ GUI Verification Cycle step 4 (Run #3) で、上記の起動引数・settingsに
 
 これらはCode OSS既存の設定 / 起動引数であり、Code OSS本体を改変しない。Open Folderのキー操作と再接続はstand-in契約testでのみ検証済みで、実機Workbenchでの挙動はGUI Map Checkpointで観測する (§16 / README.md GUI Verification Cycle)。
 
+### Designed Checkpoint Operation Conformance
+
+`designed` CheckpointのGUI Mapは、実装済みWorkbench / Code OSS既存の操作で対象Controlへ到達する手順を持つ。操作手順・識別手順の補正はexpectを変更しない。
+
+```text
+共通規則
+  = 既存stepのid / assert / target / item / 比較値は変更しない (diagnostics fingerprintの継続性)
+  = 不足する操作は新しいstepとして挿入する (新しいstep idは既存idと重複させない)
+  = 表示条件 (hover等) を満たす前に評価されていたexpectは、内容を変えずに表示条件を満たすstepへ移す
+  = 識別は§8 Locator規約に従う (role locatorはlocale固定時のみ。非表示要素は解決しない)
+```
+
+Registry Group Context Action New (Editor UI.md §8 / §9):
+
+```text
+実装
+  = Registry Group行のIcon Button (data-pae-marker: sidebar.registry.new、Accessible Label "New <Group>")
+  = Group行 (li) のhover / focus-within の間だけ表示する
+
+GUI Map操作
+  = New <Group> を観測・操作する前に、そのGroup行 (sidebar.group、item.text: Group表示label) をhoverするstepを置く
+  = New <Group> の role locator (button:New <Group>) はhover後のstepで解決する
+
+cp.registry.definition-edit
+  = s01 (View: Show Registry) の後に Table Group行のhover stepを挿入する
+  = s01 の { assert: visible, target: new.table } はhover stepへ移す (registry.new の件数照合はs01に残す)
+  = s02 (New Table click) は変更しない
+
+cp.completion.authoring-flow
+  = s01 (View: Show Registry) と s02 (registry.new-table click) の間に Table Group行のhover stepを挿入する
+  = s02 は変更しない
+```
+
+Code Editor preview tab (Code OSS既存のEditor tab):
+
+```text
+Code OSS
+  = 単一clickで開いたEditorはpreview tabで、tabのAccessible Nameは "<name>, preview"
+  = preview tabのdouble clickでpinし、Accessible Nameは "<name>" になる
+  = Command Paletteの View: Keep Editor は対象Editorを確定できない場合がある (pinされない)
+
+cp.editor.surfaces-content
+  = s09 の action を、Code Editorのpreview tab (role tab:player.ts, preview、within editor) の double_click に変える
+  = s09 の expect (tab.code-editor / tab.debug-viewer / tab.function-graph の件数) は変更しない
+```
+
 ### completion.end-to-endとの責務境界
 
 ```text
@@ -1913,7 +1959,7 @@ Fixture (tooling.gui-fixtures-conformance)
                                   "executor 'Linear' has no Program" で不成立)
   Fixture GeneratorのOS非依存起動 (Windowsでnode_modules/.bin/tscのspawnが失敗)
 
-GUI Map (tooling.gui-maps-conformance)
+GUI Map (tooling.gui-maps-conformance。実装仕様: §17 Designed Checkpoint Operation Conformance)
   cp.registry.definition-edit / cp.completion.authoring-flow
     = Registry GroupのContext Action New (hover / focus-withinで表示するIcon Button) をhoverしてから操作する
       (role locatorは非表示要素を解決しない。Editor UI.md §8 / §9は表示方法を規定せず、実装は契約に適合)
@@ -1926,6 +1972,8 @@ Product (editor.data-grid-relation-display)
                                  (cp.data.grid-selection s03: Data GridがUUIDを表示)
 
 期待値 (expect) は変更しない。GUI Mapの変更は操作手順 / 識別手順 / Fixture pathの参照方法に限る
-diagnostics.gui_debug.records = 13件をOwner承認のdesign_changeで planned 5 / wontfix 8 に更新 (削除なし)
+diagnostics.gui_debug.records = 13件をOwner承認のdesign_changeで planned 6 / wontfix 7 に更新 (削除なし)
+  cp.workbench.status-bar s01 = 連鎖のみとは未確定 (Run #3未実施) のため planned (tooling.gui-verification-isolation)。
+                                独立Fixtureでの再検証成功を確認してからresolvedにする
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 ```

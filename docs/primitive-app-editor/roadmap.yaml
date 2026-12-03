@@ -2991,7 +2991,7 @@ section:
         remaining: []
 
       - id: "tooling.gui-verification-isolation"
-        title: "Checkpoint verification independence: every Checkpoint runs on its own Fixture directory <root>/<checkpoint id>/<fixture>[+<profile>] (never shared between Checkpoints or reused from an earlier Run), so each Checkpoint opens a different folder, the Workbench window reloads and no write (unsaved rows, Build Output) or window-session state (Selection, Deploy Selection, Build / Runtime status) of an earlier Checkpoint carries over; fixture.manifest.json records the checkpoint id and the Tool matches it in addition to the fixture / profile names; the GUI Debug Tool CLI writes the Fixture Plan from the GUI Maps (--fixture-plan <file>, no window / CDP) and the Fixture Generator builds every planned Fixture / profile into a new empty root (generate.ts --plan <file> <root>); GUI Map templating resolves {{ fixtures.<name> }} to the Checkpoint's dedicated Fixture path (cp.workbench.project-switch uses it for seeded-project-b; expectations unchanged); the GUI Debug Tool still never creates or copies a Working Directory - fix of tooling.gui-debugger-workspace-switch / tooling.gui-fixtures (GUI Verification Cycle step 5: Run #2 cascade failures of shared seeded-project)"
+        title: "Checkpoint verification independence: every Checkpoint runs on its own Fixture directory <root>/<checkpoint id>/<fixture>[+<profile>] (never shared between Checkpoints or reused from an earlier Run), so each Checkpoint opens a different folder, the Workbench window reloads and no write (unsaved rows, Build Output) or window-session state (Selection, Deploy Selection, Build / Runtime status) of an earlier Checkpoint carries over; fixture.manifest.json records the checkpoint id and the Tool matches it in addition to the fixture / profile names; the GUI Debug Tool CLI writes the Fixture Plan from the GUI Maps (--fixture-plan <file>, no window / CDP) and the Fixture Generator builds every planned Fixture / profile into a new empty root (generate.ts --plan <file> <root>); GUI Map templating resolves {{ fixtures.<name> }} to the Checkpoint's dedicated Fixture path (cp.workbench.project-switch uses it for seeded-project-b; expectations unchanged); the GUI Debug Tool still never creates or copies a Working Directory - fix of tooling.gui-debugger-workspace-switch / tooling.gui-fixtures (GUI Verification Cycle step 5: Run #2 cascade failures of shared seeded-project; record gd-20261203T024202Z-cp.workbench.status-bar-s01)"
         reference:
           - source: "./GUI Debug Tool.md"
             role: "implementation"
@@ -3024,10 +3024,11 @@ section:
           - source: "./GUI Debug Tool.md"
             role: "implementation"
             sections:
-              - "§17 設計済み (designed)"
+              - "§17 Designed Checkpoint Operation Conformance"
           - source: "./GUI Debug Tool.md"
             role: "boundary"
             sections:
+              - "§17 設計済み (designed)"
               - "§8 UI Marker Resolution"
               - "§9 GUI Map YAML"
               - "§9 Action"
@@ -3526,7 +3527,10 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024202Z-cp.workbench.status-bar-s01"
         "fingerprint": "cp.workbench.status-bar|s01|expectation_failed|status.build"
-        "state": "wontfix"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-verification-isolation"
         "checkpoint": "cp.workbench.status-bar"
         "bundles":
           - "workbench.status-bar-runtime-build"
