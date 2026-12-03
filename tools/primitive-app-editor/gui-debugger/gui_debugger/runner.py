@@ -85,6 +85,9 @@ class CheckpointRun:
 		self.state = IDLE
 		self.index = 0
 		self.captures: dict[str, str] = {}
+		layout = getattr(workspace, "layout", None)
+		# {{ fixtures.<name> }} -> this Checkpoint's own Fixture directory (§9 / §17); unresolvable without --fixtures
+		self.fixtures: dict[str, str] = layout.fixture_paths(gui_map.checkpoint_id, gui_map.fixture_refs) if layout else {}
 		self.steps = [StepResult(s["id"], s.get("title", "")) for s in gui_map.steps]
 		self.records: list[dict[str, Any]] = []
 		self.forced: str | None = None  # environment outcome (precondition_failed / connection_error)
@@ -108,7 +111,7 @@ class CheckpointRun:
 		return f"{m['kind']}:{m['value']}"
 
 	def _item(self, item: dict | None) -> dict | None:
-		return expectations.substitute(item, self.map.inputs, self.captures) if item else None
+		return expectations.substitute(item, self.map.inputs, self.captures, self.fixtures) if item else None
 
 	# ---- control ----
 	def pause(self) -> None:
@@ -223,8 +226,10 @@ class CheckpointRun:
 
 	def _prepare_workspace(self, pre: dict) -> str | None:
 		"""Open / verify the Checkpoint's Fixture Working Directory before any step (§17 Per-Checkpoint Workspace)."""
-		checkpoint = {"id": self.map.checkpoint_id, "writes": self.map.writes}
+		checkpoint = {"id": self.map.checkpoint_id, "writes": self.map.writes, "fixture_refs": list(self.map.fixture_refs)}
 		if self.workspace is None:
+			if self.map.fixture_refs:
+				return "{{ fixtures.* }} cannot be resolved without a workspace gate (--fixtures)"
 			return "write Checkpoint without a workspace gate" if self.map.writes else None
 		try:
 			problem = self.workspace.prepare(checkpoint, pre, self.driver)
@@ -303,7 +308,7 @@ class CheckpointRun:
 		timeout = int(spec.get("timeout_ms", self.default_timeout_ms))
 		action, alias = spec["action"], spec.get("target")
 		item = spec.get("item")
-		value = expectations.substitute(spec.get("value"), self.map.inputs, self.captures)
+		value = expectations.substitute(spec.get("value"), self.map.inputs, self.captures, self.fixtures)
 		cap = spec.get("capture")
 		before_ids: set[str] = set()
 		if cap and cap["mode"] == "new_item":
@@ -364,7 +369,7 @@ class CheckpointRun:
 		self.captures[cap["name"]] = next(iter(new))
 
 	def _check_expectation(self, raw: dict, timeout: int) -> None:
-		exp = expectations.substitute(raw, self.map.inputs, self.captures)
+		exp = expectations.substitute(raw, self.map.inputs, self.captures, self.fixtures)
 		alias, item = exp["target"], exp.get("item")
 		chain = self.chain(alias)
 		unique = exp["assert"] not in ("absent", "count")

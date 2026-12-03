@@ -10,10 +10,10 @@ from typing import Any
 
 import yaml
 
-from .workspace import validate_preconditions
+from .workspace import FIXTURE_NAMES, fixture_references, validate_preconditions
 
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-REF_RE = re.compile(r"\{\{\s*(inputs|captures)\.([A-Za-z0-9_]+)\s*\}\}")
+REF_RE = re.compile(r"\{\{\s*(inputs|captures|fixtures)\.([A-Za-z0-9_][A-Za-z0-9_-]*)\s*\}\}")
 CHECKPOINT_ID_RE = re.compile(r"^cp\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$")
 
 LOCATOR_KINDS = ("part", "view", "status", "marker", "role", "css")
@@ -63,6 +63,7 @@ class GuiMap:
 	inputs: dict[str, Any] = field(default_factory=dict)
 	steps: list[dict[str, Any]] = field(default_factory=list)
 	report: dict[str, Any] = field(default_factory=dict)
+	fixture_refs: list[str] = field(default_factory=list)  # {{ fixtures.<name> }} names used by the steps (§9 / §17)
 
 
 def _refs(value: Any) -> list[tuple[str, str]]:
@@ -79,7 +80,7 @@ def _validate_item(item: Any, where: str, inputs: dict, captures: set[str], prob
 	if identity is not None:
 		if not isinstance(identity, str):
 			problems.append(f"{where}: item.identity must be a string")
-		elif not (UUID_RE.match(identity) or REF_RE.fullmatch(identity.strip())):
+		elif not (UUID_RE.match(identity) or ((m := REF_RE.fullmatch(identity.strip())) and m.group(1) != "fixtures")):
 			problems.append(f"{where}: item.identity must be a UUID, inputs reference or captures reference")
 	_validate_refs(item, where, inputs, captures, problems)
 
@@ -94,6 +95,8 @@ def _validate_refs(node: Any, where: str, inputs: dict, captures: set[str], prob
 				problems.append(f"{where}: {{{{ inputs.{name} }}}} is not defined in inputs")
 			if scope == "captures" and name not in captures:
 				problems.append(f"{where}: {{{{ captures.{name} }}}} is not defined by an earlier step capture")
+			if scope == "fixtures" and name not in FIXTURE_NAMES:
+				problems.append(f"{where}: {{{{ fixtures.{name} }}}} is not a Fixture Generator fixture ({', '.join(FIXTURE_NAMES)})")
 
 
 def validate_map(data: Any, file_stem: str, known_bundles: set[str] | None) -> list[str]:
@@ -346,6 +349,7 @@ def load_map(path: str | Path, known_bundles: set[str] | None) -> GuiMap:
 		inputs=gm.get("inputs") or {},
 		steps=gm["steps"],
 		report=gm["report"],
+		fixture_refs=sorted(set(fixture_references(gm["steps"]))),
 	)
 
 

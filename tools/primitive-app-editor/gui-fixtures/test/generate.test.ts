@@ -241,3 +241,81 @@ describe('gui-fixtures: CLI', () => {
 		assert.match(again.stderr, /already exists/);
 	});
 });
+
+describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
+
+	const plan = {
+		version: 1,
+		generator: 'tooling.gui-fixtures',
+		fixtures: [
+			{ checkpoint: 'cp.workbench.status-bar', fixture: 'seeded-project', path: 'cp.workbench.status-bar/seeded-project' },
+			{ checkpoint: 'cp.workbench.project-switch', fixture: 'seeded-project', path: 'cp.workbench.project-switch/seeded-project' },
+			{ checkpoint: 'cp.workbench.project-switch', fixture: 'seeded-project-b', path: 'cp.workbench.project-switch/seeded-project-b' },
+			{ checkpoint: 'cp.build.a', fixture: 'empty-project', path: 'cp.build.a/empty-project+invalid-template', profile: { name: 'invalid-template', path: 'empty-project+invalid-template.user-data' } },
+			{ checkpoint: 'cp.build.b', fixture: 'empty-project', path: 'cp.build.b/empty-project+invalid-template', profile: { name: 'invalid-template', path: 'empty-project+invalid-template.user-data' } },
+		],
+		profiles: [{ fixture: 'empty-project', name: 'invalid-template', path: 'empty-project+invalid-template.user-data' }],
+	};
+
+	function writePlan(value: unknown): string {
+		const file = `${fresh('plan')}.json`;
+		writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+		return file;
+	}
+
+	test('generates every planned Fixture into its own <root>/<checkpoint id>/<fixture>[+<profile>] with the checkpoint in the manifest', async () => {
+		const root = fresh('plan-root');
+		assert.equal(await generator.main(['--plan', writePlan(plan), root], silent.log, silent.error), 0);
+		assert.deepEqual(readdirSync(root).sort(), ['cp.build.a', 'cp.build.b', 'cp.workbench.project-switch', 'cp.workbench.status-bar', 'empty-project+invalid-template.user-data']);
+		for (const entry of plan.fixtures) {
+			const directory = join(root, ...entry.path.split('/'));
+			const inspection = await generator.inspectFixture(directory, entry.profile ? join(root, entry.profile.path) : undefined);
+			assert.equal(inspection.manifest.checkpoint, entry.checkpoint, entry.path);
+			assert.equal(inspection.manifest.fixture, entry.fixture, entry.path);
+			assert.equal(inspection.openMode, 'open');
+			if (entry.profile) {
+				assert.equal(inspection.manifest.profile.name, 'invalid-template');
+				assert.deepEqual(inspection.profileTemplates.filter((t: { origin: string }) => t.origin === 'user').map((t: { id: string; valid: boolean }) => [t.id, t.valid]), [['fixture-invalid-template', false]]);
+			}
+		}
+		// the same fixture for two Checkpoints: two separate Working Directories with the same content
+		const a = JSON.parse(readFileSync(join(root, 'cp.workbench.status-bar/seeded-project/fixture.manifest.json'), 'utf8'));
+		const b = JSON.parse(readFileSync(join(root, 'cp.workbench.project-switch/seeded-project/fixture.manifest.json'), 'utf8'));
+		assert.deepEqual({ ...a, checkpoint: undefined }, { ...b, checkpoint: undefined });
+		assert.notEqual(a.checkpoint, b.checkpoint);
+	});
+
+	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {
+		const root = fresh('plan-existing');
+		mkdirSync(root);
+		assert.equal(await generator.main(['--plan', writePlan(plan), root], silent.log, silent.error), 2);
+		assert.deepEqual(readdirSync(root), []);
+	});
+
+	test('rejects a malformed plan or one whose paths leave the layout (shared, escaping or renamed directories)', async () => {
+		const bad = (change: (p: any) => void) => {
+			const copy = JSON.parse(JSON.stringify(plan));
+			change(copy);
+			return copy;
+		};
+		for (const value of [
+			'{',
+			bad(p => { p.version = 2; }),
+			bad(p => { p.generator = 'other'; }),
+			bad(p => { p.fixtures[0].path = '../outside/seeded-project'; }),
+			bad(p => { p.fixtures[0].path = 'cp.workbench.status-bar/other-name'; }),
+			bad(p => { p.fixtures[1] = { ...p.fixtures[0] }; }),
+			bad(p => { p.fixtures[0].checkpoint = '../cp'; p.fixtures[0].path = '../cp/seeded-project'; }),
+			bad(p => { p.fixtures[0].fixture = 'no-such-fixture'; }),
+			bad(p => { p.fixtures[3].profile.path = '../x.user-data'; }),
+			bad(p => { p.profiles = []; }),
+		]) {
+			const root = fresh('plan-bad');
+			assert.equal(await generator.main(['--plan', writePlan(value), root], silent.log, silent.error), 2, JSON.stringify(value));
+			assert.ok(!existsSync(root));
+		}
+		for (const argv of [['--plan'], ['--plan', writePlan(plan)], ['--plan', writePlan(plan), fresh('r'), 'extra'], ['--plan', join(work, 'missing.json'), fresh('r')]]) {
+			assert.equal(await generator.main(argv, silent.log, silent.error), 2, argv.join(' '));
+		}
+	});
+});

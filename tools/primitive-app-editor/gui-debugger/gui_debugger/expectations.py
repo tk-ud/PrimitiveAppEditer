@@ -14,17 +14,19 @@ def normalize_text(value: str) -> str:
 	return _WS.sub(" ", value.strip())
 
 
-def substitute(value: Any, inputs: dict[str, Any], captures: dict[str, str]) -> Any:
-	"""Replace {{ inputs.x }} / {{ captures.x }} in strings (recursively in dict/list)."""
+def substitute(value: Any, inputs: dict[str, Any], captures: dict[str, str], fixtures: dict[str, str] | None = None) -> Any:
+	"""Replace {{ inputs.x }} / {{ captures.x }} / {{ fixtures.x }} in strings (recursively in dict/list).
+
+	`fixtures` maps a fixture name to the running Checkpoint's own Fixture directory (§17 Per-Checkpoint Workspace)."""
 	if isinstance(value, str):
 		def repl(m: re.Match) -> str:
-			scope = inputs if m.group(1) == "inputs" else captures
+			scope = {"inputs": inputs, "captures": captures, "fixtures": fixtures or {}}[m.group(1)]
 			return str(scope[m.group(2)])
 		return REF_RE.sub(repl, value)
 	if isinstance(value, dict):
-		return {k: substitute(v, inputs, captures) for k, v in value.items()}
+		return {k: substitute(v, inputs, captures, fixtures) for k, v in value.items()}
 	if isinstance(value, list):
-		return [substitute(v, inputs, captures) for v in value]
+		return [substitute(v, inputs, captures, fixtures) for v in value]
 	return value
 
 
