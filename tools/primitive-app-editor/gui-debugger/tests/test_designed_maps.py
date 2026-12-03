@@ -122,6 +122,37 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		s11 = next(s for s in gm.steps if s["id"] == "s11")
 		self.assertEqual((s11["action"], s11["value"], s11.get("expect")), ("press", "Enter", None))
 
+	def _registry_new_is_reached_by_hovering_its_group(self, checkpoint_id: str, new_alias: str, hover_id: str, click_id: str):
+		gm = self.load(checkpoint_id)
+		ids = [s["id"] for s in gm.steps]
+		hover = gm.steps[ids.index(hover_id)]
+		self.assertEqual(ids.index(hover_id) + 1, ids.index(click_id))
+		self.assertEqual(ids[ids.index(hover_id) - 1], "s01")
+		self.assertEqual((hover["action"], hover["target"], hover["item"]), ("hover", "group.registry", {"text": "Table"}))
+		self.assertEqual(gm.markers["group.registry"], {"kind": "marker", "value": "sidebar.group", "within": "view.registry"})
+		self.assertEqual(gm.markers[new_alias], {"kind": "role", "value": "button:New Table", "within": "view.registry"})
+		self.assertEqual(gm.steps[ids.index(click_id)]["target"], new_alias)
+		# The role locator of New <Group> resolves visible elements only: it is never evaluated before the hover step.
+		for step in gm.steps[: ids.index(hover_id)]:
+			self.assertNotIn(new_alias, [e["target"] for e in step.get("expect") or []], step["id"])
+		self.assertIn({"assert": "count", "target": "registry.new", "op": "eq", "value": 4}, gm.steps[0]["expect"])
+
+	def test_registry_new_table_is_operated_after_hovering_the_table_group(self):
+		"""tooling.gui-maps-conformance: New <Group> is shown on Group row hover / focus-within (Editor UI.md §9)."""
+		self._registry_new_is_reached_by_hovering_its_group("cp.registry.definition-edit", "new.table", "s01b", "s02")
+		gm = self.load("cp.registry.definition-edit")
+		self.assertIn({"assert": "visible", "target": "new.table"}, gm.steps[1]["expect"])
+		self._registry_new_is_reached_by_hovering_its_group("cp.completion.authoring-flow", "registry.new-table", "s01b", "s02")
+
+	def test_code_editor_preview_tab_is_pinned_by_double_click(self):
+		"""tooling.gui-maps-conformance: cp.editor.surfaces-content s09 pins the preview tab (Code OSS tab double click)."""
+		gm = self.load("cp.editor.surfaces-content")
+		s09 = next(s for s in gm.steps if s["id"] == "s09")
+		self.assertEqual((s09["action"], s09["target"]), ("double_click", "tab.code-editor-preview"))
+		self.assertEqual(gm.markers["tab.code-editor-preview"], {"kind": "role", "value": "tab:player.ts, preview", "within": "editor"})
+		self.assertEqual(gm.markers["tab.code-editor"], {"kind": "role", "value": "tab:player.ts", "within": "editor"})
+		self.assertEqual([(e["target"], e["value"]) for e in s09["expect"]], [("tab.code-editor", 1), ("tab.debug-viewer", 1), ("tab.function-graph", 1)])
+
 
 class MarkerValuesAsImplemented(unittest.TestCase):
 	"""Every Primitive App Editor locator of every shipped GUI Map is rendered by the UI code (Editor UI.md §19)."""

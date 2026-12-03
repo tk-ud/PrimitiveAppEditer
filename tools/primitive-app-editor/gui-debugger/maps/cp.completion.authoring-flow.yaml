@@ -59,7 +59,9 @@ gui_map:
     node.debug: { kind: "marker", value: "sidebar.node", within: "view.debug" }
     node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
     # Registry Group Context Action New: one Icon Button per creatable group (Table / Relation / Enum / Renderer),
-    # without text; the Table one is resolved by its accessible name.
+    # without text; the Table one is resolved by its accessible name. It is shown only while its Group row (li) is
+    # hovered / focus-within, and a role locator resolves visible elements only, so the Table Group row is hovered first.
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
     registry.new: { kind: "marker", value: "sidebar.registry.new", within: "view.registry" }
     registry.new-table: { kind: "role", value: "button:New Table", within: "view.registry" }
 
@@ -127,6 +129,13 @@ gui_map:
       expect:
         - { assert: "visible", target: "view.registry" }
         - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    - id: "s01b"
+      title: "Hover the Table group row; its New Table action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Table" }
+      expect:
+        - { assert: "visible", target: "registry.new-table" }
     - id: "s02"
       title: "New Table creates a Table and opens its Registry Editor Tab"
       action: "click"

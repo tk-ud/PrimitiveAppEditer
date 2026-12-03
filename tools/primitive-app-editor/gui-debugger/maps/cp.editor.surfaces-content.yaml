@@ -52,6 +52,7 @@ gui_map:
     tab.debug-viewer: { kind: "role", value: "tab:Debug Viewer", within: "editor" }
     # Code OSS file editor tab: accessible name = file name (pinned; a preview tab appends ", preview").
     tab.code-editor: { kind: "role", value: "tab:player.ts", within: "editor" }
+    tab.code-editor-preview: { kind: "role", value: "tab:player.ts, preview", within: "editor" }
 
     surface.function-graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
     graph.executable: { kind: "marker", value: "editor.graph.executable", within: "surface.function-graph" }
@@ -172,12 +173,13 @@ gui_map:
       action: "click"
       target: "node.explorer"
       item: { text: "player.ts" }
-    # The Workbench opens the file in a preview tab (single click). Keep Editor pins it, so its tab has the plain
-    # file name as accessible name whatever the preview setting state was.
+    # The Workbench opens the file in a preview tab (single click; accessible name "player.ts, preview"). Double clicking
+    # the preview tab pins it (Code OSS), so its tab has the plain file name as accessible name. The Command Palette
+    # View: Keep Editor does not reliably resolve the active editor and can leave the tab in preview.
     - id: "s09"
       title: "The Code Editor tab exists separately from the Debug Viewer tab"
-      action: "command"
-      value: "View: Keep Editor"
+      action: "double_click"
+      target: "tab.code-editor-preview"
       expect:
         - { assert: "count", target: "tab.code-editor", op: "eq", value: 1 }
         - { assert: "count", target: "tab.debug-viewer", op: "eq", value: 1 }
