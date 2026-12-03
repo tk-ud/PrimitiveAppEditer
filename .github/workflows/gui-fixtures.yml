@@ -12,8 +12,13 @@ permissions:
 
 jobs:
   gui-fixtures:
-    name: Fixture Generator tests (GUI Debug Tool.md §17)
-    runs-on: ubuntu-latest
+    name: Fixture Generator tests (GUI Debug Tool.md §17, ${{ matrix.os }})
+    # The same command line must work on Windows / macOS / Linux (GUI Debug Tool.md §17 Verification Fixture).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - name: Checkout
