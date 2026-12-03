@@ -2927,8 +2927,14 @@ section:
         depends_on:
           - "editor.data-ui"
           - "editor.data-grid-structural"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/editorControls.ts: resolveRelationTarget(column, mainTable, relations) returns { tableUuid, columnUuid } only for a relation_registry join whose main_column is the column (App Editer.md §25 Relation Value Resolve); createRelationSource option value = the related row's join_column value (UUID normalized), label = resolveRowLabel; rows without a join_column value are not selectable; shared resolveRelationOptionLabel(options, value) is used by createEditorControl (Inspector) and DataGridModel.cell (Grid)"
+          - "common/dataEditor.ts: IDataGridCell.unresolved marks a uuid cell with a value and no matching related row; null / '' stays Empty Value"
+          - "browser/primitiveAppEditorSurfaces.ts renderDataGrid passes createRelationSource(resolver, table, context.tables, context.relations) to DataGridModel (same relation source as the Registry Driven Inspector); browser/primitiveAppEditorDataGrid.ts renders an unresolved cell as localized \"Unresolved value\" (primitiveAppEditor.dataGrid.unresolved), never the UUID"
+          - "Tests: test/common/editorControls.test.ts (join_column value != row uuid, Row Identity is unresolved, join_column side has no target), test/common/dynamicResolve.test.ts + test/node/editorControls.test.ts + test/node/dataEditor.test.ts fixtures now relate through player.pid distinct from the row uuid (Inspector select options/displayValue and Grid cell label), test/browser/primitiveAppEditorDataGrid.test.ts new test: label / Empty Value / 'Unresolved value' and no relation UUID in the Grid"
+          - "transpile-client + mocha test/unit/node runner (primitiveAppEditor common + node): 436 passing, 3 pending, 0 failing; browser unit runner (Chromium, primitiveAppEditor browser): 42 passing, 0 failing; eslint --max-warnings 0 on src/vs/workbench/contrib/primitiveAppEditor clean; tsc -p src/tsconfig.json --noEmit 0 errors; build/hygiene.ts on the 9 changed files passes"
+          - "Implementation commit 242757e0a656d18c4d2ab2c561873d0bd3e2245a (branch claude/editor-data-grid-relation-display); no Registry / Raw Data / SQLite change, Save still writes the selected option value (join_column value) through the generic update"
         remaining: []
 
       - id: "tooling.gui-fixtures-conformance"
