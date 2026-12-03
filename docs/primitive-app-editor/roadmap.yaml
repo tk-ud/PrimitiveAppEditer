@@ -2962,8 +2962,15 @@ section:
               - "GUI Verification Cycle"
         depends_on:
           - "tooling.gui-fixtures"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: seeded-project writes functions/linear.ts (LINEAR_PROGRAM_PATH, Program of executor Linear) through the existing FileService; recorded in fixture.manifest.json files; fixed UUID / timestamp unchanged, no direct SQL"
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: inspectFixture assembles IBuildAuthoringData as the Workbench does (Registry snapshot, readFunctionBindings / readFunctionDependencies, non-empty Raw Data, Asset Scan, functions/scripts/config files, createExecutorProgramResolver over the Function Scan) and runs BuildExportConfigurationModel.preview() with the built-in Deploy Template (docker-compose-default) selected -> buildValidation"
+          - "tools/primitive-app-editor/gui-fixtures/compile.ts: repository TypeScript started as process.execPath + node_modules/typescript/lib/tsc.js (typescriptCompilerCommand), not the OS shell shim node_modules/.bin/tsc; spawn error reported"
+          - "test/generate.test.ts: 'seeded-project passes the existing Build Validation with the built-in Deploy Template' -> { valid: true }; removing functions/linear.ts -> stage 'Function Executor Validate', \"executor 'Linear' has no Program\"; seeded-project-pending-dependency -> stage 'Dependency Validate'; linear.ts evaluate(2,3,1)=7; programs ['linear.ts','player.ts']; tsc started shell:false as <node> tsc.js --version; determinism test covers buildValidation"
+          - "node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 17 tests pass, 0 fail (Linux, Node 22)"
+          - ".github/workflows/gui-fixtures.yml: Fixture Generator tests run on ubuntu-latest / windows-latest / macos-latest with the same command line"
+          - "commit e36f7c78; fix for diagnostics record gd-20261203T023834Z-cp.build.export-checklists-s07; no earlier producer bundle needed an integration fix beyond tooling.gui-fixtures itself (the bundle under fix)"
         remaining: []
 
       - id: "tooling.gui-debugger-step-reload"

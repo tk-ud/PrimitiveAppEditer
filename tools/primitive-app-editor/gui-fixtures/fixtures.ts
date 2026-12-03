@@ -8,6 +8,8 @@
  *  the function_registry / renderer_registry statements of the Function / Renderer Primitive Catalog
  *  modules, FunctionBindingService, FunctionDependencyService and RendererBindingService. A profile's
  *  Editor-wide Template Registry is read through DeployTemplateService + DeployTemplateFileStore.
+ *  seeded-project is the 'Load / Build / Preview' normal case: inspectFixture runs the existing Build
+ *  Validation (Build Export Surface model) with the built-in Deploy Template on it.
  *  No hand-written SQL touches project.sqlite. UUIDs and timestamps are fixed: the same input yields
  *  the same fixture. The output directory must not exist yet (no overwrite).
  *--------------------------------------------------------------------------------------------*/
@@ -17,16 +19,19 @@ import { isAbsolute, relative, resolve } from 'path';
 import { VSBuffer } from '../../../src/vs/base/common/buffer.js';
 import { joinPath } from '../../../src/vs/base/common/resources.js';
 import { URI } from '../../../src/vs/base/common/uri.js';
+import { FileOperationResult, toFileOperationResult } from '../../../src/vs/platform/files/common/files.js';
 import { FileService } from '../../../src/vs/platform/files/common/fileService.js';
 import { DiskFileSystemProvider } from '../../../src/vs/platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../src/vs/platform/log/common/log.js';
 import { createAssetScanStep, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
-import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
+import { BuildExportConfigurationModel, createExecutorProgramResolver } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildExportConfiguration.js';
+import { IBuildAuthoringData, IBuildRawDataTable } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
+import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { DeployTemplateFileStore } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateFileStore.js';
-import { DeployTemplateService, templateBody } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateService.js';
+import { DeployTemplateService, InMemoryDeployTemplateStore, templateBody } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateService.js';
 import { EditorDdlMigrator } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdl.js';
 import { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
-import { FunctionBindingService, IFunctionBindingEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
+import { FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
 import { FunctionDependencyService, loadFunctionExecutionPlan, readFunctionDependencies } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionScanStep, IFunctionScanResult } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionProgramScan.js';
@@ -234,6 +239,18 @@ const S = Object.freeze({
 	gauge: fixed(0x800), gaugeBinding: fixed(0x801),
 });
 
+/** Working Directory path of the Program of executor Linear (Function Primitive Catalog `linearDefinition`). */
+export const LINEAR_PROGRAM_PATH = 'functions/linear.ts';
+
+const LINEAR_PROGRAM = [
+	'// Fixture program (tooling.gui-fixtures): the Program of executor Linear (Function Primitive Catalog).',
+	`// ${linearDefinition.signature}, ${linearDefinition.formula}`,
+	'export function evaluate(a: number, x: number, b: number, subtractB = false): number {',
+	'\treturn subtractB ? a * x - b : a * x + b;',
+	'}',
+	'',
+].join('\n');
+
 /** A 1x1 PNG (goblin placeholder) so the Asset Scan discovers a real image file. */
 const GOBLIN_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -366,6 +383,9 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 
 	// Working Directory files. Images live in `assets/image/` (Working Directory layout, App Editer.md §3).
 	await writeFile(writer, 'assets/image/goblin.png', VSBuffer.wrap(Buffer.from(GOBLIN_PNG, 'base64')));
+	// The Program of executor Linear (`Linear` -> `functions/linear.ts`, the Build executor Program resolution):
+	// without it Build Function Executor Validate rejects the B1 / B2 bindings ("executor 'Linear' has no Program").
+	await writeFile(writer, LINEAR_PROGRAM_PATH, VSBuffer.fromString(LINEAR_PROGRAM));
 	await writeFile(writer, 'functions/player.ts', VSBuffer.fromString('// Fixture program (tooling.gui-fixtures)\nexport function fatigue(x: number): number {\n\treturn x;\n}\n'));
 	await writeFile(writer, 'scripts/setup.ts', VSBuffer.fromString('// Fixture script (tooling.gui-fixtures)\nexport function setup(): void { }\n'));
 	await writeFile(writer, 'config/app.json', VSBuffer.fromString('{\n\t"name": "seeded-project"\n}\n'));
@@ -577,6 +597,79 @@ export interface IFixtureInspection {
 	readonly assets: readonly string[];
 	readonly programs: readonly string[];
 	readonly profileTemplates?: readonly { readonly id: string; readonly origin: string; readonly valid: boolean }[];
+	/**
+	 * The existing Build Validation (Build Export Surface model, every item of the Working Directory selected as the
+	 * Workbench initializes it) with the built-in Deploy Template: `valid`, or the rejecting stage and diagnostics.
+	 */
+	readonly buildValidation: { readonly valid: boolean; readonly stage?: string; readonly diagnostics: readonly string[] };
+}
+
+async function listWorkingDirectoryFiles(fileService: FileService, directory: URI, prefix: string): Promise<string[]> {
+	let stat;
+	try {
+		stat = await fileService.resolve(directory);
+	} catch (error) {
+		if (toFileOperationResult(error as Error) === FileOperationResult.FILE_NOT_FOUND) {
+			return [];
+		}
+		throw error;
+	}
+	const files: string[] = [];
+	for (const child of stat.children ?? []) {
+		const path = `${prefix}/${child.name}`;
+		if (child.isDirectory) {
+			files.push(...await listWorkingDirectoryFiles(fileService, child.resource, path));
+		} else if (child.isFile) {
+			files.push(path);
+		}
+	}
+	return files.sort();
+}
+
+/**
+ * The Build Authoring Data of the opened fixture, assembled as the Workbench does for the Build Export Surface
+ * (Registry snapshot, Function Bindings / Dependencies, non-empty Raw Data tables, scanned assets, the
+ * `functions/` / `scripts/` / `config/` files, executor -> Program resolution from the Function Scan).
+ */
+async function loadBuildAuthoringData(fileService: FileService, root: URI, project: IFixtureProject): Promise<IBuildAuthoringData> {
+	const database = project.storage.database;
+	const registry = project.registry!;
+	const rawDataService = new RawDataService(database);
+	const rawData: IBuildRawDataTable[] = [];
+	for (const table of registry.tables) {
+		const rows = await rawDataService.select(table.uuid);
+		if (rows.length > 0) {
+			rawData.push({ table_uuid: table.uuid, rows: rows.map(row => ({ uuid: row.uuid, values: row.values })) });
+		}
+	}
+	const workingDirectoryPaths: string[] = [];
+	for (const directory of ['functions', 'scripts', 'config']) {
+		workingDirectoryPaths.push(...await listWorkingDirectoryFiles(fileService, joinPath(root, directory), directory));
+	}
+	return {
+		tables: registry.tables,
+		relations: registry.relations,
+		functions: registry.functions,
+		bindings: await database.transaction(statements => readFunctionBindings(statements)),
+		dependencies: await database.transaction(statements => readFunctionDependencies(statements)),
+		renderers: registry.renderers,
+		rendererBindings: registry.rendererBindings,
+		assets: project.assets ?? [],
+		rawData,
+		workingDirectoryPaths,
+		executorCatalog,
+		resolveExecutorProgram: createExecutorProgramResolver(project.functionScan?.programs ?? []),
+	};
+}
+
+/** Build Validation + Deploy Validation of the Build Export Surface with the built-in Deploy Template selected. */
+async function validateBuildWithBuiltinTemplate(authoring: IBuildAuthoringData): Promise<IFixtureInspection['buildValidation']> {
+	const templates = new DeployTemplateService(new InMemoryDeployTemplateStore());
+	await templates.load();
+	const model = new BuildExportConfigurationModel(authoring, templates.registry);
+	model.selectTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
+	const { report } = model.preview();
+	return { valid: report.valid, ...(report.stage !== undefined ? { stage: report.stage } : {}), diagnostics: [...report.diagnostics] };
 }
 
 /** Re-opens a generated fixture (Open mode) and reads it back through the existing Services. */
@@ -606,6 +699,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 			} catch (error) {
 				executionPlan = { ok: false, error: error instanceof Error ? error.message : String(error) };
 			}
+			const buildValidation = await validateBuildWithBuiltinTemplate(await loadBuildAuthoringData(fileService, root, project));
 			let profileTemplates: IFixtureInspection['profileTemplates'];
 			if (profileDirectory) {
 				const service = new DeployTemplateService(deployTemplateStore(fileService, URI.file(resolve(profileDirectory))));
@@ -627,6 +721,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				assets: (project.assets ?? []).map(asset => `${asset.kind}:${asset.source}`),
 				programs: (project.functionScan?.programs ?? []).map(program => program.path),
 				...(profileTemplates ? { profileTemplates } : {}),
+				buildValidation,
 			};
 		} finally {
 			await project.storage.close();

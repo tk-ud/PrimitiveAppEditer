@@ -10,6 +10,7 @@ node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate
 ```
 
 `generate.ts` compiles `fixtures.ts` together with the App Editor Services it imports from `src/` into `.build/gui-fixtures/` (repository TypeScript) and runs it there.
+The repository TypeScript compiler is started as `<node> node_modules/typescript/lib/tsc.js` with the running Node.js, not through the OS shell shim `node_modules/.bin/tsc` (`tsc.cmd` on Windows cannot be spawned without a shell), so the same command line works on Windows / macOS / Linux.
 
 ## Rules
 
@@ -24,7 +25,7 @@ node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate
 | --- | --- |
 | `empty-project`, `project-open` | Working Directory initialized by `openProjectDirectory` (Editor DDL only) |
 | `registry-duplicate-name` | two tables displayed as `Enemy` (label; Registry names `enemy` / `enemy_2`, since a Registry name is a unique physical-name source) with different columns, one row each |
-| `seeded-project` | `player` (text / int / double / bool / date / timestamp / json / enum `job` / uuid `team`, `serial` writable=false, 3 rows), `team` (text `name` + uuid `id` join column, 2 rows), enum `job` (warrior / mage), relation player -> team, Function `Linear`, B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved), renderer `Gauge` + renderer_binding (value <- player.fatigue), files `assets/image/goblin.png`, `functions/player.ts`, `scripts/setup.ts`, `config/app.json` |
+| `seeded-project` | `player` (text / int / double / bool / date / timestamp / json / enum `job` / uuid `team`, `serial` writable=false, 3 rows), `team` (text `name` + uuid `id` join column, 2 rows), enum `job` (warrior / mage), relation player -> team, Function `Linear`, B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved), renderer `Gauge` + renderer_binding (value <- player.fatigue), files `assets/image/goblin.png`, `functions/linear.ts` (the Program of executor `Linear`), `functions/player.ts`, `scripts/setup.ts`, `config/app.json`. The Load / Build / Preview normal case: passes the existing Build Validation with the built-in Deploy Template |
 | `seeded-project-pending-dependency` | `seeded-project` + B3 (function_output of B1 without function_dependency): Load / Build reject; only for `cp.function-graph.edge-edit` |
 | `seeded-project-b` | one table `monster` (4 rows) |
 
@@ -45,4 +46,4 @@ Start the Workbench with `--user-data-dir <user-data-dir>` to use a profile.
 node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts
 ```
 
-Each fixture is generated, re-opened (Open mode) and read back through the same Services; determinism, directory refusal and the CLI process are covered. CI: `.github/workflows/gui-fixtures.yml`.
+Each fixture is generated, re-opened (Open mode) and read back through the same Services, and validated by the existing Build Validation (Build Export Surface model with the built-in Deploy Template selected; `seeded-project` is valid, removing `functions/linear.ts` makes Function Executor Validate reject it); determinism, directory refusal, the shell-less TypeScript compiler start and the CLI process are covered. CI: `.github/workflows/gui-fixtures.yml` (ubuntu / windows / macos).

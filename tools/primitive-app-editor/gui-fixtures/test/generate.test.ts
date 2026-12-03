@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { compileGenerator, repositoryRoot } from '../compile.ts';
+import { compileGenerator, repositoryRoot, typescriptCompiler, typescriptCompilerCommand } from '../compile.ts';
 
 let generator: any;
 let work: string;
@@ -90,11 +90,32 @@ describe('gui-fixtures: fixtures', () => {
 		assert.deepEqual(inspection.renderers, ['Gauge:00000000-0000-4000-8000-000000000800']);
 		assert.deepEqual(inspection.rendererBindings, [inspection.manifest.renderer_bindings['Gauge.value<-player.fatigue']]);
 		assert.deepEqual(inspection.assets, ['image:assets/image/goblin.png']);
-		assert.deepEqual(inspection.programs, ['player.ts']);
-		for (const file of ['assets/image/goblin.png', 'functions/player.ts', 'scripts/setup.ts', 'config/app.json']) {
+		assert.deepEqual(inspection.programs, ['linear.ts', 'player.ts']);
+		for (const file of ['assets/image/goblin.png', 'functions/linear.ts', 'functions/player.ts', 'scripts/setup.ts', 'config/app.json']) {
 			assert.ok(existsSync(join(directory, file)), file);
 		}
-		assert.deepEqual(inspection.manifest.files, ['assets/image/goblin.png', 'functions/player.ts', 'scripts/setup.ts', 'config/app.json']);
+		assert.deepEqual(inspection.manifest.files, ['assets/image/goblin.png', 'functions/linear.ts', 'functions/player.ts', 'scripts/setup.ts', 'config/app.json']);
+	});
+
+	test('seeded-project passes the existing Build Validation with the built-in Deploy Template (Load / Build / Preview normal case)', async () => {
+		const { inspection } = await generate('seeded-project');
+		assert.deepEqual(inspection.buildValidation, { valid: true, diagnostics: [] });
+	});
+
+	test('seeded-project without functions/linear.ts is rejected by Build Function Executor Validate (the Program is what makes it valid)', async () => {
+		const { directory } = await generate('seeded-project');
+		rmSync(join(directory, 'functions', 'linear.ts'));
+		const inspection = await generator.inspectFixture(directory);
+		assert.equal(inspection.buildValidation.valid, false);
+		assert.equal(inspection.buildValidation.stage, 'Function Executor Validate');
+		assert.match(inspection.buildValidation.diagnostics.join('\n'), /executor 'Linear' has no Program/);
+	});
+
+	test('functions/linear.ts is a TypeScript Program of executor Linear (y = ax + b)', async () => {
+		const { directory } = await generate('seeded-project');
+		const program = await import(pathToFileURL(join(directory, 'functions', 'linear.ts')).href);
+		assert.equal(program.evaluate(2, 3, 1), 7);
+		assert.equal(program.evaluate(2, 3, 1, true), 5);
 	});
 
 	test('seeded-project-pending-dependency: seeded-project + B3 without function_dependency -> Load / Build reject', async () => {
@@ -103,6 +124,9 @@ describe('gui-fixtures: fixtures', () => {
 		assert.deepEqual(inspection.dependencies, [`${B1}->${B2}.x`]);
 		assert.equal(inspection.executionPlan.ok, false);
 		assert.match(inspection.executionPlan.error, /without a function_dependency/);
+		// The Program exists, so Build rejects at the Dependency stage (not at Function Executor Validate).
+		assert.equal(inspection.buildValidation.valid, false);
+		assert.equal(inspection.buildValidation.stage, 'Dependency Validate');
 	});
 
 	test('seeded-project-b: one table whose name and row count differ from seeded-project', async () => {
@@ -150,6 +174,20 @@ describe('gui-fixtures: profiles', () => {
 });
 
 describe('gui-fixtures: CLI', () => {
+
+	test('the repository TypeScript compiler is started as <node> tsc.js, never through the OS shell shim node_modules/.bin/tsc', () => {
+		assert.ok(existsSync(typescriptCompiler), typescriptCompiler);
+		assert.equal(typescriptCompiler, join(repositoryRoot, 'node_modules', 'typescript', 'lib', 'tsc.js'));
+		const { command, args } = typescriptCompilerCommand(['--version']);
+		assert.equal(command, process.execPath);
+		assert.equal(args[0], typescriptCompiler);
+		assert.ok(!args.some(arg => arg.includes(join('node_modules', '.bin'))));
+		// Spawned without a shell, exactly as compileGenerator does (a .cmd shim would fail here on Windows).
+		const result = spawnSync(command, args, { encoding: 'utf8', shell: false });
+		assert.equal(result.error, undefined);
+		assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+		assert.match(result.stdout, /^Version \d+\./);
+	});
 
 	test('refuses an existing directory (also an empty one) and writes nothing', async () => {
 		const existing = fresh('existing');
