@@ -91,7 +91,7 @@ class Session:
 		layout = FixtureLayout(self.config.fixtures_dir) if self.config.fixtures_dir else None
 		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log)
 		return CheckpointRun(gm, self.driver, artifacts, self.statuses, repository_commit=self.commit, tool_version=TOOL_VERSION,
-							 workspace=gate)
+							 workspace=gate, reload_timeout_ms=self.config.workspace_timeout_ms)
 
 	def record(self, run: CheckpointRun) -> str:
 		"""Write diagnostics for a finished/stopped run (observed failures only). Returns write state."""

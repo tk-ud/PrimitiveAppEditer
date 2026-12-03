@@ -70,6 +70,20 @@ python -m gui_debugger --port 9222 --fixtures <fixtures>
 The Open Folder keystrokes and the reload / reconnect are covered against a stand-in page only (`tests/test_workspace_driver.py`); the real
 Workbench behavior is observed by the GUI Map Checkpoints (README.md GUI Verification Cycle).
 
+### Window Reload Step / Step Error (GUI Debug Tool.md §10)
+
+A step whose action reloads the Workbench window mid-Checkpoint (Open Folder in a window that already has a folder, e.g.
+`cp.workbench.project-switch` s11) declares `reloads: true` (boolean). The Runner records the current document
+(`performance.timeOrigin`, read only), performs the action, waits for the navigation away from that document within
+`--workspace-timeout-ms` and re-establishes the CDP connection / Workbench page selection with the same reconnect as the
+Per-Checkpoint Workspace switch; only then are the step's expectations evaluated. No navigation is the step's `operation_error`
+(expectations are never evaluated on the pre-reload page); a failed reconnect is `connection_error`.
+
+Any other Driver Error while resolving / operating / evaluating a step (detached, not interactable, execution context destroyed
+by an undeclared navigation) is that step's `operation_error` with screenshot and diagnostics. It never leaves the Checkpoint, so
+a Regression Run finishes every Checkpoint and writes `result.yaml`. Covered by `tests/test_step_reload.py` (scripted driver) and
+`tests/test_step_reload_driver.py` (stand-in page, NOT the real Workbench).
+
 ## Tests (GUI-independent parts need only PyYAML)
 
 ```text

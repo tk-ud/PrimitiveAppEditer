@@ -31,6 +31,11 @@ class Driver(Protocol):
 	def perform(self, action: str, chain: list[dict] | None, item: dict | None, value: Any) -> None: ...
 	def screenshot(self, path: str) -> None: ...
 	def check_window(self, window: str | None) -> str | None: ...
+	# Window Reload Step (§10): a `reloads: true` step records the document, waits for the navigation away from it and
+	# re-establishes CDP / Workbench page selection with the Per-Checkpoint Workspace reconnect rule.
+	def document_token(self) -> str: ...
+	def wait_navigation(self, token: str, timeout_ms: int) -> bool: ...
+	def reconnect(self, window: str | None, timeout_ms: int) -> None: ...
 
 
 IDLE, RUNNING, PAUSED, FAILED, STOPPED, FINISHED = "Idle", "Running", "Paused", "Failed", "Stopped", "Finished"
@@ -70,7 +75,9 @@ class CheckpointRun:
 	def __init__(self, gui_map: GuiMap, driver: Driver, artifacts: RunArtifacts, statuses: dict[str, str], *,
 				 repository_commit: str = "", tool_version: str = "", default_timeout_ms: int = 5000,
 				 poll_interval_s: float = 0.1, clock: Callable[[], float] = time.monotonic,
-				 sleep: Callable[[float], None] = time.sleep, workspace: Any = None):
+				 sleep: Callable[[float], None] = time.sleep, workspace: Any = None,
+				 reload_timeout_ms: int = 30000):
+		self.reload_timeout_ms = reload_timeout_ms  # --workspace-timeout-ms (§10 Window Reload Step)
 		self.workspace = workspace  # WorkspaceGate (§17 Per-Checkpoint Workspace) or None
 		self.map, self.driver, self.artifacts, self.statuses = gui_map, driver, artifacts, statuses
 		self.repository_commit, self.tool_version = repository_commit, tool_version
@@ -206,6 +213,9 @@ class CheckpointRun:
 		except ConnectionLost as e:
 			self.state, self.forced, self.message = STOPPED, "connection_error", str(e)
 			return False
+		except DriverError as e:
+			# a Driver Error while checking window / markers is never propagated out of the Checkpoint (§10 Regression Run)
+			problem = f"precondition check failed: {e}"
 		if problem:
 			self.state, self.forced, self.message = STOPPED, "precondition_failed", problem
 			return False
@@ -239,6 +249,14 @@ class CheckpointRun:
 		except StepFailure as f:
 			self._record_failure(spec, step, f)
 			self.state = FAILED  # paused at the failed step; Retry, or Run only when continue_on_error allows
+		except Exception as e:
+			# §10 Step Error: any other Driver Error (detached / not interactable / execution context destroyed by navigation)
+			# while resolving / operating / evaluating is this step's operation_error; it never leaves the Checkpoint.
+			alias = spec.get("target") or ""
+			f = StepFailure("operation_error", alias, self._locator_label(alias) if alias else "", f"step {spec['id']} ({spec['action']})",
+							type(e).__name__, str(e) or type(e).__name__)
+			self._record_failure(spec, step, f)
+			self.state = FAILED
 
 	def _record_failure(self, spec: dict, step: StepResult, f: StepFailure) -> None:
 		step.state, step.kind, step.marker, step.locator = "failed", f.kind, f.marker, f.locator
@@ -296,14 +314,34 @@ class CheckpointRun:
 		elif action != "wait":
 			if alias:
 				self._resolve_unique(alias, item, timeout)
-			try:
-				self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value)
-			except DriverError as e:
-				raise StepFailure("operation_error", alias or "", self._locator_label(alias) if alias else "", f"action {action}", "failed", str(e))
+			if spec.get("reloads") is True:
+				self._perform_reloading(spec, action, alias, item, value)
+			else:
+				try:
+					self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value)
+				except DriverError as e:
+					raise StepFailure("operation_error", alias or "", self._locator_label(alias) if alias else "", f"action {action}", "failed", str(e))
 		if cap:
 			self._capture(cap, before_ids, timeout)
 		for exp in spec.get("expect") or []:
 			self._check_expectation(exp, timeout)
+
+	def _perform_reloading(self, spec: dict, action: str, alias: str | None, item: dict | None, value: Any) -> None:
+		"""§10 Window Reload Step: record the document, act, wait for the navigation away from it within
+		--workspace-timeout-ms, then re-establish CDP / page selection (Per-Checkpoint Workspace rule) before any expect."""
+		marker, label = alias or "", self._locator_label(alias) if alias else ""
+		token = self.driver.document_token()
+		self.artifacts.log("step_reload_start", checkpoint=self.map.checkpoint_id, step=spec["id"])
+		action_error: str | None = None
+		try:
+			self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value)
+		except (DriverError, ConnectionLost) as e:
+			action_error = str(e)  # the reload may tear the old document down while the action returns
+		if not self.driver.wait_navigation(token, self.reload_timeout_ms):
+			raise StepFailure("operation_error", marker, label, f"Workbench window reload within {self.reload_timeout_ms}ms",
+							  "no navigation", action_error or f"step {spec['id']} declared reloads: true but the Workbench document did not navigate")
+		self.driver.reconnect(self.map.preconditions.get("window"), self.reload_timeout_ms)  # ConnectionLost -> connection_error
+		self.artifacts.log("step_reloaded", checkpoint=self.map.checkpoint_id, step=spec["id"], action_error=action_error)
 
 	def _capture(self, cap: dict, before: set[str], timeout: int) -> None:
 		alias = cap["target"]

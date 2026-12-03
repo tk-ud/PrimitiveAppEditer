@@ -12,10 +12,9 @@
 # Runner offers no substitution of the --fixtures root, so the value below is the convention
 # /tmp/pae-gui-fixtures/seeded-project-b (generate the fixtures under /tmp/pae-gui-fixtures, or edit the input before the run).
 #
-# Known Runner limitation (reported): Open Folder in a window that already has a folder reloads the Workbench window. The
-# Tool re-establishes the CDP connection after a reload only in the Per-Checkpoint Workspace precondition, not between steps,
-# so the steps after s11 can end as connection_error / a driver error during the reload until the Runner supports a
-# step-level workspace switch (tooling.gui-debugger-workspace-switch).
+# Open Folder in a window that already has a folder reloads the Workbench window. s11 declares `reloads: true`
+# (GUI Debug Tool.md §10 Window Reload Step, tooling.gui-debugger-step-reload): the Runner waits for the navigation within
+# --workspace-timeout-ms and re-establishes CDP / Workbench page selection before s12 runs.
 #
 # inspector.empty (designed markers_to_add) is not observable after the switch: the reload discards the Inspector View
 # Container, which registers again only on the first reveal trigger (a Registry or Deploy Template Selection,
@@ -175,6 +174,7 @@ gui_map:
       title: "Open the folder (the Workbench window reloads)"
       action: "press"
       value: "Enter"
+      reloads: true
     - id: "s12"
       title: "seeded-project-b reaches Project: Ready"
       action: "wait"
