@@ -3642,3 +3642,122 @@ diagnostics:
         "first_seen": "2026-12-03T04:58:52Z"
         "last_seen": "2026-12-03T04:58:52Z"
         "occurrences": 1
+      - "id": "gd-20261204T041451Z-cp.build.export-checklists-s07"
+        "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
+        "state": "open"
+        "checkpoint": "cp.build.export-checklists"
+        "bundles":
+          - "build.deploy"
+          - "build.deploy-ui-conformance"
+          - "build.deploy-row-label"
+          - "build.validation"
+          - "workbench.ui-marker-completion"
+        "roadmap_status":
+          "build.deploy": "implemented"
+          "build.deploy-ui-conformance": "implemented"
+          "build.deploy-row-label": "implemented"
+          "build.validation": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+        "step": "s07"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "seeded-project does not validate with the built-in Deploy Template"
+          "category": "build-validation"
+          "suspected_bundles":
+            - "build.deploy"
+            - "build.validation"
+        "measured":
+          "marker": "validation"
+          "locator": "marker:build.export.validation"
+          "expected": "data-pae-state equals 'valid'"
+          "actual": "'invalid'"
+          "error": "expectation attribute on 'validation' failed"
+          "target":
+            "repository_commit": "62af5885488948d17fbd76c2ee129c7bdcdfc784"
+            "gui_map_digest": "b8940a760687a01267be96ddb6e34c27bcbfdb2c"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261204T042622831293Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.build.export-checklists/s07.png"
+        "first_seen": "2026-12-04T04:14:51Z"
+        "last_seen": "2026-12-04T04:26:45Z"
+        "occurrences": 2
+      - "id": "gd-20261204T041638Z-cp.editor.surfaces-content-s09"
+        "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
+        "state": "open"
+        "checkpoint": "cp.editor.surfaces-content"
+        "bundles":
+          - "editor.function-graph"
+          - "editor.debug-viewer"
+          - "workbench.views"
+          - "function.program-scan"
+          - "workbench.ui-marker-completion"
+        "roadmap_status":
+          "editor.function-graph": "implemented"
+          "editor.debug-viewer": "implemented"
+          "workbench.views": "implemented"
+          "function.program-scan": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+        "step": "s09"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Code Editor does not open in its own tab next to the Debug Viewer"
+          "category": "tab"
+          "suspected_bundles":
+            - "workbench.views"
+        "measured":
+          "marker": "tab.code-editor"
+          "locator": "role:tab:player.ts"
+          "expected": "count eq 1"
+          "actual": "count == 0"
+          "error": "expectation count on 'tab.code-editor' failed"
+          "target":
+            "repository_commit": "62af5885488948d17fbd76c2ee129c7bdcdfc784"
+            "gui_map_digest": "12911a0f374d2861e728820fbd1b0f7e624834ea"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261204T042622831293Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.editor.surfaces-content/s09.png"
+        "first_seen": "2026-12-04T04:16:38Z"
+        "last_seen": "2026-12-04T04:28:32Z"
+        "occurrences": 2
+      - "id": "gd-20261204T041931Z-cp.workbench.project-switch-s11"
+        "fingerprint": "cp.workbench.project-switch|s11|operation_error|"
+        "state": "open"
+        "checkpoint": "cp.workbench.project-switch"
+        "bundles":
+          - "workbench.views-state-consistency"
+          - "build.deploy-selection-lifecycle"
+          - "workbench.ui-marker-completion"
+          - "tooling.gui-debugger-workspace-switch"
+        "roadmap_status":
+          "workbench.views-state-consistency": "implemented"
+          "build.deploy-selection-lifecycle": "implemented"
+          "workbench.ui-marker-completion": "implemented"
+          "tooling.gui-debugger-workspace-switch": "implemented"
+        "step": "s11"
+        "kind": "operation_error"
+        "report":
+          "summary": "Project switch views state check failed"
+          "category": "views-state"
+          "suspected_bundles":
+            - "workbench.views-state-consistency"
+        "measured":
+          "marker": ""
+          "locator": ""
+          "expected": "Workbench window reload within 30000ms"
+          "actual": "no navigation"
+          "error": "step s11 declared reloads: true but the Workbench document did not navigate"
+          "target":
+            "repository_commit": "62af5885488948d17fbd76c2ee129c7bdcdfc784"
+            "gui_map_digest": "f610a7be2fc36f1fcfe1dadafe8c85be453ef4bc"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261204T042622831293Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.workbench.project-switch/s11.png"
+        "first_seen": "2026-12-04T04:19:31Z"
+        "last_seen": "2026-12-04T04:31:37Z"
+        "occurrences": 2
