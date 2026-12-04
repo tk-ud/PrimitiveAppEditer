@@ -3089,6 +3089,72 @@ section:
           - "No producer integration fix required; no Code OSS / product code changed. GUI observation is delegated to the GUI Verification Cycle re-run of the three Checkpoints"
         remaining: []
 
+      - id: "tooling.gui-debugger-insert-action"
+        title: "GUI Map action insert (GUI Debug Tool.md §9 Action): the Driver clicks the step target and inserts value as one input event (Playwright keyboard.insert_text, no key events), next to type (one key event per character, unchanged); GUI Map validation accepts insert and requires target / value for it, and checks every step.action against the §9 Action kinds with their target / value requirements (§9 Validation); stand-in contract tests for insert (one input event, target focused, value templating {{ inputs }} / {{ fixtures }} resolved like type) and for the validation errors; existing maps keep loading unchanged - fix of tooling.gui-debugger (GUI Verification Cycle step 5 after the GUI re-verification on 62af5885488: record gd-20261204T041931Z-cp.workbench.project-switch-s11, per-character type races the Code OSS simple file dialog folder update)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§9 Action"
+              - "§9 Validation"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§10 Execution Control"
+              - "§10 Step Error"
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-reverification-conformance"
+        title: "GUI Map operation / identification / reference conformance after the GUI re-verification on 62af5885488, expectation assert / target alias / comparison values unchanged (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance): cp.workbench.project-switch s10 enters the seeded-project-b path with insert and a new wait step s10b (markers quick-input.widget css with justification, open-folder.entry-assets role option:assets within it, count eq 1) observes that the Open Folder simple dialog lists seeded-project-b's own entries before s11 presses Enter (no fixed wait), and the map header no longer claims the Tool open_folder keystrokes; cp.editor.surfaces-content identifies the Code Editor tab by the preview tab accessible name (marker tab.code-editor = role tab:player.ts, preview), s09 becomes wait without a pin operation and marker tab.code-editor-preview is removed (Code OSS pin does not recompute the tab aria-label); cp.build.export-checklists inserts s06b that includes player 'Row 2' (the Function Binding B2 target row) again before s07 validates with the built-in Template (Runtime Address Validate); tests/test_designed_maps.py follows the new operations (the double click pin test is replaced); maps stay valid under the GUI Map loader (§9 Validation) - fix of tooling.gui-maps-conformance / tooling.gui-maps-designed (GUI Verification Cycle step 5: records gd-20261204T041451Z-cp.build.export-checklists-s07, gd-20261204T041638Z-cp.editor.surfaces-content-s09, gd-20261204T041931Z-cp.workbench.project-switch-s11)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Designed Checkpoint Operation Conformance"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§17 設計済み (designed)"
+              - "§17 Verification Fixture"
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Action"
+              - "§10 Window Reload Step"
+              - "§14 Boundary"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Target Filter"
+              - "§31 Build Validation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-insert-action"
+          - "tooling.gui-maps-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -3260,7 +3326,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T023858Z-cp.completion.authoring-flow-s02"
         "fingerprint": "cp.completion.authoring-flow|s02|marker_not_found|registry.new-table"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-conformance"
@@ -3305,7 +3371,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261203T023914Z-cp.data.grid-selection-s03"
         "fingerprint": "cp.data.grid-selection|s03|expectation_failed|grid.row"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "editor.data-grid-relation-display"
@@ -3491,7 +3557,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024055Z-cp.registry.definition-edit-s01"
         "fingerprint": "cp.registry.definition-edit|s01|marker_not_found|new.table"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-conformance"
@@ -3566,7 +3632,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T024202Z-cp.workbench.status-bar-s01"
         "fingerprint": "cp.workbench.status-bar|s01|expectation_failed|status.build"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-verification-isolation"
@@ -3644,7 +3710,10 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261204T041451Z-cp.build.export-checklists-s07"
         "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-reverification-conformance"
         "checkpoint": "cp.build.export-checklists"
         "bundles":
           - "build.deploy"
@@ -3685,7 +3754,10 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261204T041638Z-cp.editor.surfaces-content-s09"
         "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-reverification-conformance"
         "checkpoint": "cp.editor.surfaces-content"
         "bundles":
           - "editor.function-graph"
@@ -3725,7 +3797,11 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261204T041931Z-cp.workbench.project-switch-s11"
         "fingerprint": "cp.workbench.project-switch|s11|operation_error|"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-debugger-insert-action"
+            - "tooling.gui-maps-reverification-conformance"
         "checkpoint": "cp.workbench.project-switch"
         "bundles":
           - "workbench.views-state-consistency"
