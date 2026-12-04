@@ -50,9 +50,10 @@ gui_map:
 
     tab.function-graph: { kind: "role", value: "tab:Function Graph", within: "editor" }
     tab.debug-viewer: { kind: "role", value: "tab:Debug Viewer", within: "editor" }
-    # Code OSS file editor tab: accessible name = file name (pinned; a preview tab appends ", preview").
-    tab.code-editor: { kind: "role", value: "tab:player.ts", within: "editor" }
-    tab.code-editor-preview: { kind: "role", value: "tab:player.ts, preview", within: "editor" }
+    # Code OSS file editor tab opened by a single click in the App Explorer: a preview tab, accessible name
+    # "player.ts, preview". Pinning it (tab double click / View: Keep Editor) does not recompute the tab aria-label
+    # (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance), so the tab is identified as the preview tab.
+    tab.code-editor: { kind: "role", value: "tab:player.ts, preview", within: "editor" }
 
     surface.function-graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
     graph.executable: { kind: "marker", value: "editor.graph.executable", within: "surface.function-graph" }
@@ -173,13 +174,11 @@ gui_map:
       action: "click"
       target: "node.explorer"
       item: { text: "player.ts" }
-    # The Workbench opens the file in a preview tab (single click; accessible name "player.ts, preview"). Double clicking
-    # the preview tab pins it (Code OSS), so its tab has the plain file name as accessible name. The Command Palette
-    # View: Keep Editor does not reliably resolve the active editor and can leave the tab in preview.
+    # The Workbench opens the file in a preview tab (single click); no pin operation is performed. The Code Editor tab is
+    # counted as that preview tab next to the Debug Viewer / Function Graph tabs.
     - id: "s09"
       title: "The Code Editor tab exists separately from the Debug Viewer tab"
-      action: "double_click"
-      target: "tab.code-editor-preview"
+      action: "wait"
       expect:
         - { assert: "count", target: "tab.code-editor", op: "eq", value: 1 }
         - { assert: "count", target: "tab.debug-viewer", op: "eq", value: 1 }

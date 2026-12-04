@@ -2,8 +2,15 @@
 # GUI Debug Tool.md §17 designed cp.workbench.project-switch): a Row Selection, a Deploy Template Selection and an open
 # Data Grid tab of seeded-project are not carried into seeded-project-b.
 # Fixtures: the run starts in seeded-project (preconditions.workspace) and switches to seeded-project-b mid-run with the
-# Workbench GUI Open Folder (the same keystrokes as the Tool's Per-Checkpoint Workspace switch, gui_debugger/driver.py
-# open_folder / README.md Per-Checkpoint Workspace: Command Palette "File: Open Folder..." -> simple dialog path -> Enter).
+# Workbench GUI Open Folder: Command Palette "File: Open Folder..." -> simple dialog (select + clear the proposed path,
+# insert the seeded-project-b path as one input event) -> wait until the dialog lists seeded-project-b's own entries -> Enter
+# (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance).
+# The Code OSS simple dialog starts an asynchronous folder list update per input value change and a newer update cancels
+# the running one. Typing the path one key event per character starts updates for the intermediate paths (e.g.
+# .../seeded-project), which can leave the dialog's current folder at the parent; Enter then only navigates the list and does
+# not open the folder (observed in the GUI re-verification on 62af5885488). s10 therefore inserts the whole path at once and
+# s10b observes the child folder 'assets' of seeded-project-b (absent from the parent listing .. / seeded-project /
+# seeded-project-b) before s11 presses Enter; no fixed wait is used.
 # Workbench start (§17): files.simpleDialog.enable: true and --disable-workspace-trust, otherwise the switch cannot be
 # operated over CDP.
 #
@@ -78,7 +85,14 @@ gui_map:
       value: ".quick-input-widget .quick-input-box input.input"
       justification: >-
         The Code OSS simple Open Folder dialog is a Quick Input without part / view / status id or Marker; its accessible name
-        is derived from placeholder and title. The `type` action needs the input element itself to enter the folder path.
+        is derived from placeholder and title. The `insert` action needs the input element itself to enter the folder path.
+    quick-input.widget:
+      kind: "css"
+      value: ".quick-input-widget"
+      justification: >-
+        The Code OSS Quick Input container has no id / role / accessible name (and no part / view / status id or Marker);
+        it scopes the simple Open Folder dialog's folder list entries.
+    open-folder.entry-assets: { kind: "role", value: "option:assets", within: "quick-input.widget" }
 
   inputs:
     # seeded-project fixed UUIDs (fixtures.ts S.player / S.team / S.playerRows); seeded-project-b monster = fixed(0xb00).
@@ -162,12 +176,21 @@ gui_map:
       action: "press"
       value: "Backspace"
     - id: "s10"
-      title: "Type the seeded-project-b fixture path"
-      action: "type"
+      title: "Enter the seeded-project-b fixture path (one input event)"
+      action: "insert"
       target: "quick-input"
       value: "{{ fixtures.seeded-project-b }}/"
       expect:
         - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ fixtures.seeded-project-b }}/" }
+    - id: "s10b"
+      title: "The dialog lists the entries of seeded-project-b (its folder 'assets')"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "open-folder.entry-assets", op: "eq", value: 1 }
+      report:
+        summary: "Open Folder simple dialog does not list the entered seeded-project-b folder"
+        category: "project-switch"
+        suspected_bundles: ["tooling.gui-debugger-workspace-switch"]
     - id: "s11"
       title: "Open the folder (the Workbench window reloads)"
       action: "press"
