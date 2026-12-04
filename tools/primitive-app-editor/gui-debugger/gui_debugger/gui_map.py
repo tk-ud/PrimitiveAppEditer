@@ -17,9 +17,10 @@ REF_RE = re.compile(r"\{\{\s*(inputs|captures|fixtures)\.([A-Za-z0-9_][A-Za-z0-9
 CHECKPOINT_ID_RE = re.compile(r"^cp\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$")
 
 LOCATOR_KINDS = ("part", "view", "status", "marker", "role", "css")
-ACTIONS = ("click", "double_click", "context_click", "hover", "focus", "type", "press", "select", "command", "wait", "screenshot")
-ACTIONS_NEED_TARGET = ("click", "double_click", "context_click", "hover", "focus", "type", "select")
-ACTIONS_NEED_VALUE = ("type", "press", "select", "command")
+# §9 Action kinds. type = one key event per character; insert = the whole value as one input event (no key events).
+ACTIONS = ("click", "double_click", "context_click", "hover", "focus", "type", "insert", "press", "select", "command", "wait", "screenshot")
+ACTIONS_NEED_TARGET = ("click", "double_click", "context_click", "hover", "focus", "type", "insert", "select")
+ACTIONS_NEED_VALUE = ("type", "insert", "press", "select", "command")
 COUNT_OPS = ("eq", "ne", "ge", "gt", "le", "lt")
 ATTRIBUTE_OPS = ("equals", "contains", "present", "absent")
 # Expectation kinds -> (resolve mode, allowed extra fields)
@@ -217,7 +218,7 @@ def validate_map(data: Any, file_stem: str, known_bundles: set[str] | None) -> l
 			problems.append(f"{where}: target '{target}' is not a defined alias")
 		if action in ACTIONS_NEED_TARGET and target is None:
 			problems.append(f"{where}: action '{action}' requires target")
-		if action in ACTIONS_NEED_VALUE and not isinstance(step.get("value"), (str, int)):
+		if action in ACTIONS_NEED_VALUE and (isinstance(step.get("value"), bool) or not isinstance(step.get("value"), (str, int))):
 			problems.append(f"{where}: action '{action}' requires value")
 		if "item" in step:
 			_validate_item(step["item"], where, inputs, captures, problems)

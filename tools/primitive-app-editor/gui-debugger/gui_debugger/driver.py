@@ -266,6 +266,11 @@ class PlaywrightDriver:
 			elif action == "type":
 				el.click(timeout=5000)
 				el.press_sequentially(str(value))
+			elif action == "insert":
+				# One input event for the whole value (no keydown / keyup), so the focused control never sees
+				# intermediate values (e.g. the Code OSS simple file dialog folder update per typed character).
+				el.click(timeout=5000)
+				self.page.keyboard.insert_text(str(value))
 			elif action == "select":
 				el.select_option(label=str(value))
 			elif action == "press":
