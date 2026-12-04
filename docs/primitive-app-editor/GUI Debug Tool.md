@@ -679,12 +679,23 @@ gui_map:
 click / double_click / context_click
 hover
 focus
-type        (value)
+type        (value。targetをclickし、1文字ずつkey eventとして入力する)
+insert      (value。targetをclickし、valueを1回の入力イベントで挿入する。key eventを発生させない)
 press       (key chord)
 select      (option)
 command     (Command Palette経由のCommand実行)
 wait        (expectが成立するまで待機)
 screenshot  (明示的証跡取得)
+```
+
+```text
+type / insert の使い分け
+  = type   : 1文字ごとの入力を対象Controlが処理することを検証・前提とする操作
+  = insert : 入力値全体を1回の変更として対象Controlへ渡す操作。入力途中の値に対する非同期処理
+             (Code OSS simple file dialogの入力値ごとのFolder一覧更新等) を発生させない
+  = いずれもtarget / valueを必須とする (§9 Validation)
+  = insert後に対象Controlの非同期処理の完了を前提とするstepは、その完了を観測するexpectを持つstep (wait等) で同期する。
+    固定待機時間で同期しない
 ```
 
 ### Expectation
@@ -872,6 +883,7 @@ GUI Map読込時に以下を検証し、不正なGUI Mapは実行しない。
 - {{ captures.<name> }} が参照stepより前のstepのcaptureで定義済み、capture.nameが一意
 - {{ fixtures.<name> }} の<name>が§17 Verification Fixtureのfixture名
 - step.reloadsが存在する場合 boolean
+- step.actionが§9 Actionの種別であり、click / double_click / context_click / hover / focus / type / insert / select はtarget、type / insert / press / select / command はvalueを持つ
 - capture.mode: item でitemが存在し、new_item でitemが存在しない
 - css locatorにjustificationが存在
 - role locator使用時にpreconditions.localeが存在
@@ -1532,6 +1544,7 @@ designed:
       - "Seed ON -> Raw Data tablesにplayer / team"
       - "行 'Row 2' を除外 -> state Excluded + 説明title、表示にUUIDなし"
       - "Assets / Functions / Scripts / Configに項目"
+      - "'Row 2' (Function Binding B2のtarget行) を再度含める -> built-in Templateでvalidation valid (§17 Build Target FilterとFixture Bindingの参照条件)"
       - "Output Path空 -> validation invalid、action disabled、診断表示"
       - "Host変更 -> Surface再Openで保持"
     markers_to_add: ["build.export.<section>.toggle (+item)", "build.export.<section>.state (+item, data-pae-state)", "build.export.diagnostic"]
@@ -1729,6 +1742,7 @@ fixtures:
     raw_data: "player 3行、team 2行"
     function: "Linear (Function Primitive Catalog)"
     binding: "B1 (state -> player.fatigue overwrite)、B2 (function_output of B1、dependency保存済み)。未保存Dependencyを含まない (Load / Build / Preview可能な正常系)"
+    binding_rows: "Bindingが参照するRaw Data行 (Runtime Address): B1のstate入力 / target・Gaugeのvalue = player 'Row 1'、B2のtarget = player 'Row 2'。player 'Row 3' はどのBindingからも参照されない。これらの行をBuild Target Filterで除外したBuild ConfigurationはRuntime Address Validate (App Editer.md §31) で不成立となる"
     renderer: "Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)"
     files: "assets/image/goblin.png (App Editer.md §3 Working Directoryのimage分類。Asset Scan対象)、functions/linear.ts (executor LinearのProgram。Build Function Executor Validate (App Editer.md §31) を満たす)、functions/player.ts、scripts/setup.ts、config/app.json"
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
@@ -1876,14 +1890,64 @@ cp.completion.authoring-flow
 Code Editor preview tab (Code OSS既存のEditor tab):
 
 ```text
-Code OSS
-  = 単一clickで開いたEditorはpreview tabで、tabのAccessible Nameは "<name>, preview"
-  = preview tabのdouble clickでpinし、Accessible Nameは "<name>" になる
-  = Command Paletteの View: Keep Editor は対象Editorを確定できない場合がある (pinされない)
+Code OSS (既存動作。改変しない)
+  = 単一clickで開いたEditorはpreview tabで、tabのAccessible Name (aria-label) は "<name>, preview"
+  = pin (preview tabのdouble click / View: Keep Editor) は tab表示のitalicを解除するが、aria-labelは再計算しない
+    (multiEditorTabsControl.pinEditor -> redrawTabLabel は前回computeTabLabels時のlabelを再描画する。
+     aria-labelはcomputeTabLabels (tabの追加 / 削除 / 移動等) でのみ "<name>" に更新される)
+  = したがってpin直後のtabのAccessible Nameは "<name>, preview" のままで、"<name>" との一致はpin操作では成立しない
 
-cp.editor.surfaces-content
-  = s09 の action を、Code Editorのpreview tab (role tab:player.ts, preview、within editor) の double_click に変える
-  = s09 の expect (tab.code-editor / tab.debug-viewer / tab.function-graph の件数) は変更しない
+cp.editor.surfaces-content (GUI Re-verification on 62af5885488 で上記を観測。tab double click後もaria-label "player.ts, preview")
+  = Code Editor tabの識別は、App Explorerの単一clickで開いた状態のAccessible Name (role tab:player.ts, preview、within editor)
+    とする (marker tab.code-editor の値)。pin操作を行わない
+  = s09 の action は wait とし、target を持たない (pin操作の削除)。marker tab.code-editor-preview は使用しないため削除する
+  = s09 の expect (tab.code-editor / tab.debug-viewer / tab.function-graph の件数 eq 1) のassert / target alias / 比較値は変更しない
+  = Code Editor tabがDebug Viewer tabと別に存在すること (設計済みstep) はpreview tabの件数で検証する
+```
+
+Build Target FilterとFixture Bindingの参照条件 (App Editer.md §31 Runtime Address Validate):
+
+```text
+seeded-project (§17 Verification Fixture binding_rows)
+  = B2 (Function Binding) のtargetは player 'Row 2'
+  = 'Row 2' を除外したBuild Target FilterはRuntime Address Validateで不成立 (製品の仕様どおり。Build Validation diagnostic:
+    "function binding '<B2 uuid>' target: row '<Row 2 uuid>' of table '<player uuid>' is excluded by the Build Target Filter")
+
+cp.build.export-checklists
+  = s05 (player 'Row 2' の除外表示) は変更しない (設計済みstep「行 'Row 2' を除外」)
+  = s06 と s07 の間に、player 'Row 2' を再度含めるstep s06b (rows.toggle click、item.identity: player_row_2、
+    expect rows.state data-pae-state equals Included) を挿入する
+  = s07 (built-in Templateでvalidation valid) 以降のstepは変更しない。s07評価時のBuild Target Filterは
+    Bindingが参照する行を除外しない
+```
+
+Open Folder simple dialogへのpath入力 (cp.workbench.project-switch。Code OSS simpleFileDialog、改変しない):
+
+```text
+Code OSS (既存動作)
+  = 入力値の変更ごとに、入力pathのstat後にFolder一覧の更新 (updateItems) を非同期に開始する。
+    新しい更新の開始は実行中の更新をcancelする
+  = Enter時、dialogの現在Folderが入力path (末尾区切り付きFolder) と異なり、一覧更新が実行中でなく選択itemもない場合、
+    Enterは「入力Folderへの一覧移動」として消費され、Folderを開かない (dialogは開いたまま。window reloadなし)
+
+不一致の発生条件 (GUI Re-verification on 62af5885488、CDP logpointによるdialog trace)
+  = type (1文字ずつのkey event) は入力途中の各pathについて一覧更新を開始する
+  = 入力途中のpath (例: .../seeded-project) の更新が遅れて親Folderへの更新を開始し、入力path (.../seeded-project-b/)
+    への更新をcancelする。入力欄は .../seeded-project-b/ のまま、dialogの現在Folderは親Folderに留まる
+  = この状態のEnter (s11) はFolderを開かず、s11 (reloads: true) は operation_error になる
+
+GUI Map操作
+  = s10 の action を insert に変える (入力値全体を1回の入力イベントで渡し、入力途中のpathの一覧更新を発生させない)。
+    s10 の target / value / expect は変更しない
+  = s10 と s11 の間に wait step s10b を挿入する。expect: dialogの一覧に入力Folder (seeded-project-b) 自身の子Folder
+    'assets' が表示される (role option:assets、within quick-input.widget、count eq 1)
+    = dialogの現在Folderが入力pathになり、一覧更新が完了したことの観測。固定待機時間で同期しない
+    = s07〜s09のdialogの現在Folderは <fixtures>/cp.workbench.project-switch/ (一覧: .. / seeded-project / seeded-project-b) で、
+      'assets' を含まない (観測値)。insertは入力途中のpathを経由しないため、'assets' はseeded-project-bの一覧でのみ現れる
+  = marker追加: quick-input.widget (css .quick-input-widget、justification: Code OSS Quick Inputのcontainerは
+    id / role / Accessible Nameを持たない)、open-folder.entry-assets (role option:assets、within quick-input.widget)
+  = s11 (Enter、reloads: true) 以降のstepは変更しない
+  = Map冒頭コメントの「Tool の Per-Checkpoint Workspace 切替と同じkey操作」の記述を実際の操作に合わせる
 ```
 
 ### completion.end-to-endとの責務境界
@@ -1976,4 +2040,57 @@ diagnostics.gui_debug.records = 13件をOwner承認のdesign_changeで planned 6
   cp.workbench.status-bar s01 = 連鎖のみとは未確定 (Run #3未実施) のため planned (tooling.gui-verification-isolation)。
                                 独立Fixtureでの再検証成功を確認してからresolvedにする
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+```
+
+### 解決済み: GUI Re-verification (62af5885488) 不具合の設計反映 (設計変更, GUI Verification Cycle step 5 / Owner指示)
+
+```text
+GUI再検証 (62af5885488、Run #1 / #2) の3件のopen recordを分析し、契約違反の所在を判定して修正Bundleを追加した
+原因はいずれもGUI Mapの操作 / 識別 / 参照条件と、製品またはCode OSS既存動作との不整合。PAE製品 / 実行環境の不具合ではない
+
+GUI Debug Tool (tooling.gui-debugger-insert-action)
+  §9 Action insert = valueを1回の入力イベントで挿入する操作 (type は1文字ずつのkey event)
+  §9 Validation    = step.actionの種別とtarget / valueの要否
+  (cp.workbench.project-switch s11: 1文字ずつのtypeがCode OSS simple file dialogの一覧更新を入力途中のpathごとに開始し、
+   入力path (seeded-project-b/) への更新が親Folderへの更新でcancelされる。dialogの現在Folderが親Folderのまま
+   Enterが「入力Folderへの一覧移動」として消費され、Folderを開かない。§9のActionには1回の入力イベントで値を渡す操作が
+   なく、GUI MapだけではTool open_folderと同じ入力方式を記述できない)
+
+GUI Map (tooling.gui-maps-reverification-conformance。実装仕様: §17 Designed Checkpoint Operation Conformance)
+  cp.workbench.project-switch
+    = s10 を insert に変え、s10 と s11 の間に入力Folderの一覧表示を観測する wait step s10b を挿入する
+      (Map冒頭の「Toolと同じkey操作」は事実と異なっていた: Tool open_folderは1回の入力イベント、Mapは1文字ずつのkey event)
+  cp.editor.surfaces-content
+    = Code Editor tabはpreview tabのAccessible Name (tab:player.ts, preview) で識別し、pin操作をしない
+      (Code OSSのpinはtabのaria-labelを再計算しないため、double click / View: Keep Editorのいずれでも
+       Accessible Nameは "player.ts, preview" のまま。前回設計 (tab double clickでAccessible Nameが "player.ts" になる) は誤り)
+  cp.build.export-checklists
+    = s05で除外した player 'Row 2' (Function Binding B2のtarget行) を、s07 (built-in Templateでvalid) の前に再度含める step s06b
+      (Build Validationは Runtime Address Validate により "function binding '...601' target: row '...211' ... is excluded by
+       the Build Target Filter" で不成立。App Editer.md §31の仕様どおりで、製品の不具合ではない)
+  §17 Verification Fixture seeded-project binding_rows = Bindingが参照する行を明記 (Fixture生成内容は変更しない)
+
+Evidence (.build/primitive-app-editor/gui-s11-investigation、Workbench 9223 / 専用profile)
+  project-switch   = Regression順序のreplica (Session.recordなし) で4回中4回s11失敗、単独実行は成功 (競合)。
+                     CDP logpoint (Code OSS改変なし) でdialogの判断経路を記録。insert + 一覧観測の同期で s01〜s16 passed
+  surfaces-content = 新規Fixtureで s09 double click前後のtab aria-labelが "player.ts, preview" のまま (italicは解除)。
+                     識別変更の実験Mapで s01〜s09 passed
+  export-checklists = 新規Fixtureで s07 diagnostic がRuntime Address Validate。s06b挿入の実験Mapで s01〜s14 passed
+
+対象外
+  Tool open_folder (§17 Per-Checkpoint Workspace) の500ms固定待機: 既に1回の入力イベントで、再検証Runの全Checkpoint切替で
+  成立しているため不具合として扱わない (潜在リスクのみ。観測された不成立なし)
+
+期待値 (expect) のassert / target alias / 比較値は変更しない (surfaces-contentのtab.code-editor markerの値はCode OSSの
+Accessible Nameに合わせる)。GUI Mapの変更は操作手順 / 識別手順 / 同期stepに限る
+diagnostics.gui_debug.records
+  = open 3件 -> planned (resolution.bundle_ids: tooling.gui-maps-reverification-conformance、project-switchは
+    tooling.gui-debugger-insert-actionを併記)
+  = 再検証で解消を確認した planned 4件 -> resolved
+    (completion.authoring-flow s02 / data.grid-selection s03 / registry.definition-edit s01 / workbench.status-bar s01。
+     再検証Run #1 / #2で当該stepがpassed)
+  = planned のまま: export-checklists s07 (gd-20261203T023834Z) / surfaces-content s09 (gd-20261203T045852Z)
+    (同一stepが別原因で再発し、新recordとして記録されたため解消未確認)
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない
 ```
