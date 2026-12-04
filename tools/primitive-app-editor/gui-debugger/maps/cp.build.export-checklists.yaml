@@ -160,6 +160,19 @@ gui_map:
         summary: "Assets / Functions / Scripts / Config checklists do not list the Working Directory files"
         category: "build-checklist"
         suspected_bundles: ["build.deploy"]
+    # Function Binding B2 of seeded-project targets player 'Row 2': a Build Target Filter excluding it fails Runtime Address
+    # Validate (App Editer.md §31), so the row is included again before the configuration is validated.
+    - id: "s06b"
+      title: "Including player 'Row 2' again (the Function Binding B2 target row)"
+      action: "click"
+      target: "rows.toggle"
+      item: { identity: "{{ inputs.player_row_2 }}" }
+      expect:
+        - { assert: "attribute", target: "rows.state", item: { identity: "{{ inputs.player_row_2 }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+      report:
+        summary: "Raw Data row cannot be included again in the Build Target Filter"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy"]
     - id: "s07"
       title: "With the built-in Template the configuration validates"
       action: "select"

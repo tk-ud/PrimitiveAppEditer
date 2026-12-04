@@ -144,14 +144,61 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		self.assertIn({"assert": "visible", "target": "new.table"}, gm.steps[1]["expect"])
 		self._registry_new_is_reached_by_hovering_its_group("cp.completion.authoring-flow", "registry.new-table", "s01b", "s02")
 
-	def test_code_editor_preview_tab_is_pinned_by_double_click(self):
-		"""tooling.gui-maps-conformance: cp.editor.surfaces-content s09 pins the preview tab (Code OSS tab double click)."""
+	def test_code_editor_tab_is_identified_as_the_preview_tab_without_pinning(self):
+		"""tooling.gui-maps-reverification-conformance: Code OSS pin does not recompute the tab aria-label, so
+		cp.editor.surfaces-content identifies the Code Editor tab by its preview accessible name and s09 does not pin."""
 		gm = self.load("cp.editor.surfaces-content")
 		s09 = next(s for s in gm.steps if s["id"] == "s09")
-		self.assertEqual((s09["action"], s09["target"]), ("double_click", "tab.code-editor-preview"))
-		self.assertEqual(gm.markers["tab.code-editor-preview"], {"kind": "role", "value": "tab:player.ts, preview", "within": "editor"})
-		self.assertEqual(gm.markers["tab.code-editor"], {"kind": "role", "value": "tab:player.ts", "within": "editor"})
-		self.assertEqual([(e["target"], e["value"]) for e in s09["expect"]], [("tab.code-editor", 1), ("tab.debug-viewer", 1), ("tab.function-graph", 1)])
+		self.assertEqual(s09["action"], "wait")
+		self.assertNotIn("target", s09)
+		self.assertEqual(gm.markers["tab.code-editor"], {"kind": "role", "value": "tab:player.ts, preview", "within": "editor"})
+		self.assertNotIn("tab.code-editor-preview", gm.markers)
+		self.assertEqual(
+			[(e["assert"], e["target"], e["op"], e["value"]) for e in s09["expect"]],
+			[("count", "tab.code-editor", "eq", 1), ("count", "tab.debug-viewer", "eq", 1), ("count", "tab.function-graph", "eq", 1)],
+		)
+		# No step operates on an editor tab (the pin by tab double click is removed).
+		self.assertEqual([s["id"] for s in gm.steps if str(s.get("target", "")).startswith("tab.")], [])
+
+	def test_export_checklists_includes_the_binding_target_row_before_validating(self):
+		"""tooling.gui-maps-reverification-conformance: player 'Row 2' (Function Binding B2 target) is included again
+		(s06b) before s07 validates with the built-in Template (App Editer.md §31 Runtime Address Validate)."""
+		gm = self.load("cp.build.export-checklists")
+		ids = [s["id"] for s in gm.steps]
+		self.assertEqual(ids[ids.index("s05") : ids.index("s07") + 1], ["s05", "s06", "s06b", "s07"])
+		s05, s06b, s07 = (gm.steps[ids.index(i)] for i in ("s05", "s06b", "s07"))
+		row2 = {"identity": "{{ inputs.player_row_2 }}"}
+		for step in (s05, s06b):
+			self.assertEqual((step["action"], step["target"], step["item"]), ("click", "rows.toggle", row2))
+		self.assertEqual(
+			s06b["expect"],
+			[{"assert": "attribute", "target": "rows.state", "item": row2, "name": "data-pae-state", "op": "equals", "value": "Included"}],
+		)
+		self.assertIn({"assert": "attribute", "target": "rows.state", "item": row2, "name": "data-pae-state", "op": "equals", "value": "Excluded"}, s05["expect"])
+		self.assertEqual((s07["action"], s07["target"]), ("select", "template"))
+		self.assertIn({"assert": "attribute", "target": "validation", "name": "data-pae-state", "op": "equals", "value": "valid"}, s07["expect"])
+
+	def test_project_switch_inserts_the_path_and_waits_for_the_folder_listing(self):
+		"""tooling.gui-maps-reverification-conformance: s10 inserts the path as one input event and s10b observes the
+		seeded-project-b listing (its folder 'assets') before s11 presses Enter; no fixed wait."""
+		gm = self.load("cp.workbench.project-switch")
+		ids = [s["id"] for s in gm.steps]
+		self.assertEqual(ids[ids.index("s10") : ids.index("s11") + 1], ["s10", "s10b", "s11"])
+		s10, s10b = gm.steps[ids.index("s10")], gm.steps[ids.index("s10b")]
+		path = "{{ fixtures.seeded-project-b }}/"
+		self.assertEqual((s10["action"], s10["target"], s10["value"]), ("insert", "quick-input", path))
+		self.assertEqual(s10["expect"], [{"assert": "text_equals", "target": "quick-input", "source": "input_value", "value": path}])
+		self.assertEqual(s10b["action"], "wait")
+		self.assertNotIn("target", s10b)
+		self.assertNotIn("timeout_ms", s10b)
+		self.assertEqual(s10b["expect"], [{"assert": "count", "target": "open-folder.entry-assets", "op": "eq", "value": 1}])
+		self.assertEqual(gm.markers["open-folder.entry-assets"], {"kind": "role", "value": "option:assets", "within": "quick-input.widget"})
+		widget = gm.markers["quick-input.widget"]
+		self.assertEqual((widget["kind"], widget["value"]), ("css", ".quick-input-widget"))
+		self.assertTrue(widget.get("justification"))
+		self.assertNotIn("type", [s["action"] for s in gm.steps])
+		header = (HERE / "maps/cp.workbench.project-switch.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
+		self.assertNotIn("same keystrokes", header)
 
 
 class MarkerValuesAsImplemented(unittest.TestCase):

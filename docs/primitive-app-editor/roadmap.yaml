@@ -3156,8 +3156,16 @@ section:
         depends_on:
           - "tooling.gui-debugger-insert-action"
           - "tooling.gui-maps-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.workbench.project-switch.yaml: s10 action type -> insert (target / value / expect unchanged); new wait step s10b (no timeout / fixed wait) expect count open-folder.entry-assets eq 1 before s11 Enter (reloads: true, unchanged); markers quick-input.widget (css .quick-input-widget with justification) and open-folder.entry-assets (role option:assets within quick-input.widget) added; header no longer claims the Tool open_folder keystrokes and describes the insert + listing wait operation"
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.editor.surfaces-content.yaml: marker tab.code-editor = role tab:player.ts, preview within editor; s09 action wait without target (pin removed), expect (tab.code-editor / tab.debug-viewer / tab.function-graph count eq 1) unchanged; marker tab.code-editor-preview removed"
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.build.export-checklists.yaml: s06b inserted between s06 and s07 (click rows.toggle, item.identity player_row_2, expect rows.state data-pae-state equals Included); s05 and s07+ unchanged"
+          - "tools/primitive-app-editor/gui-debugger/tests/test_designed_maps.py: test_code_editor_preview_tab_is_pinned_by_double_click replaced by test_code_editor_tab_is_identified_as_the_preview_tab_without_pinning; added test_export_checklists_includes_the_binding_target_row_before_validating and test_project_switch_inserts_the_path_and_waits_for_the_folder_listing"
+          - "Maps valid under the GUI Map loader (§9 Validation): DesignedCheckpointMaps.test_every_designed_checkpoint_has_a_valid_map_following_its_design and MarkerValuesAsImplemented pass"
+          - "cd tools/primitive-app-editor/gui-debugger && python3 -m unittest discover -s tests -t . -> Ran 147 tests, OK (skipped=22)"
+          - "No producer integration fix required (insert action from tooling.gui-debugger-insert-action used as implemented)"
+          - "commit 38ee23c8"
         remaining: []
 
 future:
