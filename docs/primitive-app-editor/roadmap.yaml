@@ -3295,7 +3295,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T023834Z-cp.build.export-checklists-s07"
         "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-fixtures-conformance"
@@ -3680,7 +3680,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261203T045852Z-cp.editor.surfaces-content-s09"
         "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-conformance"
@@ -3723,7 +3723,7 @@ diagnostics:
         "occurrences": 1
       - "id": "gd-20261204T041451Z-cp.build.export-checklists-s07"
         "fingerprint": "cp.build.export-checklists|s07|expectation_failed|validation"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-reverification-conformance"
@@ -3767,7 +3767,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261204T041638Z-cp.editor.surfaces-content-s09"
         "fingerprint": "cp.editor.surfaces-content|s09|expectation_failed|tab.code-editor"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-reverification-conformance"
@@ -3810,7 +3810,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261204T041931Z-cp.workbench.project-switch-s11"
         "fingerprint": "cp.workbench.project-switch|s11|operation_error|"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-debugger-insert-action"
