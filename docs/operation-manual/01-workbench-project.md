@@ -15,7 +15,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | 目的・責務 | App Editor の編集面を Workbench の決まった領域に配置する。各領域の責務は固定されている (DOC `Editor UI.md` §3 Workbench Placement / §15 UI Responsibility Boundary)。 |
 | UI配置 | 画面全体 |
 | 操作前提条件 | PAE を起動し、Project フォルダを開いていること。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 各領域の配置と表示。【設計】Tab / Inspector の Property 編集境界 (操作した範囲では整合) |
 
 ![Workbench 初期画面](images/workbench-initial.png)
 
@@ -33,7 +33,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | 操作手順 | なし (表示のみ)。Activity Bar 項目のクリックで Side Bar の View が切り替わる。**同じ項目をもう一度クリックすると Side Bar が閉じる** (Code OSS 標準動作)。 |
 | 操作結果・状態変化 | 起動直後は Editor Area に Tab が無く、Inspector は未登録。 |
 | 他機能との関係 | 全機能の土台。 |
-| 操作上の制約 | 各 Property の編集は Inspector に一元化されており、Tab 側に同じ編集 Control は無い (DOC `App Editer.md` §39 Tab / Inspector Property Boundary)。 |
+| 操作上の制約 | 【設計】各 Property の編集は Inspector に一元化され、Tab 側に同じ編集 Control を置かない (DOC `App Editer.md` §39 Tab / Inspector Property Boundary)。実機で操作した範囲の Tab にも Property の編集 Control は無かった。 |
 | 設計資料 | DOC `Editor UI.md` §3, §9, §10, §15, §19 / `App Editer.md` §39 UI |
 | 実装 | SRC `common/workbenchViews.ts` (Activity Bar 項目・Side Bar Tree・Bottom Panel 定義), `browser/primitiveAppEditorViews.contribution.ts`, `browser/primitiveAppEditorViews.ts`, `browser/primitiveAppEditor.contribution.ts` |
 
@@ -46,7 +46,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | 目的・責務 | 空のフォルダを Project Working Directory として初期化する。 |
 | UI配置 | メニュー File > Open Folder... / Command Palette `File: Open Folder...` |
 | 操作前提条件 | 空のフォルダが存在すること。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: `project.sqlite` とフォルダ構成の作成、`Project: Ready`、空の Registry。【設計】Editor DDL の適用 (内部処理) |
 
 ![空フォルダを開いた直後](images/project-new-empty-folder.png)
 
@@ -54,7 +54,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | --- | --- |
 | 操作手順 | 1. `File: Open Folder...` を実行する。2. 空のフォルダを選んで開く。3. Status Bar が `Project: Ready` になるまで待つ。 |
 | 入力項目 | フォルダのパス |
-| 操作結果・状態変化 | フォルダ直下に `project.sqlite` と Working Directory の標準フォルダ構成が作成され、Editor DDL (Registry 用の管理表) が適用される。Registry View には空の Table / Column / Relation / Enum / Function / Renderer グループが表示される。 |
+| 操作結果・状態変化 | フォルダ直下に `project.sqlite` と Working Directory の標準フォルダ構成が作成される (確認済)。【設計】このとき Editor DDL (Registry 用の管理表) が適用される。Registry View には空の Table / Column / Relation / Enum / Function / Renderer グループが表示される。 |
 | 他機能との関係 | 以降の Registry / Data / Build 等すべての前提。初期化処理の詳細は [N-01](09-internal-features.md#n-01-project-open-steps)。 |
 | 操作上の制約 | **新規 Project には function_registry の項目が無く、GUI から Function を登録する手段も無い** ため、そのままでは Function Binding を作れない ([R-09](02-registry.md#r-09-function-定義-function_registry))。 |
 | 設計資料 | DOC `App Editer.md` §3 Project Working Directory, §4 SQLite, §5 Editor DDL |
@@ -69,7 +69,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | 目的・責務 | 既存 Project を開く、または別の Project に切り替える。 |
 | UI配置 | Command Palette `File: Open Folder...` |
 | 操作前提条件 | `project.sqlite` を持つ Working Directory。 |
-| 確認状況 | 確認済 (simple dialog 設定 `files.simpleDialog.enable: true` で確認。OS ネイティブダイアログでの操作は未確認) |
+| 確認状況 | 一部未確認。確認済: simple dialog 設定 (`files.simpleDialog.enable: true`) での切替。未確認: OS ネイティブダイアログでの操作 |
 
 ![Open Folder (simple dialog)](images/project-open-folder-dialog.png)
 
@@ -77,7 +77,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | --- | --- |
 | 操作手順 | 1. `Ctrl+Shift+P` → `File: Open Folder...`。2. パスを入力 (末尾 `/`) して Enter、続けて OK / Enter。3. ウィンドウが再読込され、Status Bar が `Project: Ready` になる。 |
 | 入力項目 | フォルダのパス |
-| 操作結果・状態変化 | Bottom Panel の Console に `Project ready: <フォルダ名>` が出る。前 Project の Selection / Tab は持ち越されない。 |
+| 操作結果・状態変化 | Bottom Panel の Console に `Project ready: <フォルダ名>` が出る (確認済)。【設計】前 Project の Selection / Tab は持ち越さない (DOC `App Editer.md` §39 Views State Consistency)。 |
 | 他機能との関係 | Open Steps ([N-01](09-internal-features.md#n-01-project-open-steps))。 |
 | 操作上の制約 | 開けるのは 1 ウィンドウ 1 Project。 |
 | 設計資料 | DOC `App Editer.md` §3 Open, §39 Views State Consistency |
@@ -163,14 +163,14 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | 目的・責務 | Working Directory の `functions/` 配下の Program を一覧し、Code Editor で開く。 |
 | UI配置 | Activity Bar `App Explorer` → Side Bar。Editor Area の Code Editor Tab。 |
 | 操作前提条件 | `functions/` に Program ファイルがあること。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Program の一覧と Code Editor での表示。未確認: Code Editor での編集・保存 |
 
 ![App Explorer と Code Editor](images/app-explorer-code-editor.png)
 
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | 1. Activity Bar `App Explorer` を選ぶ。2. Program (例 `linear.ts`) をクリックする。 |
-| 操作結果・状態変化 | Code OSS 標準の Code Editor で `functions/<path>` が開く。編集・保存は通常の Code Editor 操作。 |
+| 操作結果・状態変化 | Code OSS 標準の Code Editor で `functions/<path>` が開く (確認済)。編集・保存は Code OSS 標準の Code Editor 操作で、本調査では実行していない (未確認)。 |
 | 他機能との関係 | Program は Function Scan で executor と対応付けられる ([N-06](09-internal-features.md#n-06-function-scan--function-primitive))。 |
 | 操作上の制約 | App Explorer の Tree は `functions/` の Program のみを表示する。Assets / Scripts / Config などは Code OSS 標準の Explorer で扱う。 |
 | 設計資料 | DOC `Editor UI.md` §9 / `App Editer.md` §39 Editor Tabs (Code Editor) |

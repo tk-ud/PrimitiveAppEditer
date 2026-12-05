@@ -22,7 +22,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | 目的・責務 | 出力対象・出力先・Deploy 設定を 1 画面で設定し、検証結果を確認して Export する。 |
 | UI配置 | Activity Bar `Build` > `Build / Export Configuration` → Tab。選択中の Template は Inspector に表示。 |
 | 操作前提条件 | `Project: Ready` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 各区画の表示と操作 (B-02〜B-05)。未確認: Output Path の変更 |
 
 ![Build / Export Configuration (全体)](images/build-modified-export-configuration-full.png)
 
@@ -77,14 +77,14 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | Deploy 先ホストの種類と、Scaffold 生成に使う Deploy Template を選ぶ。 |
 | UI配置 | Build / Export Configuration の `Deploy Environment` の 2 つの select |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 3 ホストの選択、Template の選択と Inspector 表示、`Build: Invalid` ↔ `Not Built` と Export ボタンの有効化。未確認: Template 未選択時の Validation 文言の画面表示 (記録は invalid 状態のみ)、`supported_hosts` 外のホストを選んだときの挙動 |
 
 ![Template を選択](images/build-modified-template-selected.png)
 
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | 1. ホスト (`linux` / `windows_wsl2` / `macos`) を選ぶ。2. Template を選ぶ。 |
-| 操作結果・状態変化 | 初期状態は `(no Deploy Template)` で Validation は `Select a Deploy Template…` のエラー、Status Bar は `Build: Invalid`。Template を選ぶと Inspector に Template の詳細 (Template ID / Description / Provider / Supported hosts / Compatible build targets / API port / UI port / Database / Referenced by Selection) が表示され、Validation が `Valid.` になると `Build: Not Built` に戻り Export ボタンが有効になる。 |
+| 操作結果・状態変化 | 初期状態は `(no Deploy Template)` で Validation は invalid、Status Bar は `Build: Invalid` (確認済。【設計】エラー文言は `Select a Deploy Template to validate and Scaffold the deployment.`)。Template を選ぶと Inspector に Template の詳細 (Template ID / Description / Provider / Supported hosts / Compatible build targets / API port / UI port / Database / Referenced by Selection) が表示され、Validation が `Valid.` になると `Build: Not Built` に戻り Export ボタンが有効になる。 |
 | 操作上の制約 | 3 ホストとも Built-in Template では `Valid.` で、同じ Scaffold ファイルが生成された。Template の `supported_hosts` に含まれないホストを選んだ場合の挙動は未確認。 |
 | 設計資料 | DOC `Deploy Configuration.md` §3 Definition Schema, §4 UI / Registrar Integration |
 | 実装 | SRC `common/deployProjection.ts`, `common/deployTemplateService.ts` |
@@ -97,7 +97,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | Export 前に定義の整合性を検証し、問題があれば Export を止める。 |
 | UI配置 | Build / Export Configuration の `Validation`、Status Bar `Build` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Program の除外・Target 行の除外・Template unresolved のエラー文言、`Build: Invalid` と Export ボタンの無効化。【設計】Template 未選択時の文言 (画面上の文言は記録していない) |
 
 ![Function Executor Validate エラー](images/build-invalid-diagnostics.png)
 
@@ -105,7 +105,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 
 | 確認したエラー | 表示 |
 | --- | --- |
-| Template 未選択 | `Select a Deploy Template…` |
+| Template 未選択 | 【設計】`Select a Deploy Template to validate and Scaffold the deployment.` (`common/buildExportConfiguration.ts` の文字列。実機では invalid 状態のみ確認) |
 | Program の除外 | `Primitive App Editor build (Function Executor Validate): Program 'functions/linear.ts' of executor 'Linear' is not in include.functions` |
 | Binding の Target 行の除外 | `Primitive App Editor build (Runtime Address Validate): function binding '<UUID>' target: row '<UUID>' of table '<UUID>' is excluded by the Build Target Filter` |
 | Template の解決不能 | `Primitive App Editor deploy (deploy.template_id): Template '<id>' is unresolved (not in the Editor Template Registry)` ([B-09](#b-09-deploy-template-の削除)) |
@@ -126,7 +126,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | 目的・責務 | Application Output と Deploy Scaffold を Output Path に書き出す。 |
 | UI配置 | `Build / Export / Scaffold` ボタン、Bottom Panel `Build Log` |
 | 操作前提条件 | Validation が `Valid.` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Export、`Build: Exported`、Build Log、再 Export の `-001`。未確認: `Build: Failed` になる条件、生成物の内容の正しさ |
 
 ![Export 後](images/build-exported.png)
 
@@ -147,7 +147,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | Built-in Template を参照し、編集可能な User Template の元として複製する。 |
 | UI配置 | Activity Bar `Build` > `Deploy Templates` > `Docker Compose (default)  Built-in` → Deploy Template Editor Tab の `Duplicate`。Side Bar 行のホバー時アクション `Duplicate`。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Built-in の表示、Editor Tab の `Duplicate` ボタンによる複製。未確認: Side Bar 行アクション `Duplicate` の実行 (表示のみ確認) |
 
 ![Built-in Template](images/deploy-template-builtin.png)
 
@@ -158,7 +158,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | 項目 | 内容 |
 | --- | --- |
 | 表示 | `Built-in Template (read-only). Duplicate it to create an editable Template.` と全フィールド (無効化)。 |
-| 操作手順 | 1. `Duplicate` をクリック。2. 入力ボックス `Duplicate Deploy Template` に新しい id (既定 `docker-compose-default-copy`) を入力し Enter。 |
+| 操作手順 | 1. Editor Tab の `Duplicate` をクリック。2. 入力ボックス `Duplicate Deploy Template` に新しい id (既定 `docker-compose-default-copy`) を入力し Enter。 |
 | 入力項目 | id: `a-z`, `0-9`, `-` (`Enter the id of the new Template (a-z, 0-9, '-').`) |
 | 操作結果・状態変化 | `Docker Compose (default) (copy)  User` が Side Bar に追加され、その Editor Tab が開く。 |
 | 設計資料 | DOC `Deploy Configuration.md` §3, §4 |
@@ -172,7 +172,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | User Template のポート・DB・capabilities などを編集して保存する。 |
 | UI配置 | Deploy Template Editor Tab (`Save` / `Duplicate` / `Delete`) |
-| 確認状況 | 確認済 |
+| 確認状況 | 確認済 (label・ポート・`capabilities.setup_script` を変更して Save。編集可否の表は各フィールドの入力欄が有効か無効かを実機の DOM で確認) |
 
 ![User Template](images/deploy-template-user.png)
 
@@ -211,15 +211,14 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | 白紙から User Template を作る。 |
 | UI配置 | Side Bar `Build` > `New Deploy Template` |
-| 確認状況 | 確認済 (下書きの表示まで。保存は B-07 と同じ操作) |
+| 確認状況 | 一部未確認。確認済: `New Deploy Template` で下書きが開くこと、既定値、id が空のときの検証エラー。未確認: id 等を入力して Save し、User Template として登録されるまでの操作 |
 
 ![New Deploy Template](images/deploy-template-new.png)
 
 | 項目 | 内容 |
 | --- | --- |
-| 操作手順 | `New Deploy Template` をクリックし、`id` などを入力して `Save`。 |
+| 操作手順 (確認済の範囲) | Side Bar の `New Deploy Template` をクリックすると下書きの Editor Tab が開く。以降の入力と保存は未確認のため手順として記載しない (保存済み User Template の編集・Save は [B-07](#b-07-user-deploy-template-の編集))。 |
 | 操作結果・状態変化 | 既定値 (supported_hosts は linux のみ、ポート 8080 / 3000、`postgres:16.4` など) の下書きが開く。id が空の間は `Primitive App Editor deploy (deploy_template.id): '' does not match ^[a-z][a-z0-9-]{0,62}$`。 |
-| 未確認 | New Deploy Template から id を入れて保存するまでの一連の操作。 |
 | 設計資料 | DOC `Deploy Configuration.md` §4 |
 | 実装 | SRC `common/deployTemplateService.ts` |
 
@@ -231,7 +230,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | --- | --- |
 | 目的・責務 | User Template / Invalid Template を削除する。 |
 | UI配置 | Editor Tab の `Delete`、Side Bar 行のホバー時アクション `Delete` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Side Bar 行アクション `Delete` による User Template の削除 (参照ありの確認ダイアログ)、削除後の `Template unresolved`、Invalid Template の表示、Built-in Template の Editor に `Delete` が無いこと。未確認: Editor Tab の `Delete` ボタンの実行、Invalid Template の削除の実行、参照されていない Template を削除するときのダイアログ |
 
 ![削除確認 (参照あり)](images/deploy-template-delete-confirm.png)
 
@@ -241,7 +240,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 
 | 項目 | 内容 |
 | --- | --- |
-| 操作手順 | `Delete` → 確認ダイアログで `Delete`。 |
+| 操作手順 | Side Bar の Template 行にマウスを乗せ、行アクション `Delete` → 確認ダイアログで `Delete`。 |
 | 操作結果・状態変化 | Build で選択中の Template を削除する場合、ダイアログに `The Build / Export Selection references this Template. It is not rewritten; it becomes 'Template unresolved' and cannot be scaffolded until another Template is selected. Already scaffolded files are not affected.` と表示される。削除後、Build の Validation は `Template '<id>' is unresolved` になり、別の Template を選ぶまで Export できない。 |
 | Invalid Template | 読み込めない User Template (例: host_port 重複) は Side Bar に `Invalid` と表示され、Editor Tab は理由と `Delete` のみを表示する。 |
 | 操作上の制約 | Built-in Template は削除できない。既に出力済みのファイルは削除されない。 |
@@ -259,5 +258,5 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 
 | 項目 | 内容 |
 | --- | --- |
-| Editor が示す手順 | Validation 欄の `To start (run it yourself; the Editor does not execute it):` に続くコマンド (例 `docker compose -f compose.yml up -d`)。Output Path で実行する。 |
+| Editor が示す手順 | Validation 欄の `To start (run it yourself; the Editor does not execute it):` に続くコマンド (例 `docker compose -f compose.yml up -d`) が表示される (表示は確認済)。どのディレクトリでどう実行するかを含め、実行手順は未確認。 |
 | 参考 | 生成物を実際に Docker で起動・検証する手順は開発ツール Deploy E2E (`tools/primitive-app-editor/e2e/`) が自動化している ([N-12](09-internal-features.md#n-12-開発ツール))。前提条件 (Docker Engine + Compose plugin) と setup script の契約は DOC `Deploy Configuration.md` §6 / §7。 |

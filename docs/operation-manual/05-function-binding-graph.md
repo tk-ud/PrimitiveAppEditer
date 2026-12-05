@@ -25,7 +25,7 @@
 | 目的・責務 | 選択中の対象 (Raw Data 行 / Function / Renderer / Asset) に関係する Binding を一覧し、追加・削除する。 |
 | UI配置 | Inspector の `Bindings` セクション (`+` ボタン、Binding ごとのゴミ箱ボタン) |
 | 操作前提条件 | Binding を持てる対象を選択していること。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Binding の一覧、`+` と候補の select、Function / Renderer Binding の追加。未確認: ゴミ箱アイコンによる Binding 削除の実行 |
 
 | 項目 | 内容 |
 | --- | --- |
@@ -119,7 +119,7 @@
 | --- | --- |
 | 目的・責務 | Function Binding (Node) と Dependency (Edge) を可視化し、Dependency を作成・削除する。 |
 | UI配置 | Functions View `Dependency Graph` / `Function Registry` → Function Graph Tab |
-| 確認状況 | 確認済 (seeded-project / seeded-project-pending-dependency) |
+| 確認状況 | 一部未確認。確認済 (seeded-project / seeded-project-pending-dependency): 表示、Connect、Delete、Edge の選択。未確認: Node のクリック |
 
 ![Not executable (未保存の Dependency あり)](images/function-graph-pending.png)
 

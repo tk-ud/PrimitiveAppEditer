@@ -14,7 +14,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 | GUI Map との関係 | `tools/primitive-app-editor/gui-debugger/maps/` の GUI Map は検証仕様であり、本書はその転記ではない。本書の手順は実機を操作して確認したもの。 |
 | 調査対象 | `main` の commit `4d439818d378bd978b4a7d2c70e53a4803429b61` (Merge pull request #218) をビルドした Code - OSS Dev。 |
 | スクリーンショット | 全て上記 commit の実機 (Windows 10, `--locale=en`, 既定設定 + simple Open Folder dialog) から取得。 |
-| 確認範囲の表記 | **確認済**: 実機で操作し結果を確認した。**未確認**: 実機で操作・確認していない (推測で手順を書いていない)。**内部機能**: GUI を持たない機能で、設計資料と実装コードから責務を記述した。 |
+| 確認範囲の表記 | **確認済**: 実機で操作し結果を確認した。**未確認**: 実機で操作・確認していない。未確認の操作は確定手順として書かない。**【設計】**: 実機ではなく設計資料・実装コード・画面上の説明文から記述した内容 (動作は実機未確認)。**内部機能**: GUI を持たない機能で、設計資料と実装コードから責務を記述した。 |
 | Human Quality Test | 本書の作成は Human Quality Test の完了を意味しない。 |
 
 ## 文書構成
@@ -45,42 +45,42 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 
 ## 機能一覧と索引
 
-確認状況: ✅ 確認済 / ⚠️ 一部未確認 / ❌ 未確認 / 🔧 内部機能 (GUI なし)
+確認状況: ✅ 本文の操作手順・表示・結果をすべて実機で確認 / ⚠️ 一部未確認 (未確認部分と【設計】の記述は本文の「確認状況」欄に明記) / ❌ 未確認 / 🔧 内部機能 (GUI なし)
 
 ### Workbench / Project
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| W-01 | Workbench 画面構成 (Activity Bar / Side Bar / Editor Area / Inspector / Bottom Panel / Status Bar) | ✅ | [01 §1](01-workbench-project.md#w-01-workbench-画面構成) |
-| W-02 | Project の新規作成 (空フォルダの Open) | ✅ | [01 §2](01-workbench-project.md#w-02-project-の新規作成-空フォルダを開く) |
-| W-03 | Project の Open / 切替 (File: Open Folder...) | ✅ | [01 §3](01-workbench-project.md#w-03-project-の-open--切替) |
+| W-01 | Workbench 画面構成 (Activity Bar / Side Bar / Editor Area / Inspector / Bottom Panel / Status Bar) | ⚠️ | [01 §1](01-workbench-project.md#w-01-workbench-画面構成) |
+| W-02 | Project の新規作成 (空フォルダの Open) | ⚠️ | [01 §2](01-workbench-project.md#w-02-project-の新規作成-空フォルダを開く) |
+| W-03 | Project の Open / 切替 (File: Open Folder...) | ⚠️ | [01 §3](01-workbench-project.md#w-03-project-の-open--切替) |
 | W-04 | Project Open 失敗の表示 (Project: Failed) | ✅ | [01 §4](01-workbench-project.md#w-04-project-open-失敗の表示) |
 | W-05 | Status Bar (Project / Runtime / Build) | ⚠️ | [01 §5](01-workbench-project.md#w-05-status-bar) |
 | W-06 | Bottom Panel「App Editor」(Console / Build Log / Runtime State / Event Log / Function Output / Diagnostics) | ✅ | [01 §6](01-workbench-project.md#w-06-bottom-panel-app-editor) |
-| W-07 | App Explorer と Code Editor | ✅ | [01 §7](01-workbench-project.md#w-07-app-explorer-と-code-editor) |
+| W-07 | App Explorer と Code Editor | ⚠️ | [01 §7](01-workbench-project.md#w-07-app-explorer-と-code-editor) |
 | W-08 | Side Bar 各 View の表示内容 | ✅ | [01 §8](01-workbench-project.md#w-08-side-bar-各-view) |
 
 ### Registry
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| R-01 | Registry View と定義の選択 | ✅ | [02 §1](02-registry.md#r-01-registry-view-と定義の選択) |
-| R-02 | Table の新規作成 | ✅ | [02 §2](02-registry.md#r-02-table-の新規作成) |
+| R-01 | Registry View と定義の選択 | ⚠️ | [02 §1](02-registry.md#r-01-registry-view-と定義の選択) |
+| R-02 | Table の新規作成 | ⚠️ | [02 §2](02-registry.md#r-02-table-の新規作成) |
 | R-03 | Column の追加・並べ替え・削除 (Registry Editor) | ✅ | [02 §3](02-registry.md#r-03-column-の追加並べ替え削除) |
-| R-04 | Enum の新規作成と値の追加 | ✅ | [02 §4](02-registry.md#r-04-enum-の新規作成と値の追加) |
-| R-05 | Relation の新規作成と Join の追加 | ✅ | [02 §5](02-registry.md#r-05-relation-の新規作成と-join-の追加) |
+| R-04 | Enum の新規作成と値の追加 | ⚠️ | [02 §4](02-registry.md#r-04-enum-の新規作成と値の追加) |
+| R-05 | Relation の新規作成と Join の追加 | ⚠️ | [02 §5](02-registry.md#r-05-relation-の新規作成と-join-の追加) |
 | R-06 | Renderer の新規作成 | ✅ | [02 §6](02-registry.md#r-06-renderer-の新規作成) |
-| R-07 | Registry 定義の削除 | ✅ | [02 §7](02-registry.md#r-07-registry-定義の削除) |
-| R-08 | 同名定義の識別 (UUID Identity) | ✅ | [02 §8](02-registry.md#r-08-同名定義の識別) |
+| R-07 | Registry 定義の削除 | ⚠️ | [02 §7](02-registry.md#r-07-registry-定義の削除) |
+| R-08 | 同名定義の識別 (UUID Identity) | ⚠️ | [02 §8](02-registry.md#r-08-同名定義の識別) |
 | R-09 | Function 定義 (function_registry) の扱い | ⚠️ | [02 §9](02-registry.md#r-09-function-定義-function_registry) |
 
 ### Inspector
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| I-01 | Inspector の表示 (Select → Inspect) | ✅ | [03 §1](03-inspector.md#i-01-inspector-の表示) |
-| I-02 | Property の編集と Save | ✅ | [03 §2](03-inspector.md#i-02-property-の編集と-save) |
-| I-03 | 入力検証 (Invalid) | ✅ | [03 §3](03-inspector.md#i-03-入力検証) |
+| I-01 | Inspector の表示 (Select → Inspect) | ⚠️ | [03 §1](03-inspector.md#i-01-inspector-の表示) |
+| I-02 | Property の編集と Save | ⚠️ | [03 §2](03-inspector.md#i-02-property-の編集と-save) |
+| I-03 | 入力検証 (Invalid) | ⚠️ | [03 §3](03-inspector.md#i-03-入力検証) |
 | I-04 | Help / Tooltip | ✅ | [03 §4](03-inspector.md#i-04-help--tooltip) |
 | I-05 | Kind 別の入力 Control | ✅ | [03 §5](03-inspector.md#i-05-kind-別の入力-control) |
 
@@ -89,7 +89,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
 | D-01 | Physical Table の表示 | ✅ | [04 §1](04-data.md#d-01-physical-table-の表示) |
-| D-02 | Raw Data の Data Grid | ✅ | [04 §2](04-data.md#d-02-raw-data-の-data-grid) |
+| D-02 | Raw Data の Data Grid | ⚠️ | [04 §2](04-data.md#d-02-raw-data-の-data-grid) |
 | D-03 | 行の値編集 | ✅ | [04 §3](04-data.md#d-03-行の値編集) |
 | D-04 | 行の追加 (Add Row → Save Row) | ✅ | [04 §4](04-data.md#d-04-行の追加) |
 | D-05 | 行の削除 | ✅ | [04 §5](04-data.md#d-05-行の削除) |
@@ -98,44 +98,44 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| F-01 | Binding Section (Binding の一覧・追加・削除) | ✅ | [05 §1](05-function-binding-graph.md#f-01-binding-section) |
+| F-01 | Binding Section (Binding の一覧・追加・削除) | ⚠️ | [05 §1](05-function-binding-graph.md#f-01-binding-section) |
 | F-02 | Function Binding の作成 | ✅ | [05 §2](05-function-binding-graph.md#f-02-function-binding-の作成) |
 | F-03 | Function Binding Component の編集 | ✅ | [05 §3](05-function-binding-graph.md#f-03-function-binding-component-の編集) |
 | F-04 | Functions View と Input Discovery | ✅ | [05 §4](05-function-binding-graph.md#f-04-functions-view-と-input-discovery) |
-| F-05 | Function Graph (Dependency の表示・Connect・Delete) | ✅ | [05 §5](05-function-binding-graph.md#f-05-function-graph) |
+| F-05 | Function Graph (Dependency の表示・Connect・Delete) | ⚠️ | [05 §5](05-function-binding-graph.md#f-05-function-graph) |
 
 ### Renderer / Asset
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| A-01 | Renderer Editor (inputs の追加・並べ替え・削除) | ✅ | [06 §1](06-renderer-asset.md#a-01-renderer-editor) |
-| A-02 | Renderer Binding の作成・選択 | ✅ | [06 §2](06-renderer-asset.md#a-02-renderer-binding) |
-| A-03 | Assets View と Asset Editor | ✅ | [06 §3](06-renderer-asset.md#a-03-assets-view-と-asset-editor) |
+| A-01 | Renderer Editor (inputs の追加・並べ替え・削除) | ⚠️ | [06 §1](06-renderer-asset.md#a-01-renderer-editor) |
+| A-02 | Renderer Binding の作成・選択 | ⚠️ | [06 §2](06-renderer-asset.md#a-02-renderer-binding) |
+| A-03 | Assets View と Asset Editor | ⚠️ | [06 §3](06-renderer-asset.md#a-03-assets-view-と-asset-editor) |
 
 ### Debug Viewer / Runtime
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
 | V-01 | Debug Viewer を開く (Runtime Load) | ✅ | [07 §1](07-debug-viewer-runtime.md#v-01-debug-viewer-を開く) |
-| V-02 | Preview Step (フレーム実行) | ✅ | [07 §2](07-debug-viewer-runtime.md#v-02-preview-step) |
-| V-03 | Canvas / Camera 操作 | ✅ | [07 §3](07-debug-viewer-runtime.md#v-03-canvas--camera) |
+| V-02 | Preview Step (フレーム実行) | ⚠️ | [07 §2](07-debug-viewer-runtime.md#v-02-preview-step) |
+| V-03 | Canvas / Camera 操作 | ⚠️ | [07 §3](07-debug-viewer-runtime.md#v-03-canvas--camera) |
 | V-04 | Entity 選択と Runtime Memory の直接操作 | ✅ | [07 §4](07-debug-viewer-runtime.md#v-04-entity-選択と直接操作) |
-| V-05 | Runtime Load 拒否時の表示 | ✅ | [07 §5](07-debug-viewer-runtime.md#v-05-runtime-load-拒否) |
-| V-06 | Runtime 出力 (Runtime State / Event Log / Function Output) | ✅ | [07 §6](07-debug-viewer-runtime.md#v-06-runtime-出力) |
+| V-05 | Runtime Load 拒否時の表示 | ⚠️ | [07 §5](07-debug-viewer-runtime.md#v-05-runtime-load-拒否) |
+| V-06 | Runtime 出力 (Runtime State / Event Log / Function Output) | ⚠️ | [07 §6](07-debug-viewer-runtime.md#v-06-runtime-出力) |
 
 ### Build / Deploy
 
 | ID | 機能 | 確認 | 文書 |
 | --- | --- | --- | --- |
-| B-01 | Build / Export Configuration | ✅ | [08 §1](08-build-deploy.md#b-01-build--export-configuration) |
+| B-01 | Build / Export Configuration | ⚠️ | [08 §1](08-build-deploy.md#b-01-build--export-configuration) |
 | B-02 | Include / Exclude の切替 (Seed / Raw Data / Rows / Assets / Functions / Scripts / Config) | ✅ | [08 §2](08-build-deploy.md#b-02-include--exclude) |
-| B-03 | Deploy Environment と Deploy Template の選択 | ✅ | [08 §3](08-build-deploy.md#b-03-deploy-environment-と-deploy-template-の選択) |
-| B-04 | Build Validation | ✅ | [08 §4](08-build-deploy.md#b-04-build-validation) |
-| B-05 | Export (Application Output + Deploy Scaffold) | ✅ | [08 §5](08-build-deploy.md#b-05-export) |
-| B-06 | Deploy Template: Built-in の参照と Duplicate | ✅ | [08 §6](08-build-deploy.md#b-06-built-in-deploy-template-と-duplicate) |
+| B-03 | Deploy Environment と Deploy Template の選択 | ⚠️ | [08 §3](08-build-deploy.md#b-03-deploy-environment-と-deploy-template-の選択) |
+| B-04 | Build Validation | ⚠️ | [08 §4](08-build-deploy.md#b-04-build-validation) |
+| B-05 | Export (Application Output + Deploy Scaffold) | ⚠️ | [08 §5](08-build-deploy.md#b-05-export) |
+| B-06 | Deploy Template: Built-in の参照と Duplicate | ⚠️ | [08 §6](08-build-deploy.md#b-06-built-in-deploy-template-と-duplicate) |
 | B-07 | Deploy Template: User Template の編集・Save | ✅ | [08 §7](08-build-deploy.md#b-07-user-deploy-template-の編集) |
-| B-08 | Deploy Template: New Deploy Template | ✅ | [08 §8](08-build-deploy.md#b-08-new-deploy-template) |
-| B-09 | Deploy Template: Delete と Template unresolved | ✅ | [08 §9](08-build-deploy.md#b-09-deploy-template-の削除) |
+| B-08 | Deploy Template: New Deploy Template | ⚠️ | [08 §8](08-build-deploy.md#b-08-new-deploy-template) |
+| B-09 | Deploy Template: Delete と Template unresolved | ⚠️ | [08 §9](08-build-deploy.md#b-09-deploy-template-の削除) |
 | B-10 | 生成物の実行 (docker compose / setup script) | ❌ | [08 §10](08-build-deploy.md#b-10-生成物の実行-editor-外) |
 
 ### 内部機能 (GUI なし)
@@ -160,9 +160,10 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 利用者の制作要求を Editor 操作に落とし込むときは次の順で参照してください。
 
 1. 要求を [10. 機能横断フロー](10-workflow.md) の段階 (Project → Data 構造 → Data 値 → 振る舞い (Function) → 表示 (Renderer) → Preview → Build → Deploy) に分解する。
-2. 段階ごとに上の機能一覧から機能 ID を選び、該当文書の「操作手順」をそのまま案内する。ボタン名・Quick Pick のタイトル・メッセージは実機の英語表示 (`--locale=en`) をそのまま記載している。
-3. 「操作上の制約」と [11. 未確認一覧](11-findings.md#2-未確認項目) を必ず確認する。未確認の操作は手順として案内せず、未確認であることを利用者に伝える。
+2. 段階ごとに上の機能一覧から機能 ID を選び、該当文書の「操作手順」をそのまま案内する。ボタン名・Quick Pick のタイトル・メッセージは実機の英語表示 (`--locale=en`) をそのまま記載している (【設計】と付けた記述は実機ではなく設計資料・実装から書いたもの)。
+3. 索引の確認状況が ⚠️ の機能は、本文の「確認状況」欄で確認済の範囲を確かめる。「操作上の制約」と [11. 未確認一覧](11-findings.md#2-未確認項目) も必ず確認する。未確認の操作や【設計】の記述は確定手順として案内せず、未確認であることを利用者に伝える。
 4. 特に次の制約は要求の実現可否に直結する。
+   - Table / Column の name は小文字 snake_case で、Table の name は重複できない。同名に見せたい場合は label を使う ([名前の規則](02-registry.md#名前-name-と表示名-label-の規則))。
    - **新しい Function (function_registry) は GUI から作れない。** 新規 Project では Function Binding を作成できない ([R-09](02-registry.md#r-09-function-定義-function_registry)、[11 §1 #4](11-findings.md#1-不具合仕様不整合))。
    - Raw Data のセル値は Data Grid 上で直接編集しない。行を選択して Inspector で編集する ([D-03](04-data.md#d-03-行の値編集))。
    - Debug Viewer の直接操作は Runtime Memory のみを変え、Raw Data / SQLite へ保存しない ([V-04](07-debug-viewer-runtime.md#v-04-entity-選択と直接操作))。

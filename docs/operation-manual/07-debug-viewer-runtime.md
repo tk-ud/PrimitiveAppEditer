@@ -36,7 +36,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | --- | --- |
 | 目的・責務 | Runtime Loop を 1 フレーム進める。 |
 | UI配置 | Debug Viewer ツールバーの `Preview Step` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Preview Step によるフレーム進行、値・Canvas の更新、`Runtime: Paused`、Bottom Panel 出力。未確認: `Runtime: Running` |
 
 ![3 ステップ後](images/debug-viewer-stepped.png)
 
@@ -56,7 +56,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | --- | --- |
 | 目的・責務 | Canvas の表示範囲を移動・拡大縮小する。 |
 | UI配置 | ツールバーの `Pan Left` / `Pan Right` / `Pan Up` / `Pan Down` / `Zoom In` / `Zoom Out` / `Reset Camera` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: `Zoom In` / `Pan Right`。未確認: `Pan Left` / `Pan Up` / `Pan Down` / `Zoom Out` / `Reset Camera` の実行 (ボタンの存在のみ確認) |
 
 | 項目 | 内容 |
 | --- | --- |
@@ -95,7 +95,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | 項目 | 内容 |
 | --- | --- |
 | 目的・責務 | Load できない定義のとき Preview を実行させず理由を示す。 |
-| 確認状況 | 確認済 (fixture `seeded-project-pending-dependency`) |
+| 確認状況 | 一部未確認。確認済 (fixture `seeded-project-pending-dependency`): 拒否メッセージと `Preview Step` の無効化。未確認: Connect 後に Debug Viewer を開き直して Preview が使えるようになること |
 
 ![Runtime Load rejected](images/debug-viewer-load-rejected.png)
 
@@ -103,7 +103,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | --- | --- |
 | 発生条件 | 例: `function_output` を使う引数に Dependency が保存されていない。 |
 | 操作結果・状態変化 | Tab 先頭に `Runtime Load rejected; Preview is unavailable: Primitive App Editor function_dependency: binding '<UUID>': input 'x' is 'function_output' without a function_dependency` が表示され、`Preview Step` が無効になる。 |
-| 解消手順 | Function Graph で Dependency を Connect する ([F-05](05-function-binding-graph.md#f-05-function-graph)) 。その後 Debug Viewer を開き直す。 |
+| 解消手順 | Function Graph で Dependency を Connect すると Graph は `Executable` になる (確認済、[F-05](05-function-binding-graph.md#f-05-function-graph))。その後 Debug Viewer で Preview できるようになることは未確認。 |
 | 操作上の制約 | メッセージ中の Binding が UUID で示される ([11 §1 #3](11-findings.md#1-不具合仕様不整合))。 |
 | 設計資料 | DOC `App Editer.md` §20, §22 Load |
 | 実装 | SRC `common/functionDependency.ts`, `common/runtimeExecutionPlan.ts` |
@@ -116,7 +116,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | --- | --- |
 | 目的・責務 | Preview の実行結果を Bottom Panel に出す。 |
 | UI配置 | Bottom Panel `App Editor` の Runtime State / Event Log / Function Output |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 3 View への出力例。未確認: 入力・イベントを与える操作と、そのときの Event Log。【設計】出力元の所有・切断規則 |
 
 | View | 出力例 |
 | --- | --- |
@@ -126,7 +126,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 
 | 項目 | 内容 |
 | --- | --- |
-| 操作上の制約 | 出力するのは最新の Debug Viewer 描画のみ。Project 切替・Close で出力元は切断される。 |
+| 操作上の制約 | 【設計】出力するのは最新の Debug Viewer 描画のみで、Project 切替・Close で出力元は切断される (DOC `App Editer.md` §39 Debug Viewer Runtime Output Ownership)。 |
 | 設計資料 | DOC `App Editer.md` §39 Debug Viewer Runtime Output Ownership / `Editor UI.md` §14 |
 | 実装 | SRC `common/runtimeOutput.ts` |
 | 未確認 | 入力 (`input` source の key) やイベントを Preview に与える GUI 操作。Event Log が `no input or event` 以外を出す状況。 |

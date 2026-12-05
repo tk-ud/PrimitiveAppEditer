@@ -34,7 +34,7 @@ Data View は Table 定義から展開された Physical Table の構造と、�
 | --- | --- |
 | 目的・責務 | Table の Raw Data を一覧し、行の選択・追加・削除の起点にする。 |
 | UI配置 | Activity Bar `Data` > `Raw Data` > Table → Data Grid Tab |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 一覧表示、enum / uuid 参照のラベル表示、`Add Row` と行削除アイコン。未確認: `Unresolved value` 表示 |
 
 ![Data Grid](images/data-grid.png)
 

@@ -13,9 +13,9 @@ Renderer は Primitive Renderer Catalog の executor (`Gauge` / `Sprite` / `Text
 | 項目 | 内容 |
 | --- | --- |
 | 目的・責務 | Renderer の inputs 構成を表示・編集する。 |
-| UI配置 | Activity Bar `Renderer` > `Renderer Registry` のノード (または Registry View `Renderer`) → Renderer Editor Tab |
+| UI配置 | Activity Bar `Renderer` > `Renderer Registry` のノード → Renderer Editor Tab (確認済)。Registry View `Renderer` から開く操作は R-06 の作成直後の表示のみ確認 |
 | 操作前提条件 | Renderer が存在すること ([R-06](02-registry.md#r-06-renderer-の新規作成))。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 表示、Add Input (Quick Pick)、Move、Remove、Add Input の無効化、使用中 input の削除拒否。未確認: `kind differs from the Catalog` / `not read by the executor` の表示 |
 
 ![Renderer Editor (Gauge)](images/renderer-editor.png)
 
@@ -42,7 +42,7 @@ Renderer は Primitive Renderer Catalog の executor (`Gauge` / `Sprite` / `Text
 | --- | --- |
 | 目的・責務 | Raw Data の行と Renderer を結び付け、Renderer の各 input に表示する値 (列 / Asset) を割り当てる。 |
 | UI配置 | Raw Data の行を選択 → Inspector `Bindings` の `+` → `Renderer Binding` の候補。既存の Binding は Activity Bar `Renderer` > `Renderer Binding`。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Raw Data 行での Renderer Binding の作成フォームと保存、`Renderer Binding` ノードの選択。未確認: 新しく作った Renderer Binding が Debug Viewer の Canvas に現れること (Canvas は既存の `gauge` Binding で確認) |
 
 ![Renderer Binding のフォーム](images/binding-renderer-form.png)
 
@@ -52,7 +52,7 @@ Renderer は Primitive Renderer Catalog の executor (`Gauge` / `Sprite` / `Text
 | --- | --- |
 | 操作手順 | 1. Data Grid で行を選択。2. `Bindings` の `+`。3. `Binding` で Renderer (例 `gauge`) を選ぶ。4. input ごと (例 `value`) に割り当てを選ぶ。5. 保存アイコン。 |
 | 選択肢 | input ごとに `Not bound` / `Column: <列>` / `Asset: <Asset>` |
-| 操作結果・状態変化 | Binding 一覧に Renderer 名 (例 `gauge`) で追加される。Debug Viewer の Canvas に描画対象として現れる。 |
+| 操作結果・状態変化 | Binding 一覧に Renderer 名 (例 `gauge`) で追加される。【設計】Debug Viewer の Canvas に描画対象として現れる (新規作成分は未確認)。 |
 | 他機能との関係 | [V-03](07-debug-viewer-runtime.md#v-03-canvas--camera)、[A-03](#a-03-assets-view-と-asset-editor) |
 | 設計資料 | DOC `Editor UI.md` §5, §12 Renderer and Asset Binding / `App Editer.md` §28 |
 | 実装 | SRC `browser/primitiveAppEditorInspectorBinding.ts`, `common/rendererRegistry.ts` |
@@ -66,7 +66,7 @@ Renderer は Primitive Renderer Catalog の executor (`Gauge` / `Sprite` / `Text
 | 目的・責務 | Asset Scan で登録された Asset を一覧し、kind / source / metadata とプレビューを表示する。 |
 | UI配置 | Activity Bar `Assets` > `Asset Tree` → Asset Editor Tab |
 | 操作前提条件 | `assets/<カテゴリ>/` にファイルがあり、Project Open 時に Asset Scan で登録されていること。 |
-| 確認状況 | 確認済 (`assets/image/goblin.png`) |
+| 確認状況 | 一部未確認。確認済 (`assets/image/goblin.png`): Asset Tree、Asset Editor の表示とプレビュー。未確認: ファイル追加後に Asset Tree へ反映されるタイミング |
 
 ![Asset Editor](images/asset-editor.png)
 

@@ -2,7 +2,20 @@
 
 [← 索引](README.md)
 
-Registry はアプリケーションのデータ構造と振る舞い・表示の定義 (Table / Column / Relation / Enum / Function / Renderer) を `project.sqlite` に保持する定義層です。定義の同一性は UUID で、表示名 (name / label) は重複してもかまいません。
+Registry はアプリケーションのデータ構造と振る舞い・表示の定義 (Table / Column / Relation / Enum / Function / Renderer) を `project.sqlite` に保持する定義層です。定義の同一性は UUID です。
+
+### 名前 (name) と表示名 (label) の規則
+
+| 対象 | label (Human Display) | name (Human Identifier) |
+| --- | --- | --- |
+| 共通 | 重複可。UI の表示に使われ、空なら name が表示される | Rename しても UUID (同一性) は変わらない |
+| Table | 重複可 | 【設計】Physical Table 名の元になる。小文字 snake_case (`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`) に限られ、同じ Physical Table に解決される name (= 他 Table と同じ name) は RegistryService が拒否する。**同名に見える Table は label で表す** (例: fixture `registry-duplicate-name` は name `enemy` / `enemy_2`、label はともに `Enemy`) |
+| Column | 重複可 | 【設計】Physical Column 名になる。小文字 snake_case に限られ、同じ Table 内での重複と行識別列名は拒否される |
+| Enum / Relation / Renderer | 重複可 | 【設計】registry の契約上 name の一意性は要求されていない (Enum の値 `value` は Enum 内で一意) |
+
+根拠: DOC `App Editer.md` §6 Registry Service, §7 UUID Identity, §9 Physical Table Expansion / `GUI Debug Tool.md` §17 (registry-duplicate-name) / SRC `common/projectSqlite.ts` (identifier pattern), `common/registryPhysicalExpansion.ts` (Schema / Column Validate), `common/tableRegistry.ts` / `common/enumRegistry.ts` (name uniqueness は契約外)。
+
+実機で確認した範囲: 小文字 snake_case の name (`enemy`, `hp`, `hp_label`, `level`) への変更が保存できること、空の name が `A value is required.` で拒否されること、label が同じ Table を UUID で区別して選べること ([R-08](#r-08-同名定義の識別))。規則に反する name (大文字・重複) を入力したときの GUI 上の表示は **未確認**。
 
 本章は定義の **作成・構造編集・削除** を扱います。1 件の Property (name / label / kind / not_null など) の編集は [3. Inspector](03-inspector.md) で行います。
 
@@ -17,7 +30,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 目的・責務 | Registry 定義を一覧し、選択した定義を Inspector に表示、Registry Editor Tab で開く。 |
 | UI配置 | Activity Bar `Registry` → Side Bar。Tab: Registry Editor。Inspector。 |
 | 操作前提条件 | `Project: Ready` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Table / Column / Relation / Enum / Renderer ノードの選択と表示。未確認: `Registry` > `Function` ノードのクリック結果 |
 
 ![Table を選択](images/registry-table-selected.png)
 
@@ -40,7 +53,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 目的・責務 | 新しい Table 定義 (と対応する Physical Table) を作る。 |
 | UI配置 | Side Bar `Registry` > `Table` グループ行にホバーすると出る `+` (`New Table`) |
 | 操作前提条件 | `Project: Ready` |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 作成、Inspector での name `enemy` / label `Enemy` への変更と保存。未確認: name 規則に反する入力時の表示 |
 
 ![New ボタン (ホバー時のみ表示)](images/registry-new-hover.png)
 
@@ -49,10 +62,10 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | 1. `Table` グループ行にマウスを乗せる。2. 表示された `+` (`New Table`) をクリック。 |
-| 入力項目 | なし (作成後に Inspector の Name / Label で名前を付ける) |
+| 入力項目 | なし。作成後に Inspector の `Name` (小文字 snake_case、他 Table と重複不可) と `Label` (自由、重複可) で名前を付ける ([名前の規則](#名前-name-と表示名-label-の規則))。 |
 | 操作結果・状態変化 | `table_1` のような名前で即時作成・保存され、選択状態になり、Registry Editor Tab (`Schema: items`) が開く。Inspector には `Name` / `Label` が表示される。 |
 | 他機能との関係 | 作成した Table は Data View の Physical Table / Raw Data に現れる ([D-01](04-data.md#d-01-physical-table-の表示))。 |
-| 操作上の制約 | Inspector で Name を変更しても、**開いている Tab の見出し・ウィンドウタイトルは旧名のまま** (Tab 本文は新名) ([11 §1 #2](11-findings.md#1-不具合仕様不整合))。 |
+| 操作上の制約 | 他 Table と同じ見た目の名前にしたい場合は label を使う (name は重複不可)。Inspector で Name / Label を変更しても、**開いている Tab の見出し・ウィンドウタイトルは旧名のまま** (Tab 本文は新名) ([11 §1 #2](11-findings.md#1-不具合仕様不整合))。 |
 | 設計資料 | DOC `App Editer.md` §8 table_registry, §9 Physical Table Expansion / `Editor UI.md` §9 |
 | 実装 | SRC `browser/primitiveAppEditorService.ts` (`createRegistryDefinition`), `common/registryService.ts`, `common/tableRegistry.ts` |
 
@@ -94,13 +107,13 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 目的・責務 | 列挙値 (Enum) を定義する。enum 列の選択肢になる。 |
 | UI配置 | Side Bar `Enum` グループの `+` (`New Enum`)。Registry Editor Tab の `Add Value`。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: New Enum、Add Value、Inspector に `Value N` / `Value N label` が表示されること。未確認: Value / label を編集して保存する操作 |
 
 ![Enum](images/registry-enum.png)
 
 | 項目 | 内容 |
 | --- | --- |
-| 操作手順 | 1. `Enum` グループの `New Enum`。2. 開いた Tab で `Add Value` を必要な数だけクリック。3. 値の名前と表示ラベルは Inspector の `Value N` / `Value N label` で編集し Save。 |
+| 操作手順 | 1. `Enum` グループの `New Enum`。2. 開いた Tab で `Add Value` を必要な数だけクリック。3. 値の名前と表示ラベルは Inspector の `Value N` / `Value N label` 欄に表示される (編集・保存は未確認)。 |
 | 操作結果・状態変化 | `enum_1` が作成され、値 `value_1`, `value_2` … が追加される。 |
 | 他機能との関係 | Column の kind `enum` ([R-03](#r-03-column-の追加並べ替え削除))。Raw Data では select で選ぶ ([I-05](03-inspector.md#i-05-kind-別の入力-control))。 |
 | 設計資料 | DOC `App Editer.md` §11 enum_registry |
@@ -114,8 +127,8 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 目的・責務 | Table 間の関係 (join) を定義する。 |
 | UI配置 | Side Bar `Relation` グループの `+` (`New Relation`)。Registry Editor Tab の `Add Join` と各 join の `Move join … up/down` / `Remove join …`。 |
-| 操作前提条件 | join できる列を持つ Table が 2 つ以上あること (無い場合 `A join needs a column of the main table and a table with columns to join.`)。 |
-| 確認状況 | 確認済 |
+| 操作前提条件 | join できる列を持つ Table が 2 つ以上あること。【設計】満たさない場合のメッセージは `A join needs a column of the main table and a table with columns to join.` (実装の文字列)。 |
+| 確認状況 | 一部未確認。確認済: New Relation、Add Join (4 段階の Quick Pick) と一覧表示。未確認: join の `Move join … up/down` / `Remove join …` の実行、前提条件を満たさないときのメッセージ表示 |
 
 ![New Relation: select the main table](images/registry-new-relation-quickpick.png)
 
@@ -130,7 +143,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 操作手順 | 1. `New Relation` をクリック。2. Quick Pick `New Relation: select the main table` で主 Table を選ぶ。3. Tab の `Add Join`。4. `Add Join: select the join table` → `Add Join: select the main table column` → join 先の列 → `Add Join: select the relation type` の順に選ぶ。 |
 | 選択肢 | relation type: `inner` / `left` / `right` / `full` |
 | 操作結果・状態変化 | join が `Enemy > HP = Team > Team ID (inner)` の形式で一覧される。 |
-| 他機能との関係 | uuid 列の参照表示 (Raw Data で uuid 列が関連 Table の行ラベルの select になる)。 |
+| 他機能との関係 | seeded-project (relation player → team を持つ) では、Player の uuid 列 Team が Team の行ラベル (`Red` / `Blue`) の select として表示された ([I-05](03-inspector.md#i-05-kind-別の入力-control))。Relation の追加・変更がこの表示にどう反映されるかは未確認。 |
 | 設計資料 | DOC `App Editer.md` §10 relation_registry |
 | 実装 | SRC `common/relationRegistry.ts`, `browser/primitiveAppEditorRegistryEditor.ts`, `browser/primitiveAppEditorService.ts` |
 
@@ -165,7 +178,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 目的・責務 | 定義を Project から削除する。 |
 | UI配置 | Side Bar の定義ノードにホバーすると出る Delete (`Delete <Kind> <name>`) |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Renderer `text_1` の削除 (確認ダイアログ → 削除 → Tab の表示)。未確認: Table / Enum / Relation 定義の削除の実行、参照中の定義の削除拒否 |
 
 ![削除確認](images/registry-delete-confirm.png)
 
@@ -173,7 +186,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 操作手順 | 1. ノードにマウスを乗せ、Delete アイコンをクリック。2. 確認ダイアログで `Delete`。 |
 | 操作結果・状態変化 | ダイアログ文言: `Delete the Renderer 'text_1'?` / `The Registry definition is deleted from the project. A Table's physical table and Raw Data are dropped; a definition still referenced is not deleted.` 削除後、開いていた Tab は閉じずに `The definition no longer exists in the Registry.` を表示する。 |
-| 操作上の制約 | **Table を削除すると Physical Table と Raw Data も削除される。** 参照されている定義は削除されない。 |
+| 操作上の制約 | 確認ダイアログの文言どおり、**Table を削除すると Physical Table と Raw Data も削除され**、参照されている定義は削除されない (いずれも実行は未確認)。 |
 | 設計資料 | DOC `App Editer.md` §6 Registry Service / `Editor UI.md` §2 |
 | 実装 | SRC `browser/primitiveAppEditorService.ts`, `common/registryService.ts` |
 
@@ -183,8 +196,8 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的・責務 | 表示名が同じ定義を UUID で区別して扱う。 |
-| 確認状況 | 確認済 (fixture `registry-duplicate-name`: label がともに `Enemy` の 2 Table) |
+| 目的・責務 | 表示名 (label) が同じ定義を UUID で区別して扱う。 |
+| 確認状況 | 一部未確認。確認済: fixture `registry-duplicate-name` (label がともに `Enemy`、name は `enemy` / `enemy_2` の 2 Table) で、選択した方の定義が Tab / Inspector に表示されること。【設計】name の重複拒否 (GUI 上の表示は未確認) |
 
 ![同名 Table の 2 つ目を選択](images/registry-duplicate-name.png)
 
@@ -192,7 +205,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 操作手順 | 同名ノードのいずれかをクリック。 |
 | 操作結果・状態変化 | クリックした方の定義 (列構成が異なる) が Tab と Inspector に表示される。 |
-| 操作上の制約 | 表示上は区別できないため、列構成などで判別する。 |
+| 操作上の制約 | 同名に見える定義は label の重複で作る。Table の name は重複できない ([名前の規則](#名前-name-と表示名-label-の規則))。Side Bar 上は区別できないため、列構成などで判別する。 |
 | 設計資料 | DOC `App Editer.md` §7 UUID Identity / `Editor UI.md` §19 (Item Identity) |
 | 実装 | SRC `common/registryIdentity.ts` |
 

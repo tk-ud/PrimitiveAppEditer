@@ -15,14 +15,14 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 | 目的・責務 | 選択した 1 件の Property を Registry の定義に基づいて表示する。 |
 | UI配置 | Secondary Side Bar の `Inspector` タブ |
 | 操作前提条件 | Side Bar / Tab / Data Grid / Debug Viewer で何かを選択していること。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 選択による表示、最初の選択での Inspector 登録、未選択時の表示、`Open <名前>` ボタンの表示。未確認: `Open <名前>` ボタンのクリック結果、選択を素早く切り替えたときの挙動 |
 
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | Side Bar のノード、Data Grid の行、Function Graph の Node / Edge、Debug Viewer の Entity などをクリックする。 |
-| 操作結果・状態変化 | 起動後最初の選択で Inspector タブが Secondary Side Bar に追加され表示される。何も選ばれていないときは `Select an item to inspect it.` を表示する。見出しの下に Property、`Bindings` セクション (対象が Binding を持てる場合)、末尾に `Open <名前>` ボタン (対応する Tab を開く) が並ぶ。 |
+| 操作結果・状態変化 | 起動後最初の選択で Inspector タブが Secondary Side Bar に追加され表示される。何も選ばれていないときは `Select an item to inspect it.` を表示する。見出しの下に Property、`Bindings` セクション (対象が Binding を持てる場合)、末尾に `Open <名前>` ボタンが並ぶ (【設計】対応する Tab を開く。クリックは未確認)。 |
 | 他機能との関係 | 全編集機能の共通面。Binding の扱いは [F-01](05-function-binding-graph.md#f-01-binding-section)。 |
-| 操作上の制約 | 一度に 1 件のみ。選択を素早く切り替えても、最新の選択に対応する内容だけが表示される (DOC `App Editer.md` §39 Views State Consistency)。 |
+| 操作上の制約 | 一度に 1 件のみ。【設計】選択を素早く切り替えても、最新の選択に対応する内容だけを表示する (DOC `App Editer.md` §39 Views State Consistency)。 |
 | 設計資料 | DOC `Editor UI.md` §2, §4 Registry Driven Inspector, §7 Inspector Layout |
 | 実装 | SRC `browser/primitiveAppEditorInspectorSession.ts`, `browser/primitiveAppEditorInspectorProperties.ts`, `common/inspector.ts`, `common/inspectorProperty.ts`, `common/dynamicResolve.ts` |
 
@@ -34,7 +34,7 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 | --- | --- |
 | 目的・責務 | Property を変更し保存する。 |
 | UI配置 | Inspector の各入力欄と、セクション下部の Save アイコン (`Save`) |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: Column の `Label` / `Name`、Table の `Name` / `Label` の変更と保存、Save の有効・無効。未確認: Kind の変更 (Raw Data の移行と拒否)、Enum の値の編集 |
 
 ![変更済み (Save が有効)](images/inspector-dirty.png)
 
@@ -42,10 +42,10 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 
 | 項目 | 内容 |
 | --- | --- |
-| 操作手順 | 1. 対象を選択。2. 入力欄を変更する (例: Column の `Label` に `Lv`)。3. Save アイコンをクリック。 |
+| 操作手順 | 1. 対象を選択。2. 入力欄を変更する (例: Column の `Label` を `Level (Lv)` に)。3. Save アイコンをクリック。 |
 | 入力項目 | 対象により異なる。Table: `Name` / `Label`。Column: `Name` / `Label` / `Kind` (select) / `Enum` / `Not null` / `Writable` / `Searchable`。Enum: `Name` / `Label` / `Value N` / `Value N label`。Raw Data 行は [D-03](04-data.md#d-03-行の値編集)。 |
 | 操作結果・状態変化 | 未保存の変更があると Save が有効になる (変更前と同じ値では有効にならない)。保存すると Side Bar / Tab の表示が更新され (例 `Level (Lv)`)、Save は無効に戻る。 |
-| 操作上の制約 | Column の Kind を変えると保存済み Raw Data を移行し、移行できない値があると変更は拒否される (Help 文言)。Name 変更は同一性 (UUID) を保つ。Tab 見出しは更新されない ([11 §1 #2](11-findings.md#1-不具合仕様不整合))。 |
+| 操作上の制約 | 【設計】Column の Kind を変えると保存済み Raw Data を移行し、移行できない値があると変更は拒否される (Kind の Help 文言。実行は未確認)。Name は小文字 snake_case で、Table の name は他 Table と重複不可 ([名前の規則](02-registry.md#名前-name-と表示名-label-の規則))。Name 変更は同一性 (UUID) を保つ。Tab 見出しは更新されない ([11 §1 #2](11-findings.md#1-不具合仕様不整合))。 |
 | 設計資料 | DOC `Editor UI.md` §4, §6 Component Editing Regulation, §8 Icon Button Regulation |
 | 実装 | SRC `browser/primitiveAppEditorInspectorProperties.ts`, `common/registryDefinitionProperty.ts` |
 
@@ -56,7 +56,7 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 | 項目 | 内容 |
 | --- | --- |
 | 目的・責務 | 不正な値を保存させない。 |
-| 確認状況 | 確認済 |
+| 確認状況 | 一部未確認。確認済: 必須の Name を空にしたとき、int 列に `1.5` を入れたときの表示と Save 無効。未確認: not_null でない列を空にしたときの正規化 |
 
 ![Invalid](images/inspector-invalid.png)
 
@@ -64,7 +64,7 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 | --- | --- |
 | 操作手順 | 入力欄を不正な値にする (例: 必須の Name を空にする)。 |
 | 操作結果・状態変化 | 欄の下に理由 (`A value is required.`、int 列に小数を入れた場合 `Not a valid int value.` など) が表示され、Save が無効になる。Save のツールチップは `Save (correct the invalid value first)`。 |
-| 操作上の制約 | 空入力は `not_null` に従って正規化される (not_null の列は空不可)。 |
+| 操作上の制約 | 【設計】空入力は `not_null` に従って正規化される (DOC `Editor UI.md` §6)。not_null の列を空にすると拒否されることは確認済。 |
 | 設計資料 | DOC `Editor UI.md` §6 |
 | 実装 | SRC `common/editorControls.ts`, `browser/primitiveAppEditorInspectorProperties.ts` |
 
