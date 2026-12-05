@@ -24,7 +24,9 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | 操作前提条件 | `Project: Ready` |
 | 確認状況 | 確認済 |
 
-![Build / Export Configuration](images/build-modified-export-configuration-full.png)
+![Build / Export Configuration (全体)](images/build-modified-export-configuration-full.png)
+
+![Build / Export Configuration (Template 未選択で Invalid)](images/build-modified-export-configuration.png)
 
 | 区画 (上から) | 内容 |
 | --- | --- |
@@ -150,6 +152,8 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 ![Built-in Template](images/deploy-template-builtin.png)
 
 ![Duplicate の id 入力](images/deploy-template-duplicate-input.png)
+
+![Side Bar 行のアクション (Duplicate / Delete)](images/sidebar-deploy-template-actions.png)
 
 | 項目 | 内容 |
 | --- | --- |
