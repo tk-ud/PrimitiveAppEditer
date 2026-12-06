@@ -149,7 +149,28 @@ manual:
       - Operation Procedure
       - Cross-feature Workflow
       - Findings / Unconfirmed
+
+sample_application:
+  docs/primitive-app-editor/業務管理アプリ.md:
+    purpose: 汎用業務管理Applicationの要求仕様 (Application制作検証用)
+    authority: なし (Primitive App Editor Coreの仕様Authorityを持たない)
+    defines:
+      - 技術Stack / 機能概要
+      - UI定義
+      - DB定義
+      - API定義
+      - 運用方法
+
+  docs/primitive-app-editor/業務管理アプリ-在庫管理.md:
+    purpose: 在庫管理に関するApplication固有の業務仕様 (Application制作検証用)
+    authority: なし (Primitive App Editor Coreの仕様Authorityを持たない)
+    defines:
+      - 在庫管理Table / Relation
+      - 在庫変動 / 棚卸し
+      - ユニークアイテム / 持ち出し / cleanup
 ```
+
+sample_applicationの資料はApplication制作検証 (GUI Verification Cycle Step 6) で使用する要求仕様であり、Primitive App Editor Coreの仕様Authorityを持たない。Coreの仕様SSOTは上記abstract / concrete / implementationの設計資料のみであり、sample_applicationの要求はroadmap.yamlのspecification_sources / Bundleの実装要件に取り込まない。検証定義はroadmap.yaml `sample_application_verification`。
 
 機能・操作マニュアル: [docs/operation-manual/README.md](docs/operation-manual/README.md)
 
@@ -339,6 +360,12 @@ cycle:
   - step: 6
     phase: human_quality_test
     action: 人間が品質テストする (UX・実利用の品質確認)
+    sample_application_verification:
+      definition: docs/primitive-app-editor/roadmap.yaml (sample_application_verification)
+      fixture_scope: seeded-project等のFixtureは個別機能の動作検証に使用する
+      production: サンプルApplication仕様 (Documentation sample_application) を使用し、空のProjectから実用Applicationを制作する
+      purpose: App Editorの制作能力・機能充足性・操作性を検証する
+      feedback: 発見事項はStep 7で分析し、Owner判断 (design_change) を経てロードマップへ還元する
   - step: 7
     phase: owner_triage
     action: 品質テストで発見した不具合を分析し、Owner判断のdesign_changeで修正Bundleをroadmapに追記する

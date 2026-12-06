@@ -3178,6 +3178,48 @@ future:
             - "§36 Future"
       reason: "Current Core Scope外"
 
+sample_application_verification:
+  # Owner-defined Application production verification (../../README.md GUI Verification Cycle step 6).
+  # Separate from roadmap.specification_sources and section[].bundle[]: roadmap.next / roadmap.complete
+  # read section[] only and never select, complete or depend on this definition.
+  phase: "human_quality_test (../../README.md GUI Verification Cycle step 6)"
+  sample_specifications:
+    - source: "./業務管理アプリ.md"
+      role: "Application requirement specification (generic business management application)"
+    - source: "./業務管理アプリ-在庫管理.md"
+      role: "Application-specific business specification (inventory management)"
+  authority:
+    - "The sample specifications are Application requirements for production verification only and hold no Primitive App Editor Core specification authority."
+    - "They are not roadmap.specification_sources and are never referenced by section[].bundle[].reference."
+    - "Application-specific requirements are not adopted as Core implementation requirements; a Core change derived from this verification enters the roadmap only through step 7 owner_triage (design_change)."
+  purpose:
+    - "Verify the App Editor's production capability: whether a practical Application can be built end to end."
+    - "Verify feature sufficiency: whether the implemented Core features cover what the sample Application requires."
+    - "Verify operability: whether the production work is practical through the App Editor's operations."
+  fixture_scope:
+    - "seeded-project and other GUI fixtures (../../tools/primitive-app-editor/gui-fixtures) verify individual features; they are not the starting point of this verification."
+  production:
+    start: "An empty Project created through the App Editor (no fixture, no pre-seeded Registry / Graph / Deploy state)."
+    operation_path:
+      - "Use the App Editor's regular operation paths (Editor UI / Function Graph / Inspector / Build / Deploy as defined by the Core specification_sources)."
+      - "Do not edit Registry, generated files, physical schema or Project state directly to work around a missing or broken operation; record it as a finding instead."
+    application_logic:
+      - "Implement the Application-specific processing required by the sample specifications (e.g. inventory movement, stocktaking) as Application content produced with the App Editor, not as Core code."
+    runtime:
+      - "Runtime Preview: confirm the produced Application in Runtime Preview."
+      - "Build: build the produced Application."
+      - "Deploy: deploy the build through the Deploy configuration."
+      - "Actual operation: confirm the deployed Application performs the sample specification's business operations."
+  recording:
+    - "Record each production problem (missing feature, broken operation, workaround required, operability issue) with the sample specification item, the App Editor operation attempted, the observed result and Evidence (screenshot / log / artifact)."
+    - "Record only what was actually executed; not executed / blocked is recorded as such and never as success."
+    - "Recording does not change section[].bundle[] status / evidence / remaining / depends_on or diagnostics.gui_debug."
+  feedback_to_step_7:
+    - "Findings are analyzed in ../../README.md GUI Verification Cycle step 7 (owner_triage)."
+    - "A finding becomes a roadmap bundle (new or reopen) only by an Owner decision through design_change; the development Agent and tools never add or reopen bundles from this verification."
+    - "A finding that is Application-specific and not a Core capability gap is not fed back as a Core bundle."
+    - "Bundles added from step 7 re-enter the development loop (step 3), followed by gui_verification (step 4) and this verification (step 6) as needed."
+
 diagnostics:
   gui_debug:
     writer: "Python GUI Debug Tool (tooling.gui-debugger)"
