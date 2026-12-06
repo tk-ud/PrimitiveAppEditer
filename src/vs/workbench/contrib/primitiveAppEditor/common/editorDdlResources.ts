@@ -161,4 +161,11 @@ export const editorDdlResources: readonly IEditorDdlResource[] = Object.freeze([
 			');',
 		].join('\n'),
 	}),
+	Object.freeze({
+		name: '010_function_registry_source.sql',
+		// 14. function_registry.source / 30. Function Definition Declaration: Working Directory relative path of the
+		// Declaration an entry was registered from (Function Scan identity = source + name). Existing entries are not
+		// Declaration-derived and stay null.
+		sql: 'ALTER TABLE "registry__function_registry" ADD COLUMN "source" TEXT;',
+	}),
 ]);

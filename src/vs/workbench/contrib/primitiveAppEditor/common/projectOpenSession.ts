@@ -8,13 +8,13 @@ import { IFileService } from '../../../../platform/files/common/files.js';
 import { IEditorDdlResource, EditorDdlMigrator } from './editorDdl.js';
 import { EnumRegistryIndex, IEnumRegistryEntry, readEnumRegistry, validateTableEnumReferences } from './enumRegistry.js';
 import { IFunctionRegistryEntry, IFunctionExecutorCatalog, readFunctionRegistry } from './functionRegistry.js';
-import { createFunctionScanStep, IFunctionScanResult } from './functionProgramScan.js';
+import { createFunctionScanStep, FunctionDeclarationRegistrar, IFunctionScanResult, scanFunctions } from './functionProgramScan.js';
 import { createAssetScanStep, IAsset } from './assetRegistry.js';
 import { IProjectOpenResult, IProjectOpenSteps, IProjectOpenContext, openProjectDirectory, ProjectOpenStatus } from './projectDirectory.js';
 import { IProjectSqliteDatabaseFactory, ProjectSqliteStorage } from './projectSqlite.js';
 import { IRelationRegistryEntry, readRelationRegistry, validateRelationReferences } from './relationRegistry.js';
 import { IRendererBindingEntry, IRendererRegistryEntry, readRendererBindings, readRendererRegistry, validateRendererBindingAgainstRegistry } from './rendererRegistry.js';
-import { validateRegistryProjection } from './registryService.js';
+import { RegistryService, validateRegistryProjection } from './registryService.js';
 import { ITableRegistryEntry, readTableRegistry } from './tableRegistry.js';
 
 /**
@@ -161,6 +161,33 @@ export class ProjectOpenSession {
 		});
 	}
 
+	/**
+	 * Re-runs the Function Scan on the open Project after a Function Definition Declaration changed in the Working
+	 * Directory (30. Function Definition Declaration): Declarations are registered / updated through the Registry
+	 * Service and the Registry snapshot follows. Like {@link reloadRegistry} it is not a Project Open state change: no
+	 * state listener is notified (the caller reports the result). Without a Ready Project nothing is scanned.
+	 */
+	rescanFunctions(): Promise<IFunctionScanResult | undefined> {
+		return this.sequence(async () => {
+			const storage = this.storage;
+			const state = this._state;
+			if (!storage || state.state !== ProjectOpenState.Ready || !state.result) {
+				return undefined;
+			}
+			const functionScan = await scanFunctions(this.fileService, state.result.paths.functions, () => readFunctionRegistry(storage.database, this.executorCatalog), this.executorCatalog, this.functionRegistrar(storage));
+			const registry = await loadRegistrySnapshot(storage, this.executorCatalog);
+			if (this.storage === storage && this._state.state === ProjectOpenState.Ready) {
+				this._state = Object.freeze({ ...this._state, registry, functionScan });
+			}
+			return functionScan;
+		});
+	}
+
+	/** function_registry Register through the Registry Service (one transaction per scan). */
+	private functionRegistrar(storage: ProjectSqliteStorage): FunctionDeclarationRegistrar {
+		return declarations => new RegistryService(storage.database).registerFunctionDeclarations(declarations, this.executorCatalog);
+	}
+
 	private sequence<T>(operation: () => Promise<T>): Promise<T> {
 		const result = this.queue.then(operation);
 		this.queue = result.then(() => undefined, () => undefined);
@@ -192,7 +219,12 @@ export class ProjectOpenSession {
 			schemaVersionResolve: context => migrator.schemaVersionResolve(context),
 			migrationApply: context => migrator.migrationApply(context),
 			registryLoad: async (_context: IProjectOpenContext) => { registry = await loadRegistrySnapshot(storage, this.executorCatalog); },
-			functionScan: createFunctionScanStep(this.fileService, this.executorCatalog, async () => registry!.functions, result => { functionScan = result; }),
+			// Function Scan registers the Declarations, then the snapshot takes the registered function_registry.
+			functionScan: createFunctionScanStep(this.fileService, this.executorCatalog, async () => {
+				const functions = await readFunctionRegistry(storage.database, this.executorCatalog);
+				registry = Object.freeze({ ...registry!, functions });
+				return functions;
+			}, result => { functionScan = result; }, () => this.functionRegistrar(storage)),
 			assetScan: createAssetScanStep(this.fileService, async () => [], found => { assets = found; }),
 		};
 

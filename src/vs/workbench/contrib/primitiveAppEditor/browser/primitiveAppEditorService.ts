@@ -5,7 +5,8 @@
 
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { VSBuffer } from '../../../../base/common/buffer.js';
-import { Disposable } from '../../../../base/common/lifecycle.js';
+import { RunOnceScheduler } from '../../../../base/common/async.js';
+import { Disposable, DisposableStore, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import { basename, joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
@@ -30,6 +31,7 @@ import { FunctionBindingService, IFunctionBindingEntry, readFunctionBindings } f
 import { FunctionDependencyService, readFunctionDependencies } from '../common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog } from '../common/functionPrimitive.js';
 import { IFunctionExecutorCatalog } from '../common/functionRegistry.js';
+import { IFunctionScanResult } from '../common/functionProgramScan.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { IProjectOpenSessionState, loadRegistrySnapshot, ProjectOpenSession, ProjectOpenState } from '../common/projectOpenSession.js';
 import { IProjectSqliteDatabaseFactoryService } from '../common/projectSqliteService.js';
@@ -74,6 +76,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	readonly runtimeStatus = this._register(new RuntimeStatusProjection());
 	readonly buildStatus = this._register(new BuildStatusProjection());
 	private generation = 0;
+	/** Watches `functions/` of the Ready Project: a Declaration change re-runs the Function Scan (30). */
+	private readonly functionWatcher = this._register(new MutableDisposable<DisposableStore>());
 
 	constructor(
 		@IFileService private readonly fileService: IFileService,
@@ -122,12 +126,15 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.buildStatus.reset();
 		this.output.clear();
 		this.functionBindings = [];
+		this.functionWatcher.clear();
 		switch (state.state) {
 			case ProjectOpenState.Opening:
 				this.output.append(BottomPanelView.Console, localize('primitiveAppEditor.console.opening', "Opening project: {0}", state.root ? basename(state.root) : ''));
 				break;
 			case ProjectOpenState.Ready:
 				this.output.append(BottomPanelView.Console, localize('primitiveAppEditor.console.ready', "Project ready: {0}", state.root ? basename(state.root) : ''));
+				this.reportFunctionScan(state.functionScan);
+				this.watchFunctionDeclarations(state, generation);
 				void this.loadFunctionBindings(generation);
 				break;
 			case ProjectOpenState.Incomplete:
@@ -138,6 +145,58 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				break;
 		}
 		this._onDidChangeProject.fire();
+	}
+
+	/** Function Scan result in the Build Log: rejected Declarations (per Declaration) and the registration summary. */
+	private reportFunctionScan(scan: IFunctionScanResult | undefined): void {
+		if (!scan) {
+			return;
+		}
+		for (const diagnostic of scan.diagnostics) {
+			this.output.append(BottomPanelView.BuildLog, localize('primitiveAppEditor.functionScan.rejected', "Function Declaration rejected: {0}", diagnostic.message), BottomPanelSeverity.Warning);
+		}
+		const registration = scan.registration;
+		if (registration && (registration.registered.length || registration.updated.length)) {
+			this.output.append(BottomPanelView.BuildLog, localize('primitiveAppEditor.functionScan.registered', "Function Scan: {0} function(s) registered, {1} updated.", registration.registered.length, registration.updated.length));
+		}
+	}
+
+	/**
+	 * Declaration change detection: a change under `functions/` re-runs the Function Scan (debounced). The scan only
+	 * registers `*.function.json` Declarations; any other Program change just refreshes Program Discovery.
+	 */
+	private watchFunctionDeclarations(state: IProjectOpenSessionState, generation: number): void {
+		const functions = state.result?.paths.functions;
+		if (!functions) {
+			return;
+		}
+		const store = new DisposableStore();
+		const scheduler = store.add(new RunOnceScheduler(() => { void this.rescanFunctions(generation); }, 300));
+		store.add(this.fileService.watch(functions, { recursive: true, excludes: [] }));
+		store.add(this.fileService.onDidFilesChange(event => {
+			if (event.affects(functions)) {
+				scheduler.schedule();
+			}
+		}));
+		this.functionWatcher.value = store;
+	}
+
+	private async rescanFunctions(generation: number): Promise<void> {
+		try {
+			const scan = await this.session.rescanFunctions();
+			if (!scan || generation !== this.generation) {
+				return;
+			}
+			this.reportFunctionScan(scan);
+			this._onDidChangeProject.fire();
+			if (scan.registration && (scan.registration.registered.length || scan.registration.updated.length)) {
+				this._onDidChangeAuthoringData.fire();
+			}
+		} catch (error) {
+			if (generation === this.generation) {
+				this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			}
+		}
 	}
 
 	/** Closes every open Editor Area tab of the App Editor; they hold the previous Project's content. */
