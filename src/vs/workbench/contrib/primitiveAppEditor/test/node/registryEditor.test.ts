@@ -151,7 +151,7 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 			tables.push(uuid);
 			selection.select({ uuid });
 			let view = content(await inspector.refresh());
-			assert.deepStrictEqual(view.properties!.components.map(component => [component.control.columnUuid, component.control.label, component.state.value]), [['name', 'Name', `table_${i + 1}`], ['label', 'Label', null]]);
+			assert.deepStrictEqual(view.properties!.components.map(component => [component.control.columnUuid, component.control.label, component.state.value]), [['name', 'Name', `table_${i + 1}`], ['label', 'Label', null], ['schema', 'Schema', 'items']]);
 			assert.ok(!view.header.label.includes(uuid));
 			view = content(inspector.editProperty('label', 'Enemy'));
 			const save = view.header.actions.find(action => action.command === InspectorCommand.Save);
@@ -180,6 +180,80 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		inspector.editProperty('label', '');
 		await inspector.save();
 		assert.strictEqual((await loadContext()).tables.find(table => table.uuid === tables[0])?.label, undefined);
+	});
+
+	test('Table schema (Logical Namespace): New Table is items, the Inspector Schema select moves it items -> logs -> items keeping UUIDs / Raw Data / Relation; a physical name collision is a migration reject', async () => {
+		const { editor, inspector, selection, loadContext, storage, resolver } = await open();
+		const table = await (await editor()).create(RegistryDefinitionKind.Table);
+		const hp = await (await editor()).addColumn(table, { kind: TableColumnKind.Int });
+		const relation = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: table });
+		const renderer = await (await editor()).create(RegistryDefinitionKind.Renderer, { executor: 'Gauge' });
+		let entry = (await loadContext()).tables.find(candidate => candidate.uuid === table)!;
+		assert.strictEqual(entry.schema, 'items', 'New Table defaults to items');
+		const row = ((await resolver.insert({ target: { kind: 'raw', uuid: table }, payload: { column_1: 7 } })).result as { readonly uuid: string }).uuid;
+		const binding = ((await resolver.insert({ target: { kind: 'renderer_binding' }, payload: { renderer: { uuid: renderer }, bindings: { value: { address: { table_uuid: table, row_uuid: row, column_uuid: hp } } } } })).result as { readonly uuid: string }).uuid;
+		const references = async () => {
+			const context = await loadContext();
+			return { relations: context.relations.map(candidate => [candidate.uuid, candidate.main_table]), bindings: context.rendererBindings.map(candidate => [candidate.uuid, candidate.bindings]) };
+		};
+		const referencesBefore = await references();
+		assert.deepStrictEqual(referencesBefore.relations, [[relation, table]]);
+		assert.deepStrictEqual(referencesBefore.bindings.map(([uuid]) => uuid), [binding]);
+		const rowsOf = async () => ((await resolver.select({ target: { kind: 'raw', uuid: table } })).result as { uuid: string; values: Record<string, unknown> }[]).map(candidate => [candidate.uuid, candidate.values[hp]]);
+
+		// Inspector: Schema select (items | logs), never a UUID
+		selection.select({ uuid: table });
+		let view = content(await inspector.refresh());
+		const schema = view.properties!.components.find(component => component.control.columnUuid === 'schema')!;
+		assert.deepStrictEqual([schema.control.label, schema.control.control, schema.state.value, schema.control.options?.map(option => option.value)], ['Schema', 'select', 'items', ['items', 'logs']]);
+		view = content(inspector.editProperty('schema', 'raw'));
+		assert.strictEqual(view.properties!.components.find(component => component.control.columnUuid === 'schema')!.state.message, 'Not one of the options.');
+		assert.strictEqual(view.header.actions.find(action => action.command === InspectorCommand.Save)?.disabled, true);
+
+		// items -> logs: Physical Table rename, same Table / Column / Row UUIDs, Relation reference kept
+		inspector.editProperty('schema', 'logs');
+		await inspector.save();
+		entry = (await loadContext()).tables.find(candidate => candidate.uuid === table)!;
+		assert.deepStrictEqual([entry.schema, entry.name, entry.columns.map(column => column.uuid)], ['logs', 'table_1', [hp]]);
+		let physical = await listPhysicalTables(storage.database);
+		assert.ok(physical.includes('logs__table_1') && !physical.includes('items__table_1'));
+		assert.deepStrictEqual(await rowsOf(), [[row, 7]], 'Raw Data is kept and read through the new namespace');
+		assert.deepStrictEqual(await references(), referencesBefore, 'Relation / Binding references (UUID) are unchanged');
+		const tabView = createRegistryEditorView(await loadContext(), table)!;
+		assert.ok(tabView.kind === RegistryDefinitionKind.Table && tabView.schema === 'logs', 'the Registry Editor Tab follows the namespace');
+
+		// another Table takes the freed items__table_1
+		const other = await (await editor()).create(RegistryDefinitionKind.Table);
+		selection.select({ uuid: other });
+		await inspector.refresh();
+		inspector.editProperty('name', 'table_1');
+		await inspector.save();
+		assert.ok((await listPhysicalTables(storage.database)).includes('items__table_1'));
+
+		// logs -> items collides with items__table_1: migration reject, ROLLBACK (Registry / Physical / Raw Data unchanged)
+		const before = { registry: await readTableRegistry(storage.database), physical: await listPhysicalTables(storage.database), rows: await rowsOf() };
+		selection.select({ uuid: table });
+		await inspector.refresh();
+		inspector.editProperty('schema', 'items');
+		await assert.rejects(inspector.save(), /migration rejected: table 'table_1' cannot move to items: the physical table 'items__table_1' already exists/);
+		assert.deepStrictEqual({ registry: await readTableRegistry(storage.database), physical: await listPhysicalTables(storage.database), rows: await rowsOf() }, before);
+		inspector.discardPropertyEdits();
+
+		// once the name is free, logs -> items keeps the Raw Data again
+		selection.select({ uuid: other });
+		await inspector.refresh();
+		inspector.editProperty('name', 'table_2');
+		await inspector.save();
+		selection.select({ uuid: table });
+		await inspector.refresh();
+		inspector.editProperty('schema', 'items');
+		await inspector.save();
+		entry = (await loadContext()).tables.find(candidate => candidate.uuid === table)!;
+		assert.strictEqual(entry.schema, 'items');
+		physical = await listPhysicalTables(storage.database);
+		assert.ok(physical.includes('items__table_1') && !physical.includes('logs__table_1'));
+		assert.deepStrictEqual(await rowsOf(), [[row, 7]]);
+		assert.deepStrictEqual(await references(), referencesBefore);
 	});
 
 	test('Table structure: Add Column (kind) / reorder / column properties in the Inspector / Remove Column / Delete Table', async () => {

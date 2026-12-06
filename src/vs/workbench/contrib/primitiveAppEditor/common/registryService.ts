@@ -1171,6 +1171,18 @@ export class RegistryService {
 			next.push(after);
 		}
 		const enums = new EnumRegistryIndex(await readEnumRegistry(statements));
+		// SCHEMA CHANGE (items <-> logs) / rename of an existing table = Physical Table rename keeping the Raw
+		// Data: a NEW physical name another Physical Table already holds (another Registry table or a table of
+		// project.sqlite) is a migration reject (6. Table); nothing has been written yet, the transaction rolls back.
+		if (before && after) {
+			const table = resolveRegistryPhysicalTable(after);
+			if (resolveRegistryPhysicalTable(before) !== table) {
+				const holder = registry.find(entry => entry.uuid !== after.uuid && resolveRegistryPhysicalTable(entry) === table);
+				if (holder || await statements.get(`SELECT "name" FROM sqlite_master WHERE "name" = ?`, [table])) {
+					throw new RegistryMigrationRejectedError(`table '${after.name}' cannot ${before.schema !== after.schema ? `move to ${after.schema}` : 'be renamed'}: the physical table '${table}' already exists${holder ? ` (table '${holder.name}')` : ''}`);
+				}
+			}
+		}
 		try {
 			validateRegistryProjection(next);
 			if (after) {

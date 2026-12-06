@@ -19,6 +19,7 @@ import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDir
 import { IProjectSqliteStatements, listPhysicalTables, LogicalNamespace, ProjectSqliteStorage } from '../../common/projectSqlite.js';
 import {
 	IRegistryDependencyCleanup,
+	RegistryDdlStepKind,
 	RegistryMigrationRejectedError,
 	RegistryService,
 	RegistryServiceError,
@@ -151,6 +152,36 @@ suite('Primitive App Editor - Registry Service on project.sqlite', () => {
 		assert.deepStrictEqual(await physicalColumns(db, 'items__player'), ['uuid TEXT NOT NULL', 'hp REAL NOT NULL', 'note TEXT']);
 		await assert.rejects(db.run(`INSERT INTO "items__player" ("uuid") VALUES ('00000000-0000-4000-8000-00000000d003')`), /NOT NULL/);
 		assert.notDeepStrictEqual(await snapshot(), before);
+	});
+
+	test('SCHEMA CHANGE: create in logs, logs -> items -> logs keeps UUIDs and Raw Data; a physical name collision is a migration reject with ROLLBACK', async () => {
+		const { storage } = await open();
+		const db = storage.database;
+		const service = new RegistryService(db);
+		const ROW = '00000000-0000-4000-8000-00000000d001';
+		const event = (await service.create({ index: 0, schema: LogicalNamespace.Logs, name: 'event', columns: [column(HP, 0, 'hp', TableColumnKind.Int, true)] })).entry!;
+		assert.strictEqual(event.schema, LogicalNamespace.Logs);
+		assert.deepStrictEqual(await physicalColumns(db, 'logs__event'), ['uuid TEXT NOT NULL', 'hp INTEGER NOT NULL']);
+		await db.run(`INSERT INTO "logs__event" ("uuid", "hp") VALUES (?, ?)`, [ROW, 5]);
+
+		const toItems = await service.alter({ ...event, schema: LogicalNamespace.Items });
+		assert.deepStrictEqual(toItems.ddl.map(step => step.kind === RegistryDdlStepKind.Statement ? step.sql : step.kind), ['ALTER TABLE "logs__event" RENAME TO "items__event"']);
+		assert.deepStrictEqual([toItems.entry!.uuid, toItems.entry!.columns.map(c => c.uuid), toItems.entry!.created_at], [event.uuid, [HP], event.created_at]);
+		assert.deepStrictEqual(await db.all(`SELECT "uuid", "hp" FROM "items__event"`), [{ uuid: ROW, hp: 5 }]);
+		const back = (await service.alter({ ...toItems.entry!, schema: LogicalNamespace.Logs })).entry!;
+		assert.deepStrictEqual(back, event, 'items -> logs restores the same entry');
+		assert.deepStrictEqual(await db.all(`SELECT "uuid", "hp" FROM "logs__event"`), [{ uuid: ROW, hp: 5 }]);
+
+		// Collision with another Registry table / with a project.sqlite (Editor) table: migration reject, nothing changes.
+		const other = (await service.create({ index: 1, schema: LogicalNamespace.Items, name: 'event', columns: [] })).entry!;
+		const savedata = (await service.create({ index: 2, schema: LogicalNamespace.Items, name: 'savedata', columns: [] })).entry!;
+		const snapshot = async () => ({ registry: await readTableRegistry(db), tables: await listPhysicalTables(db), rows: await db.all(`SELECT * FROM "logs__event"`) });
+		const before = await snapshot();
+		await assert.rejects(service.alter({ ...back, schema: LogicalNamespace.Items }), (error: Error) => error instanceof RegistryMigrationRejectedError && /cannot move to items: the physical table 'items__event' already exists \(table 'event'\)/.test(error.message));
+		await assert.rejects(service.alter({ ...other, schema: LogicalNamespace.Logs }), RegistryMigrationRejectedError);
+		await assert.rejects(service.alter({ ...savedata, schema: LogicalNamespace.Logs }), /migration rejected: table 'savedata' cannot move to logs: the physical table 'logs__savedata' already exists/);
+		await assert.rejects(service.alter({ ...savedata, name: 'event' }), /cannot be renamed/);
+		assert.deepStrictEqual(await snapshot(), before);
 	});
 
 	test('Registry Validate rejects before any write; missing definitions and occupied physical names are rejected', async () => {
