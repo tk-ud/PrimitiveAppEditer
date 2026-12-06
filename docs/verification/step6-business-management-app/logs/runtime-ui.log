@@ -1,0 +1,9 @@
+HTTP 200
+Stock name
+{
+  "value": "Brake pad"
+}
+Stock current
+{
+  "value": 3
+}

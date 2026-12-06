@@ -1,0 +1,9 @@
+ui-1  | 
+ui-1  | > start
+ui-1  | > next start -p 3000
+ui-1  | 
+ui-1  |   ▲ Next.js 14.2.5
+ui-1  |   - Local:        http://localhost:3000
+ui-1  | 
+ui-1  |  ✓ Starting...
+ui-1  |  ✓ Ready in 444ms
