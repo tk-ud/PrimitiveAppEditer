@@ -212,7 +212,7 @@ export interface IBuildExportGeneratedFile {
 }
 
 /**
- * A hand-written Application code file of the plan (§31 Application Code Integration): copied from its
+ * A hand-written Application code file of the plan (App Editer.md 31. Application Code Integration): copied from its
  * Working Directory `source` (the Authority, only read) on every Build / Export, so a re-Export re-integrates it.
  */
 export interface IBuildExportApplicationCodeFile {
