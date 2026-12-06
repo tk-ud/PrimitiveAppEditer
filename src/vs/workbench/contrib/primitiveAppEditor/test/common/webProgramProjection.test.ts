@@ -24,9 +24,9 @@ const RENDERER = '00000000-0000-4000-8000-0000000000e1';
 const RBIND = '00000000-0000-4000-8000-0000000000e2';
 const NOW = '2026-10-18T00:00:00.000Z';
 
-function authoring(tableName = 'player'): IBuildAuthoringData {
+function authoring(tableName = 'player', schema = LogicalNamespace.Items): IBuildAuthoringData {
 	const column = { uuid: FATIGUE, index: 0, name: 'fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: true };
-	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: tableName, columns: [column], created_at: NOW });
+	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema, name: tableName, columns: [column], created_at: NOW });
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
@@ -88,6 +88,22 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		const pg = projectPostgresqlApplicationOutput(data, configuration()).result;
 		assert.deepStrictEqual(web.schema, pg.schema);
 		assert.ok(pg.files.find(file => file.path === POSTGRESQL_INIT_FILE)!.content.includes('"items"."player"'));
+	});
+
+	test('a Table moved to logs (same UUIDs) is built in the logs namespace: Definition, PostgreSQL DDL / Seed and the generated API path follow it', () => {
+		const data = authoring('player', LogicalNamespace.Logs);
+		const web = projectWebProgramApplicationOutput(data, configuration()).result;
+		const definition = JSON.parse(web.files.find(file => file.path === WEB_PROGRAM_DEFINITION_FILE)!.content);
+		assert.deepStrictEqual(definition.tables.map((t: { uuid: string; schema: string; name: string }) => [t.uuid, t.schema, t.name]), [[PLAYER, 'logs', 'player']]);
+		assert.strictEqual(definition.bindings.functions[0].uuid, BIND, 'Bindings keep referencing the table by UUID');
+		const pg = projectPostgresqlApplicationOutput(data, configuration()).result;
+		const sql = pg.files.map(file => file.content).join('\n');
+		assert.ok(sql.includes('CREATE TABLE "logs"."player"'));
+		assert.ok(sql.includes('INSERT INTO "logs"."player"'), 'Seed Raw Data goes to the logs table');
+		assert.ok(!sql.includes('"items"."player"'));
+		assert.deepStrictEqual(web.schema, pg.schema);
+		const api = web.files.find(file => file.path === 'ui/lib/api.ts')!.content;
+		assert.ok(api.includes('/api/tables/${encodeURIComponent(table.schema)}/'), 'the generated UI reaches /api/tables/logs/player through the Definition schema');
 	});
 
 	test('API reaches PostgreSQL by parameters only and quotes identifiers from the Definition', () => {

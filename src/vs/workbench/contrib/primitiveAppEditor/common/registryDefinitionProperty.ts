@@ -6,6 +6,7 @@
 
 import { EditorControlType, IEditorControl, IEditorControlOption } from './editorControls.js';
 import { IEnumRegistryEntry } from './enumRegistry.js';
+import { logicalNamespaces } from './projectSqlite.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 import { IRendererRegistryEntry } from './rendererRegistry.js';
 import { IResolverOperationRequest } from './resolver.js';
@@ -16,7 +17,8 @@ import { ITableRegistryColumn, ITableRegistryEntry, TableColumnKind, tableColumn
  * (Editor UI 6 / App Editer 39 Tab / Inspector Property Boundary):
  *
  * ```text
- * Table / Enum / Renderer   name / label           (+ Enum: the value / label of each value)
+ * Table                     name / label / schema  (Logical Namespace items | logs)
+ * Enum / Renderer           name / label           (+ Enum: the value / label of each value)
  * Column                    name / label / kind / enum / not_null / writable / searchable
  * Relation                  no individual property (its joins are structure: Registry Editor Tab)
  * ```
@@ -55,6 +57,7 @@ export interface IRegistryDefinitionContext {
 export const enum RegistryDefinitionProperty {
 	Name = 'name',
 	Label = 'label',
+	Schema = 'schema',
 	Kind = 'kind',
 	Enum = 'enum',
 	NotNull = 'not_null',
@@ -115,7 +118,19 @@ export function createRegistryDefinitionControls(target: IRegistryDefinitionTarg
 	switch (target.kind) {
 		case RegistryDefinitionTargetKind.Table: {
 			const table = context.tables.find(candidate => sameUuid(candidate.uuid, target.uuid));
-			return Object.freeze(table ? identityControls(table, 'table') : []);
+			if (!table) {
+				return Object.freeze([]);
+			}
+			return Object.freeze([
+				...identityControls(table, 'table'),
+				// Logical Namespace (App Editer 4 / 6 Table): a change is a Physical Table rename by the Registry Service.
+				control(RegistryDefinitionProperty.Schema, 'Schema', EditorControlType.Select, table.schema, {
+					required: true,
+					tooltip: 'Logical namespace of the table: items (existence space) or logs (time-series space).',
+					details: ['Changing the schema moves the table to the other namespace keeping its columns, Raw Data, Relations and Bindings; it is rejected when that namespace already has a table with the same physical name.'],
+					choices: logicalNamespaces.map(schema => ({ value: schema, label: schema })),
+				}),
+			]);
 		}
 		case RegistryDefinitionTargetKind.Renderer: {
 			const renderer = context.renderers.find(candidate => sameUuid(candidate.uuid, target.uuid));
@@ -222,9 +237,14 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 		case RegistryDefinitionTargetKind.Renderer: {
 			const payload: Record<string, unknown> = {};
 			for (const [key, value] of edits) {
-				if (!identity(payload, key, value)) {
-					unknownProperty(key);
+				if (identity(payload, key, value)) {
+					continue;
 				}
+				if (target.kind === RegistryDefinitionTargetKind.Table && key === RegistryDefinitionProperty.Schema) {
+					payload.schema = value;
+					continue;
+				}
+				unknownProperty(key);
 			}
 			return Object.freeze({ target: Object.freeze({ kind: target.kind, uuid: target.uuid }), payload: Object.freeze(payload) });
 		}
