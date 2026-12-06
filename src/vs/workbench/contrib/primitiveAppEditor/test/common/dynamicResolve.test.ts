@@ -39,7 +39,7 @@ const enemy = createTableRegistryEntry({
 		col(0xca, 3, 'owner', TableColumnKind.Uuid, { label: 'Owner' }),
 	],
 });
-const relation = createRelationRegistryEntry({ index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc8) }, relation_type: 'left' }] });
+const relation = createRelationRegistryEntry({ index: 0, name: 'relation_1', main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc8) }, relation_type: 'left' }] });
 
 function context(overrides: Partial<IDynamicResolveContext> = {}): IDynamicResolveContext {
 	const address = { table_uuid: ENEMY, row_uuid: R1, column_uuid: id(0xc1) };

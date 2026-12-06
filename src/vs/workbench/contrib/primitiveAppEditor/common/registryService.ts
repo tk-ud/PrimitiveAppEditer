@@ -26,7 +26,7 @@ import {
 	ProjectSqliteValue,
 	quoteIdentifier,
 } from './projectSqlite.js';
-import { diffRegistryIdentities, RegistryIdentityChangeKind } from './registryIdentity.js';
+import { diffRegistryIdentities, nextRegistryName, RegistryIdentityChangeKind } from './registryIdentity.js';
 import {
 	createFunctionRegistryEntry,
 	encodeFunctionRegistryRow,
@@ -59,6 +59,7 @@ import {
 	getRelationRegistryUpdate,
 	IRelationRegistryEntry,
 	IRelationRegistryEntryInput,
+	RELATION_DEFAULT_NAME_PREFIX,
 	readRelationRegistry,
 	RelationRegistryError,
 	validateRelationReferences,
@@ -868,15 +869,18 @@ export class RegistryService {
 		try {
 			// UUID Complete
 			switch (mutation.kind) {
-				case RegistryMutationKind.Insert:
-					after = createRelationRegistryEntry(mutation.entry, this.generateUuid, this.now);
+				case RegistryMutationKind.Insert: {
+					// Human Identity: a Relation created without a name gets the default name rule (relation_<n>).
+					const name = mutation.entry.name ?? nextRegistryName(RELATION_DEFAULT_NAME_PREFIX, registry.map(entry => entry.name));
+					after = createRelationRegistryEntry({ ...mutation.entry, name }, this.generateUuid, this.now);
 					break;
+				}
 				case RegistryMutationKind.Update:
 					if (!mutation.entry.uuid) {
 						throw new RegistryServiceError('UPDATE requires the uuid of an existing entry');
 					}
 					before = find(mutation.entry.uuid);
-					after = createRelationRegistryEntry({ ...mutation.entry, created_at: mutation.entry.created_at ?? before.created_at }, this.generateUuid, this.now);
+					after = createRelationRegistryEntry({ ...mutation.entry, name: mutation.entry.name ?? before.name, created_at: mutation.entry.created_at ?? before.created_at }, this.generateUuid, this.now);
 					break;
 				case RegistryMutationKind.Delete:
 					before = find(mutation.uuid);

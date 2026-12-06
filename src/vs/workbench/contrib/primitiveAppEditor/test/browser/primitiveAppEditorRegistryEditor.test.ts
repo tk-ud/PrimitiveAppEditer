@@ -35,7 +35,7 @@ function context(): IDynamicResolveContext {
 			createTableRegistryEntry({ uuid: TEAM, index: 1, schema: LogicalNamespace.Items, name: 'team', columns: [col(TEAM_ID, 0, 'id', TableColumnKind.Uuid)] }, undefined, now),
 		],
 		enums: new EnumRegistryIndex(enumEntries), enumEntries,
-		relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, main_table: PLAYER, relations: [{ join_table: TEAM, main_column: { column_uuid: NAME }, join_column: { column_uuid: TEAM_ID }, relation_type: 'left' }] }, undefined, now)],
+		relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'relation_1', main_table: PLAYER, relations: [{ join_table: TEAM, main_column: { column_uuid: NAME }, join_column: { column_uuid: TEAM_ID }, relation_type: 'left' }] }, undefined, now)],
 		functions: [createFunctionRegistryEntry({ uuid: FN, index: 0, name: 'damage', executor: 'math.damage', input: [], constructor: [], parameters: [], output: { kind: 'int' } }, undefined, now)],
 		renderers: [], assets: [], functionBindings: [], rendererBindings: [],
 	};

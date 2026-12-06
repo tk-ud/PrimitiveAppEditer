@@ -9,8 +9,9 @@ import { BuildValidationError, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_O
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
-import { POSTGRESQL_INIT_FILE, projectPostgresqlApplicationOutput } from '../../common/postgresqlProjection.js';
+import { POSTGRESQL_INIT_FILE, POSTGRESQL_SEED_FILE, projectPostgresqlApplicationOutput } from '../../common/postgresqlProjection.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
+import { createRelationRegistryEntry, RelationType } from '../../common/relationRegistry.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 import { projectWebProgramApplicationOutput, WEB_PROGRAM_DEFINITION_FILE } from '../../common/webProgramProjection.js';
@@ -159,5 +160,40 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 	test('rejects an invalid Build and an invalid Registry before producing anything', () => {
 		assert.throws(() => projectWebProgramApplicationOutput(authoring(), configuration({ build_target: 'Unknown' })), BuildValidationError);
 		assert.throws(() => projectWebProgramApplicationOutput(authoring('x'.repeat(64)), configuration()), /exceeds 63 bytes/);
+	});
+
+	test('a Row Identity Relation is projected with its Physical uuid column: Definition relations resolve row_identity, PostgreSQL has no FK and the Seed keeps the plain UUID value', () => {
+		const STOCK = '00000000-0000-4000-8000-0000000000a2';
+		const VERIFY = '00000000-0000-4000-8000-0000000000a3';
+		const TARGET = '00000000-0000-4000-8000-0000000000c2';
+		const STOCK_ROW = '00000000-0000-4000-8000-0000000000b2';
+		const VERIFY_ROW = '00000000-0000-4000-8000-0000000000b3';
+		const RELATION = '00000000-0000-4000-8000-0000000000f9';
+		const base = authoring();
+		const data: IBuildAuthoringData = {
+			...base,
+			tables: [
+				...base.tables,
+				createTableRegistryEntry({ uuid: STOCK, index: 1, schema: LogicalNamespace.Items, name: 'stock_config', columns: [], created_at: NOW }),
+				createTableRegistryEntry({ uuid: VERIFY, index: 2, schema: LogicalNamespace.Items, name: 'stocks_verification', columns: [{ uuid: TARGET, index: 0, name: 'target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false }], created_at: NOW }),
+			],
+			relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'verification_target', main_table: VERIFY, relations: [{ join_table: STOCK, main_column: { column_uuid: TARGET }, join_column: { row_identity: true }, relation_type: RelationType.Left }] }, undefined, () => new Date(NOW))],
+			rawData: [...base.rawData, { table_uuid: STOCK, rows: [{ uuid: STOCK_ROW, values: {} }] }, { table_uuid: VERIFY, rows: [{ uuid: VERIFY_ROW, values: { [TARGET]: STOCK_ROW } }] }],
+		};
+		const config = configuration({ seed_data: { include: true, raw_data: { tables: [PLAYER, STOCK, VERIFY], exclude_rows: [] } } });
+		const { result } = projectWebProgramApplicationOutput(data, config);
+		const definition = JSON.parse(result.files.find(file => file.path === WEB_PROGRAM_DEFINITION_FILE)!.content);
+		assert.deepStrictEqual(definition.relations, [{
+			uuid: RELATION, index: 0, name: 'verification_target', main_table: VERIFY, created_at: NOW,
+			relations: [{ join_table: STOCK, main_column: { column_uuid: TARGET, physical_column: 'target' }, join_column: { row_identity: true, physical_column: 'uuid' }, relation_type: 'left' }],
+		}]);
+		const pg = projectPostgresqlApplicationOutput(data, config).result;
+		const init = pg.files.find(file => file.path === POSTGRESQL_INIT_FILE)!.content;
+		assert.ok(init.includes('"items"."stocks_verification"') && !/FOREIGN KEY|REFERENCES/.test(init));
+		const seed = pg.files.find(file => file.path === POSTGRESQL_SEED_FILE)!.content;
+		assert.ok(seed.includes(`'${VERIFY_ROW}'`) && seed.includes(`'${STOCK_ROW}'`), seed);
+
+		const invalid = { ...data, relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'verification_target', main_table: STOCK, relations: [{ join_table: PLAYER, main_column: { row_identity: true }, join_column: { column_uuid: FATIGUE }, relation_type: RelationType.Left }] }, undefined, () => new Date(NOW))] };
+		assert.throws(() => projectWebProgramApplicationOutput(invalid, config), /join_column 'fatigue' \(kind double\) is joined with the Row Identity and must be kind uuid/);
 	});
 });

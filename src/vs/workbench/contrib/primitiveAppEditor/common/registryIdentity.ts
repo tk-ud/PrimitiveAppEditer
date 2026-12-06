@@ -192,6 +192,20 @@ export function renameRegistryIdentity<T extends IRegistryIdentity>(identity: T,
 // #region Editor Display / Storage
 
 /** `Editor Display = name / label`: label when present, otherwise name. Never the UUID. */
+/**
+ * The Registry default name rule: the smallest unused snake case name `<prefix>_<n>` (n >= 1) among
+ * `names`. A new definition created without a name gets this name (names may repeat: registry.identity).
+ */
+export function nextRegistryName(prefix: string, names: Iterable<string>): string {
+	const used = new Set(names);
+	for (let n = 1; ; n++) {
+		const name = `${prefix}_${n}`;
+		if (!used.has(name)) {
+			return name;
+		}
+	}
+}
+
 export function getRegistryDisplayText(identity: Pick<IRegistryIdentity, 'name' | 'label'>): string {
 	return identity.label ? identity.label : identity.name;
 }

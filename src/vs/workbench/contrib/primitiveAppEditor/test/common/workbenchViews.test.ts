@@ -132,7 +132,7 @@ suite('Primitive App Editor - workbench views', () => {
 		assert.deepStrictEqual(empty.filter(entry => entry.create !== undefined).map(entry => [entry.label, entry.children.length]), [['Table', 0], ['Relation', 0], ['Enum', 0], ['Renderer', 0]]);
 
 		// a Relation's joins are Registry structure: the Registry view opens its Registry Editor Tab
-		const relation = createRelationRegistryEntry({ uuid: BINDING.replace('d1', 'd9'), index: 0, main_table: ENEMY, relations: [] }, undefined, now);
+		const relation = createRelationRegistryEntry({ uuid: BINDING.replace('d1', 'd9'), index: 0, name: 'relation_1', main_table: ENEMY, relations: [] }, undefined, now);
 		const withRelation = createSideBarTree(ActivityBarItem.Registry, { ...context(), registry: { ...context().registry!, relations: [relation] } });
 		assert.deepStrictEqual(withRelation[2].children.map(entry => [entry.label, entry.uuid, entry.open]), [['Enemy', relation.uuid, { kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: relation.uuid }]]);
 	});

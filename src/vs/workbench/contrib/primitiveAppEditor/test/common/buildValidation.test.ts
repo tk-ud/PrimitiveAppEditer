@@ -184,7 +184,7 @@ suite('Primitive App Editor - Build Configuration / Target Filter / Validation',
 
 	test('Relation Validate: a relation referencing a missing column rejects', () => {
 		const relation = createRelationRegistryEntry({
-			index: 0, main_table: PLAYER,
+			index: 0, name: 'relation_1', main_table: PLAYER,
 			relations: [{ join_table: ENEMY, main_column: { column_uuid: MISSING }, join_column: { column_uuid: FATIGUE }, relation_type: RelationType.Inner }],
 		}, undefined, () => new Date(NOW));
 		rejects(BuildValidationStage.Relation, () => validateBuild(authoring({ relations: [relation] }), configuration()), /./);

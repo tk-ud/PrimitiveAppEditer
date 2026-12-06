@@ -37,7 +37,7 @@ const enemy = createTableRegistryEntry({
 		col(0xcb, 8, 'locked', TableColumnKind.Bool, { writable: false }),
 	],
 });
-const relation = createRelationRegistryEntry({ index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc8) }, relation_type: 'left' }] });
+const relation = createRelationRegistryEntry({ index: 0, name: 'relation_1', main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: id(0xca) }, join_column: { column_uuid: id(0xc8) }, relation_type: 'left' }] });
 const column = (n: number) => enemy.columns.find(candidate => candidate.uuid === id(n))!;
 
 suite('Primitive App Editor - Registry-driven generic editor controls', () => {

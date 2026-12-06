@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - relation_registry and logical join resolution (registry.relation)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Resolve, 10. Validate)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Human Identity,
+ *  10. Row Identity Join, 10. Resolve, 10. Validate)
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -16,6 +17,7 @@ import {
 	getRelationRegistryInsert,
 	IRelationRegistryEntry,
 	IRelationRegistryEntryInput,
+	projectRelationDefinitions,
 	RelationRegistryError,
 	RelationType,
 	resolveRelation,
@@ -43,7 +45,7 @@ const player = table(PLAYER, 'player', [[PLAYER_NAME, 'name', TableColumnKind.Te
 const guild = table(GUILD, 'guild', [[GUILD_ID, 'id', TableColumnKind.Uuid], [GUILD_NAME, 'name', TableColumnKind.Text]]);
 
 const playerGuild: IRelationRegistryEntryInput = {
-	uuid: RELATION, index: 0, main_table: PLAYER, created_at: '2026-10-14T00:00:00.000Z',
+	uuid: RELATION, index: 0, name: 'player_guild', main_table: PLAYER, created_at: '2026-10-14T00:00:00.000Z',
 	relations: [{ join_table: GUILD, main_column: { column_uuid: PLAYER_GUILD }, join_column: { column_uuid: GUILD_ID }, relation_type: RelationType.Left }],
 };
 
@@ -54,7 +56,7 @@ suite('Primitive App Editor - relation_registry (10. relation_registry)', () => 
 	test('an entry keeps the specification shape; a missing UUID is generated and created_at stamped', () => {
 		const entry = createRelationRegistryEntry(playerGuild);
 		assert.deepStrictEqual(entry, {
-			uuid: RELATION, index: 0, main_table: PLAYER, created_at: '2026-10-14T00:00:00.000Z',
+			uuid: RELATION, index: 0, name: 'player_guild', main_table: PLAYER, created_at: '2026-10-14T00:00:00.000Z',
 			relations: [{ join_table: GUILD, main_column: { column_uuid: PLAYER_GUILD }, join_column: { column_uuid: GUILD_ID }, relation_type: 'left' }],
 		});
 		const generated = createRelationRegistryEntry({ ...playerGuild, uuid: undefined, created_at: undefined, main_table: PLAYER.toUpperCase() }, () => '00000000-0000-4000-8000-0000000000f2', () => new Date('2026-10-15T00:00:00Z'));
@@ -133,7 +135,86 @@ suite('Primitive App Editor - relation_registry (10. relation_registry)', () => 
 		assert.throws(() => decodeRelationRegistryRow({ ...row, relations: '{' }), /relations is not JSON/);
 		assert.throws(() => decodeRelationRegistryRow({ ...row, relations: '{}' }), /relations must be a JSON list/);
 		assert.throws(() => decodeRelationRegistryRow({ ...row, uuid: null }), /stored entry has no uuid/);
-		assert.ok(/^INSERT INTO "registry__relation_registry" \("uuid", "index", "main_table", "relations", "created_at"\)/.test(getRelationRegistryInsert(entry).sql));
+		assert.ok(/^INSERT INTO "registry__relation_registry" \("uuid", "index", "name", "label", "main_table", "relations", "created_at"\)/.test(getRelationRegistryInsert(entry).sql));
 		assert.deepStrictEqual(getRelationRegistryDelete(RELATION.toUpperCase()).params, [RELATION]);
+	});
+
+	test('Human Identity: name is the Human Identifier, an empty label is absent and stored as empty text', () => {
+		const labelled = createRelationRegistryEntry({ ...playerGuild, label: 'Player Guild' });
+		assert.strictEqual(labelled.name, 'player_guild');
+		assert.strictEqual(labelled.label, 'Player Guild');
+		assert.deepStrictEqual(decodeRelationRegistryRow(encodeRelationRegistryRow(labelled)), labelled);
+		const unlabelled = createRelationRegistryEntry({ ...playerGuild, label: '' });
+		assert.ok(!('label' in unlabelled));
+		assert.strictEqual(encodeRelationRegistryRow(unlabelled).label, '');
+		assert.deepStrictEqual(decodeRelationRegistryRow(encodeRelationRegistryRow(unlabelled)), unlabelled);
+		assert.throws(() => createRelationRegistryEntry({ ...playerGuild, name: undefined }), /name \(Human Identifier\) is required/);
+		assert.throws(() => createRelationRegistryEntry({ ...playerGuild, name: ' ' }), RelationRegistryError);
+		assert.throws(() => createRelationRegistryEntry({ ...playerGuild, uuid: 'relation' }), /'relation' is not a UUID/);
+	});
+
+	suite('Row Identity Join (10. Row Identity Join / 10. Validate)', () => {
+		const STOCK_CONFIG = '00000000-0000-4000-8000-0000000000b1';
+		const VERIFICATION = '00000000-0000-4000-8000-0000000000b2';
+		const STOCK_NAME = '00000000-0000-4000-8000-0000000000d1';
+		const TARGET = '00000000-0000-4000-8000-0000000000d2';
+		const COUNT = '00000000-0000-4000-8000-0000000000d3';
+		const PAYLOAD = '00000000-0000-4000-8000-0000000000d4';
+		const stockConfig = table(STOCK_CONFIG, 'stock_config', [[STOCK_NAME, 'name', TableColumnKind.Text]]);
+		const verification = table(VERIFICATION, 'stocks_verification', [[TARGET, 'target', TableColumnKind.Uuid], [COUNT, 'count', TableColumnKind.Int], [PAYLOAD, 'payload', TableColumnKind.Json]]);
+		const tables = [stockConfig, verification];
+		const input = (main_column: unknown, join_column: unknown, main_table = VERIFICATION, join_table = STOCK_CONFIG): IRelationRegistryEntryInput => ({
+			uuid: RELATION, index: 0, name: 'verification_target', main_table, created_at: '2026-10-14T00:00:00.000Z',
+			relations: [{ join_table, main_column: main_column as IRelationRegistryEntryInput['relations'][0]['main_column'], join_column: join_column as IRelationRegistryEntryInput['relations'][0]['join_column'], relation_type: RelationType.Left }],
+		});
+
+		test('a column reference is exactly one of { column_uuid } or { row_identity: true }', () => {
+			const entry = createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: true }));
+			assert.deepStrictEqual(entry.relations[0].main_column, { column_uuid: TARGET });
+			assert.deepStrictEqual(entry.relations[0].join_column, { row_identity: true });
+			assert.deepStrictEqual(decodeRelationRegistryRow(encodeRelationRegistryRow(entry)), entry, 'stored in the specification shape');
+
+			assert.throws(() => createRelationRegistryEntry(input({ column_uuid: TARGET }, { column_uuid: STOCK_NAME, row_identity: true })), /join_column must be exactly one of \{ column_uuid \} or \{ row_identity: true \}, not both/);
+			assert.throws(() => createRelationRegistryEntry(input({ column_uuid: TARGET }, {})), /join_column must be exactly one of/);
+			assert.throws(() => createRelationRegistryEntry(input({}, { row_identity: true })), /main_column must be exactly one of/);
+			assert.throws(() => createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: false })), /join_column\.row_identity must be true/);
+			assert.throws(() => createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: 'yes' })), /join_column\.row_identity must be true/);
+			assert.throws(() => createRelationRegistryEntry(input({ column_uuid: TARGET }, null)), /join_column must be \{ column_uuid \} or \{ row_identity: true \}/);
+			assert.throws(() => createRelationRegistryEntry(input({ row_identity: true }, { row_identity: true }, STOCK_CONFIG, VERIFICATION)), /must not both be the Row Identity/);
+		});
+
+		test('Validate: the column joined with a Row Identity is kind uuid; no json column; not both Row Identity', () => {
+			// stocks_verification.target (uuid) = stock_config Row Identity, and the mirrored direction.
+			const resolved = resolveRelation(createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: true })), tables);
+			assert.strictEqual(resolved.name, 'verification_target');
+			assert.deepStrictEqual([resolved.joins[0].mainColumn.name, resolved.joins[0].joinColumn.name], ['target', 'uuid']);
+			const mirrored = resolveRelation(createRelationRegistryEntry(input({ row_identity: true }, { column_uuid: TARGET }, STOCK_CONFIG, VERIFICATION)), tables);
+			assert.deepStrictEqual([mirrored.joins[0].mainColumn.name, mirrored.joins[0].joinColumn.name], ['uuid', 'target']);
+
+			assert.throws(() => resolveRelation(createRelationRegistryEntry(input({ column_uuid: COUNT }, { row_identity: true })), tables), /main_column 'count' \(kind int\) is joined with the Row Identity and must be kind uuid/);
+			assert.throws(() => resolveRelation(createRelationRegistryEntry(input({ row_identity: true }, { column_uuid: STOCK_NAME }, VERIFICATION, STOCK_CONFIG)), tables), /join_column 'name' \(kind text\) is joined with the Row Identity and must be kind uuid/);
+			assert.throws(() => resolveRelation(createRelationRegistryEntry(input({ column_uuid: PAYLOAD }, { row_identity: true })), tables), /main_column 'payload' \(kind json\) is an array \/ json column/);
+			assert.throws(() => resolveRelation(createRelationRegistryEntry(input({ column_uuid: TARGET }, { column_uuid: PAYLOAD }, VERIFICATION, VERIFICATION)), tables), /join_column 'payload' \(kind json\) is an array \/ json column/);
+			assert.throws(() => resolveRelation(createRelationRegistryEntry(input({ column_uuid: MISSING }, { row_identity: true })), tables), /main_column '.*' does not exist in main_table 'stocks_verification'/);
+			const forged: IRelationRegistryEntry = { ...createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: true })), relations: [{ join_table: STOCK_CONFIG, main_column: { row_identity: true }, join_column: { row_identity: true }, relation_type: RelationType.Left }] };
+			assert.throws(() => resolveRelation(forged, tables), /must not both be the Row Identity/);
+			// Registry Column joins keep their earlier rule (no kind constraint between two Registry Columns).
+			resolveRelation(createRelationRegistryEntry(input({ column_uuid: COUNT }, { column_uuid: STOCK_NAME })), tables);
+		});
+
+		test('Logical JOIN and Build Projection resolve row_identity to the Physical uuid column (no FK)', () => {
+			const entry = createRelationRegistryEntry(input({ column_uuid: TARGET }, { row_identity: true }));
+			const query = generateLogicalJoinQuery(resolveRelation(entry, tables));
+			assert.ok(query.sql.endsWith('FROM "items__stocks_verification" AS "t0" LEFT JOIN "items__stock_config" AS "t1" ON "t0"."target" = "t1"."uuid"'), query.sql);
+			assert.ok(!/FOREIGN KEY|REFERENCES/.test(query.sql));
+			const mirrored = generateLogicalJoinQuery(resolveRelation(createRelationRegistryEntry(input({ row_identity: true }, { column_uuid: TARGET }, STOCK_CONFIG, VERIFICATION)), tables));
+			assert.ok(mirrored.sql.endsWith('ON "t0"."uuid" = "t1"."target"'), mirrored.sql);
+
+			const [definition] = projectRelationDefinitions([entry], tables);
+			assert.strictEqual(definition.name, 'verification_target');
+			assert.deepStrictEqual(definition.relations[0].main_column, { column_uuid: TARGET, physical_column: 'target' });
+			assert.deepStrictEqual(definition.relations[0].join_column, { row_identity: true, physical_column: 'uuid' });
+			assert.throws(() => projectRelationDefinitions([createRelationRegistryEntry(input({ column_uuid: COUNT }, { row_identity: true }))], tables), /must be kind uuid/);
+		});
 	});
 });

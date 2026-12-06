@@ -168,4 +168,18 @@ export const editorDdlResources: readonly IEditorDdlResource[] = Object.freeze([
 		// Declaration-derived and stay null.
 		sql: 'ALTER TABLE "registry__function_registry" ADD COLUMN "source" TEXT;',
 	}),
+	Object.freeze({
+		name: '011_relation_registry_identity.sql',
+		// 10. relation_registry Human Identity: `name` (Human Identifier) / `label` (Human Display, '' = name). Existing
+		// relations get the default name rule `relation_<n>` in Registry order (index, uuid) and an empty label;
+		// uuid / main_table / relations are not changed.
+		sql: [
+			'ALTER TABLE "registry__relation_registry" ADD COLUMN "name" TEXT NOT NULL DEFAULT \'\';',
+			'ALTER TABLE "registry__relation_registry" ADD COLUMN "label" TEXT NOT NULL DEFAULT \'\';',
+			'UPDATE "registry__relation_registry" SET "name" = \'relation_\' || (',
+			'\tSELECT "ordered"."n" FROM (SELECT "uuid", ROW_NUMBER() OVER (ORDER BY "index", "uuid") AS "n" FROM "registry__relation_registry") AS "ordered"',
+			'\tWHERE "ordered"."uuid" = "registry__relation_registry"."uuid"',
+			');',
+		].join('\n'),
+	}),
 ]);
