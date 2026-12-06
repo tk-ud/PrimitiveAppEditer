@@ -62,6 +62,11 @@ export interface IFunctionRegistryEntry extends IRegistryIdentity {
 	readonly constructor: readonly IFunctionRegistryArgument[];
 	readonly parameters: readonly IFunctionRegistryArgument[];
 	readonly output: IFunctionRegistryOutput;
+	/**
+	 * `source`: Working Directory relative path of the Function Definition Declaration the entry was registered from
+	 * (30. Function Definition Declaration). Absent (stored `null`) for an entry that is not Declaration-derived.
+	 */
+	readonly source?: string;
 	/** `timestamp`, stored as an ISO 8601 UTC string. */
 	readonly created_at: string;
 }
@@ -78,6 +83,7 @@ export interface IFunctionRegistryEntryInput {
 	readonly constructor: readonly IFunctionRegistryArgument[];
 	readonly parameters?: readonly IFunctionRegistryArgument[];
 	readonly output: IFunctionRegistryOutput;
+	readonly source?: string;
 	readonly created_at?: string;
 }
 
@@ -177,11 +183,14 @@ export function createFunctionRegistryEntry(
 		throw new FunctionRegistryError(`${where}: output must be an object with a kind`);
 	}
 	const output = Object.freeze({ kind: requireText(input.output.kind, 'output kind', where) });
+	if (input.source !== undefined && (typeof input.source !== 'string' || input.source === '')) {
+		throw new FunctionRegistryError(`${where}: source must be non-empty text or absent`);
+	}
 	const createdAt = input.created_at ?? now().toISOString();
 	if (!isTimestampValue(createdAt)) {
 		throw new FunctionRegistryError(`${where}: created_at must be a timestamp`);
 	}
-	return Object.freeze(withLabel({
+	const entry = withLabel({
 		uuid: identity.uuid,
 		index: input.index,
 		name: identity.name,
@@ -191,7 +200,8 @@ export function createFunctionRegistryEntry(
 		parameters: createArguments(input.parameters, 'parameters', true, where),
 		output,
 		created_at: new Date(createdAt).toISOString(),
-	}, identity.label));
+	}, identity.label);
+	return Object.freeze(input.source === undefined ? entry : { ...entry, source: input.source });
 }
 
 /** Validates a set of entries of one `function_registry`: function UUIDs are unique. */
@@ -239,9 +249,9 @@ export const functionRegistryTable = Object.freeze({ schema: REGISTRY_SCHEMA, ta
 
 export const functionRegistryPhysicalTable = corePhysicalTableNameResolver.resolve(functionRegistryTable.schema, functionRegistryTable.table);
 
-const storedColumns = ['uuid', 'index', 'name', 'label', 'executor', 'input', 'constructor', 'parameters', 'output', 'created_at'] as const;
+const storedColumns = ['uuid', 'index', 'name', 'label', 'executor', 'input', 'constructor', 'parameters', 'output', 'source', 'created_at'] as const;
 
-/** Stored form: scalars as columns, `input` / `constructor` / `parameters` / `output` as JSON, an absent label as `''`. */
+/** Stored form: scalars as columns, `input` / `constructor` / `parameters` / `output` as JSON, an absent label as `''`, an absent source as `null`. */
 export function encodeFunctionRegistryRow(entry: IFunctionRegistryEntry): ProjectSqliteRow {
 	return Object.freeze({
 		uuid: entry.uuid,
@@ -253,6 +263,7 @@ export function encodeFunctionRegistryRow(entry: IFunctionRegistryEntry): Projec
 		constructor: JSON.stringify(entry.constructor.map(item => ({ ...item }))),
 		parameters: JSON.stringify(entry.parameters.map(item => ({ ...item }))),
 		output: JSON.stringify({ kind: entry.output.kind }),
+		source: entry.source ?? null,
 		created_at: entry.created_at,
 	});
 }
@@ -279,6 +290,7 @@ export function decodeFunctionRegistryRow(row: ProjectSqliteRow): IFunctionRegis
 		constructor: parseJson(row, 'constructor', uuid) as IFunctionRegistryArgument[],
 		parameters: parseJson(row, 'parameters', uuid) as IFunctionRegistryArgument[],
 		output: parseJson(row, 'output', uuid) as IFunctionRegistryOutput,
+		source: row.source === null || row.source === undefined ? undefined : row.source as string,
 		created_at: row.created_at as string,
 	}, missingUuid);
 }
@@ -288,12 +300,26 @@ export function decodeFunctionRegistryRow(row: ProjectSqliteRow): IFunctionRegis
  * `executor` is checked against Code (`catalog`) before any statement is produced, so an executor
  * that does not exist in Code can never be registered (`Registry -> an executor that does not exist in Code is not allowed`).
  */
-export function getFunctionRegistryInsert(entry: IFunctionRegistryEntry, catalog: IFunctionExecutorCatalog): { readonly sql: string; readonly params: readonly (string | number)[] } {
+export function getFunctionRegistryInsert(entry: IFunctionRegistryEntry, catalog: IFunctionExecutorCatalog): { readonly sql: string; readonly params: readonly (string | number | null)[] } {
 	validateFunctionRegistryExecutors([entry], catalog);
 	const row = encodeFunctionRegistryRow(entry);
 	return Object.freeze({
 		sql: `INSERT INTO ${quoteIdentifier(functionRegistryPhysicalTable)} (${storedColumns.map(quoteIdentifier).join(', ')}) VALUES (${storedColumns.map(() => '?').join(', ')})`,
-		params: Object.freeze(storedColumns.map(column => row[column] as string | number)),
+		params: Object.freeze(storedColumns.map(column => row[column] as string | number | null)),
+	});
+}
+
+/**
+ * `UPDATE` statement and parameters rewriting the stored entry with `entry.uuid` (UUID kept, 7. Rename). The
+ * `executor` is checked against Code (`catalog`) before any statement is produced.
+ */
+export function getFunctionRegistryUpdate(entry: IFunctionRegistryEntry, catalog: IFunctionExecutorCatalog): { readonly sql: string; readonly params: readonly (string | number | null)[] } {
+	validateFunctionRegistryExecutors([entry], catalog);
+	const row = encodeFunctionRegistryRow(entry);
+	const columns = storedColumns.filter(column => column !== 'uuid');
+	return Object.freeze({
+		sql: `UPDATE ${quoteIdentifier(functionRegistryPhysicalTable)} SET ${columns.map(column => `${quoteIdentifier(column)} = ?`).join(', ')} WHERE ${quoteIdentifier('uuid')} = ?`,
+		params: Object.freeze([...columns.map(column => row[column] as string | number | null), entry.uuid]),
 	});
 }
 

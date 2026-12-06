@@ -13,7 +13,19 @@ import { FileOperationError, FileOperationResult, IFileService } from '../../../
 import { FileService } from '../../../../../platform/files/common/fileService.js';
 import { InMemoryFileSystemProvider } from '../../../../../platform/files/common/inMemoryFilesystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { createFunctionScanStep, discoverFunctionPrograms, resolveFunctionExecutors, scanFunctions } from '../../common/functionProgramScan.js';
+import {
+	createFunctionScanStep,
+	discoverFunctionPrograms,
+	FunctionDeclarationRejectReason,
+	IFunctionDeclaration,
+	IFunctionDeclarationDiagnostic,
+	isFunctionDeclarationDiagnostic,
+	isFunctionDeclarationProgram,
+	parseFunctionDeclaration,
+	resolveFunctionExecutors,
+	scanFunctions,
+	validateFunctionDeclarations,
+} from '../../common/functionProgramScan.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { openProjectDirectory, ProjectOpenPhase, ProjectOpenStatus } from '../../common/projectDirectory.js';
@@ -120,5 +132,77 @@ suite('Primitive App Editor - Function / Program Scan (30. Function / Program Sc
 
 		const badFs = createFileService();
 		await assert.rejects(() => openProjectDirectory(badFs, root, stepsFor(badFs, () => [missingEntry()])), /Ghost/);
+	});
+	test('only functions/**/*.function.json is a Function Definition Declaration', () => {
+		assert.deepStrictEqual(['speed.function.json', 'sub/save.function.json', '.function.json', 'speed.json', 'app/Inventory.cs', 'function.json.bak'].map(path => isFunctionDeclarationProgram({ path })), [true, true, false, false, false, false]);
+	});
+
+	test('Declaration Parse accepts the function_registry human fields and rejects invalid JSON / required fields / identity fields', () => {
+		const parsed = parseFunctionDeclaration('functions/speed.function.json', JSON.stringify({ name: 'speed', label: 'Speed', executor: 'Linear', input: [{ name: 'x', kind: 'float' }], parameters: [{ name: 'a', kind: 'float', default: 1 }], output: { kind: 'float' } }));
+		assert.deepStrictEqual(parsed, { source: 'functions/speed.function.json', name: 'speed', label: 'Speed', executor: 'Linear', input: [{ name: 'x', kind: 'float' }], constructor: [], parameters: [{ name: 'a', kind: 'float', default: 1 }], output: { kind: 'float' } });
+		const unlabeled = parseFunctionDeclaration('functions/a.function.json', JSON.stringify({ name: 'a', executor: 'Linear', output: { kind: 'float' } }));
+		assert.ok(!isFunctionDeclarationDiagnostic(unlabeled) && unlabeled.label === undefined && unlabeled.constructor.length === 0);
+
+		const reject = (text: string) => {
+			const result = parseFunctionDeclaration('functions/x.function.json', text);
+			assert.ok(isFunctionDeclarationDiagnostic(result), text);
+			assert.strictEqual(result.reason, FunctionDeclarationRejectReason.Invalid);
+			return result.message;
+		};
+		assert.match(reject('{'), /not JSON/);
+		assert.match(reject('[]'), /JSON object/);
+		assert.match(reject('{"executor":"Linear","output":{"kind":"float"}}'), /name is required/);
+		assert.match(reject('{"name":"a","output":{"kind":"float"}}'), /executor is required/);
+		assert.match(reject('{"name":"a","executor":"Linear"}'), /output must be an object/);
+		assert.match(reject('{"name":"a","executor":"Linear","output":{"kind":"float"},"uuid":"00000000-0000-4000-8000-000000000001"}'), /unknown field 'uuid'/);
+		assert.match(reject('{"name":"a","executor":"Linear","output":{"kind":"float"},"source":"x"}'), /unknown field 'source'/);
+		assert.match(reject('{"name":"a","label":3,"executor":"Linear","output":{"kind":"float"}}'), /label must be text/);
+		assert.match(reject('{"name":"a","executor":"Linear","output":{"kind":"float"},"input":[{"name":"x","kind":"float","default":1}]}'), /input has no default/);
+		assert.match(reject('{"name":"a","executor":"Linear","output":{"kind":"float"},"constructor":{}}'), /constructor must be a list/);
+	});
+
+	test('Declaration validate rejects Missing executor and duplicate path + name, keeping the other Declarations', () => {
+		const declaration = (source: string, name: string, executor = 'Linear'): IFunctionDeclaration => ({ source, name, executor, input: [], constructor: [], parameters: [], output: { kind: 'float' } });
+		const invalid: IFunctionDeclarationDiagnostic = { source: 'functions/bad.function.json', reason: FunctionDeclarationRejectReason.Invalid, message: 'bad' };
+		const validation = validateFunctionDeclarations([
+			declaration('functions/a.function.json', 'a'),
+			invalid,
+			declaration('functions/ghost.function.json', 'ghost', 'Ghost'),
+			declaration('functions/dup.function.json', 'dup'),
+			declaration('functions/dup.function.json', 'dup'),
+			declaration('functions/other.function.json', 'dup'),
+		], createFunctionPrimitiveExecutorCatalog());
+		assert.deepStrictEqual(validation.declarations.map(item => [item.source, item.name]), [['functions/a.function.json', 'a'], ['functions/other.function.json', 'dup']]);
+		assert.deepStrictEqual(validation.diagnostics.map(item => [item.source, item.reason]), [
+			['functions/bad.function.json', FunctionDeclarationRejectReason.Invalid],
+			['functions/ghost.function.json', FunctionDeclarationRejectReason.MissingExecutor],
+			['functions/dup.function.json', FunctionDeclarationRejectReason.Duplicate],
+			['functions/dup.function.json', FunctionDeclarationRejectReason.Duplicate],
+		]);
+	});
+
+	test('scanFunctions registers valid Declarations before function_registry Validate and never fails on a rejected Declaration', async () => {
+		const fileService = createFileService();
+		const functions = joinPath(root, 'functions');
+		await fileService.writeFile(joinPath(functions, 'speed.function.json'), VSBuffer.fromString(JSON.stringify({ name: 'linear', executor: 'Linear', input: [{ name: 'x', kind: 'float' }], parameters: [{ name: 'a', kind: 'float', default: 1 }, { name: 'b', kind: 'float', default: 0 }], output: { kind: 'float' } })));
+		await fileService.writeFile(joinPath(functions, 'ghost.function.json'), VSBuffer.fromString(JSON.stringify({ name: 'ghost', executor: 'Ghost', output: { kind: 'float' } })));
+		await fileService.writeFile(joinPath(functions, 'app.cs'), VSBuffer.fromString('class App {}'));
+		const order: string[] = [];
+		let registered: readonly IFunctionDeclaration[] = [];
+		const result = await scanFunctions(fileService, functions, async () => { order.push('load'); return [linearEntry()]; }, createFunctionPrimitiveExecutorCatalog(), async declarations => {
+			order.push('register');
+			registered = declarations;
+			return { registered: [linearEntry()], updated: [], unchanged: [], diagnostics: [] };
+		});
+		assert.deepStrictEqual(order, ['register', 'load']);
+		assert.deepStrictEqual(registered.map(declaration => [declaration.source, declaration.name]), [['functions/speed.function.json', 'linear']]);
+		assert.deepStrictEqual(result.programs.map(program => program.path), ['app.cs', 'ghost.function.json', 'speed.function.json']);
+		assert.deepStrictEqual(result.declarations.map(declaration => declaration.name), ['linear']);
+		assert.deepStrictEqual(result.diagnostics.map(diagnostic => diagnostic.reason), [FunctionDeclarationRejectReason.MissingExecutor]);
+		assert.strictEqual(result.registration?.registered.length, 1);
+
+		const unregistered = await scanFunctions(fileService, functions, [linearEntry()], createFunctionPrimitiveExecutorCatalog());
+		assert.strictEqual(unregistered.registration, undefined);
+		assert.deepStrictEqual(unregistered.declarations.map(declaration => declaration.name), ['linear']);
 	});
 });

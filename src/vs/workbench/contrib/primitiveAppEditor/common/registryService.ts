@@ -28,6 +28,18 @@ import {
 } from './projectSqlite.js';
 import { diffRegistryIdentities, RegistryIdentityChangeKind } from './registryIdentity.js';
 import {
+	createFunctionRegistryEntry,
+	encodeFunctionRegistryRow,
+	FunctionRegistryError,
+	getFunctionRegistryInsert,
+	getFunctionRegistryUpdate,
+	IFunctionExecutorCatalog,
+	IFunctionRegistryEntry,
+	readFunctionRegistry,
+	validateFunctionRegistry,
+} from './functionRegistry.js';
+import { FunctionDeclarationRejectReason, IFunctionDeclaration, IFunctionDeclarationDiagnostic, IFunctionDeclarationRegistration } from './functionProgramScan.js';
+import {
 	createRendererRegistryEntry,
 	getRendererRegistryDelete,
 	getRendererRegistryInsert,
@@ -988,6 +1000,92 @@ export class RegistryService {
 		await statements.run(write.sql, write.params);
 
 		return Object.freeze({ entry: after, before });
+	}
+
+	/**
+	 * function_registry Register (30. Function Definition Declaration) in one transaction:
+	 *
+	 * ```text
+	 * BEGIN -> Registry read -> Identity match (source + name) -> UUID Complete (keep on match, generate otherwise)
+	 *       -> Registry Validate (unique uuid, executor exists in Code) -> Registry Mutation (INSERT / UPDATE) -> COMMIT
+	 * Failure -> ROLLBACK
+	 * ```
+	 *
+	 * The Function Scan is the registration Authority: `declarations` are already parsed and executor-resolved.
+	 * A matched entry keeps its uuid / index / created_at and takes the declared content (7. Rename); an unmatched
+	 * Declaration is a new entry appended after the last index (7. Generate). Entries without a Declaration are never
+	 * deleted, and nothing is written back to a Declaration. A Declaration whose source + name matches more than one
+	 * existing entry is ambiguous: it is reported and left untouched.
+	 */
+	registerFunctionDeclarations(declarations: readonly IFunctionDeclaration[], catalog: IFunctionExecutorCatalog): Promise<IFunctionDeclarationRegistration> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(statements => this.executeFunctionDeclarations(statements, declarations, catalog));
+	}
+
+	private async executeFunctionDeclarations(statements: IProjectSqliteStatements, declarations: readonly IFunctionDeclaration[], catalog: IFunctionExecutorCatalog): Promise<IFunctionDeclarationRegistration> {
+		const registry = await readFunctionRegistry(statements, catalog);
+		const registered: IFunctionRegistryEntry[] = [];
+		const updated: IFunctionRegistryEntry[] = [];
+		const unchanged: IFunctionRegistryEntry[] = [];
+		const diagnostics: IFunctionDeclarationDiagnostic[] = [];
+		let nextIndex = registry.reduce((max, entry) => Math.max(max, entry.index + 1), 0);
+		const next = new Map(registry.map(entry => [entry.uuid, entry]));
+		try {
+			for (const declaration of declarations) {
+				const matches = registry.filter(entry => entry.source === declaration.source && entry.name === declaration.name);
+				if (matches.length > 1) {
+					diagnostics.push(Object.freeze({
+						source: declaration.source, name: declaration.name, reason: FunctionDeclarationRejectReason.Duplicate,
+						message: `${declaration.source}: function '${declaration.name}' matches ${matches.length} existing function_registry entries`,
+					}));
+					continue;
+				}
+				const before = matches[0];
+				const content = {
+					name: declaration.name,
+					label: declaration.label,
+					executor: declaration.executor,
+					input: declaration.input,
+					constructor: declaration.constructor,
+					parameters: declaration.parameters,
+					output: declaration.output,
+					source: declaration.source,
+				};
+				if (before) {
+					const after = createFunctionRegistryEntry({ ...content, uuid: before.uuid, index: before.index, created_at: before.created_at }, this.generateUuid, this.now);
+					if (JSON.stringify(encodeFunctionRegistryRow(after)) === JSON.stringify(encodeFunctionRegistryRow(before))) {
+						unchanged.push(before);
+					} else {
+						updated.push(after);
+						next.set(after.uuid, after);
+					}
+				} else {
+					const after = createFunctionRegistryEntry({ ...content, index: nextIndex++ }, this.generateUuid, this.now);
+					registered.push(after);
+					next.set(after.uuid, after);
+				}
+			}
+			// Registry Validate
+			validateFunctionRegistry([...next.values()]);
+		} catch (error) {
+			throw error instanceof FunctionRegistryError ? new RegistryServiceError(error.message) : error;
+		}
+		// Registry Mutation (the executor is checked against Code again before every statement)
+		for (const entry of registered) {
+			const write = getFunctionRegistryInsert(entry, catalog);
+			await statements.run(write.sql, write.params);
+		}
+		for (const entry of updated) {
+			const write = getFunctionRegistryUpdate(entry, catalog);
+			await statements.run(write.sql, write.params);
+		}
+		return Object.freeze({
+			registered: Object.freeze(registered),
+			updated: Object.freeze(updated),
+			unchanged: Object.freeze(unchanged),
+			diagnostics: Object.freeze(diagnostics),
+		});
 	}
 
 	/**

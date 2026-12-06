@@ -12,7 +12,7 @@ import {
 	encodeFunctionRegistryRow,
 	FunctionRegistryError,
 	functionRegistryPhysicalTable,
-	getFunctionRegistryInsert,
+	getFunctionRegistryInsert, getFunctionRegistryUpdate,
 	IFunctionRegistryEntryInput,
 	validateFunctionRegistry,
 	validateFunctionRegistryExecutors,
@@ -106,8 +106,19 @@ suite('Primitive App Editor - function_registry', () => {
 		throwsFunctionRegistryError(() => getFunctionRegistryInsert(entry, createFunctionExecutorCatalog([])), /executor 'math\.damage' does not exist in Code/);
 		const insert = getFunctionRegistryInsert(entry, catalog);
 		assert.strictEqual(functionRegistryPhysicalTable, 'registry__function_registry');
-		assert.ok(insert.sql.startsWith('INSERT INTO "registry__function_registry" ("uuid", "index", "name", "label", "executor", "input", "constructor", "parameters", "output", "created_at")'));
-		assert.strictEqual(insert.params.length, 10);
+		assert.ok(insert.sql.startsWith('INSERT INTO "registry__function_registry" ("uuid", "index", "name", "label", "executor", "input", "constructor", "parameters", "output", "source", "created_at")'));
+		assert.strictEqual(insert.params.length, 11);
+		assert.strictEqual(row.source, null, 'an entry that is not Declaration-derived stores source null');
+
+		const declared = createFunctionRegistryEntry({ ...base, uuid: F, source: 'functions/damage.function.json' }, undefined, now);
+		assert.strictEqual(encodeFunctionRegistryRow(declared).source, 'functions/damage.function.json');
+		assert.deepStrictEqual(decodeFunctionRegistryRow(encodeFunctionRegistryRow(declared)), declared);
+		throwsFunctionRegistryError(() => createFunctionRegistryEntry({ ...base, uuid: F, source: '' }, undefined, now), /source must be non-empty text/);
+		const update = getFunctionRegistryUpdate(declared, catalog);
+		assert.ok(update.sql.startsWith('UPDATE "registry__function_registry" SET "index" = ?'));
+		assert.ok(update.sql.endsWith('WHERE "uuid" = ?'));
+		assert.strictEqual(update.params[update.params.length - 1], F);
+		throwsFunctionRegistryError(() => getFunctionRegistryUpdate(declared, createFunctionExecutorCatalog([])), /does not exist in Code/);
 	});
 
 	test('stored rows violating the contract are rejected and never regenerated', () => {
