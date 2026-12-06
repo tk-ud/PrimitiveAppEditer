@@ -1691,6 +1691,7 @@ designed:
     steps:
       - "Table / 列作成 -> 行追加・値入力 -> Function Binding追加 -> Dependency確定 -> Preview step -> Build / Export valid -> Scaffold"
     note: "生成Applicationの起動 / API検証はDeploy E2E (completion.end-to-end) の責務で含めない"
+
 ```
 
 ```text
@@ -1702,6 +1703,127 @@ GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2Eで検証済�
   workbench.project-bridge-lifecycle
   workbench.ai-development (構成定義のみ。AI Coding Extensionは外部製品)
   completion.end-to-end の Deploy E2E
+  build.application-code-integration / build.web-program-value-conformance の生成内容と生成APIの応答
+  registry.column-unique-array / registry.relation-identity / editor.timestamp-timezone の Storage / Projection / API の契約
+```
+
+### 設計済み・GUI Map未作成 (designed_pending)
+
+GUI Verification Cycle step 7 (Issue #224) で設計したCheckpoint。表記は「設計済み (designed)」と同じ。`bundles`の`planned:`はroadmap.yaml section "Production Verification Fixes" に登録済みで未実装の修正Bundleを示す。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-production-fixes) の後に tooling.gui-maps-production-fixes が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (designedのGUI Map存在検証 tests/test_designed_maps.py の対象をその時点で拡張する)。
+
+```yaml
+designed_pending:
+  - id: "cp.function.declaration-registration"
+    bundles: ["planned:function.declaration-scan-registration", "editor.inspector-surface"]
+    spec: "App Editer.md §30 Function Definition Declaration、Editor UI.md §5 / §11"
+    fixture: "declared-function-project"
+    steps:
+      - "Functions -> Function Registry に Declaration 'linear' 1件 (Fixtureはfunction_registryを持たず、Function Scanが登録)"
+      - "Raw Data 'item' の行選択 -> Binding Add -> 候補に Function 'linear'"
+      - "functions/notes.ts (Declarationでない Program) は Function Registry に現れない"
+    markers_to_add: []
+
+  - id: "cp.registry.table-namespace"
+    writes: "working-directory"
+    bundles: ["planned:registry.table-namespace-change", "editor.registry-editor"]
+    spec: "App Editer.md §4 Logical Namespace / §6 Table、Editor UI.md §9 Registry Definition Creation"
+    fixture: "empty-project"
+    steps:
+      - "Side Bar Table GroupのNew -> Inspector schema control の既定値 items"
+      - "schema を logs に変更 -> Save -> Registry / Data のTable項目に logs が反映 (Data Physical Table の表示名が logs namespace)"
+      - "schema を items に戻す -> Save -> 反映"
+    markers_to_add: []
+
+  - id: "cp.registry.relation-identity"
+    writes: "working-directory"
+    bundles: ["planned:registry.relation-identity", "planned:editor.relation-identity-ui"]
+    spec: "App Editer.md §10 Human Identity / Row Identity Join、Editor UI.md §9 Registry Definition Creation / §19 Item Identity"
+    fixture: "uuid-relation-project"
+    steps:
+      - "Side Bar Relation GroupのNew -> Inspector で name 'member_user' / label 'Member User' -> Save -> Side Bar / Editor Tab 見出しが 'Member User'"
+      - "Registry Editor で Add Join -> join table 'account' -> main column 'user' -> join column 候補に 'Row Identity' -> 選択 -> join 1件"
+      - "既存Relation 'account_ref' (main table 同一) と並んで両方が name / label で区別できる (同じ main table 名だけの表示にならない)"
+    markers_to_add: ["editor.registry.join-column.candidate (option +item。Row IdentityはItem Identityを持たないため item.text 'Row Identity' で特定)"]
+
+  - id: "cp.data.uuid-column-input"
+    writes: "working-directory"
+    bundles: ["planned:editor.uuid-column-input", "planned:editor.relation-identity-ui", "planned:editor.inspector-inline-validation"]
+    spec: "App Editer.md §7 / §25 Kind Dispatch / Relation Value Resolve、Editor UI.md §6 Component Dispatch / Inline Validation"
+    fixture: "uuid-relation-project"
+    steps:
+      - "Raw Data 'verification' 行選択 -> 'target' (Relationなしのuuid列) は uuid field (text input)"
+      - "'not-a-uuid' 入力 -> Inline Message、Save disabled -> 'account' Row 1 のRow Identity (manifest値) 入力 -> Save -> GridにUUID表示"
+      - "Raw Data 'member' 行選択 -> 'user' (Row Identity joinのRelationあり) は select、候補は 'account' 行のlabel"
+      - "行自身のRow Identityの入力Controlは表示されない"
+    markers_to_add: []
+
+  - id: "cp.registry.column-unique-array"
+    writes: "working-directory"
+    bundles: ["planned:registry.column-unique-array", "planned:editor.column-unique-array-ui", "planned:editor.inspector-inline-validation"]
+    spec: "App Editer.md §8 Array / Unique / §11 Usage、Editor UI.md §6 Component Dispatch / Inline Validation / §9 Registry Definition Creation"
+    fixture: "uuid-relation-project"
+    steps:
+      - "Registry Editor 'account' -> Add Column kind array -> element kind text -> 列 'tags' 追加"
+      - "列 'code' (text) の Inspector で unique ON -> Save"
+      - "Raw Data 'account' 行で 'tags' の array editor に要素2件 -> Save -> Grid に要素Listの要約"
+      - "別行の 'code' に既存値を入力 -> Inline Message、Save disabled"
+      - "Enum 'role' の Inspector で group_tags にタグ追加 -> Save -> 再選択で保持"
+    markers_to_add: ["inspector.array (+item column uuid)", "inspector.array.add (+item)", "inspector.array.element (+item)"]
+
+  - id: "cp.data.value-display"
+    writes: "working-directory"
+    bundles: ["planned:editor.data-grid-json-display", "planned:editor.timestamp-timezone"]
+    spec: "App Editer.md §8 Date / Timestamp、Editor UI.md §6 Date / Timestamp Input / Structural / Property Responsibility"
+    fixture: "seeded-project + profile timezone-tokyo"
+    steps:
+      - "Raw Data 'player' -> json列のcellがJSON textの要約 ('[object Object]' を含まない)"
+      - "行選択 -> timestamp に 2026-12-01 10:00 を入力 -> Save -> Grid / Inspector の表示が 2026-12-01 10:00 (Asia/Tokyo を示す表示)"
+      - "date 列の表示は入力した YYYY-MM-DD のまま"
+    markers_to_add: []
+    note: "保存値がUTC (2026-12-01T01:00:00Z) であること、SQLite / API / PostgreSQL の一貫性は契約テストの責務とし、GUIでは表示のみ観測する"
+
+  - id: "cp.workbench.tab-title-rename"
+    writes: "working-directory"
+    bundles: ["planned:workbench.views-tab-title", "editor.registry-editor"]
+    spec: "App Editer.md §39 Views State Consistency、Editor UI.md §10"
+    fixture: "empty-project"
+    steps:
+      - "Enum GroupのNew -> Inspector name 'status' -> Save -> Registry Editor Tab 見出しが 'status'"
+      - "Enum GroupのNew をもう1回 -> name 'priority' -> Save -> Tab 'status' / 'priority' が並び、既定名 'enum_1' のTabが残らない"
+      - "'status' を Side Bar から再Open -> Tab数不変 (同一Target再利用)"
+    markers_to_add: []
+
+  - id: "cp.inspector.registry-name-validation"
+    writes: "working-directory"
+    bundles: ["planned:editor.inspector-inline-validation"]
+    spec: "Editor UI.md §6 Inline Validation、App Editer.md §6 / §7"
+    fixture: "registry-duplicate-name"
+    steps:
+      - "Table enemy の Inspector name に 'Enemy' (大文字) -> Inline Message、Save disabled"
+      - "Table enemy_2 の name を 'enemy' -> Physical名衝突の Inline Message、Save disabled"
+      - "Selection変更 -> 永続状態の name が表示される (違反値を保存済みのように表示しない)"
+    markers_to_add: []
+
+  - id: "cp.inspector.save-pointer"
+    writes: "working-directory"
+    bundles: ["editor.inspector-surface"]
+    spec: "Editor UI.md §6 Component Dispatch / §8 (Save Icon Button)"
+    fixture: "seeded-project"
+    steps:
+      - "Grid行選択 -> int列に値を type (focusを外さない) -> Save を pointer click 1回 -> Grid表示更新、Inspector dirtyなし"
+    markers_to_add: []
+    note: >-
+      Step 6 F-15 の追加検証 (未確認事項の再現確認)。製品の修正Bundleを前提にしない。
+      Step 4 (gui_verification) で失敗した場合のみ、記録を Owner triage (step 5) で扱う
+
+  - id: "cp.workbench.app-explorer-programs"
+    bundles: ["planned:workbench.app-explorer-programs"]
+    spec: "App Editer.md §39 Side Bar / §3"
+    fixture: "seeded-project"
+    steps:
+      - "App Explorer -> Working Directory 配下に functions/linear.ts / functions/player.ts / scripts/setup.ts"
+      - "App Explorer に file作成 Action がない"
+    markers_to_add: []
 ```
 
 ### Verification Fixture
@@ -1747,9 +1869,12 @@ fixtures:
     files: "assets/image/goblin.png (App Editer.md §3 Working Directoryのimage分類。Asset Scan対象)、functions/linear.ts (executor LinearのProgram。Build Function Executor Validate (App Editer.md §31) を満たす)、functions/player.ts、scripts/setup.ts、config/app.json"
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
+  declared-function-project: "empty-project + table 'item' (text name、行1件) + files functions/linear.function.json (executor Linear の Function Definition Declaration、App Editer.md §30) と functions/notes.ts (Declarationでない Program)。function_registry は空 (Fixtureは登録しない。登録はFunction Scan)"
+  uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
   invalid-template: "Schema違反のuser Template 1件"
+  timezone-tokyo: "clean + Workbench設定の表示タイムゾーン Asia/Tokyo (Editor UI.md §6 Date / Timestamp Input)"
 ```
 
 負例Fixtureの例外: profile `invalid-template`に限り、DeployTemplateFileStoreの保存先へSchema違反のTemplate文書を直接書く。DeployTemplateServiceは仕様どおり不正Templateを保存しないため、Invalid表示 (Deploy Configuration.md §4 Template Registrar) の検証にはServiceを経由しない書込みが必要となる。対象はEditor共通Template Registryの保存先のみとし、project.sqlite / Working Directoryには適用しない。
@@ -2092,5 +2217,33 @@ diagnostics.gui_debug.records
   = planned のまま: export-checklists s07 (gd-20261203T023834Z) / surfaces-content s09 (gd-20261203T045852Z)
     (同一stepが別原因で再発し、新recordとして記録されたため解消未確認)
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない
+```
+
+### 解決済み: Step 6 実用Application制作検証の設計反映 (設計変更, GUI Verification Cycle step 7 / Issue #224 Owner判断)
+
+```text
+Step 6 報告 (docs/verification/step6-business-management-app) の F-01〜F-21 を Issue #224 の Owner確定方針と既存SSOTに照合し、
+設計SSOT (App Editer.md / Editor UI.md) と本節の designed Checkpoint / Verification Fixture を更新した。
+修正Bundleは roadmap.yaml section "Production Verification Fixes" に追加した (status not started)
+
+designed_pending Checkpoint (§17 設計済み・GUI Map未作成。GUI Map YAMLは修正Bundle実装後に tooling.gui-maps-production-fixes で作成し designed へ移す)
+  cp.function.declaration-registration  F-01
+  cp.registry.table-namespace           F-04
+  cp.registry.relation-identity         F-05 / F-08
+  cp.data.uuid-column-input             F-06
+  cp.registry.column-unique-array       F-07
+  cp.data.value-display                 F-11 / F-16
+  cp.workbench.tab-title-rename         F-12
+  cp.inspector.registry-name-validation F-13
+  cp.inspector.save-pointer             F-15 (追加検証。修正Bundleなし)
+  cp.workbench.app-explorer-programs    F-14
+Verification Fixture 追加
+  declared-function-project / uuid-relation-project / profile timezone-tokyo (tooling.gui-fixtures-production-fixes)
+
+GUI検証対象外 (契約テスト / Deploy E2E の責務)
+  F-03 Build統合の出力内容、F-09 / F-10 / F-16 の生成API・Seed・Storage の値
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+diagnostics.gui_debug = 変更しない (Step 6 の発見事項は GUI Debug Tool の record ではない)
 Code OSS本体 = 改変しない
 ```

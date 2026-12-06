@@ -292,9 +292,21 @@ enum
 json
   -> json editor
 
+array
+  -> array editor (要素の追加・削除・並べ替え、要素ごとに element_kind のComponent)
+
+date
+  -> date picker (YYYY-MM-DD、タイムゾーン変換なし)
+
+timestamp
+  -> datetime picker (§6 Date / Timestamp Input)
+
 relation / uuid
-  -> resolved select
+  -> resolved select   (列を main_column とする Relation あり。選択肢は関連行の name / label)
+  -> uuid field        (Relation なし。UUID形式の直接入力)
 ```
+
+`uuid`列のComponentはRelationの定義状態から動的に決定する (App Editer.md §25 Kind Dispatch)。Relationの追加・削除後に再描画したInspector / Data Gridは新しい定義状態のComponent / 表示を使う。行自身のRow Identity (App Editer.md §7 Row Identity) は自動生成し、入力Controlを表示しない。
 
 小さなscalar propertyはRegistry-driven ComponentとしてInspector内で直接編集してよい。
 
@@ -333,6 +345,43 @@ not_null = true
   - 再描画後もdraftが維持されること
   - Selection変更でdraftが破棄され、再描画されること
 
+### Inline Validation
+
+Inspectorの値検証結果は、対象Controlの近傍に表示する。Validationの規則はRegistry / Registry Service / Raw Data Validationが既に定義する規則を使い、UIは独自の規則・Authorityを持たない。
+
+```text
+入力 (Edit Value)
+   |
+   v
+既存Validation (Kind / not_null / Enum / UUID形式 / unique / Registry name規則 / Physical名の衝突 等)
+   |
+   +-- invalid -> 対象Controlに Inline Message + invalid state、Save disabled
+   |
+   +-- valid   -> Save可能
+```
+
+- Registry定義 (Table / Column / Enum / Relation / Renderer) のname等、Registry ServiceのSave時Validationでrejectされる規則は、Save前に同じ規則で検証して対象ControlへInline Messageを表示する。Save前に判定できない規則でSaveがrejectされた場合も、reject理由を対象Control近傍に利用者向けの文言で表示する。
+- rejectされた入力値はdraftとして表示を維持するか破棄するかを明示し、永続状態と異なる値を保存済みのように表示しない。
+- unique列 (App Editer.md §8 Unique) の重複値は、Save前にInline Messageを表示しSaveをdisabledにする。
+
+### Date / Timestamp Input
+
+timestampはServer Side / Storageで UTC (App Editer.md §8 Date / Timestamp) とし、Editor UIが入力時・表示時のタイムゾーン変換を担当する。
+
+```text
+表示タイムゾーン
+  = Workbench設定 (既定: OSのローカルタイムゾーン。IANA timezone名を指定可能)
+
+timestamp 入力 (datetime picker)
+  = 入力されたローカル日時を表示タイムゾーンで解釈し UTC へ変換して保存する
+
+timestamp 表示 (Inspector / Data Grid)
+  = 保存されたUTC値を表示タイムゾーンへ変換し、タイムゾーンが分かる形で表示する
+
+date
+  = YYYY-MM-DD をそのまま入力・保存・表示する (変換なし)
+```
+
 ### Structural / Property Responsibility
 
 Editor AreaのGrid / Registry Editor / Graphは構造的編集、Registry Driven Inspectorは選択した1件の個別Property編集を担当し、同じ値の編集Controlを両方に置かない。
@@ -341,6 +390,9 @@ Editor AreaのGrid / Registry Editor / Graphは構造的編集、Registry Driven
 Data Grid
   = Raw Data行の追加 (Add Row) / 削除 (Delete Row)
   = セル値は表示専用 (Kind Dispatchの表示label)
+  = json値はJSON text の要約表示 ([object Object] 等の既定文字列変換をしない)
+  = array値は要素の表示labelのList要約
+  = json / array の編集は Inspector (json editor / array editor) が担当する
 
 Registry Editor
   = Tableの列 / Enumの値 / Relationのjoinの追加・削除・並べ替え
@@ -482,6 +534,21 @@ Registry Driven Inspector (name / label等)
 ```text
 Table / Relation / Enum
   = GUIから新規作成できる
+
+Table
+  = Inspector Property: name / label / schema (items | logs、App Editer.md §4 Logical Namespace)
+  = 新規作成時のschema既定値は items。作成後のschema変更は Registry Service (App Editer.md §6 Table)
+
+Column (Registry Editor の Add Column / Inspector)
+  = kind (array の場合は element_kind、enum / enum要素の場合は enum)
+  = not_null / unique / writable / searchable
+
+Relation
+  = Inspector Property: name / label (App Editer.md §10 Human Identity)
+  = Registry Editor の join: main_column / join_column の候補に Registry Column と Row Identity (表示名 "Row Identity") を含める (App Editer.md §10 Row Identity Join)
+
+Enum
+  = Inspector Property: name / label / values / group_tags
 
 Renderer
   = Primitive Renderer Catalog (App Editer.md §27) のexecutorを選択して新規作成できる

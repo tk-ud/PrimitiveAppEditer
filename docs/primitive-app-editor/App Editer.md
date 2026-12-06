@@ -357,10 +357,16 @@ UPDATE
   -> OLD / NEW diff
   -> ALTER / Migration
 
+SCHEMA CHANGE (items <-> logs)
+  -> Physical Table名のresolve結果を変更 (§4 Logical Namespace)
+  -> Physical Table rename (Raw Dataを保持)
+
 DELETE
   -> DROP TABLE
   -> Logical dependency cleanup
 ```
+
+`table_registry.schema` (§4 Logical Namespace / §8) はTable作成時に選択でき、作成後も変更できる。schemaの変更はTable UUID・Column・Raw Data・Relation / Bindingの参照 (UUID) を変更しない。変更後のPhysical Table名が既存Physical Tableと衝突する場合はmigration rejectとする。
 
 ### Column
 
@@ -379,6 +385,10 @@ KIND CHANGE
 
 NOT NULL CHANGE
   -> Constraint migration
+
+UNIQUE CHANGE
+  -> Unique Index migration
+  -> 既存Raw Dataに重複値がある場合 -> migration reject
 ```
 
 ### Transaction
@@ -440,6 +450,26 @@ Runtime
 
 UUIDはEditor上で原則表示しない。
 
+例外として、Relation (§10) を持たない`uuid` kind列の値はApplication Dataであり、解決すべき人間向けlabelが存在しないため、UUID形式の値として表示・入力する (§25 Kind Dispatch)。Registry / Raw Data行自身のMachine Identityはこの例外に含めない。
+
+### Row Identity
+
+Raw Data行 (Physical Table Row) は自動生成されるUUIDをMachine Identityとして持つ。これをRow Identityと呼ぶ。
+
+```text
+Row Identity
+  = Raw Data行のMachine Identity (Physical column uuid)
+  = 行作成時に自動生成する (§7 Generate)
+  != Registry Column (table_registry.columnsに含まれない)
+  != 利用者が入力する値
+
+uuid kind列
+  = Registry Column
+  = 他行のRow Identity等を値として保持してよいApplication Data
+```
+
+Row IdentityはRelation (§10) のJOIN対象として参照できる。Row Identity自体をInspector等で編集する入力Controlは持たない。
+
 ### Generate
 
 ```text
@@ -500,12 +530,16 @@ table_registry:
         label: text
         kind: text
         not_null: bool
+        unique: bool
         writable: bool
         searchable: bool
         enum: enum_registry.uuid | null
+        element_kind: text | null
 
   created_at: timestamp
 ```
+
+`unique`の既定値はfalse、`element_kind`は`kind: array`の列のみ値を持ち、それ以外の列ではnullとする。既存列はmigrationで`unique: false` / `element_kind: null`を補完する。
 
 ### kind
 
@@ -519,6 +553,49 @@ date
 timestamp
 enum
 json
+array
+```
+
+### Array
+
+`array`は同一kindの値の順序付きListであり、`json`とは別の独立したkindとする。
+
+```text
+array
+  = element_kindの値の順序付きList
+  != json (任意構造)
+
+element_kind
+  = uuid | text | int | double | bool | date | timestamp | enum
+  = array / json は指定不可 (入れ子のListを持たない)
+  = enum の場合、列の enum (enum_registry.uuid) を要素のEnumとする
+
+値
+  = 要素のList (空Listは値)
+  = not_null は List自体の有無に適用する
+  = 要素の null は持たない
+```
+
+各要素は`element_kind`のkindと同じ検証・Semantic Typeに従う (enum要素はEnum定義内の値、timestamp要素は§8 Date / Timestamp)。`array`列はRelation (§10) のmain_column / join_columnにできない。
+
+### Unique
+
+`unique: true`の列は、同一Table内で値が重複しないことをRegistryが定義する制約とする。
+
+```text
+unique
+  = 同一Table内の非null値の重複を禁止する
+  = null (absent) は重複とみなさない
+  = kind: json / array の列には指定不可
+
+Projection
+  SQLite Physical Table -> UNIQUE INDEX
+  PostgreSQL DDL        -> UNIQUE制約 (§31 PostgreSQL DDL)
+
+Validation
+  Registry Service      -> 既存Raw Dataの重複でmigration reject (§6 Column)
+  Raw Data Save         -> 重複値を保存前にreject (Editor UI.md §6 Inline Validation)
+  生成API               -> 一意制約違反を 409 ProblemDetails で返す (§31 Request Validation)
 ```
 
 ### Semantic Type
@@ -550,6 +627,48 @@ enum
 
 json
   -> structured value
+
+array
+  -> element_kind値の順序付きList
+```
+
+### Date / Timestamp
+
+`timestamp`は時点 (instant)、`date`は暦日を表し、責務を分離する。
+
+```text
+timestamp
+  = 時点
+  = Server Side / Runtime / Storage では UTC を基準とする
+  = 保存表現: ISO 8601 UTC (例 2026-12-01T01:00:00Z)
+  = SQLite: UTCのISO 8601 text / PostgreSQL: TIMESTAMPTZ
+  = タイムゾーン変換は Frontend (Editor UI / 生成Web UI) が入力時・表示時に行う
+
+date
+  = 暦日 (YYYY-MM-DD)
+  = 時刻・タイムゾーンを持たない
+  = タイムゾーン変換の対象にしない
+  = SQLite: YYYY-MM-DD text / PostgreSQL: DATE
+```
+
+```text
+例 (表示タイムゾーン Asia/Tokyo)
+  入力 2026-12-01 10:00 (JST)
+    -> 保存 / API / SQLite / PostgreSQL: 2026-12-01T01:00:00Z
+    -> 表示: 2026-12-01 10:00 (JST)
+
+  date 入力 2026-12-01 -> 保存 / 表示: 2026-12-01 (変換なし)
+```
+
+```text
+Frontend
+  = 入力されたローカル日時を、選択されたタイムゾーンで解釈して UTC へ変換する
+  = 表示時に UTC 値を選択されたタイムゾーンへ変換する
+  = 選択されたタイムゾーン: Editor は Editor UI.md §6 Date / Timestamp Input の設定、生成Web UI は利用者 (browser) のタイムゾーン
+
+Server Side / Runtime / Storage
+  = タイムゾーンを推測しない
+  = オフセットを持たない timestamp 文字列を受け取った場合、UTCとして暗黙解釈せず reject する (§31 Request Validation)
 ```
 
 ---
@@ -613,6 +732,8 @@ Physical FKは生成しない。
 relation_registry:
   uuid: uuid
   index: int
+  name: text
+  label: text
 
   main_table: table_registry.uuid
 
@@ -621,15 +742,59 @@ relation_registry:
       - join_table: table_registry.uuid
 
         main_column:
-          column_uuid: uuid
+          column_uuid: uuid        # Registry Column
+          # または
+          row_identity: true       # main_tableのRow Identity (§7 Row Identity)
 
         join_column:
-          column_uuid: uuid
+          column_uuid: uuid        # Registry Column
+          # または
+          row_identity: true       # join_tableのRow Identity (§7 Row Identity)
 
         relation_type: "inner | left | right | full"
 
   created_at: timestamp
 ```
+
+### Human Identity
+
+Relationは他のRegistry (table_registry / enum_registry / function_registry / renderer_registry) と同じ人間向け識別・表示規則 (§7) に従う。
+
+```text
+uuid
+  = Machine Identity (Binding / Resolver / Build Projectionの参照はUUIDのまま)
+
+name
+  = Human Identifier (同名を許容する。registry.identity)
+
+label
+  = Human Display (空の場合はnameを表示する)
+```
+
+新規作成時のnameは他のRegistry定義と同じ既定名規則で補完する。name / label導入前に作成された既存Relationは、migrationで既定名規則によるnameを補完し、labelを空とする。UUID・main_table・relationsは変更しない。Side Bar / Editor Tab / InspectorはRelationをname / labelで表示し、main table名だけで代替しない (Editor UI.md §19 Item Identity)。
+
+### Row Identity Join
+
+main_column / join_columnは、Registry Column (`column_uuid`) またはそのTableのRow Identity (`row_identity: true`) のどちらか一方を参照する。
+
+```text
+column reference
+  = { column_uuid } | { row_identity: true }
+  = 両方の指定 / どちらも未指定 -> invalid
+
+Row Identity
+  = Registry Columnではない行のMachine Identity (§7 Row Identity)
+  = kind uuid として扱う
+
+kind整合
+  = 一方がRow Identityの場合、他方は kind uuid の列であること
+  = main_column / join_column の両方を Row Identity にしない
+
+Physical FK
+  = 生成しない (Logical JOINのまま)
+```
+
+典型例: `stocks_verification.target` (uuid列) = `stock_config` のRow Identity。
 
 ### Resolve
 
@@ -640,7 +805,7 @@ relation_registry
 UUID Resolve
         |
         v
-Table / Column Resolve
+Table / Column Resolve (row_identity -> Physical column uuid)
         |
         v
 App Editor Query Resolver
@@ -654,8 +819,12 @@ Logical JOIN
 ```text
 main_table exists
 join_table exists
-main_column exists
-join_column exists
+main_column exists (column_uuid が main_table に存在、または row_identity)
+join_column exists (column_uuid が join_table に存在、または row_identity)
+column reference は column_uuid / row_identity のどちらか一方
+Row Identity と結合する相手側の列は kind uuid
+main_column / join_column の両方が Row Identity でない
+array / json 列を main_column / join_column にしない
 relation_type valid
 ```
 
@@ -703,6 +872,10 @@ enum_registry
 ├─ Input Validation
 └─ Registry Metadata
 ```
+
+`group_tags`はEnumを分類するRegistry Metadata (text List) である。Registry Driven Inspector (Editor UI.md §6) でEnum定義のPropertyとして追加・削除・編集し、Registry Service経由で保存する。CoreはタグにApplication固有の意味を与えない。
+
+Input Validation: `enum`列 (および`element_kind: enum`の`array`要素) の値は、Editor Save・Build Seed・生成API (§31 Request Validation) のいずれでも`values[].value`に含まれる値のみ有効とする。
 
 ---
 
@@ -795,6 +968,7 @@ function_registry:
   name: text
   label: text
   executor: text
+  source: text | null    # 登録元Function Definition DeclarationのWorking Directory相対path (§30)。Declaration由来でないentryはnull
 
   input:
     json:
@@ -1772,13 +1946,29 @@ enum
 json
   -> json_editor
 
+array
+  -> array_editor (要素ごとに element_kind の Kind Dispatch)
+
 uuid
-  -> relation/select
+  -> relation/select   (その列を main_column とする Relation あり)
+  -> uuid_field        (Relation なし)
 ```
 
 ```text
-UUID Value
+UUID Value (Relation あり)
   -> human label resolve
+
+UUID Value (Relation なし)
+  -> UUID形式の直接入力 / 表示 (§7 例外)
+```
+
+`uuid`列のKind DispatchはRelation (§10) の定義状態から動的に決定する。Relationの追加・削除・join変更後は、Inspector / Data Gridを再描画したときに新しい定義状態で解決する。Row Identity (§7 Row Identity) は自動生成し、`uuid`列の入力Controlとして扱わない。
+
+```text
+uuid_field
+  = UUID形式 (8-4-4-4-12 hex) の text 入力
+  = 形式不正 -> Validation (Inline Message, Save不可)
+  = 空入力 -> Editor UI.md §6 Empty Value
 ```
 
 table専用UI modelは原則作らない。
@@ -1790,10 +1980,11 @@ table専用UI modelは原則作らない。
 ```text
 uuid列の値 (main_column)
   = relationのjoin_column値と一致する関連Table (join_table) の行を指す
-  != 関連行のRow Identity (Raw Data row uuid) を前提にしない (join_columnがRow Identityでない場合がある)
+  = join_columnがRow Identity (§10 Row Identity Join) の場合は関連行のRow Identityと一致する行
+  != join_columnの種類 (Registry Column / Row Identity) を推測しない (relation_registryの定義のみに従う)
 
 選択肢 (relation/select)
-  value = 関連行のjoin_column値
+  value = 関連行のjoin_column値 (Row Identity joinでは関連行のRow Identity)
   label = 関連行の人間向けlabel
 
 表示 (Registry Driven Inspector / Data Grid のどちらも同じ解決を使う)
@@ -2062,6 +2253,65 @@ Missing executor
 
 function_registryの登録AuthorityはFunction Scanとする。Editor GUIはfunction_registryを新規作成しない (Discovery / Selection / Inspectionのみ)。
 
+### Function Definition Declaration
+
+Function Scanが登録する対象は、`functions/`配下のFunction Definition Declarationのみとする。Declarationは§14 function_registryのFunction Definitionを宣言するWorking Directory content (Program) であり、executorはCodeに存在するCode Primitive (§17 Function Catalogの実装済みexecutor) を参照する。
+
+```text
+<Project>/functions/**/*.function.json
+  = Function Definition Declaration
+
+それ以外の functions/ 配下のファイル
+  = Program (Applicationコード等)
+  = Program Discovery の対象 (Explorer表示 / Build include候補)
+  != function_registry の登録対象 (任意のApplicationコードを自動登録しない)
+```
+
+```yaml
+# functions/<name>.function.json (§14 function_registryの人間記述部分)
+name: text            # 必須
+label: text           # 任意
+executor: text        # 必須。Code Primitive (例 Linear / Save / Load)
+input: [...]          # §14
+constructor: [...]    # §14
+parameters: [...]     # §14
+output: { kind: text } # §14
+```
+
+```text
+Program Discovery
+        |
+        v
+Declaration Parse (*.function.json)
+        |
+        v
+Executor Resolve (Code Primitive catalog)
+        |
+        v
+function_registry Validate
+        |
+        v
+function_registry Register (Registry Service, Transaction)
+```
+
+```text
+Register
+  = Declarationごとに function_registry の1 entry を登録・更新する
+  = Identity: function_registry.source (Declarationの Working Directory相対path) + name で既存entryと対応付ける
+      対応する既存entryあり -> UUIDを保持して内容を更新 (§7 Rename)
+      対応する既存entryなし -> UUIDを生成して登録 (§7 Generate)
+  = Declarationを書き換えない (UUIDをDeclarationへ書き戻さない)
+  = Declarationに対応しない既存entry (Declaration導入前 / Fixture等で登録済み) は削除しない
+
+Reject (Project Open / Scan を失敗させず、Declaration単位の診断としてBuild Log等に示す)
+  = JSON / 必須field不正
+  = executor が Code に存在しない (Missing executor)
+  = 同一 path + name の重複
+  -> 不正なDeclarationは登録・更新しない
+```
+
+Function Scanは Project Open (§3 Open) と、Working Directory上のDeclaration変更の検知時に実行する。登録後のfunction_registryはFunction Binding候補 (Editor UI.md §5 / §11) に表示される。Application固有処理はDeclarationの対象ではなく、Applicationコード (§39 Application Code Boundary) として実装しBuildで統合する (§31 Application Code Integration)。
+
 ---
 
 ## 31. Build
@@ -2191,6 +2441,8 @@ Raw Data
 
 assets / functions / scripts / config
   -> include.*で列挙されたcontentのみ選択
+  -> 選択されたcontentは必ずApplication Outputへ出力する (§31 Application Code Integration)
+  -> Build Configuration / Surfaceで Include と表示されたcontentを出力から欠落させない
 ```
 
 ```text
@@ -2304,6 +2556,60 @@ Editor
 
 Build Outputのserializationおよび配置形式はBuild実装の責務。
 
+### Application Code Integration
+
+Application固有の処理・Web UIは、Working Directory上の手書きApplicationコード (§39 Application Code Boundary) として実装する。Buildは生成コードと手書きApplicationコードを統合したApplication Outputを出力する。
+
+```text
+Working Directory (Authoring Authority)
+├─ functions/  (C# Applicationコード / Function Definition Declaration 等)
+├─ scripts/
+└─ config/
+        |
+        v  include.* (Build Target Filter)
+        |
+        v
+Build
+  = 生成コード (Registry / Binding のProjection)
+  + 選択されたApplicationコード (Working Directoryからcopy)
+        |
+        v
+Application Output
+```
+
+```text
+配置 (PostgreSQL Web Application Output)
+  include.functions の *.cs          -> C# API project にcompile対象として含める
+  include.functions の Next.js code  -> Next.js UI project の Application領域に含める
+  include.functions のその他 / scripts / config -> Application Output の対応領域へcopy
+  = 配置先のpath規則はBuild実装が決定し、Working Directory相対pathから決定的に導出する
+  = 生成コードのfileと同じ出力pathになる場合 -> Build Validation reject (上書きしない)
+```
+
+```text
+Extension Point (生成コードが提供する安定Contract)
+  C# API
+    = IApplicationFunction (executor名で解決する Application Function)
+    = Application Module: 手書きコードが service 登録 / endpoint 追加を行う型を
+      生成 Program.cs が起動時に発見して呼び出す (assembly scan 等)
+    = 生成 Program.cs を編集せずに Application Function / 独自API を追加できる
+  Next.js UI
+    = Application 領域の page / component を生成UIのroutingへ組み込む
+    = rendererComponents (Renderer executor -> component) を Application 側から登録できる
+  具体的なinterface名 / 発見方式 / 配置pathは Build 実装が決定し、生成コードの公開Contractとして維持する
+```
+
+```text
+Rule
+  = 手書きApplicationコードの正本は Working Directory とする
+  = Build は Working Directory の Applicationコードを変更しない
+  = 再Build / 再Export は Working Directory から再統合するため、手書きコードを失わない
+  = 生成物 (build/ 配下) の直接編集を制作経路として前提にしない
+  = Application固有コードの内容 (認証 / 業務処理 / 画面) を Build は解釈しない
+```
+
+Previewと生成Web UIの表示一致は本節の要件としない。生成Web UIのApplication固有画面はApplicationコードの責務とする。
+
 ### PostgreSQL Web Application Output
 
 PostgreSQLをRuntime Storageとして使用するApplicationでは、
@@ -2381,6 +2687,14 @@ CREATE TABLE
 ALTER / Constraint
 Index
 Required Runtime Schema
+```
+
+```text
+Kind -> PostgreSQL
+  date      -> DATE
+  timestamp -> TIMESTAMPTZ (UTC基準、§8 Date / Timestamp)
+  array     -> <element_kind の型>[] (enum要素は TEXT[])
+  unique: true -> UNIQUE制約
 ```
 
 Physical SchemaはRegistryのProjectionでありAuthorityではない。
@@ -2503,15 +2817,31 @@ validation:
     - JSON objectであること(object以外は400)
   column:
     - Definitionに存在する列のみ対象とする(未知のキーは無視する現行挙動を維持)
-    - kindに対応するJSON型・形式であること(uuid / int / double / bool / date / timestamp / text / json / enum)
+    - kindに対応するJSON型・形式であること(uuid / int / double / bool / date / timestamp / text / json / enum / array)
+    - enum列: enum_registryのvalues[].valueに含まれる値であること(Definitionが列のEnum値を持つ。§11 Usage)
+    - date列: YYYY-MM-DD のみ(時刻・オフセットを含む値は400)
+    - timestamp列: オフセット付きISO 8601(Z または ±hh:mm)。オフセットなしは400。保存はUTCへ正規化する(§8 Date / Timestamp)
+    - array列: JSON arrayであり、各要素がelement_kindの検証を満たすこと(要素のnullは400)
+    - json列: 任意のJSON値(object / array / scalar)をそのまま構造化値として扱う
     - not_null列: Insertでは値が必須(欠落・nullは400)、Updateでは欠落は許容するがnullは400
     - RowIdentity(uuid)が指定される場合はuuid形式であること
   response:
     - status: 400
     - body: ProblemDetails + errors(列名 -> メッセージ)。全違反を1応答で返す
+  unique:
+    - unique列 (§8 Unique) の一意制約違反は 409 ProblemDetails (errors: 列名 -> メッセージ) で返す
   non_goals:
-    - DB制約違反(unique / foreign key等)の4xx変換はこのValidationの対象外
-    - Application固有のsemantic検証はApplication Responsibility(§39 Boundary)であり、App Editorは専用Validatorを追加しない
+    - foreign key等、Registryが定義しないDB制約違反の4xx変換はこのValidationの対象外
+    - Application固有のsemantic検証(状態遷移規則等)はApplication Responsibility(§39 Boundary)であり、App Editorは専用Validatorを追加しない
+```
+
+Response Value: 生成APIの応答はRegistryのSemantic Type (§8) に従ったJSON値で返す。
+
+```text
+json      -> JSON値 (object / array / scalar)。JSON文字列へ二重serializationしない
+array     -> JSON array (要素は element_kind の表現)
+timestamp -> UTCのISO 8601 文字列 (Z)
+date      -> YYYY-MM-DD 文字列
 ```
 
 検証規則はDefinitionのみから導出し、Registry・Authoring Dataを変更しない。生成コードはEditor内部実装・Node transportに依存しない。
@@ -3253,6 +3583,7 @@ Workbench Viewsは、Projectの切替・Close・Selectionの連続変更に対�
 - Project切替・Close時にShared Selection ContextとEditor Tab状態を破棄または再解決する。前Projectのuuid Selectionを新Projectへ持ち越さない。
 - 開いているEditor Area Tabは、Project切替時に新Projectの内容で再描画するか閉じる。古いProjectの内容を残さない。
 - Bottom Panelのうち、Build Log / Runtime State / Event Log / Function Outputのproducerは、それぞれ対応するBundle(build / runtime / function)側で接続する。Views側はproducerを持たない。
+- Editor Area Tabの見出しは、Tabが表すTarget (UUID) の現在のname / labelを表示する。Registry Driven Inspector等でname / labelを変更・Saveした後、開いているTabの見出しを更新し、作成時の既定名を残さない。TabのTarget Identity (UUID) と同一TargetのTab再利用 (Editor UI.md §10) は変更しない。
 
 ```text
 Code Edit
@@ -3271,7 +3602,7 @@ Registry / Data / Code Edit
 
 ```text
 Explorer
-└─ Working Directory
+└─ Working Directory (Program: functions/ / scripts/)
 
 Registry
 ├─ Table
@@ -3293,6 +3624,8 @@ Functions
 ├─ Function Binding
 └─ Dependency Graph
 ```
+
+App Explorer (Explorer) はWorking DirectoryのProgram (§3: `functions/` / `scripts/`) を表示し、Working Directory上のfileの作成・削除・rename後に表示を更新する (Window Reloadを要求しない)。Programの作成・編集はCode OSS標準のExplorer / Code Editorで行い、App Explorerは独自のfile作成機能を持たない。
 
 ### Inspector
 
@@ -3734,6 +4067,41 @@ API Consumer
 
 API Transport / Invocation
   = Implementation Choice
+```
+
+#### Application Code Boundary
+
+Primitive App EditorはProduction Environmentであり、ノーコードツールではない。Application固有の処理・画面はApplicationコードとしてCode Editorで直接実装してよい。
+
+```text
+Application固有処理
+  = C# Applicationコード (Working Directory)
+
+Application固有Web UI
+  = Next.js等の Applicationコード (Working Directory)
+
+作成・編集
+  = Code OSS標準 Explorer / Code Editor
+
+統合
+  = Build (§31 Application Code Integration)
+```
+
+```text
+Registry / Function / Renderer / App Editor API
+  = 汎用機能として必要な範囲で利用する
+
+Application固有処理
+  -X-> Function Registry / Function Graph / Core Primitive への組み込みを強制しない
+  -X-> Application専用 executor / Resolver / Renderer を Core へ追加しない
+
+Core実装要件にしないもの (Application Responsibility)
+  = 認証 / 権限
+  = 業務処理 (在庫管理等) / 状態遷移規則
+  = 検索 / 集計 / dashboard / calendar / todo 等のApplication固有機能
+  = idempotency / mutation記録 / logical delete 等のApplication固有API semantics
+  = Application固有DTO付加情報
+  = Previewと生成Web UIの表示一致
 ```
 
 ## Dynamic Resolve

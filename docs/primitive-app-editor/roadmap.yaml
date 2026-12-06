@@ -3168,6 +3168,432 @@ section:
           - "commit 38ee23c8"
         remaining: []
 
+  - name: "Production Verification Fixes"
+    # GUI Verification Cycle step 7 (owner_triage) after the step 6 sample application production verification
+    # (docs/verification/step6-business-management-app, Issue #224 Owner decisions). Added by design_change.
+    bundle:
+      - id: "function.declaration-scan-registration"
+        title: "Function Scan registers function_registry from Function Definition Declarations (App Editer.md §30 Function Definition Declaration): functions/**/*.function.json (name / label / executor / input / constructor / parameters / output) is parsed, its executor resolved against the Code Primitive catalog and validated, then registered or updated through the Registry Service in one transaction, matched to existing entries by function_registry.source (Working Directory relative path) + name (UUID kept on match, generated otherwise, never written back to the Declaration); function_registry.source added by Editor DDL migration (null for existing entries); invalid Declarations (JSON / required field / missing executor / duplicate path + name) are not registered and reported per Declaration without failing Project Open; entries without a Declaration are not deleted; non-Declaration Programs are discovered but never registered; scan runs on Project Open and on Declaration change; registered functions appear as Function Binding candidates - fix of function.program-scan (Step 6 F-01: a new Project had no registration path, the scan only validated existing entries)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§30 Function / Program Scan"
+              - "§30 Function Definition Declaration"
+              - "§14 function_registry"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§3 Open"
+              - "§7 UUID Identity"
+              - "§15 Function Definition Contract"
+              - "§17 Function Catalog"
+              - "§39 Application Code Boundary"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§9 Registry Definition Creation"
+              - "§11 Function Binding and Function Graph Boundary"
+        depends_on:
+          - "function.program-scan"
+          - "registry.service"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.application-code-integration"
+        title: "Build integrates hand-written Application code from the Working Directory with the generated code (App Editer.md §31 Application Code Integration): every content selected by include.functions / scripts / config is written to the Application Output (Build Target Filter selection is no longer dropped); included C# files are compiled into the generated ASP.NET Core API project and included Next.js code into the UI project's Application area at paths derived deterministically from the Working Directory relative path; a path colliding with a generated file is rejected by Build Validation; the generated code exposes a stable extension contract (IApplicationFunction, an Application Module discovered by the generated Program.cs to register services / endpoints, Application pages and rendererComponents registration) so no generated file needs editing; re-Build / re-Export re-integrates from the Working Directory and never modifies it; contract tests with a sample C# Application Function + endpoint and a Next.js page built from a Working Directory, plus a re-export keeping them - fix of build.web-program / build.application-output (Step 6 F-03; F-02 / F-19 / F-20 stay Application responsibility per §39 Application Code Boundary)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Application Code Integration"
+              - "§31 Build Target Filter"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Configuration"
+              - "§31 Build Validation"
+              - "§31 Application Output"
+              - "§31 Web Application Program"
+              - "§39 Application Code Boundary"
+              - "§39 App Editor API / Application Language Boundary"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§5 Docker Projection / Scaffold"
+        depends_on:
+          - "build.web-program"
+          - "build.deploy"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "registry.table-namespace-change"
+        title: "Table logical namespace items | logs selectable through the regular authoring path (App Editer.md §4 Logical Namespace / §6 Table): New Table defaults to items, the Registry Driven Inspector shows a schema select for a Table, and the Registry Service applies a schema change as a Physical Table rename keeping Table / Column / Raw Data UUIDs and Relation / Binding references (collision with an existing Physical Table -> migration reject, rollback); Data / Side Bar / Build (PostgreSQL DDL / Seed / generated API path /api/tables/logs/...) follow the new namespace; tests for create in logs, items -> logs -> items with Raw Data kept, collision reject - fix of registry.service / editor.registry-editor (Step 6 F-04)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§4 Logical Namespace"
+              - "§6 Table"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§9 Registry Definition Creation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Transaction"
+              - "§8 table_registry"
+              - "§9 Physical Table Expansion"
+              - "§31 PostgreSQL DDL"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§4 Registry Driven Inspector"
+              - "§6 Inline Validation"
+        depends_on:
+          - "registry.service"
+          - "editor.registry-editor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "registry.relation-identity"
+        title: "relation_registry human identity and Row Identity join (App Editer.md §10 Human Identity / Row Identity Join): name / label columns added by Editor DDL migration (existing relations get a default-rule name and empty label, UUID / main_table / relations unchanged), created relations get a default name; a main_column / join_column reference is exactly one of { column_uuid } or { row_identity: true }, validated per §10 Validate (kind uuid counterpart, not both Row Identity, no array / json column); Resolver Logical JOIN and Build projection (application definition relations, PostgreSQL without FK, Seed relation resolve) resolve row_identity to the Physical uuid column; tests for migration, validation matrix and JOIN on Row Identity - fix of registry.relation (Step 6 F-05 / F-08)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§10 relation_registry"
+              - "§10 Human Identity"
+              - "§10 Row Identity Join"
+              - "§10 Resolve"
+              - "§10 Validate"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§7 UUID Identity"
+              - "§7 Row Identity"
+              - "§5 Built-in DDL"
+              - "§31 Application Output"
+              - "§31 PostgreSQL Seed Data"
+        depends_on:
+          - "registry.relation"
+          - "resolver.dynamic"
+          - "build.web-program"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.relation-identity-ui"
+        title: "Relation human identity and Row Identity join in the Editor (Editor UI.md §9 Registry Definition Creation, App Editer.md §25 Relation Value Resolve): the Registry Driven Inspector edits a Relation's name / label, Side Bar / Editor Tab / Inspector header show the Relation's label (name fallback) instead of the main table name, the Registry Editor join candidates for main_column / join_column include 'Row Identity' next to Registry Columns, and Relation Value Resolve uses the related row's Row Identity for a Row Identity join (Inspector select options and Data Grid labels); browser / node tests - fix of editor.registry-editor / editor.data-grid-relation-display (Step 6 F-05 / F-08)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§9 Registry Definition Creation"
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§25 Relation Value Resolve"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§10 Human Identity"
+              - "§10 Row Identity Join"
+              - "§39 Views State Consistency"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§4 Registry Driven Inspector"
+              - "§19 UI Marker Regulation"
+              - "§19 Item Identity"
+        depends_on:
+          - "registry.relation-identity"
+          - "editor.registry-editor"
+          - "editor.data-grid-relation-display"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.uuid-column-input"
+        title: "uuid column Kind Dispatch switched by the Relation definition state (App Editer.md §25 Kind Dispatch, Editor UI.md §6 Component Dispatch): a uuid column that is the main_column of a Relation keeps the relation/select of related row labels, a uuid column without a Relation gets a uuid_field (UUID text input, format validated with an Inline Message, Empty Value per not_null) and the Data Grid shows its UUID value; re-rendered Inspector / Grid follow added / removed Relations; the row's own Row Identity has no input control; tests - fix of editor.inspector-surface (Step 6 F-06: a uuid column without Relation rendered an empty select)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§25 Kind Dispatch"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Component Dispatch"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§7 UUID Identity"
+              - "§7 Row Identity"
+              - "§25 Relation Value Resolve"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Empty Value"
+              - "§6 Inline Validation"
+              - "§6 Structural / Property Responsibility"
+        depends_on:
+          - "editor.relation-identity-ui"
+          - "editor.inspector-surface"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.web-program-value-conformance"
+        title: "Generated API / Seed value conformance with the Registry Semantic Types (App Editer.md §31 Request Validation, §8 Date / Timestamp, §11 Usage): the Application Definition carries each enum column's Enum values and Request Validation rejects values outside them (400), json columns are returned as JSON values (no double serialization; object / array / scalar round trip), timestamp input requires an explicit offset (zone-less -> 400) and is normalized to UTC, responses return timestamp as UTC ISO 8601 (Z) and date as YYYY-MM-DD, date input with a time part -> 400; Seed emits UTC timestamps; contract tests on the generated C# and Deploy E2E round trip - fix of build.web-program-input-validation / build.postgresql (Step 6 F-09 / F-10 / F-16)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Request Validation"
+              - "§8 Date / Timestamp"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§8 Semantic Type"
+              - "§11 Usage"
+              - "§31 PostgreSQL Seed Data"
+              - "§31 Web Application Program"
+              - "§39 Application Code Boundary"
+        depends_on:
+          - "build.web-program-input-validation"
+          - "build.postgresql"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "registry.column-unique-array"
+        title: "Registry Column unique constraint and array kind (App Editer.md §8 Array / Unique): table_registry.columns gains unique (default false) and element_kind (array only), kind array is an independent kind (element_kind uuid / text / int / double / bool / date / timestamp / enum, no nesting, no null elements, enum elements validated against the column enum); Registry Service applies unique as a SQLite UNIQUE INDEX (duplicate existing data -> migration reject), stores array values as validated JSON lists in SQLite; Raw Data validation rejects duplicates and invalid elements; PostgreSQL DDL projects <type>[] and UNIQUE, Seed emits array literals, generated API validates arrays per element and returns 409 ProblemDetails on unique violation; json / array cannot be unique or relation columns; tests across Registry / SQLite / PostgreSQL / API - Owner decision Issue #224 (Step 6 F-07)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§8 table_registry"
+              - "§8 kind"
+              - "§8 Array"
+              - "§8 Unique"
+              - "§6 Column"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Transaction"
+              - "§9 Physical Table Expansion"
+              - "§10 Validate"
+              - "§12 Raw Data"
+              - "§31 PostgreSQL DDL"
+              - "§31 PostgreSQL Seed Data"
+              - "§31 Request Validation"
+        depends_on:
+          - "registry.physical-expansion"
+          - "data.raw"
+          - "build.web-program-value-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.column-unique-array-ui"
+        title: "Editor authoring for unique / array columns and Enum group_tags (Editor UI.md §6 Component Dispatch / §9 Registry Definition Creation): Registry Editor Add Column offers kind array with an element kind (and Enum for enum elements), the Inspector edits a column's unique flag, an array editor in the Inspector adds / removes / reorders elements with element-kind controls, the Data Grid shows an element list summary, duplicate unique values and invalid elements show Inline Messages before Save; the Enum Inspector edits group_tags (add / remove / edit text, saved through the Registry Service, App Editer.md §11 Usage); browser / node tests - Owner decision Issue #224 (Step 6 F-07)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Component Dispatch"
+              - "§9 Registry Definition Creation"
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§11 Usage"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§8 Array"
+              - "§8 Unique"
+              - "§25 Kind Dispatch"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Inline Validation"
+              - "§6 Structural / Property Responsibility"
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "registry.column-unique-array"
+          - "editor.registry-editor"
+          - "editor.inspector-surface"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.timestamp-timezone"
+        title: "Editor timestamp time zone conversion (Editor UI.md §6 Date / Timestamp Input, App Editer.md §8 Date / Timestamp): a Workbench setting selects the display time zone (default OS local, IANA names); the datetime picker interprets the entered local date time in that zone and saves UTC, the Inspector / Data Grid show stored UTC values converted to that zone with a zone indication, date values are entered / stored / shown as YYYY-MM-DD without conversion; Raw Data stores timestamps as UTC ISO 8601; tests fixing JST 10:00 <-> 01:00Z and DST-free / DST zones - fix of editor.inspector-surface / editor.data-ui (Step 6 F-16: datetime-local input was saved as UTC)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Date / Timestamp Input"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§8 Date / Timestamp"
+              - "§25 Kind Dispatch"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Component Dispatch"
+              - "§6 Structural / Property Responsibility"
+        depends_on:
+          - "editor.inspector-surface"
+          - "editor.data-grid-structural"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.data-grid-json-display"
+        title: "Data Grid json cell display (Editor UI.md §6 Structural / Property Responsibility): a json cell shows a JSON text summary of the stored structured value instead of the default object string ([object Object]); display only, editing stays in the Inspector json editor; tests with object / array / scalar json values - fix of editor.data-ui (Step 6 F-11)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Structural / Property Responsibility"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§8 Semantic Type"
+              - "§25 Kind Dispatch"
+        depends_on:
+          - "editor.data-grid-structural"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "workbench.views-tab-title"
+        title: "Editor Area Tab title follows the target's current name / label (App Editer.md §39 Views State Consistency): after a name / label Save in the Registry Driven Inspector the open Tab of that UUID is retitled, newly created definitions do not keep the default name, Tab identity (UUID) and same-target Tab reuse are unchanged; tests creating two Enums renamed in turn - fix of workbench.views-state-consistency (Step 6 F-12)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§39 Views State Consistency"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§10 Editor Area Regulation"
+              - "§19 Item Identity"
+        depends_on:
+          - "workbench.views-state-consistency"
+          - "editor.registry-editor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.inspector-inline-validation"
+        title: "Inspector Inline Validation for Registry definition properties (Editor UI.md §6 Inline Validation): the Registry Service name rules (pattern, physical name collision) and other Save-time Registry validations are evaluated before Save with the same rules and shown as an Inline Message / invalid state next to the control with Save disabled; a Save rejected for a rule not checkable beforehand shows a user-facing reason next to the control; a rejected value is not shown as persisted; validation rules themselves are unchanged; tests for Table name uppercase / duplicate physical name - fix of editor.inspector-surface (Step 6 F-13)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Inline Validation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§4 Registry Driven Inspector"
+              - "§7 Inspector Layout"
+              - "§15 UI Responsibility Boundary"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Registry Service"
+              - "§7 UUID Identity"
+        depends_on:
+          - "editor.inspector-surface"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "workbench.app-explorer-programs"
+        title: "App Explorer lists Working Directory Programs (App Editer.md §39 Side Bar): functions/ and scripts/ files are shown under the Working Directory node and the tree refreshes on file create / delete / rename without Window Reload; no file creation action is added (creation / editing stays with the Code OSS Explorer / Code Editor); tests - fix of workbench.views (Step 6 F-14)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§39 Side Bar"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§3 Project Working Directory"
+              - "§39 Working Directory Integration"
+              - "§39 Application Code Boundary"
+        depends_on:
+          - "workbench.views"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-fixtures-production-fixes"
+        title: "Verification Fixtures for the step 7 designed Checkpoints (GUI Debug Tool.md §17 Verification Fixture): declared-function-project (Declaration functions/linear.function.json + non-Declaration functions/notes.ts, empty function_registry), uuid-relation-project (account / member / verification, Relation account_ref on account Row Identity, enum role, manifest with account Row Identities) and profile timezone-tokyo, generated only through existing Services with fixed UUIDs; existing fixtures unchanged; generator tests"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+        depends_on:
+          - "tooling.gui-fixtures"
+          - "function.declaration-scan-registration"
+          - "registry.relation-identity"
+          - "editor.timestamp-timezone"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-production-fixes"
+        title: "GUI Map YAML for the step 7 designed_pending Checkpoints (GUI Debug Tool.md §17 設計済み・GUI Map未作成 (designed_pending)), moving them into the §17 designed block once their maps exist: cp.function.declaration-registration, cp.registry.table-namespace, cp.registry.relation-identity, cp.data.uuid-column-input, cp.registry.column-unique-array, cp.data.value-display, cp.workbench.tab-title-rename, cp.inspector.registry-name-validation, cp.inspector.save-pointer, cp.workbench.app-explorer-programs, with markers as implemented by their bundles; maps valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended); GUI execution belongs to the GUI Verification Cycle step 4"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-fixtures-production-fixes"
+          - "registry.table-namespace-change"
+          - "editor.relation-identity-ui"
+          - "editor.uuid-column-input"
+          - "editor.column-unique-array-ui"
+          - "editor.data-grid-json-display"
+          - "workbench.views-tab-title"
+          - "editor.inspector-inline-validation"
+          - "workbench.app-explorer-programs"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -3205,6 +3631,7 @@ sample_application_verification:
       - "Do not edit Registry, generated files, physical schema or Project state directly to work around a missing or broken operation; record it as a finding instead."
     application_logic:
       - "Implement the Application-specific processing required by the sample specifications (e.g. inventory movement, stocktaking) as Application content produced with the App Editor, not as Core code."
+      - "Application-specific processing and Web UI may be written directly as Application code (C# / Next.js) in the Working Directory with the Code Editor and integrated by Build (./App Editer.md §31 Application Code Integration / §39 Application Code Boundary); Preview / generated Web UI visual parity is not required."
     runtime:
       - "Runtime Preview: confirm the produced Application in Runtime Preview."
       - "Build: build the produced Application."
