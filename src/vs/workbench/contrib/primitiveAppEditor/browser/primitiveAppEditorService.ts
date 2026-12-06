@@ -521,6 +521,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			await writeBuildExport(plan, {
 				exists: path => this.fileService.exists(joinPath(root, path)),
 				write: async (path, content) => { await this.fileService.writeFile(joinPath(root, path), VSBuffer.fromString(content)); },
+				// Application Code Integration: the Working Directory source is only read; the build/ copy is replaced.
+				copy: async (source, target) => { await this.fileService.copy(joinPath(root, source), joinPath(root, target), true); },
 			}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity));
 		} catch (error) {
 			this.reportBuildAction(root, database, status => status.reportFailed(error));

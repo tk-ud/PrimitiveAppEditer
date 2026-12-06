@@ -4,17 +4,20 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from '../../../../nls.js';
-import { IBuildExportPlanFile } from './buildExportConfiguration.js';
+import { IBuildExportPlanFile, isBuildExportApplicationCodeFile } from './buildExportConfiguration.js';
 import { BUILD_OUTPUT_DIRECTORY, normalizeWorkingDirectoryPath } from './buildValidation.js';
 import { BottomPanelSeverity } from './workbenchViews.js';
 
 /**
- * The only file operations a Build / Export performs: an existence check and a write. The Editor never
- * executes a generated file, so no execution capability exists here. Paths are Working Directory relative.
+ * The only file operations a Build / Export performs: an existence check, a write and a copy of Application
+ * code from the Working Directory (the source is only read). The Editor never executes a generated file, so
+ * no execution capability exists here. Paths are Working Directory relative.
  */
 export interface IBuildExportFileSystem {
 	exists(path: string): Promise<boolean>;
 	write(path: string, content: string): Promise<void>;
+	/** Copies `source` (byte for byte, unmodified) to `target`, replacing a previous Build's copy. */
+	copy(source: string, target: string): Promise<void>;
 }
 
 /** Build Log sink (Bottom Panel Build Log). */
@@ -34,6 +37,17 @@ export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fi
 			throw new Error(message);
 		}
 	}
+	for (const { file } of targets) {
+		if (!isBuildExportApplicationCodeFile(file)) {
+			continue;
+		}
+		const source = normalizeWorkingDirectoryPath(file.source);
+		if (source === undefined || source === BUILD_OUTPUT_DIRECTORY || source.startsWith(`${BUILD_OUTPUT_DIRECTORY}/`)) {
+			const message = localize('primitiveAppEditor.build.invalidSource', "Application code must be copied from the Working Directory outside the build directory: {0}", file.source);
+			log(message, BottomPanelSeverity.Error);
+			throw new Error(message);
+		}
+	}
 	for (const { file, path } of targets) {
 		if (file.scaffold && await fileSystem.exists(path!)) {
 			const message = localize('primitiveAppEditor.build.scaffoldExists', "Scaffold file already exists and is not overwritten: {0}", file.path);
@@ -43,6 +57,11 @@ export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fi
 	}
 	log(localize('primitiveAppEditor.build.start', "Build / Export: writing {0} files", plan.length));
 	for (const { file, path } of targets) {
+		if (isBuildExportApplicationCodeFile(file)) {
+			await fileSystem.copy(normalizeWorkingDirectoryPath(file.source)!, path!);
+			log(localize('primitiveAppEditor.build.copied', "Application code: {0} -> {1}", file.source, file.path));
+			continue;
+		}
 		await fileSystem.write(path!, file.content);
 		log(file.scaffold ? localize('primitiveAppEditor.build.scaffolded', "Scaffold: {0}", file.path) : localize('primitiveAppEditor.build.wrote', "Output: {0}", file.path));
 	}

@@ -202,12 +202,31 @@ export interface IBuildValidationReport {
 	readonly diagnostics: readonly string[];
 }
 
-export interface IBuildExportPlanFile {
+/** A generated file of the plan (Application Output projection or Scaffold). */
+export interface IBuildExportGeneratedFile {
 	/** Working Directory relative path, under `output_path`. */
 	readonly path: string;
 	readonly content: string;
 	/** Scaffold files are never overwritten; the other Application Output files are Derived and regenerated. */
 	readonly scaffold: boolean;
+}
+
+/**
+ * A hand-written Application code file of the plan (App Editer.md 31. Application Code Integration): copied from its
+ * Working Directory `source` (the Authority, only read) on every Build / Export, so a re-Export re-integrates it.
+ */
+export interface IBuildExportApplicationCodeFile {
+	/** Working Directory relative path, under `output_path`. */
+	readonly path: string;
+	/** Working Directory relative path of the Application code. */
+	readonly source: string;
+	readonly scaffold: false;
+}
+
+export type IBuildExportPlanFile = IBuildExportGeneratedFile | IBuildExportApplicationCodeFile;
+
+export function isBuildExportApplicationCodeFile(file: IBuildExportPlanFile): file is IBuildExportApplicationCodeFile {
+	return 'source' in file;
 }
 
 export interface IBuildExportPreview {
@@ -557,6 +576,7 @@ export class BuildExportConfigurationModel {
 			const applicationFiles = [...result.webProgram.files, ...result.postgresql.files];
 			const plan: IBuildExportPlanFile[] = [
 				...applicationFiles.map(file => ({ path: joinOutput(output.output_path, file.path), content: file.content, scaffold: false })),
+				...result.webProgram.application.map(file => ({ path: joinOutput(output.output_path, file.path), source: file.source, scaffold: false as const })),
 				...scaffold.files.map(file => ({ path: joinOutput(output.output_path, file.path), content: file.content, scaffold: true })),
 			].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 			const compose = scaffold.files.find(file => file.requested === DEPLOY_COMPOSE_FILE);

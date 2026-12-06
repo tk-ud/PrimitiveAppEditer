@@ -12,7 +12,7 @@ import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
-import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, createExecutorProgramResolver, IBuildExportPlanFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, createExecutorProgramResolver, IBuildExportGeneratedFile, IBuildExportPlanFile, isBuildExportApplicationCodeFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
 import { BottomPanelOutput, BottomPanelSeverity, BottomPanelView, WorkbenchViewsModel } from '../../common/workbenchViews.js';
 import { DeployTemplateConfirmationRequired, DeployTemplateService, InMemoryDeployTemplateStore, templateBody } from '../../common/deployTemplateService.js';
 import { writeBuildExport, IBuildExportFileSystem } from '../../common/buildExportWriter.js';
@@ -198,6 +198,14 @@ class FakeFileSystem implements IBuildExportFileSystem {
 	}
 	async exists(path: string): Promise<boolean> { return this.files.has(path); }
 	async write(path: string, content: string): Promise<void> { this.files.set(path, content); this.writes.push(path); }
+	async copy(source: string, target: string): Promise<void> {
+		const content = this.files.get(source);
+		if (content === undefined) {
+			throw new Error(`no such file: ${source}`);
+		}
+		this.files.set(target, content);
+		this.writes.push(target);
+	}
 }
 
 suite('Primitive App Editor - Deploy Selection lifecycle', () => {
@@ -273,7 +281,7 @@ suite('Primitive App Editor - Build / Export writer', () => {
 	}
 
 	test('writes the whole plan under build/ and logs to the Build Log; no execution capability is used', async () => {
-		const fileSystem = new FakeFileSystem();
+		const fileSystem = new FakeFileSystem({ 'functions/linear.ts': 'program' });
 		const output = new BottomPanelOutput();
 		const files = plan();
 		await writeBuildExport(files, fileSystem, (text, severity) => output.append(BottomPanelView.BuildLog, text, severity));
@@ -283,7 +291,8 @@ suite('Primitive App Editor - Build / Export writer', () => {
 		assert.strictEqual(log.length, files.length + 2);
 		assert.ok(log.some(text => text.includes('compose.yml')));
 		assert.ok(log[log.length - 1].includes('does not run'));
-		assert.deepStrictEqual(Object.keys(fileSystem).sort(), ['files', 'writes'], 'the file system seam offers exists / write only');
+		assert.strictEqual(fileSystem.files.get('build/output/application/functions/linear.ts'), 'program', 'included Application code is copied from the Working Directory');
+		assert.deepStrictEqual(Object.keys(fileSystem).sort(), ['files', 'writes'], 'the file system seam offers exists / write / copy only');
 	});
 
 	test('a path outside build/ rejects the plan and writes nothing', async () => {
@@ -298,12 +307,12 @@ suite('Primitive App Editor - Build / Export writer', () => {
 	test('an existing Scaffold file rejects the plan before any write; Derived Output files are regenerated', async () => {
 		const files = plan();
 		const scaffold = files.find(file => file.scaffold)!;
-		const derived = files.find(file => !file.scaffold)!;
+		const derived = files.find((file): file is IBuildExportGeneratedFile => !file.scaffold && !isBuildExportApplicationCodeFile(file))!;
 		const rejected = new FakeFileSystem({ [scaffold.path]: 'user edited' });
 		await assert.rejects(() => writeBuildExport(files, rejected, () => { }), /already exists/);
 		assert.strictEqual(rejected.writes.length, 0);
 		assert.strictEqual(rejected.files.get(scaffold.path), 'user edited');
-		const regenerated = new FakeFileSystem({ [derived.path]: 'old' });
+		const regenerated = new FakeFileSystem({ [derived.path]: 'old', 'functions/linear.ts': 'program' });
 		await writeBuildExport(files, regenerated, () => { });
 		assert.strictEqual(regenerated.files.get(derived.path), derived.content);
 	});

@@ -7,7 +7,7 @@ import { parse as parseYaml, YamlNode, YamlParseError } from '../../../../base/c
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { IPostgresqlProjection, postgresqlApplicationOutputProjection, POSTGRESQL_INIT_FILE, POSTGRESQL_SEED_FILE } from './postgresqlProjection.js';
-import { IWebProgramProjection, webProgramApplicationOutputProjection, WEB_PROGRAM_DEFINITION_FILE } from './webProgramProjection.js';
+import { IWebProgramProjection, rejectApplicationCodeCollisions, webProgramApplicationOutputProjection, WEB_PROGRAM_DEFINITION_FILE } from './webProgramProjection.js';
 
 /**
  * ```text
@@ -981,10 +981,15 @@ export interface IDeployProjection {
 	readonly postgresql: IPostgresqlProjection;
 }
 
-const deployOutputProjection: ApplicationOutputProjection<IDeployProjection> = (output: IApplicationOutput) => Object.freeze({
-	webProgram: webProgramApplicationOutputProjection(output),
-	postgresql: postgresqlApplicationOutputProjection(output),
-});
+const deployOutputProjection: ApplicationOutputProjection<IDeployProjection> = (output: IApplicationOutput) => {
+	const webProgram = webProgramApplicationOutputProjection(output);
+	const postgresql = postgresqlApplicationOutputProjection(output);
+	rejectApplicationCodeCollisions(webProgram.application, postgresql.files.map(file => file.path));
+	return Object.freeze({ webProgram, postgresql });
+};
+
+/** Every Scaffold file a Template may request: Application code never takes one of these paths. */
+const DEPLOY_SCAFFOLD_FILES = [DEPLOY_API_DOCKERFILE, DEPLOY_UI_DOCKERFILE, DEPLOY_COMPOSE_FILE, DEPLOY_ENV_EXAMPLE_FILE, DEPLOY_SETUP_SH_FILE, DEPLOY_SETUP_BAT_FILE];
 
 /**
  * `Authoring Data + Build Configuration (with its `deploy` Selection) -> Build Validation ->
@@ -1004,7 +1009,11 @@ export function projectDeployScaffold(authoring: IBuildAuthoringData, input: unk
 	const { output, result } = projectApplicationOutput(authoring, input, new Map([[POSTGRESQL_WEB_APPLICATION_OUTPUT, deployOutputProjection]]));
 	const outputFiles = [...result.webProgram.files, ...result.postgresql.files].map(file => file.path);
 	const template = validateDeploy(registry, selection, output.build_target, outputFiles);
-	return Object.freeze({ output, result, scaffold: createDeployScaffold(template, selection, outputFiles, existingFiles) });
+	// Application code copies are Output files too: a Scaffold never adopts their path, and they never take a Scaffold name.
+	const applicationFiles = result.webProgram.application.map(file => file.path);
+	const scaffold = createDeployScaffold(template, selection, outputFiles, [...existingFiles, ...applicationFiles]);
+	rejectApplicationCodeCollisions(result.webProgram.application, [...DEPLOY_SCAFFOLD_FILES, ...scaffold.files.map(file => file.path)]);
+	return Object.freeze({ output, result, scaffold });
 }
 
 // #endregion
