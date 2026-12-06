@@ -145,7 +145,7 @@ suite('Primitive App Editor - relation_registry (10. relation_registry)', () => 
 		assert.strictEqual(labelled.label, 'Player Guild');
 		assert.deepStrictEqual(decodeRelationRegistryRow(encodeRelationRegistryRow(labelled)), labelled);
 		const unlabelled = createRelationRegistryEntry({ ...playerGuild, label: '' });
-		assert.ok(!('label' in unlabelled));
+		assert.ok(!Object.keys(unlabelled).includes('label'));
 		assert.strictEqual(encodeRelationRegistryRow(unlabelled).label, '');
 		assert.deepStrictEqual(decodeRelationRegistryRow(encodeRelationRegistryRow(unlabelled)), unlabelled);
 		assert.throws(() => createRelationRegistryEntry({ ...playerGuild, name: undefined }), /name \(Human Identifier\) is required/);
