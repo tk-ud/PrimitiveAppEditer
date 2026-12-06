@@ -139,7 +139,19 @@ implementation:
       - Docker Projection
       - Deploy Validation
       - Deploy E2E
+
+manual:
+  docs/operation-manual/README.md:
+    purpose: 実装済み機能の操作把握 (人間 / AI向け、実機スクリーンショット付き)
+    authority: なし (仕様SSOTは上記設計資料)
+    defines:
+      - Feature List / Index
+      - Operation Procedure
+      - Cross-feature Workflow
+      - Findings / Unconfirmed
 ```
+
+機能・操作マニュアル: [docs/operation-manual/README.md](docs/operation-manual/README.md)
 
 ## Development Model
 
