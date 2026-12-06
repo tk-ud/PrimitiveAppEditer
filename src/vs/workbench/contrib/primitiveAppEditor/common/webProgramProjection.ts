@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
-import { IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
+import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
 
 /**
@@ -23,6 +23,21 @@ import { IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjecti
  * semantics are the Application's C# responsibility (`IApplicationFunction`); the generated API
  * adds no dedicated Resolver / Primitive to the App Editor and depends on no Editor internals or
  * Node transport. File layout inside the final artifact is `build.deploy`'s.
+ *
+ * Application Code Integration (§31): the hand-written Application code selected by `include.functions /
+ * scripts / config` is integrated, never interpreted. Its Authority stays in the Working Directory: the
+ * projection only lists `{ path, source }` copies (see {@link IApplicationCodeFile}) whose output path is
+ * derived deterministically from the Working Directory relative path ({@link mapApplicationCodePath}).
+ * The generated code exposes a stable extension contract so no generated file is ever edited:
+ *
+ * ```text
+ * C# API      IApplicationFunction  every implementation in the assembly is registered and resolved by executor
+ *             IApplicationModule    discovered by the generated Program.cs (assembly scan, FullName order):
+ *                                   ConfigureServices(services, configuration) / MapEndpoints(endpoints)
+ * Next.js UI  ui/app/<route>/page.tsx                     Application pages, routed by the App Router
+ *             ui/application/renderers.(tsx|ts)           export rendererComponents (executor -> component)
+ *             ui/lib/application.ts (generated)           applicationRendererComponents / applicationRoutes
+ * ```
  */
 
 export const WEB_PROGRAM_DEFINITION_FILE = 'application.definition.json';
@@ -33,11 +48,140 @@ export interface IWebProgramFile {
 	readonly content: string;
 }
 
+/** One hand-written Application code file copied from the Working Directory into the Output. */
+export interface IApplicationCodeFile {
+	/** Output path, relative to the web program projection root. */
+	readonly path: string;
+	/** Working Directory relative path: the Authority, only read by the Build. */
+	readonly source: string;
+}
+
 export interface IWebProgramProjection {
 	readonly schema: IPostgresqlSchema;
 	/** `api/` (ASP.NET Core), `ui/` (Next.js) and the shared Application Definition, sorted by path. */
 	readonly files: readonly IWebProgramFile[];
+	/** Application code selected by `include.functions / scripts / config`, sorted by path. */
+	readonly application: readonly IApplicationCodeFile[];
 }
+
+// #region Application Code Integration
+
+/** Working Directory root of the Application's Next.js code: mirrored into the generated `ui/` project. */
+export const APPLICATION_UI_SOURCE_DIRECTORY = 'functions/ui/';
+/** Working Directory root of the Application's C# code (`*.cs`). */
+export const APPLICATION_FUNCTIONS_SOURCE_DIRECTORY = 'functions/';
+/** Output area of the Application's C# code inside the ASP.NET Core project (compiled with it). */
+export const APPLICATION_API_DIRECTORY = 'api/Application/';
+/** Output area of every other Application content (functions / scripts / config), keeping its relative path. */
+export const APPLICATION_CONTENT_DIRECTORY = 'application/';
+/** Application renderer registration module inside the UI project (`export const rendererComponents`). */
+const APPLICATION_RENDERERS_MODULES = ['ui/application/renderers.tsx', 'ui/application/renderers.ts'];
+
+export const enum ApplicationCodeKind {
+	Functions = 'functions',
+	Scripts = 'scripts',
+	Config = 'config',
+}
+
+/**
+ * Working Directory relative path -> output path. Deterministic and injective per kind:
+ *
+ * ```text
+ * include.functions  functions/ui/<rest>   -> ui/<rest>                 (Next.js UI project)
+ * include.functions  functions/<rest>.cs   -> api/Application/<rest>.cs (compiled into the C# API project)
+ * include.functions  other                 -> application/<path>
+ * include.scripts / include.config         -> application/<path>
+ * ```
+ */
+export function mapApplicationCodePath(kind: ApplicationCodeKind, source: string): string {
+	if (kind === ApplicationCodeKind.Functions) {
+		if (source.startsWith(APPLICATION_UI_SOURCE_DIRECTORY)) {
+			return `ui/${source.slice(APPLICATION_UI_SOURCE_DIRECTORY.length)}`;
+		}
+		if (source.startsWith(APPLICATION_FUNCTIONS_SOURCE_DIRECTORY) && source.endsWith('.cs')) {
+			return `${APPLICATION_API_DIRECTORY}${source.slice(APPLICATION_FUNCTIONS_SOURCE_DIRECTORY.length)}`;
+		}
+	}
+	return `${APPLICATION_CONTENT_DIRECTORY}${source}`;
+}
+
+function byPath<T extends { readonly path: string }>(a: T, b: T): number {
+	return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+}
+
+/** Every Application code file the Output carries, sorted by path; an identical copy listed twice appears once. */
+export function createApplicationCodeFiles(output: IApplicationOutput): readonly IApplicationCodeFile[] {
+	const files = new Map<string, IApplicationCodeFile>();
+	for (const [kind, sources] of [
+		[ApplicationCodeKind.Functions, output.program.functions],
+		[ApplicationCodeKind.Scripts, output.program.scripts],
+		[ApplicationCodeKind.Config, output.program.config],
+	] as const) {
+		for (const source of sources) {
+			const path = mapApplicationCodePath(kind, source);
+			const known = files.get(path);
+			if (known && known.source !== source) {
+				throw new BuildValidationError(BuildValidationStage.BuildConfiguration, `Application code '${source}' and '${known.source}' map to the same output path '${path}'`);
+			}
+			files.set(path, Object.freeze({ path, source }));
+		}
+	}
+	return Object.freeze([...files.values()].sort(byPath));
+}
+
+/**
+ * Build Validation: an Application code file whose output path equals a generated file (compared
+ * case-insensitively, so no file system can merge them) is rejected; the generated file is never overwritten.
+ */
+export function rejectApplicationCodeCollisions(application: readonly IApplicationCodeFile[], generated: readonly string[]): void {
+	const reserved = new Map(generated.map(path => [path.toLowerCase(), path]));
+	for (const file of application) {
+		const clash = reserved.get(file.path.toLowerCase());
+		if (clash !== undefined) {
+			throw new BuildValidationError(BuildValidationStage.BuildConfiguration, `Application code '${file.source}' maps to '${file.path}', which collides with the generated file '${clash}'`);
+		}
+	}
+}
+
+/** `ui/app/<segments>/page.<ext>` -> the static route; route groups `(x)` are dropped, dynamic / private / parallel routes are not listed. */
+function applicationRoute(path: string): string | undefined {
+	const match = /^ui\/app\/(.+)\/page\.(tsx|ts|jsx|js)$/.exec(path);
+	if (!match) {
+		return undefined;
+	}
+	const segments = match[1].split('/');
+	if (segments.some(segment => /^[\[@_]/.test(segment))) {
+		return undefined;
+	}
+	const route = segments.filter(segment => !/^\(.*\)$/.test(segment));
+	return route.length === 0 ? undefined : `/${route.join('/')}`;
+}
+
+/** `ui/lib/application.ts`: the generated seam through which Application UI code is registered. */
+function serializeUiApplication(application: readonly IApplicationCodeFile[]): string {
+	const paths = new Set(application.map(file => file.path));
+	const renderers = APPLICATION_RENDERERS_MODULES.find(module => paths.has(module));
+	const routes = [...new Set(application.map(file => applicationRoute(file.path)).filter((route): route is string => route !== undefined))].sort();
+	const lines = [
+		'// Generated by the Build from the included Application code (App Editer.md §31 Application Code Integration). Do not edit.',
+		`import type { RendererComponent } from './renderers';`,
+	];
+	if (renderers) {
+		lines.push(`import { rendererComponents as registered } from '../application/renderers';`);
+	}
+	lines.push(
+		'',
+		'/** Renderer components the Application registers (`ui/application/renderers.tsx`: `export const rendererComponents`). */',
+		`export const applicationRendererComponents: Readonly<Record<string, RendererComponent>> = ${renderers ? 'registered' : '{}'};`,
+		'',
+		'/** Static routes of the Application pages (`ui/app/<route>/page.tsx`). */',
+		`export const applicationRoutes: readonly string[] = ${JSON.stringify(routes)};`,
+		'',
+	);
+	return lines.join('\n');
+}
+
+// #endregion
 
 // #region Application Definition
 
@@ -367,15 +511,62 @@ public sealed class FunctionRuntime(ApplicationDefinition definition, IEnumerabl
 }
 `;
 
-const PROGRAM_CS = `using System.Text.Json;
+const APPLICATION_MODULE_CS = `using System.Reflection;
+
+namespace ${API_NAMESPACE};
+
+/// <summary>
+/// Application Module: hand-written Application code (api/Application/) adds services and endpoints through
+/// this contract. The generated Program.cs discovers every implementation at startup, so no generated file is
+/// edited. An implementation needs a public parameterless constructor.
+/// </summary>
+public interface IApplicationModule
+{
+\tvoid ConfigureServices(IServiceCollection services, IConfiguration configuration) { }
+
+\tvoid MapEndpoints(IEndpointRouteBuilder endpoints) { }
+}
+
+/// <summary>Assembly scan of the Application extension contract, in FullName order (deterministic).</summary>
+public static class ApplicationModules
+{
+\tpublic static IReadOnlyList<IApplicationModule> Discover(Assembly assembly) =>
+\t\tImplementations<IApplicationModule>(assembly).Select(type => (IApplicationModule)(Activator.CreateInstance(type)
+\t\t\t?? throw new InvalidOperationException($"Application Module '{type.FullName}' could not be created."))).ToList();
+
+\t/// <summary>Registers every <see cref="IApplicationFunction"/> implementation; FunctionRuntime resolves it by executor.</summary>
+\tpublic static void AddApplicationFunctions(IServiceCollection services, Assembly assembly)
+\t{
+\t\tforeach (var type in Implementations<IApplicationFunction>(assembly))
+\t\t{
+\t\t\tservices.AddSingleton(typeof(IApplicationFunction), type);
+\t\t}
+\t}
+
+\tprivate static IEnumerable<Type> Implementations<T>(Assembly assembly) => assembly.GetTypes()
+\t\t.Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false } && typeof(T).IsAssignableFrom(type))
+\t\t.OrderBy(type => type.FullName, StringComparer.Ordinal);
+}
+`;
+
+const PROGRAM_CS = `using System.Reflection;
+using System.Text.Json;
 using ${API_NAMESPACE};
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+// Application Code Integration: Application Modules / Functions are discovered in this assembly (api/Application/).
+var applicationAssembly = Assembly.GetExecutingAssembly();
+var applicationModules = ApplicationModules.Discover(applicationAssembly);
 builder.Services.AddSingleton(ApplicationDefinition.Load(Path.Combine(AppContext.BaseDirectory, "${WEB_PROGRAM_DEFINITION_FILE}")));
 builder.Services.AddSingleton(NpgsqlDataSource.Create(builder.Configuration.GetConnectionString("Application")!));
 builder.Services.AddSingleton<TableRuntime>();
 builder.Services.AddSingleton<FunctionRuntime>();
+ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
+foreach (var module in applicationModules)
+{
+\tmodule.ConfigureServices(builder.Services, builder.Configuration);
+}
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 \t.WithOrigins(builder.Configuration["Ui:Origin"] ?? "http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
 
@@ -425,6 +616,11 @@ tables.MapDelete("{uuid:guid}", async (string schema, string table, Guid uuid, A
 
 app.MapPost("/api/functions/{binding}", async (string binding, JsonElement input, FunctionRuntime runtime, CancellationToken cancellation) =>
 \tawait runtime.InvokeBindingAsync(binding, input, cancellation) is { } result ? Results.Ok(result) : Results.NotFound());
+
+foreach (var module in applicationModules)
+{
+\tmodule.MapEndpoints(app);
+}
 
 app.Run();
 `;
@@ -520,7 +716,8 @@ export type RendererComponent = (props: RendererProps) => ReactNode;
 
 /**
  * Renderer Registry of the UI: \`renderer_registry.executor\` -> component. The Application registers
- * its own components here; an unregistered executor falls back to the generic JSON view.
+ * its own components in \`ui/application/renderers.tsx\` (\`export const rendererComponents\`), which takes
+ * precedence; an unregistered executor falls back to the generic JSON view.
  */
 export const rendererComponents: Record<string, RendererComponent> = {};
 
@@ -563,6 +760,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 `;
 
 const UI_PAGE_TSX = `import { getDefinition, selectRows } from '../lib/api';
+import { applicationRendererComponents, applicationRoutes } from '../lib/application';
 import { GenericRenderer, rendererComponents, resolveValues } from '../lib/renderers';
 
 export const dynamic = 'force-dynamic';
@@ -577,12 +775,17 @@ export default async function Page() {
 \t}
 \treturn (
 \t\t<main>
+\t\t\t{applicationRoutes.length > 0 && (
+\t\t\t\t<nav>
+\t\t\t\t\t<ul>{applicationRoutes.map(route => <li key={route}><a href={route}>{route}</a></li>)}</ul>
+\t\t\t\t</nav>
+\t\t\t)}
 \t\t\t{definition.bindings.map(binding => {
 \t\t\t\tconst renderer = definition.renderers.find(r => r.uuid === binding.renderer.uuid);
 \t\t\t\tif (!renderer) {
 \t\t\t\t\treturn null;
 \t\t\t\t}
-\t\t\t\tconst Component = rendererComponents[renderer.executor] ?? GenericRenderer;
+\t\t\t\tconst Component = applicationRendererComponents[renderer.executor] ?? rendererComponents[renderer.executor] ?? GenericRenderer;
 \t\t\t\tconst values = resolveValues(binding, definition.tables, rows);
 \t\t\t\treturn <Component key={binding.uuid} renderer={renderer} binding={binding} values={values} />;
 \t\t\t})}
@@ -596,6 +799,7 @@ export default async function Page() {
 /** `build_target` 'PostgreSQL Web Application Output': Application Output -> ASP.NET Core API + Next.js UI. */
 export const webProgramApplicationOutputProjection: ApplicationOutputProjection<IWebProgramProjection> = (output: IApplicationOutput) => {
 	const schema = projectPostgresqlSchema(output.definition.schema.tables);
+	const application = createApplicationCodeFiles(output);
 	const files: IWebProgramFile[] = [
 		{ path: WEB_PROGRAM_DEFINITION_FILE, content: serializeDefinition(output, schema) },
 		{ path: 'api/PrimitiveApplication.Api.csproj', content: CSPROJ },
@@ -604,17 +808,20 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/TableRuntime.cs', content: TABLE_RUNTIME_CS },
 		{ path: 'api/RequestValidation.cs', content: REQUEST_VALIDATION_CS },
 		{ path: 'api/FunctionRuntime.cs', content: FUNCTION_RUNTIME_CS },
+		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
 		{ path: 'api/Program.cs', content: PROGRAM_CS },
 		{ path: 'ui/package.json', content: UI_PACKAGE_JSON },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },
 		{ path: 'ui/next.config.mjs', content: UI_NEXT_CONFIG },
 		{ path: 'ui/lib/api.ts', content: UI_API_TS },
+		{ path: 'ui/lib/application.ts', content: serializeUiApplication(application) },
 		{ path: 'ui/lib/renderers.tsx', content: UI_RENDERERS_TSX },
 		{ path: 'ui/app/layout.tsx', content: UI_LAYOUT_TSX },
 		{ path: 'ui/app/page.tsx', content: UI_PAGE_TSX },
 	];
-	files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-	return Object.freeze({ schema, files: Object.freeze(files.map(file => Object.freeze(file))) });
+	files.sort(byPath);
+	rejectApplicationCodeCollisions(application, files.map(file => file.path));
+	return Object.freeze({ schema, files: Object.freeze(files.map(file => Object.freeze(file))), application });
 };
 
 /** The Application Output Projections of `build.web-program`, keyed by `build_target`. */
