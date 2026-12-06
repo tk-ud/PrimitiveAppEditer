@@ -145,7 +145,16 @@ function file(files: readonly { readonly path: string; readonly content: string 
 }
 
 function rejectsAt(run: () => unknown, pattern: RegExp): void {
-	assert.throws(run, (error: unknown) => error instanceof BuildValidationError && error.stage === BuildValidationStage.BuildConfiguration && pattern.test(error.message));
+	// Caught explicitly: the browser unit test assert shim cannot take an arrow function as a throws validator.
+	let rejected: unknown;
+	try {
+		run();
+	} catch (error) {
+		rejected = error;
+	}
+	assert.ok(rejected instanceof BuildValidationError, `expected a BuildValidationError, got ${String(rejected)}`);
+	assert.strictEqual(rejected.stage, BuildValidationStage.BuildConfiguration);
+	assert.match(rejected.message, pattern);
 }
 
 suite('Primitive App Editor - Application Code Integration', () => {
