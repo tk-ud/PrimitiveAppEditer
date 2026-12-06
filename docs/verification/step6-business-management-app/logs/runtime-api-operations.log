@@ -1,0 +1,89 @@
+### 1. 仕入れ (purchase): new trade_unique_item with status 'await stock' (generic CRUD POST)
+$ POST http://localhost:8080/api/tables/items/trade_unique_item {"product_id":"BP-001","status":"await stock"}
+HTTP 201
+{"uuid":"c237a0d1-bae2-4172-87a3-517f42194ae6"}
+
+### 2. 入庫 (receive): await stock -> buyed with buying_date (generic PUT)
+$ PUT http://localhost:8080/api/tables/items/trade_unique_item/2f86668f-8047-44eb-ac98-4b6cc37a803b {"status":"buyed","buying_date":"2026-12-06T10:00:00Z"}
+HTTP 204
+
+
+### 3. 販売 (sale) of the buyed item -> sold + sold_date
+$ PUT http://localhost:8080/api/tables/items/trade_unique_item/05328769-5a7e-4019-b135-46a1181e3bfe {"status":"sold","sold_date":"2026-12-06T11:00:00Z"}
+HTTP 204
+
+
+### 4. Spec rule check: an 'await stock' item must not be sold. Create one and try to sell it
+$ POST http://localhost:8080/api/tables/items/trade_unique_item {"uuid":"11111111-1111-4111-8111-111111111111","product_id":"BP-001","status":"await stock"}
+HTTP 201
+{"uuid":"11111111-1111-4111-8111-111111111111"}
+
+$ PUT http://localhost:8080/api/tables/items/trade_unique_item/11111111-1111-4111-8111-111111111111 {"status":"sold","sold_date":"2026-12-06T11:00:00Z"}
+HTTP 204
+
+
+### 5. Enum constraint check: status outside trade_item_status
+$ PUT http://localhost:8080/api/tables/items/trade_unique_item/11111111-1111-4111-8111-111111111111 {"status":"not-a-status"}
+HTTP 204
+
+
+### 6. Kind validation check: current must be double
+$ PUT http://localhost:8080/api/tables/items/stock_config/c8bdc767-48fc-420e-9671-8f5ce844cc09 {"current":"three"}
+HTTP 400
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"current":["Must be a finite number."]}}
+
+### 7. 棚卸し approve: decision -> approve; then is stock_config.current updated (diff = 2 - 3 = -1)?
+$ PUT http://localhost:8080/api/tables/items/stocks_verification/ff88a943-d9e4-4bae-8202-7195ecfe952b {"decision":"approve","verdicter":"manager01"}
+HTTP 204
+
+
+$ GET http://localhost:8080/api/tables/items/stock_config/c8bdc767-48fc-420e-9671-8f5ce844cc09 
+HTTP 200
+{"uuid":"c8bdc767-48fc-420e-9671-8f5ce844cc09","name":"Brake pad","product_id":"BP-001","details":"[{\"location\": \"Warehouse A\", \"set_count\": 4, \"season_stock\": {\"term\": {\"date\": {\"end\": \"2027-02-28\", \"start\": \"2026-12-01\"}}}}]","current":3}
+
+### 8. Delete (spec: logical delete + logs.mutations) -> generic DELETE
+$ DELETE http://localhost:8080/api/tables/items/trade_unique_item/11111111-1111-4111-8111-111111111111 
+HTTP 204
+
+
+$ GET http://localhost:8080/api/tables/items/trade_unique_item/11111111-1111-4111-8111-111111111111 
+HTTP 404
+
+
+$ GET http://localhost:8080/api/tables/items/mutations 
+HTTP 200
+[]
+
+### 9. Spec API endpoints
+$ POST http://localhost:8080/api/auth/sign-in {"id":"admin","pass":"x"}
+HTTP 404
+
+
+$ POST http://localhost:8080/api/auth/sign-up {"id":"u","pass":"x","pass_confirm":"x"}
+HTTP 404
+
+
+$ GET http://localhost:8080/api/registry/tables 
+HTTP 404
+
+
+$ GET http://localhost:8080/api/registry/enums 
+HTTP 404
+
+
+$ GET http://localhost:8080/api/crud/search?table_id=c8bdc767-48fc-420e-9671-8f5ce844cc09&text=Brake 
+HTTP 404
+
+
+$ POST http://localhost:8080/api/crud {"table_id":"x","idempotency_key":"11111111-1111-4111-8111-111111111112","data":{}}
+HTTP 404
+
+
+### 10. Function Runtime endpoint (no Function Binding exists)
+$ POST http://localhost:8080/api/functions/00000000-0000-4000-8000-000000000000 {}
+HTTP 404
+
+
+### 11. Current stock (buyed + reserved) after operations
+{'await stock': 1, 'buyed': 2, 'reserved': 1, 'sold': 1}
+current stock (buyed+reserved): 3

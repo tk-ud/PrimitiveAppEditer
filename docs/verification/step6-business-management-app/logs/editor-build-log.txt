@@ -1,0 +1,18 @@
+Problems
+Output
+Debug Console
+Terminal
+Ports
+App Editor
+Console
+Project ready: business-management-app
+Build Log
+No output.
+Runtime State
+Frame 1: time 1, progress 0, 0 target(s) written
+Event Log
+Frame 1: no input or event
+Function Output
+Frame 1: no function executed
+Diagnostics
+No output.

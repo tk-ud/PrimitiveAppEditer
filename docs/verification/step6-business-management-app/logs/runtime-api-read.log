@@ -1,0 +1,17 @@
+## docker compose ps
+NAME                                 IMAGE                         COMMAND                   SERVICE    CREATED          STATUS                    PORTS
+business-management-app-api-1        business-management-app-api   "dotnet PrimitiveApp…"   api        17 seconds ago   Up 11 seconds             0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+business-management-app-database-1   postgres:16.4                 "docker-entrypoint.s…"   database   17 seconds ago   Up 16 seconds (healthy)   5432/tcp
+business-management-app-ui-1         business-management-app-ui    "docker-entrypoint.s…"   ui         17 seconds ago   Up 10 seconds             0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+
+## GET /api/definition (tables)
+['items.users', 'items.employees', 'items.stock_config', 'items.mutations', 'items.auth', 'items.items_status', 'items.items_data', 'items.aggregated', 'items.stocks_verification', 'items.trade_unique_item']
+renderers ['stock_name', 'stock_current']
+bindings 2
+
+## GET stock_config
+[{"uuid":"c8bdc767-48fc-420e-9671-8f5ce844cc09","name":"Brake pad","product_id":"BP-001","details":"[{\"location\": \"Warehouse A\", \"set_count\": 4, \"season_stock\": {\"term\": {\"date\": {\"end\": \"2027-02-28\", \"start\": \"2026-12-01\"}}}}]","current":3}]
+## GET trade_unique_item
+[{"uuid":"05328769-5a7e-4019-b135-46a1181e3bfe","product_id":"BP-001","buying_date":"2026-12-01T10:00:00Z","sold_date":null,"used_date":null,"losted":null,"status":"buyed","bringout_user":null},{"uuid":"2f86668f-8047-44eb-ac98-4b6cc37a803b","product_id":"BP-001","buying_date":null,"sold_date":null,"used_date":null,"losted":null,"status":"await stock","bringout_user":null},{"uuid":"5fc2acd0-78d4-4c3c-9aae-26f75a795ef9","product_id":"BP-001","buying_date":"2026-12-02T10:00:00Z","sold_date":null,"used_date":null,"losted":null,"status":"reserved","bringout_user":null},{"uuid":"9b45e5e7-6132-41a9-8894-a8eadbfc3cd0","product_id":"BP-001","buying_date":"2026-12-01T10:00:00Z","sold_date":null,"used_date":null,"losted":null,"status":"buyed","bringout_user":null}]
+## GET logs/trade_unique_item (spec namespace)
+404

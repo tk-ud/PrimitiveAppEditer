@@ -1,0 +1,85 @@
+database-1  | The files belonging to this database system will be owned by user "postgres".
+database-1  | This user must also own the server process.
+database-1  | 
+database-1  | The database cluster will be initialized with locale "en_US.utf8".
+database-1  | The default database encoding has accordingly been set to "UTF8".
+database-1  | The default text search configuration will be set to "english".
+database-1  | 
+database-1  | Data page checksums are disabled.
+database-1  | 
+database-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+database-1  | creating subdirectories ... ok
+database-1  | selecting dynamic shared memory implementation ... posix
+database-1  | selecting default max_connections ... 100
+database-1  | selecting default shared_buffers ... 128MB
+database-1  | selecting default time zone ... Etc/UTC
+database-1  | creating configuration files ... ok
+database-1  | running bootstrap script ... ok
+database-1  | performing post-bootstrap initialization ... ok
+database-1  | syncing data to disk ... ok
+database-1  | 
+database-1  | 
+database-1  | Success. You can now start the database server using:
+database-1  | 
+database-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+database-1  | 
+database-1  | initdb: warning: enabling "trust" authentication for local connections
+database-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+database-1  | waiting for server to start....2026-12-06 14:40:40.790 UTC [49] LOG:  starting PostgreSQL 16.4 (Debian 16.4-1.pgdg120+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14) 12.2.0, 64-bit
+database-1  | 2026-12-06 14:40:40.793 UTC [49] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+database-1  | 2026-12-06 14:40:40.804 UTC [52] LOG:  database system was shut down at 2026-12-06 14:40:40 UTC
+database-1  | 2026-12-06 14:40:40.810 UTC [49] LOG:  database system is ready to accept connections
+database-1  |  done
+database-1  | server started
+database-1  | CREATE DATABASE
+database-1  | 
+database-1  | 
+database-1  | /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/001_init_postgresql.sql
+database-1  | CREATE SCHEMA
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | CREATE TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | ALTER TABLE
+database-1  | 
+database-1  | 
+database-1  | /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_seed_data.sql
+database-1  | INSERT 0 1
+database-1  | INSERT 0 1
+database-1  | INSERT 0 1
+database-1  | INSERT 0 4
+database-1  | 
+database-1  | 
+database-1  | 2026-12-06 14:40:41.187 UTC [49] LOG:  received fast shutdown request
+database-1  | waiting for server to shut down....2026-12-06 14:40:41.190 UTC [49] LOG:  aborting any active transactions
+database-1  | 2026-12-06 14:40:41.192 UTC [49] LOG:  background worker "logical replication launcher" (PID 55) exited with exit code 1
+database-1  | 2026-12-06 14:40:41.192 UTC [50] LOG:  shutting down
+database-1  | 2026-12-06 14:40:41.196 UTC [50] LOG:  checkpoint starting: shutdown immediate
+database-1  | 2026-12-06 14:40:41.298 UTC [50] LOG:  checkpoint complete: wrote 945 buffers (5.8%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.018 s, sync=0.069 s, total=0.107 s; sync files=341, longest=0.010 s, average=0.001 s; distance=4418 kB, estimate=4418 kB; lsn=0/193ABD0, redo lsn=0/193ABD0
+database-1  | 2026-12-06 14:40:41.303 UTC [49] LOG:  database system is shut down
+database-1  |  done
+database-1  | server stopped
+database-1  | 
+database-1  | PostgreSQL init process complete; ready for start up.
+database-1  | 
+database-1  | 2026-12-06 14:40:41.445 UTC [1] LOG:  starting PostgreSQL 16.4 (Debian 16.4-1.pgdg120+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14) 12.2.0, 64-bit
+database-1  | 2026-12-06 14:40:41.445 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+database-1  | 2026-12-06 14:40:41.445 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+database-1  | 2026-12-06 14:40:41.455 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+database-1  | 2026-12-06 14:40:41.463 UTC [69] LOG:  database system was shut down at 2026-12-06 14:40:41 UTC
+database-1  | 2026-12-06 14:40:41.469 UTC [1] LOG:  database system is ready to accept connections
