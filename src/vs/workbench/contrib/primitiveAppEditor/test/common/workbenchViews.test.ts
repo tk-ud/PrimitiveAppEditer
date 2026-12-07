@@ -132,9 +132,14 @@ suite('Primitive App Editor - workbench views', () => {
 		assert.deepStrictEqual(empty.filter(entry => entry.create !== undefined).map(entry => [entry.label, entry.children.length]), [['Table', 0], ['Relation', 0], ['Enum', 0], ['Renderer', 0]]);
 
 		// a Relation's joins are Registry structure: the Registry view opens its Registry Editor Tab
+		// and shows the Relation's label (name fallback), never the main table name in its place (editor.relation-identity-ui)
 		const relation = createRelationRegistryEntry({ uuid: BINDING.replace('d1', 'd9'), index: 0, name: 'relation_1', main_table: ENEMY, relations: [] }, undefined, now);
-		const withRelation = createSideBarTree(ActivityBarItem.Registry, { ...context(), registry: { ...context().registry!, relations: [relation] } });
-		assert.deepStrictEqual(withRelation[2].children.map(entry => [entry.label, entry.uuid, entry.open]), [['Enemy', relation.uuid, { kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: relation.uuid }]]);
+		const labelled = createRelationRegistryEntry({ uuid: BINDING.replace('d1', 'da'), index: 1, name: 'relation_2', label: 'Owner', main_table: ENEMY, relations: [] }, undefined, now);
+		const withRelation = createSideBarTree(ActivityBarItem.Registry, { ...context(), registry: { ...context().registry!, relations: [relation, labelled] } });
+		assert.deepStrictEqual(withRelation[2].children.map(entry => [entry.label, entry.uuid, entry.open]), [
+			['relation_1', relation.uuid, { kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: relation.uuid }],
+			['Owner', labelled.uuid, { kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: labelled.uuid }],
+		]);
 	});
 
 	test('Data lists Physical Table and Raw Data which open the Data Editor', () => {

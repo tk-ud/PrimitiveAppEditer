@@ -11,7 +11,7 @@ import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
 import { createEnumRegistryEntry, EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
-import { createRegistryEditorView, RegistryEditorModel } from '../../common/registryEditor.js';
+import { createRegistryEditorView, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
 import { createRelationRegistryEntry } from '../../common/relationRegistry.js';
 import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
@@ -156,5 +156,19 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 		const fnTab = render(FN);
 		assert.strictEqual(fnTab.all(REGISTRY_EDITOR_MARKERS.delete).length, 0, 'a Function is never deleted from the Editor');
 		assert.strictEqual(fnTab.container.querySelectorAll('button').length, 0);
+	});
+
+	test('Relation Tab shows the Relation name / label, and Add Join offers Row Identity next to the Registry Columns (editor.relation-identity-ui)', async () => {
+		const tab = render(RELATION, { picks: [TEAM, HP, ROW_IDENTITY_JOIN_CHOICE, 'left'] });
+		assert.strictEqual(tab.container.querySelector('h2')!.textContent, 'relation_1', 'the Relation name, not the main table name');
+		assert.strictEqual(tab.confirmations.length, 0);
+		tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].click();
+		await tab.settle();
+		assert.deepStrictEqual(tab.pickTitles.slice(1, 3), [
+			'Add Join: select the main table column: Name, hp, Row Identity',
+			'Add Join: select the column of team: id, Row Identity',
+		]);
+		assert.deepStrictEqual((tab.requests[0].request.payload as { relations: unknown[] }).relations[1], { join_table: TEAM, main_column: { column_uuid: HP }, join_column: { row_identity: true }, relation_type: 'left' });
+		assert.ok(!tab.container.textContent!.includes(RELATION), 'a UUID is never displayed');
 	});
 });

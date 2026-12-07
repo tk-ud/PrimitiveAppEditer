@@ -131,7 +131,8 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 		assert.deepStrictEqual(navigation.map(section => section.section), [DataEditorSection.PhysicalTable, DataEditorSection.RawData, DataEditorSection.Relation, DataEditorSection.FunctionBinding, DataEditorSection.RendererBinding]);
 		const rawEntries = navigation[1].entries;
 		assert.deepStrictEqual(rawEntries.map(entry => entry.label), ['Enemy', 'player']);
-		assert.deepStrictEqual(navigation[2].entries.map(entry => [entry.label, entry.description]), [['Enemy', 'player']]);
+		// a Relation is listed by its own label / name (App Editer 10 Human Identity), its tables are the description
+		assert.deepStrictEqual(navigation[2].entries.map(entry => [entry.label, entry.description]), [['relation_1', 'Enemy, player']]);
 
 		// Selecting opens the Data Grid tab once (no duplicate tabs) and sets the Shared Selection Context
 		const selection = new DataEditorSelection();
@@ -185,6 +186,31 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 		assert.deepStrictEqual(selection.selection, { uuid: R1, table_uuid: ENEMY });
 		assert.strictEqual((await readTableRegistry(storage.database)).length, 2);
 		await assert.rejects(grid.deleteRow(MISSING, selection), /not in the loaded Raw Data/);
+	});
+
+	test('Data Grid resolves a Row Identity join through the related row Row Identity; an unmatched value is unresolved (editor.relation-identity-ui)', async () => {
+		const { storage, resolver } = await open();
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: PLAYER, index: 1, schema: LogicalNamespace.Items, name: 'player', columns: [col(NAME, 0, 'name', TableColumnKind.Text), col(PID, 1, 'pid', TableColumnKind.Uuid)] } });
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', columns: [col(OWNER, 0, 'owner', TableColumnKind.Uuid, { label: 'Owner' })] } });
+		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, name: 'owner', label: 'Owner', main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: OWNER }, join_column: { row_identity: true }, relation_type: 'left' }] } });
+		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice', pid: PK1 } });
+		const UNMATCHED = '00000000-0000-4000-8000-0000000000b4';
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { owner: P1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: UNMATCHED }, payload: { owner: PK1 } });
+
+		const tables = await readTableRegistry(storage.database);
+		const enemy = tables.find(table => table.uuid === ENEMY)!;
+		const relations = await readRelationRegistry(storage.database);
+		const grid = new DataGridModel(resolver, enemy, new EnumRegistryIndex(await readEnumRegistry(storage.database)), createRelationSource(resolver, enemy, tables, relations));
+		await grid.load();
+		const cell = (row: string) => grid.rows.find(candidate => candidate.uuid === row)!.cells[0];
+		assert.deepStrictEqual([cell(R1).displayValue, cell(R1).unresolved], ['Alice', undefined]);
+		// a value that is no related Row Identity is unresolved, never shown as the UUID
+		assert.deepStrictEqual([cell(UNMATCHED).displayValue, cell(UNMATCHED).unresolved], [undefined, true]);
+
+		// the Data Editor lists the Relation by its label
+		const navigation = createDataEditorNavigation({ tables, relations, functions: [], renderers: [], functionBindings: [], rendererBindings: [] });
+		assert.deepStrictEqual(navigation[2].entries.map(entry => [entry.label, entry.description]), [['Owner', 'enemy, player']]);
 	});
 
 	test('Grid Add Row opens an unsaved Row Draft in the Inspector and INSERTs only on its validated Save; Delete Row clears the Selection', async () => {

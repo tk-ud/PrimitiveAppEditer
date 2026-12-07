@@ -388,15 +388,17 @@ const locators: Readonly<Record<string, Locator>> = Object.freeze({
 	[DynamicSource.Relation]: (context, uuid) => {
 		const entry = context.relations.find(candidate => sameUuid(candidate.uuid, uuid));
 		const main = entry && context.tables.find(candidate => sameUuid(candidate.uuid, entry.main_table));
+		// Human Identity (App Editer 10): the Relation's own label / name, never the main table name in its place.
 		return entry && Object.freeze({
-			label: main ? getRegistryDisplayText(main) : 'Relation',
+			label: getRegistryDisplayText(entry),
 			bindings: Object.freeze([]),
-			properties: Object.freeze([{
+			properties: Object.freeze([{ label: 'Main table', value: main ? getRegistryDisplayText(main) : 'Missing table' }, {
 				label: 'Joins', value: entry.relations.map(join => {
 					const table = context.tables.find(candidate => sameUuid(candidate.uuid, join.join_table));
 					return table ? getRegistryDisplayText(table) : 'Missing table';
 				}).join(', '),
 			}]),
+			definition: definitionOf(context, RegistryDefinitionTargetKind.Relation, entry.uuid),
 		});
 	},
 	[DynamicSource.Function]: (context, uuid) => {

@@ -397,10 +397,9 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			// Selection + Registry Editor tab of the new definition (its name / label are edited in the Inspector).
 			this.views.selection.select(Object.freeze({ uuid }));
 			const created = await this.loadResolveContext();
-			const entry = [...created.tables, ...created.enumEntries, ...created.renderers].find(candidate => candidate.uuid === uuid);
-			const relation = created.relations.find(candidate => candidate.uuid === uuid);
-			const mainTable = relation && created.tables.find(table => table.uuid === relation.main_table);
-			await this.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid }, entry ? getRegistryDisplayText(entry) : mainTable ? getRegistryDisplayText(mainTable) : registryDefinitionKindLabel(kind));
+			// A Relation is shown by its own name / label like every definition (App Editer 10 Human Identity).
+			const entry = [...created.tables, ...created.enumEntries, ...created.renderers, ...created.relations].find(candidate => candidate.uuid === uuid);
+			await this.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid }, entry ? getRegistryDisplayText(entry) : registryDefinitionKindLabel(kind));
 			return uuid;
 		} catch (error) {
 			this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
