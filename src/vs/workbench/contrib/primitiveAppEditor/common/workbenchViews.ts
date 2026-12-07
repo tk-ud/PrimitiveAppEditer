@@ -462,6 +462,43 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 	}
 }
 
+/**
+ * The current title of the Editor Area tab of a Target (App Editer 39 Views State Consistency): the current name /
+ * label of the definition the tab represents, read from the same snapshot the Side Bar lists. Only a node that
+ * represents the Target itself (its own UUID / Deploy Template) names the tab, so a child (a Column opening its
+ * Table) never does. `undefined`: a one-per-project tab (Function Graph / Debug Viewer / Build / Export
+ * Configuration keeps its kind title) or a Target the snapshot does not list (the caller keeps the current title).
+ * Read-only: the Target Identity (UUID) is matched, never inferred from a name.
+ */
+export function resolveEditorTabLabel(context: ISideBarContext, target: DataEditorTarget, uuid: string): string | undefined {
+	const kind = editorTabKindOf(target);
+	if (kind === EditorTabKind.FunctionGraph || kind === EditorTabKind.DebugViewer || kind === EditorTabKind.BuildExport) {
+		return undefined;
+	}
+	const wanted = uuid.toLowerCase();
+	const visit = (nodes: readonly ISideBarNode[]): string | undefined => {
+		for (const candidate of nodes) {
+			const open = candidate.open;
+			if (open?.kind === 'tab' && open.target === target && open.uuid.toLowerCase() === wanted
+				&& (candidate.uuid?.toLowerCase() === wanted || candidate.deployTemplateId !== undefined)) {
+				return candidate.label;
+			}
+			const found = visit(candidate.children);
+			if (found !== undefined) {
+				return found;
+			}
+		}
+		return undefined;
+	};
+	for (const item of activityBarItems) {
+		const found = visit(createSideBarTree(item, context));
+		if (found !== undefined) {
+			return found;
+		}
+	}
+	return undefined;
+}
+
 function deployTemplateOriginLabel(origin: DeployTemplateOrigin): string {
 	return origin === DeployTemplateOrigin.Builtin ? localize('primitiveAppEditor.sideBar.deployTemplateBuiltin', "Built-in") : localize('primitiveAppEditor.sideBar.deployTemplateUser', "User");
 }
