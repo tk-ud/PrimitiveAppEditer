@@ -3335,8 +3335,13 @@ section:
               - "§10 Human Identity"
         depends_on:
           - "registry.relation-identity"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/registryIdentity.ts: the JSDoc `Editor Display = name / label`: label when present, otherwise name. Never the UUID. now sits directly above getRegistryDisplayText; nextRegistryName keeps only its own default-name-rule JSDoc (commit 267bd703)"
+          - "Documentation only: git diff is a single comment line moved (1 deletion, 1 insertion); getRegistryDisplayText / nextRegistryName bodies, signatures and exports unchanged"
+          - "Verification (measured): esbuild bundle of test/common/registryIdentity.test.ts + mocha (tdd) on Node 22 -> 7 passing, 0 failing"
+          - "Verification (measured): tsc --strict --noUnusedLocals (TypeScript 5.9) on common/registryIdentity.ts + test/common/registryIdentity.test.ts: 0 errors in primitiveAppEditor sources (only pre-existing environment typing errors in src/vs/base outside scope)"
+          - "No earlier producer bundle required an integration fix"
         remaining: []
 
       - id: "editor.relation-identity-ui"
