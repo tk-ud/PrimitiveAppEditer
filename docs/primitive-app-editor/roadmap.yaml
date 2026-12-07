@@ -3322,6 +3322,23 @@ section:
           - "Commits e49dc0c5 (implementation), d63731be (CI fix)"
         remaining: []
 
+      - id: "registry.identity-display-doc"
+        title: "Registry Editor Display documentation placement (App Editer.md §7 UUID Identity, Editor Display = name / label): the JSDoc of getRegistryDisplayText in common/registryIdentity.ts (`Editor Display = name / label`: label when present, otherwise name. Never the UUID.) is restored directly above getRegistryDisplayText; it was left above the nextRegistryName JSDoc when registry.relation-identity moved nextRegistryName into registryIdentity.ts. Documentation only: no change to getRegistryDisplayText / nextRegistryName behavior, signatures or exports; existing registryIdentity tests stay green - fix of registry.relation-identity (Issue #231)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§7 UUID Identity"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§10 Human Identity"
+        depends_on:
+          - "registry.relation-identity"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "editor.relation-identity-ui"
         title: "Relation human identity and Row Identity join in the Editor (Editor UI.md §9 Registry Definition Creation, App Editer.md §25 Relation Value Resolve): the Registry Driven Inspector edits a Relation's name / label, Side Bar / Editor Tab / Inspector header show the Relation's label (name fallback) instead of the main table name, the Registry Editor join candidates for main_column / join_column include 'Row Identity' next to Registry Columns, and Relation Value Resolve uses the related row's Row Identity for a Row Identity join (Inspector select options and Data Grid labels); browser / node tests - fix of editor.registry-editor / editor.data-grid-relation-display (Step 6 F-05 / F-08)"
         reference:
