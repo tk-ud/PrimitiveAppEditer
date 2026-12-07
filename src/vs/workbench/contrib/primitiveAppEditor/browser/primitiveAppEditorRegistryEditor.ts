@@ -11,7 +11,7 @@ import { IDynamicResolveContext } from '../common/dynamicResolve.js';
 import { IRegistryEditorView, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
 import { relationTypes } from '../common/relationRegistry.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
-import { TableColumnKind, tableColumnKinds } from '../common/tableRegistry.js';
+import { TableColumnElementKind, tableColumnElementKinds, TableColumnKind, tableColumnKinds } from '../common/tableRegistry.js';
 
 /** UI Markers of the Registry Editor Tab (Editor UI 19). A column UUID is the Item Identity (`data-pae-item`), never displayed. */
 export const REGISTRY_EDITOR_MARKERS = Object.freeze({
@@ -204,7 +204,10 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 
 type Run = (button: HTMLButtonElement | undefined, work: () => Promise<unknown>) => Promise<void>;
 
-/** Add Column: the kind (and the enum of an enum column) is chosen with the Workbench Quick Pick; the column is then selected for the Inspector. */
+/**
+ * Add Column: the kind (the element kind of an array column, and the enum of an enum column or an array of enum)
+ * is chosen with the Workbench Quick Pick; the column is then selected for the Inspector.
+ */
 async function addColumn(context: IDynamicResolveContext, tableUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run): Promise<void> {
 	const enums = [...context.enumEntries].sort((a, b) => a.index - b.index);
 	const kinds = tableColumnKinds.filter(kind => kind !== TableColumnKind.Enum || enums.length > 0);
@@ -212,15 +215,28 @@ async function addColumn(context: IDynamicResolveContext, tableUuid: string, mod
 	if (kind === undefined) {
 		return;
 	}
+	let elementKind: string | undefined;
+	if (kind === TableColumnKind.Array) {
+		// 8. Array: the elements are values of one scalar kind (no nested List, no json).
+		const elementKinds = tableColumnElementKinds.filter(candidate => candidate !== TableColumnKind.Enum || enums.length > 0);
+		elementKind = await host.pick(localize('primitiveAppEditor.registryEditor.columnElementKind', "Add Column: select the kind of the array elements"), elementKinds.map(candidate => ({ label: candidate, value: candidate })));
+		if (elementKind === undefined) {
+			return;
+		}
+	}
 	let enumUuid: string | undefined;
-	if (kind === TableColumnKind.Enum) {
+	if (kind === TableColumnKind.Enum || elementKind === TableColumnKind.Enum) {
 		enumUuid = await host.pick(localize('primitiveAppEditor.registryEditor.columnEnum', "Add Column: select the enum"), enums.map(entry => ({ label: getRegistryDisplayText(entry), description: entry.name, value: entry.uuid })));
 		if (enumUuid === undefined) {
 			return;
 		}
 	}
 	await run(button, async () => {
-		const uuid = await model.addColumn(tableUuid, { kind: kind as TableColumnKind, ...(enumUuid === undefined ? {} : { enum: enumUuid }) });
+		const uuid = await model.addColumn(tableUuid, {
+			kind: kind as TableColumnKind,
+			...(elementKind === undefined ? {} : { element_kind: elementKind as TableColumnElementKind }),
+			...(enumUuid === undefined ? {} : { enum: enumUuid }),
+		});
 		host.selection.select(Object.freeze({ uuid }));
 	});
 }

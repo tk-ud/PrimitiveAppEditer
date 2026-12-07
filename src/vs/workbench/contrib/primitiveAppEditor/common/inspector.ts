@@ -14,7 +14,7 @@ import {
 	createDynamicUpdateAction, DynamicResolver, DynamicSurface, dispatchDynamicAction, IDynamicBinding,
 	IDynamicInspector, IDynamicProperty, IDynamicResolveContext, IDynamicSelection,
 } from './dynamicResolve.js';
-import { IEditorControl, validateEditorValue } from './editorControls.js';
+import { IEditorControl, validateEditorValue, validateUniqueValue } from './editorControls.js';
 import {
 	createInspectorPropertiesSaveState, createInspectorPropertyState, IInspectorPropertiesSaveState, IInspectorPropertyDraft,
 	IInspectorPropertyState, InspectorPropertyInput, parseInspectorPropertyInput,
@@ -24,10 +24,10 @@ import {
 	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
-import { createRegistryDefinitionAlterRequest, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
+import { createRegistryDefinitionAlterRequest, findRegistryColumn, RegistryDefinitionTargetKind, validateRegistryColumnEdits, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IAppEditorApi } from './resolver.js';
-import { compareTableRegistryOrder } from './tableRegistry.js';
+import { compareTableRegistryOrder, ITableRegistryColumn } from './tableRegistry.js';
 
 /**
  * Registry Driven Inspector (Editor UI 4). There is exactly one Inspector concept: it resolves the
@@ -405,6 +405,11 @@ export class RegistryDrivenInspector {
 	private readonly drafts = new Map<string, IInspectorPropertyDraft>();
 	/** The Selection the drafts belong to (its UUID; a Row Draft and the saved Row are different owners). */
 	private draftOwner: string | undefined;
+	/**
+	 * Values of the `unique: true` columns held by the other Raw Data rows of the Selected Row's table (8. Unique),
+	 * keyed by column UUID: a duplicated Edit Value is an Inline Message before Save. Re-read on every refresh.
+	 */
+	private uniqueHeld: ReadonlyMap<string, readonly unknown[]> = new Map();
 	/** Unsaved Edit Values of the Selected Function Binding component. UI state only; never persisted. */
 	private functionBindingDraft: IFunctionBindingComponentPatch | undefined;
 	private readonly unsubscribe: () => void;
@@ -455,10 +460,12 @@ export class RegistryDrivenInspector {
 		try {
 			const context = await this.loadContext();
 			const resolved = await this.resolver.resolve(selected, context, this.api);
+			const uniqueHeld = hasKey(resolved, { empty: true }) ? new Map() : await this.loadUniqueHeld(resolved, context);
 			if (generation !== this.generation) {
 				return this.current;
 			}
 			this.context = context;
+			this.uniqueHeld = uniqueHeld;
 			this.current = hasKey(resolved, { empty: true }) ? Object.freeze({ empty: true }) : this.present(resolved, context);
 		} catch (error) {
 			if (generation === this.generation) {
@@ -468,6 +475,47 @@ export class RegistryDrivenInspector {
 			throw error;
 		}
 		return this.current;
+	}
+
+	/** The values the other rows of the Selected Row's table hold in its `unique: true` columns (none for a definition). */
+	private async loadUniqueHeld(inspector: IDynamicInspector, context: IDynamicResolveContext): Promise<ReadonlyMap<string, readonly unknown[]>> {
+		const address = inspector.address;
+		const table = address && context.tables.find(candidate => candidate.uuid === address.tableUuid);
+		const unique = table?.columns.filter(column => column.unique) ?? [];
+		if (!address || !table || unique.length === 0) {
+			return new Map();
+		}
+		const selected = await this.api.select({ target: { kind: 'raw', uuid: table.uuid }, payload: {} });
+		const rows = (selected.result as readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[])
+			.filter(row => normalizeRegistryUuid(row.uuid) !== normalizeRegistryUuid(address.rowUuid));
+		return new Map(unique.map(column => [column.uuid, Object.freeze(rows.map(row => row.values[column.uuid] ?? null))]));
+	}
+
+	/** Raw Data Edit Value validation: the Registry check of the Resolver (Kind / not_null / enum / elements) and 8. Unique. */
+	private validateRowValue(column: ITableRegistryColumn, value: unknown, context: IDynamicResolveContext): string | undefined {
+		return validateEditorValue(column, value, context.enums) ?? validateUniqueValue(column, value, this.uniqueHeld.get(column.uuid) ?? []);
+	}
+
+	/**
+	 * Re-validate every draft of a Selected column definition: the property rule of each draft and the rules that
+	 * tie kind / element_kind / enum / unique together (an edit of one property can fix or break another draft).
+	 */
+	private revalidateColumnDrafts(inspector: IDynamicInspector, context: IDynamicResolveContext): void {
+		const target = inspector.definition;
+		const found = target?.kind === RegistryDefinitionTargetKind.Column ? findRegistryColumn(context.tables, target.uuid) : undefined;
+		if (!found) {
+			return;
+		}
+		const edits = new Map([...this.drafts].map(([key, draft]) => [key, draft.value]));
+		const joint = validateRegistryColumnEdits(found.column, edits);
+		for (const [key, draft] of this.drafts) {
+			const control = inspector.properties?.components.find(candidate => candidate.columnUuid === key);
+			if (!control) {
+				continue;
+			}
+			const message = validateRegistryDefinitionProperty(control, draft.value) ?? joint.get(key);
+			this.drafts.set(key, Object.freeze({ value: draft.value, ...(message === undefined ? {} : { message }) }));
+		}
 	}
 
 	// #region Presentation
@@ -663,10 +711,13 @@ export class RegistryDrivenInspector {
 			draft = Object.freeze({ value: parsed.value, ...(message === undefined ? {} : { message }) });
 		} else {
 			const column = this.context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid)?.columns.find(candidate => candidate.uuid === control.columnUuid);
-			const message = column ? validateEditorValue(column, parsed.value, this.context.enums) : `column '${control.label}' is not in the Registry`;
+			const message = column ? this.validateRowValue(column, parsed.value, this.context) : `column '${control.label}' is not in the Registry`;
 			draft = Object.freeze({ value: parsed.value, ...(message === undefined ? {} : { message }) });
 		}
 		this.drafts.set(control.columnUuid, draft);
+		if (inspector.definition && !hasKey(parsed, { message: true })) {
+			this.revalidateColumnDrafts(inspector, this.context);
+		}
 		this.current = this.present(inspector, this.context);
 		return this.current;
 	}
@@ -728,7 +779,7 @@ export class RegistryDrivenInspector {
 			const control = component.control;
 			const column = table.columns.find(candidate => candidate.uuid === control.columnUuid);
 			const value = component.state.value ?? null;
-			const message = component.state.message ?? (column ? validateEditorValue(column, value, context.enums) : `column '${control.label}' is not in the Registry`);
+			const message = component.state.message ?? (column ? this.validateRowValue(column, value, context) : `column '${control.label}' is not in the Registry`);
 			if (message !== undefined) {
 				throw new InspectorError(`property '${control.label}': ${message}`);
 			}
@@ -765,6 +816,13 @@ export class RegistryDrivenInspector {
 			if (message !== undefined) {
 				throw new InspectorError(`property '${control.label}': ${message}`);
 			}
+		}
+		const column = target.kind === RegistryDefinitionTargetKind.Column ? findRegistryColumn(context.tables, target.uuid) : undefined;
+		const joint = column ? validateRegistryColumnEdits(column.column, edits) : new Map<string, string>();
+		const [violation] = joint;
+		if (violation) {
+			const control = inspector.properties?.components.find(candidate => candidate.columnUuid === violation[0]);
+			throw new InspectorError(`property '${control?.label ?? violation[0]}': ${violation[1]}`);
 		}
 		if (!this.api.alter) {
 			throw new InspectorError('the Inspector has no Registry Definition operation (alter)');
@@ -804,7 +862,7 @@ export class RegistryDrivenInspector {
 			throw new InspectorError(`property '${control.label}' is not writable`);
 		}
 		const column = context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid)?.columns.find(candidate => candidate.uuid === control.columnUuid);
-		const message = column ? validateEditorValue(column, value, context.enums) : `column '${control.label}' is not in the Registry`;
+		const message = column ? this.validateRowValue(column, value, context) : `column '${control.label}' is not in the Registry`;
 		if (message !== undefined) {
 			throw new InspectorError(`property '${control.label}': ${message}`);
 		}

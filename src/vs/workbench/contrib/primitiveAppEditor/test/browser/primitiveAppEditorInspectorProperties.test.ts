@@ -7,7 +7,7 @@ import assert from 'assert';
 import { hasKey } from '../../../../../base/common/types.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
-	appendInspectorProperties, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_HELP_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER,
+	appendInspectorProperties, INSPECTOR_ARRAY_MARKERS, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_HELP_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { EditorControlType, IEditorControl } from '../../common/editorControls.js';
 import { IInspectorPropertyComponent, InspectorCommand } from '../../common/inspector.js';
@@ -96,6 +96,60 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		input.value = ALICE.toUpperCase();
 		input.dispatchEvent(new Event('change'));
 		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, TARGET), null);
+	});
+
+	test('an array column renders the array editor: element controls by element_kind, add / remove / reorder, element Inline Message (editor.column-unique-array-ui)', () => {
+		const TAGS = '00000000-0000-4000-8000-0000000000c7';
+		const options = [{ value: 'fire', label: 'Fire' }, { value: 'water', label: 'Water' }];
+		const tags = control(TAGS, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Tags', ['fire', 'water'], { element: { kind: TableColumnKind.Enum, control: EditorControlType.Select, options } });
+		const edits: InspectorPropertyInput[] = [];
+		const parent = document.createElement('div');
+		appendInspectorProperties(parent, [component(tags)], (_columnUuid, input) => {
+			edits.push(input);
+			const parsed = parseInspectorPropertyInput(tags, input);
+			return component(tags, hasKey(parsed, { message: true }) ? { value: input, message: parsed.message } : { value: parsed.value });
+		});
+		const group = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, TAGS)!;
+		assert.deepStrictEqual([group.getAttribute('role'), parent.querySelector('label')!.id === group.getAttribute('aria-labelledby')], ['group', true]);
+		const elements = () => [...parent.querySelectorAll<HTMLSelectElement>(`[data-pae-marker="${INSPECTOR_ARRAY_MARKERS.elementControl}"][data-pae-item="${TAGS}"]`)];
+		assert.deepStrictEqual(elements().map(element => [element.tagName, element.value, element.selectedOptions[0].textContent, element.getAttribute('aria-label')]), [
+			['SELECT', 'fire', 'Fire', 'Tags element 1'], ['SELECT', 'water', 'Water', 'Tags element 2'],
+		]);
+		const buttons = (marker: string) => [...parent.querySelectorAll<HTMLButtonElement>(`[data-pae-marker="${marker}"][data-pae-item="${TAGS}"]`)];
+		assert.deepStrictEqual(buttons(INSPECTOR_ARRAY_MARKERS.moveUp).map(button => button.disabled), [true, false]);
+		assert.deepStrictEqual(buttons(INSPECTOR_ARRAY_MARKERS.moveDown).map(button => button.disabled), [false, true]);
+		assert.ok(buttons(INSPECTOR_ARRAY_MARKERS.remove).every(button => button.getAttribute('aria-label')!.startsWith('Remove Tags element')));
+
+		buttons(INSPECTOR_ARRAY_MARKERS.moveDown)[0].click();
+		assert.deepStrictEqual(edits.at(-1), ['water', 'fire']);
+		assert.deepStrictEqual(elements().map(element => element.value), ['water', 'fire']);
+
+		// Add Element: a new empty element is invalid (an element is never absent) until a value is selected.
+		buttons(INSPECTOR_ARRAY_MARKERS.add)[0].click();
+		assert.deepStrictEqual(edits.at(-1), ['water', 'fire', '']);
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, TAGS)!.textContent, 'Element 3: A value is required.');
+		assert.strictEqual(group.getAttribute('data-pae-state'), 'invalid');
+		const added = elements()[2];
+		added.value = 'fire';
+		added.dispatchEvent(new Event('change'));
+		assert.deepStrictEqual(edits.at(-1), ['water', 'fire', 'fire']);
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, TAGS), null);
+
+		buttons(INSPECTOR_ARRAY_MARKERS.remove)[0].click();
+		assert.deepStrictEqual(edits.at(-1), ['fire', 'fire']);
+		assert.strictEqual(elements().length, 2);
+		assert.ok(!parent.textContent!.includes('0000'), 'UUID is not displayed');
+	});
+
+	test('a read-only array column presents disabled elements without add / remove / reorder', () => {
+		const SCORES = '00000000-0000-4000-8000-0000000000c8';
+		const scores = control(SCORES, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Scores', [1, 2], { readOnly: true, element: { kind: TableColumnKind.Int, control: EditorControlType.NumberField, integer: true } });
+		const parent = document.createElement('div');
+		appendInspectorProperties(parent, [component(scores)], () => assert.fail('a read-only column is not edited'));
+		const inputs = [...parent.querySelectorAll<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_ARRAY_MARKERS.elementControl}"]`)];
+		assert.deepStrictEqual(inputs.map(input => [input.type, input.value, input.step, input.disabled]), [['number', '1', '1', true], ['number', '2', '1', true]]);
+		assert.strictEqual(parent.querySelectorAll('button.pae-icon-button').length, 0);
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, SCORES)!.getAttribute('aria-readonly'), 'true');
 	});
 
 	test('writable=false is disabled and its explanation stays reachable from the help Icon Button', () => {

@@ -9,6 +9,9 @@ import { EditorControlType, IEditorControl } from '../../common/editorControls.j
 import {
 	createInspectorPropertiesSaveState, createInspectorPropertyState, formatInspectorPropertyInput, parseInspectorPropertyInput,
 } from '../../common/inspectorProperty.js';
+import { TableColumnKind } from '../../common/tableRegistry.js';
+
+type ArrayControl = Pick<IEditorControl, 'control' | 'required' | 'element'>;
 
 suite('Primitive App Editor - Inspector property Edit Value', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
@@ -47,6 +50,26 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30+09:00'), '2026-11-29T01:20:30');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), '00000000-0000-4000-8000-0000000000b1'), '00000000-0000-4000-8000-0000000000b1');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), null), '');
+	});
+
+	test('array_editor: one input per element, each read by the element Component; elements are never absent (editor.column-unique-array-ui)', () => {
+		const ints: ArrayControl = { control: EditorControlType.ArrayEditor, required: false, element: { kind: TableColumnKind.Int, control: EditorControlType.NumberField, integer: true } };
+		const texts: ArrayControl = { control: EditorControlType.ArrayEditor, required: true, element: { kind: TableColumnKind.Text, control: EditorControlType.TextField } };
+		const timestamps: ArrayControl = { control: EditorControlType.ArrayEditor, required: false, element: { kind: TableColumnKind.Timestamp, control: EditorControlType.DateTimePicker } };
+		const flags: ArrayControl = { control: EditorControlType.ArrayEditor, required: false, element: { kind: TableColumnKind.Bool, control: EditorControlType.Checkbox } };
+		assert.deepStrictEqual(parseInspectorPropertyInput(ints, [' 3 ', '1']), { value: [3, 1] });
+		assert.deepStrictEqual(parseInspectorPropertyInput(ints, ['1', 'x']), { message: 'Element 2: Not a number.' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(ints, ['']), { message: 'Element 1: A value is required.' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(ints, []), { value: null }, 'nullable: no element is the absent value (Empty Value)');
+		assert.deepStrictEqual(parseInspectorPropertyInput(texts, []), { value: [] }, 'not_null: no element is the empty List, a value');
+		assert.deepStrictEqual(parseInspectorPropertyInput(texts, ['', 'a']), { value: ['', 'a'] }, 'a text element keeps the empty text');
+		assert.deepStrictEqual(parseInspectorPropertyInput(flags, [true, false]), { value: [true, false] });
+		assert.deepStrictEqual(parseInspectorPropertyInput(ints, '1'), { message: 'Not a list.' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.TextField), ['a']), { message: 'Not a single value.' });
+		assert.deepStrictEqual(formatInspectorPropertyInput(ints, [3, 1]), ['3', '1']);
+		assert.deepStrictEqual(formatInspectorPropertyInput(flags, [true]), [true]);
+		assert.deepStrictEqual(formatInspectorPropertyInput(ints, null), []);
+		assert.deepStrictEqual(formatInspectorPropertyInput(timestamps, ['2026-11-29T10:20:30+09:00']), ['2026-11-29T01:20:30']);
 	});
 
 	test('edit state and the aggregate save state exposed to the Save action', () => {

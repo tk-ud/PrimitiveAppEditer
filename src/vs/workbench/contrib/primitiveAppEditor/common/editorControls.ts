@@ -10,7 +10,7 @@ import { EnumRegistryIndex, getEnumSelectOptions, getEnumValueLabel, isEnumColum
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { IRelationRegistryEntry, isRowIdentityReference, relationReferenceColumnUuid } from './relationRegistry.js';
 import { IAppEditorApi, IResolverOperationRequest } from './resolver.js';
-import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnElementKind, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind } from './tableRegistry.js';
 
 /**
  * Registry-driven generic editor controls.
@@ -41,6 +41,8 @@ export const enum EditorControlType {
 	DateTimePicker = 'datetime_picker',
 	Select = 'select',
 	JsonEditor = 'json_editor',
+	/** `array`: ordered List editor (add / remove / reorder elements), each element the Component of `element_kind`. */
+	ArrayEditor = 'array_editor',
 	/** `uuid` that is the `main_column` of a Relation: relation / select with the human label resolved. */
 	RelationSelect = 'relation/select',
 	/** `uuid` without a Relation: direct UUID text input (8-4-4-4-12 hex), App Editer 7 exception. */
@@ -56,8 +58,8 @@ const kindDispatch: ReadonlyMap<TableColumnKind, EditorControlType> = new Map([
 	[TableColumnKind.Timestamp, EditorControlType.DateTimePicker],
 	[TableColumnKind.Enum, EditorControlType.Select],
 	[TableColumnKind.Json, EditorControlType.JsonEditor],
-	// 8. Array: the value is a JSON List edited as JSON until the array editor (Editor UI.md 6) is in place.
-	[TableColumnKind.Array, EditorControlType.JsonEditor],
+	// 8. Array: the array editor; every element is dispatched by `element_kind` (App Editer 25 Kind Dispatch).
+	[TableColumnKind.Array, EditorControlType.ArrayEditor],
 ]);
 
 export class EditorControlError extends Error {
@@ -104,6 +106,19 @@ export interface IEditorControlExplanation {
 	readonly message?: string;
 }
 
+/**
+ * Element Component of an `array_editor` (8. Array): the Kind Dispatch of `element_kind`. An `array` column is
+ * never a Relation `main_column`, so a `uuid` element is a `uuid_field`. Elements are never absent (no null element).
+ */
+export interface IEditorControlElement {
+	readonly kind: TableColumnElementKind;
+	readonly control: EditorControlType;
+	/** `number_field`: integers only. */
+	readonly integer?: boolean;
+	/** `select` options of an `enum` element. */
+	readonly options?: readonly IEditorControlOption[];
+}
+
 /** One generic Editor Component, derived from one Registry column. */
 export interface IEditorControl {
 	readonly columnUuid: string;
@@ -122,6 +137,8 @@ export interface IEditorControl {
 	readonly integer?: boolean;
 	/** `select` / `relation/select` options. */
 	readonly options?: readonly IEditorControlOption[];
+	/** `array_editor`: the Component of every element. */
+	readonly element?: IEditorControlElement;
 	readonly explanation: IEditorControlExplanation;
 }
 
@@ -138,12 +155,13 @@ function describeKind(column: ITableRegistryColumn, control: EditorControlType):
 		case EditorControlType.Select: return 'enum (select)';
 		case EditorControlType.RelationSelect: return 'uuid (related row)';
 		case EditorControlType.UuidField: return 'uuid (UUID text)';
+		case EditorControlType.ArrayEditor: return `array of ${column.element_kind ?? '(no element kind)'}`;
 		default: return column.kind;
 	}
 }
 
 function explain(column: ITableRegistryColumn, control: EditorControlType, label: string, message: string | undefined): IEditorControlExplanation {
-	const flags = [column.not_null ? 'required' : undefined, column.writable ? undefined : 'read-only'].filter(Boolean).join(', ');
+	const flags = [column.not_null ? 'required' : undefined, column.unique ? 'unique' : undefined, column.writable ? undefined : 'read-only'].filter(Boolean).join(', ');
 	return Object.freeze({
 		tooltip: `${label}: ${describeKind(column, control)}${flags ? ` (${flags})` : ''}`,
 		details: Object.freeze([
@@ -152,6 +170,8 @@ function explain(column: ITableRegistryColumn, control: EditorControlType, label
 				? 'Save updates the Raw Data value only; the Registry Definition is not changed.'
 				: 'This column is not writable in the Registry; the value cannot be changed here.',
 			column.not_null ? 'The value is required and cannot be cleared.' : 'The value may be cleared (absent).',
+			...column.unique ? ['The value must not be held by another row of the table (unique); an absent value is never a duplicate.'] : [],
+			...column.kind === TableColumnKind.Array ? ['Every element is a value of the element kind; elements cannot be empty. An empty list is a value.'] : [],
 		]),
 		...(message === undefined ? {} : { message }),
 	});
@@ -163,6 +183,9 @@ function explain(column: ITableRegistryColumn, control: EditorControlType, label
  * Message, or `undefined` when valid.
  */
 export function validateEditorValue(column: ITableRegistryColumn, value: unknown, enums: EnumRegistryIndex): string | undefined {
+	if (column.kind === TableColumnKind.Array && Array.isArray(value)) {
+		return validateArrayElements(column, value, enums);
+	}
 	const normalized = column.kind === TableColumnKind.Uuid && typeof value === 'string' && isRegistryUuid(value) ? normalizeRegistryUuid(value) : value;
 	const valid = isEnumRegistryColumn(column)
 		? isEnumColumnValue(enums, column, normalized)
@@ -179,6 +202,83 @@ export function validateEditorValue(column: ITableRegistryColumn, value: unknown
 	return `Not a valid ${column.kind} value.`;
 }
 
+/**
+ * Element validation of an `array` value (8. Array): every element is a value of `element_kind` (an enum element
+ * one of the column enum values), never absent. The Inline Message names the first invalid element (1-based).
+ */
+function validateArrayElements(column: ITableRegistryColumn, value: readonly unknown[], enums: EnumRegistryIndex): string | undefined {
+	const elementKind = column.element_kind;
+	if (!isTableColumnElementKind(elementKind)) {
+		return 'The array column has no element kind.';
+	}
+	const entry = elementKind === TableColumnKind.Enum ? enums.resolveColumn(column) : undefined;
+	for (let position = 0; position < value.length; position++) {
+		const element = value[position];
+		const where = `Element ${position + 1}`;
+		if (element === null || element === undefined) {
+			return `${where}: A value is required.`;
+		}
+		const normalized = elementKind === TableColumnKind.Uuid && typeof element === 'string' && isRegistryUuid(element) ? normalizeRegistryUuid(element) : element;
+		if (!isTableColumnValue({ kind: elementKind, not_null: true }, normalized)) {
+			return elementKind === TableColumnKind.Uuid ? `${where}: Not a valid UUID (8-4-4-4-12 hex).` : `${where}: Not a valid ${elementKind} value.`;
+		}
+		if (entry && !entry.values.some(candidate => candidate.value === normalized)) {
+			return `${where}: Not one of the values of the enum.`;
+		}
+	}
+	return undefined;
+}
+
+/** Inline Message of a duplicated value of a `unique: true` column (8. Unique, Editor UI 6 Inline Validation). */
+export const UNIQUE_DUPLICATE_MESSAGE = 'Another row already has this value (unique).';
+
+function uniqueKey(kind: TableColumnKind, value: unknown): string {
+	if (kind === TableColumnKind.Uuid && typeof value === 'string' && isRegistryUuid(value)) {
+		return normalizeRegistryUuid(value);
+	}
+	if (kind === TableColumnKind.Timestamp && typeof value === 'string' && !Number.isNaN(Date.parse(value))) {
+		return String(Date.parse(value));
+	}
+	return JSON.stringify(value);
+}
+
+/**
+ * 8. Unique (Raw Data Save, checked before Save): whether a non-null `value` of a `unique: true` column is already
+ * held by another row of the table (`held` = the values of the other rows). `null` (absent) is never a duplicate.
+ * Returns the Inline Message, or `undefined`. The Raw Data Save and the physical UNIQUE INDEX enforce the same rule.
+ */
+export function validateUniqueValue(column: Pick<ITableRegistryColumn, 'kind' | 'unique'>, value: unknown, held: readonly unknown[]): string | undefined {
+	if (!column.unique || value === null || value === undefined) {
+		return undefined;
+	}
+	const key = uniqueKey(column.kind, value);
+	return held.some(other => other !== null && other !== undefined && uniqueKey(column.kind, other) === key) ? UNIQUE_DUPLICATE_MESSAGE : undefined;
+}
+
+/** Display label of one element of an `array` value: the enum label of an enum element, else its text. */
+function arrayElementLabel(elementKind: TableColumnElementKind | null, value: unknown, entry: ReturnType<EnumRegistryIndex['resolveColumn']> | undefined): string {
+	if (elementKind === TableColumnKind.Enum && entry && typeof value === 'string') {
+		return getEnumValueLabel(entry, value) ?? value;
+	}
+	return typeof value === 'string' ? value : JSON.stringify(value) ?? String(value);
+}
+
+/**
+ * Data Grid summary of an `array` value (Editor UI 6 Structural / Property Responsibility): the display labels of
+ * its elements as a List (`[a, b]`; an empty List is `[]`). The value is edited in the Inspector array editor.
+ */
+export function summarizeArrayValue(column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'enum' | 'element_kind'>, value: readonly unknown[], enums: EnumRegistryIndex): string {
+	let entry: ReturnType<EnumRegistryIndex['resolveColumn']> | undefined;
+	if (column.element_kind === TableColumnKind.Enum) {
+		try {
+			entry = enums.resolveColumn(column);
+		} catch {
+			entry = undefined;
+		}
+	}
+	return `[${value.map(element => arrayElementLabel(column.element_kind, element, entry)).join(', ')}]`;
+}
+
 /** Kind Dispatch of one column against its current Raw Data value. */
 export async function createEditorControl(column: ITableRegistryColumn, value: unknown, enums: EnumRegistryIndex, relations?: IEditorRelationSource): Promise<IEditorControl> {
 	const label = getRegistryDisplayText(column);
@@ -187,7 +287,18 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 
 	let options: readonly IEditorControlOption[] | undefined;
 	let displayValue: string | undefined;
-	if (column.kind === TableColumnKind.Enum) {
+	let element: IEditorControlElement | undefined;
+	if (column.kind === TableColumnKind.Array && isTableColumnElementKind(column.element_kind)) {
+		const elementKind = column.element_kind;
+		const elementControl = dispatchEditorControl(elementKind, false);
+		element = Object.freeze({
+			kind: elementKind,
+			control: elementControl,
+			...(elementControl === EditorControlType.NumberField ? { integer: elementKind === TableColumnKind.Int } : {}),
+			...(elementKind === TableColumnKind.Enum ? { options: getEnumSelectOptions(enums.resolveColumn(column)) } : {}),
+		});
+		displayValue = Array.isArray(stored) ? summarizeArrayValue(column, stored, enums) : undefined;
+	} else if (column.kind === TableColumnKind.Enum) {
 		const entry = enums.resolveColumn(column);
 		options = getEnumSelectOptions(entry);
 		displayValue = typeof stored === 'string' ? getEnumValueLabel(entry, stored) : undefined;
@@ -209,6 +320,7 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(control === EditorControlType.NumberField ? { integer: column.kind === TableColumnKind.Int } : {}),
 		...(options === undefined ? {} : { options }),
+		...(element === undefined ? {} : { element }),
 		explanation: explain(column, control, label, message),
 	});
 }

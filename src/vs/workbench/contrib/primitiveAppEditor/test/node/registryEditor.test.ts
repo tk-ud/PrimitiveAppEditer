@@ -279,7 +279,7 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		selection.select({ uuid: hp });
 		const inspected = content(await inspector.refresh());
 		assert.strictEqual(inspected.inspector.kind, 'column');
-		assert.deepStrictEqual(inspected.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'kind', 'enum', 'not_null', 'writable', 'searchable']);
+		assert.deepStrictEqual(inspected.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'kind', 'element_kind', 'enum', 'not_null', 'unique', 'writable', 'searchable']);
 		assert.deepStrictEqual(inspected.navigation!.open.map(open => [open.target, open.uuid]), [[DataEditorTarget.RegistryEditor, table]]);
 		inspector.editProperty('label', 'HP');
 		inspector.editProperty('kind', 'text');
@@ -316,7 +316,7 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 
 		selection.select({ uuid: entry });
 		const view = content(await inspector.refresh());
-		assert.deepStrictEqual(view.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'value:0', 'label:0', 'value:1', 'label:1']);
+		assert.deepStrictEqual(view.properties!.components.map(component => component.control.columnUuid), ['name', 'label', 'value:0', 'label:0', 'value:1', 'label:1', 'group_tags']);
 		inspector.editProperty('label', 'Team');
 		inspector.editProperty('value:0', 'red');
 		inspector.editProperty('label:0', 'Red');

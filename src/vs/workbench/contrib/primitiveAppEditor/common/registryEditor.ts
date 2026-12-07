@@ -11,7 +11,7 @@ import { getRegistryDisplayText, nextRegistryName, normalizeRegistryUuid } from 
 import { IRelationColumnReference, IRelationRegistryEntry, IRelationRegistryJoinInput, isRowIdentityReference, RELATION_DEFAULT_NAME_PREFIX, RelationType } from './relationRegistry.js';
 import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './rendererPrimitive.js';
 import { IAppEditorApi, IResolverResult } from './resolver.js';
-import { compareTableRegistryOrder, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnElementKind, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind } from './tableRegistry.js';
 import { LogicalNamespace } from './projectSqlite.js';
 
 /**
@@ -198,7 +198,7 @@ export function createRegistryEditorView(context: IDynamicResolveContext, uuid: 
 				uuid: column.uuid,
 				label: getRegistryDisplayText(column),
 				kind: column.kind,
-				description: [column.kind === TableColumnKind.Enum ? `enum ${column.enum ? enumText(context.enumEntries, column.enum) : '(none)'}` : column.kind, ...column.not_null ? ['not null'] : [], ...column.writable ? [] : ['read only']].join(' · '),
+				description: [columnKindText(column, context.enumEntries), ...column.not_null ? ['not null'] : [], ...column.unique ? ['unique'] : [], ...column.writable ? [] : ['read only']].join(' · '),
 				first, last,
 			})) as readonly IRegistryEditorColumn[],
 		});
@@ -238,6 +238,15 @@ export function createRegistryEditorView(context: IDynamicResolveContext, uuid: 
 	return undefined;
 }
 
+/** Kind text of a column: `enum <enum>`, `array of <element kind>` (`array of enum <enum>`), else the kind. */
+function columnKindText(column: ITableRegistryColumn, entries: readonly IEnumRegistryEntry[]): string {
+	const enumPart = `enum ${column.enum ? enumText(entries, column.enum) : '(none)'}`;
+	if (column.kind === TableColumnKind.Array) {
+		return `array of ${column.element_kind === TableColumnKind.Enum ? enumPart : column.element_kind ?? '(none)'}`;
+	}
+	return column.kind === TableColumnKind.Enum ? enumPart : column.kind;
+}
+
 function enumText(entries: readonly IEnumRegistryEntry[], uuid: string): string {
 	const entry = entries.find(candidate => sameUuid(candidate.uuid, uuid));
 	return entry ? getRegistryDisplayText(entry) : 'missing enum';
@@ -252,7 +261,9 @@ type RegistryEditorApi = Pick<IAppEditorApi, 'create' | 'alter' | 'drop'>;
 /** The new column of a Table structural edit (its other properties are edited in the Inspector afterwards). */
 export interface IRegistryColumnCreate {
 	readonly kind: TableColumnKind;
-	/** Required for an `enum` column: the `enum_registry.uuid` it takes its values from. */
+	/** Required for an `array` column: the kind of every element (8. Array; never array / json). */
+	readonly element_kind?: TableColumnElementKind;
+	/** Required for an `enum` column (and an array of enum): the `enum_registry.uuid` it takes its values from. */
 	readonly enum?: string;
 }
 
@@ -360,7 +371,12 @@ export class RegistryEditorModel {
 	/** Add Column: `create` of a column with an unused snake case name; it is nullable and writable. Returns its UUID. */
 	async addColumn(tableUuid: string, column: IRegistryColumnCreate): Promise<string> {
 		const table = this.table(tableUuid);
-		if (column.kind === TableColumnKind.Enum && column.enum === undefined) {
+		if (column.kind === TableColumnKind.Array && !isTableColumnElementKind(column.element_kind)) {
+			throw new RegistryEditorError('an array column needs the kind of its elements');
+		}
+		const elementKind = column.kind === TableColumnKind.Array ? column.element_kind! : null;
+		const takesEnum = isEnumRegistryColumn({ kind: column.kind, element_kind: elementKind });
+		if (takesEnum && column.enum === undefined) {
 			throw new RegistryEditorError('an enum column needs the enum it takes its values from');
 		}
 		const before = new Set(table.columns.map(candidate => candidate.uuid));
@@ -374,7 +390,9 @@ export class RegistryEditorModel {
 				not_null: false,
 				writable: true,
 				searchable: false,
-				enum: column.kind === TableColumnKind.Enum ? column.enum : null,
+				unique: false,
+				element_kind: elementKind,
+				enum: takesEnum ? column.enum : null,
 			},
 		});
 		const after = (result.result as { readonly entry?: ITableRegistryEntry }).entry;

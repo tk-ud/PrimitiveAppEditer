@@ -47,7 +47,7 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.deepStrictEqual(tableColumnKinds.map(kind => dispatchEditorControl(kind)), [
 			EditorControlType.UuidField, EditorControlType.TextField, EditorControlType.NumberField, EditorControlType.NumberField,
 			EditorControlType.Checkbox, EditorControlType.DatePicker, EditorControlType.DateTimePicker, EditorControlType.Select, EditorControlType.JsonEditor,
-			EditorControlType.JsonEditor,
+			EditorControlType.ArrayEditor,
 		]);
 		assert.throws(() => dispatchEditorControl('blob' as TableColumnKind), EditorControlError);
 		// uuid: relation/select only when the column is the main_column of a Relation; the flag does not affect other kinds

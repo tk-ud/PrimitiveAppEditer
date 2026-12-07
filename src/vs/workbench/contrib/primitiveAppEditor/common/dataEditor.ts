@@ -7,7 +7,7 @@
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { DynamicSurface, IDynamicSelection } from './dynamicResolve.js';
-import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, resolveRelationOptionLabel } from './editorControls.js';
+import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, resolveRelationOptionLabel, summarizeArrayValue } from './editorControls.js';
 import { EnumRegistryIndex, getEnumValueLabel } from './enumRegistry.js';
 import { IFunctionBindingEntry, resolveFunctionBindingAddressDisplay } from './functionBinding.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
@@ -297,7 +297,7 @@ export interface IDataGridCell {
 	readonly columnUuid: string;
 	/** Stored value (`null` = absent). */
 	readonly value: unknown;
-	/** Human text for `enum` (label) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
+	/** Human text for `enum` (label), `array` (List of element labels) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
 	readonly displayValue?: string;
 	/** A `uuid` cell has a value but no related row matches it (Relation Value Resolve): shown as unresolved, never as the UUID. */
 	readonly unresolved?: boolean;
@@ -376,6 +376,9 @@ export class DataGridModel {
 		if (column.kind === TableColumnKind.Enum && typeof value === 'string') {
 			const entry = this.enums.resolveColumn(column);
 			displayValue = getEnumValueLabel(entry, value);
+		} else if (column.kind === TableColumnKind.Array && Array.isArray(value)) {
+			// array: the List summary of the element display labels (edited in the Inspector array editor).
+			displayValue = summarizeArrayValue(column, value, this.enums);
 		} else if (column.kind === TableColumnKind.Uuid && value !== null && value !== '') {
 			const options = this.options.get(column.uuid);
 			if (options) {
