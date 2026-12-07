@@ -230,12 +230,17 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		await inspector.save();
 		assert.ok((await listPhysicalTables(storage.database)).includes('items__table_1'));
 
-		// logs -> items collides with items__table_1: migration reject, ROLLBACK (Registry / Physical / Raw Data unchanged)
+		// logs -> items collides with items__table_1 of another Registry table: the Registry Service rule is the Inline
+		// Message of Schema before Save (Editor UI 6 Inline Validation), Save is disabled, nothing is written
 		const before = { registry: await readTableRegistry(storage.database), physical: await listPhysicalTables(storage.database), rows: await rowsOf() };
 		selection.select({ uuid: table });
 		await inspector.refresh();
-		inspector.editProperty('schema', 'items');
-		await assert.rejects(inspector.save(), /migration rejected: table 'table_1' cannot move to items: the physical table 'items__table_1' already exists/);
+		view = content(inspector.editProperty('schema', 'items'));
+		assert.strictEqual(view.properties!.components.find(component => component.control.columnUuid === 'schema')!.state.message, `Table 'table_1' already uses this name in this schema. Choose another name or schema.`);
+		assert.strictEqual(view.header.actions.find(action => action.command === InspectorCommand.Save)?.disabled, true);
+		await assert.rejects(inspector.save(), /invalid/);
+		// the Registry Service applies the same rule on Save: migration reject, ROLLBACK (Registry / Physical / Raw Data unchanged)
+		await assert.rejects(resolver.alter({ target: { kind: 'table', uuid: table }, payload: { schema: 'items' } }), /migration rejected: table 'table_1' cannot move to items: the physical table 'items__table_1' already exists/);
 		assert.deepStrictEqual({ registry: await readTableRegistry(storage.database), physical: await listPhysicalTables(storage.database), rows: await rowsOf() }, before);
 		inspector.discardPropertyEdits();
 
@@ -254,6 +259,108 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		assert.ok(physical.includes('items__table_1') && !physical.includes('logs__table_1'));
 		assert.deepStrictEqual(await rowsOf(), [[row, 7]]);
 		assert.deepStrictEqual(await references(), referencesBefore);
+	});
+
+	test('Inspector Inline Validation of Registry Service Save rules: Table name uppercase / duplicate physical name, column name, enum value; a Save rejected for a rule not checkable beforehand keeps an unsaved draft with the reason (editor.inspector-inline-validation)', async () => {
+		const { editor, inspector, selection, loadContext, storage } = await open();
+		const first = await (await editor()).create(RegistryDefinitionKind.Table);
+		const second = await (await editor()).create(RegistryDefinitionKind.Table);
+		const component = (view: IInspectorViewContent, key: string) => view.properties!.components.find(candidate => candidate.control.columnUuid === key)!;
+		const saveOf = (view: IInspectorViewContent) => view.header.actions.find(action => action.command === InspectorCommand.Save)!;
+		const snapshot = async () => ({ registry: await readTableRegistry(storage.database), physical: await listPhysicalTables(storage.database) });
+		const before = await snapshot();
+
+		// Table name with uppercase: the physical name rule of the Registry Service (Schema Validate), before Save
+		selection.select({ uuid: second });
+		await inspector.refresh();
+		let view = content(inspector.editProperty('name', 'Enemy'));
+		assert.strictEqual(component(view, 'name').state.message, `Use only lowercase letters (a-z), digits and single underscores, starting with a letter (for example 'player_stats').`);
+		assert.strictEqual(component(view, 'name').state.invalid, true);
+		assert.strictEqual(saveOf(view).disabled, true);
+		await assert.rejects(inspector.save(), /invalid/);
+		assert.deepStrictEqual(await snapshot(), before, 'nothing is written');
+
+		// duplicate physical name: table_1 is already items__table_1 of another Registry table
+		view = content(inspector.editProperty('name', 'table_1'));
+		assert.strictEqual(component(view, 'name').state.message, `Table 'table_1' already uses this name in this schema. Choose another name or schema.`);
+		assert.strictEqual(saveOf(view).disabled, true);
+		assert.ok(!component(view, 'name').state.message!.includes(first), 'no Machine UUID in the message');
+		// the edits are validated together: in logs the name resolves to logs__table_1, which is free
+		view = content(inspector.editProperty('schema', 'logs'));
+		assert.strictEqual(component(view, 'name').state.message, undefined);
+		assert.strictEqual(component(view, 'schema').state.message, undefined);
+		assert.ok(!saveOf(view).disabled);
+		await inspector.save();
+		let entry = (await loadContext()).tables.find(candidate => candidate.uuid === second)!;
+		assert.deepStrictEqual([entry.name, entry.schema], ['table_1', 'logs']);
+		assert.ok((await listPhysicalTables(storage.database)).includes('logs__table_1'));
+
+		// back to items with the same name collides again: the Inline Message is on the edited Schema
+		view = content(inspector.editProperty('schema', 'items'));
+		assert.strictEqual(component(view, 'schema').state.message, `Table 'table_1' already uses this name in this schema. Choose another name or schema.`);
+		assert.strictEqual(saveOf(view).disabled, true);
+		inspector.discardPropertyEdits();
+
+		// a rule not checkable before Save: a physical table outside the Registry holds the name. The Registry Service
+		// rejects the Save; the reason is the Inline Message of the Control, the value stays an unsaved draft
+		await storage.database.exec('CREATE TABLE "items__legacy" ("x" TEXT)');
+		view = content(inspector.editProperty('name', 'legacy'));
+		view = content(inspector.editProperty('schema', 'items'));
+		assert.ok(!saveOf(view).disabled, 'not decidable before Save');
+		await assert.rejects(inspector.save(), /Not saved: The project already has a table 'items__legacy'\. Choose another name or schema\. The edited value is kept as an unsaved draft\./);
+		view = content(inspector.view);
+		for (const [key, value] of [['name', 'legacy'], ['schema', 'items']] as const) {
+			const state = component(view, key).state;
+			assert.deepStrictEqual([state.value, state.dirty, state.invalid, state.rejected], [value, true, true, true], `${key} is a rejected unsaved draft`);
+			assert.match(state.message!, /^Not saved: The project already has a table 'items__legacy'/);
+		}
+		assert.strictEqual(saveOf(view).disabled, true);
+		entry = (await loadContext()).tables.find(candidate => candidate.uuid === second)!;
+		assert.deepStrictEqual([entry.name, entry.schema], ['table_1', 'logs'], 'the rejected value is not stored');
+		// a refresh keeps the rejected draft (never presented as the stored value)
+		view = content(await inspector.refresh());
+		assert.deepStrictEqual([component(view, 'name').state.value, component(view, 'name').state.rejected], ['legacy', true]);
+		// editing it again re-validates: a new value clears the rejection of that Control
+		view = content(inspector.editProperty('name', 'legacy_2'));
+		assert.deepStrictEqual([component(view, 'name').state.message, component(view, 'name').state.rejected], [undefined, undefined]);
+		assert.strictEqual(component(view, 'schema').state.rejected, true, 'the other rejected draft keeps its reason until it is edited');
+		inspector.editProperty('schema', 'items');
+		await inspector.save();
+		entry = (await loadContext()).tables.find(candidate => candidate.uuid === second)!;
+		assert.deepStrictEqual([entry.name, entry.schema], ['legacy_2', 'items']);
+
+		// Column name: the physical column name rule, the row identity column, unique within the table (Column Validate)
+		const hp = await (await editor()).addColumn(first, { kind: TableColumnKind.Int });
+		await (await editor()).addColumn(first, { kind: TableColumnKind.Text });
+		selection.select({ uuid: hp });
+		await inspector.refresh();
+		view = content(inspector.editProperty('name', 'HP'));
+		assert.strictEqual(component(view, 'name').state.message, `Use only lowercase letters (a-z), digits and single underscores, starting with a letter (for example 'player_stats').`);
+		view = content(inspector.editProperty('name', 'uuid'));
+		assert.strictEqual(component(view, 'name').state.message, `'uuid' is reserved for the row identity. Choose another name.`);
+		view = content(inspector.editProperty('name', 'column_2'));
+		assert.strictEqual(component(view, 'name').state.message, 'Another column of this table already has this name.');
+		assert.strictEqual(saveOf(view).disabled, true);
+		view = content(inspector.editProperty('name', 'hp'));
+		assert.ok(!saveOf(view).disabled);
+		await inspector.save();
+		assert.strictEqual((await loadContext()).tables.find(candidate => candidate.uuid === first)!.columns.find(column => column.uuid === hp)!.name, 'hp');
+
+		// Enum value: unique within the enum (enum_registry contract)
+		const team = await (await editor()).create(RegistryDefinitionKind.Enum);
+		await (await editor()).addEnumValue(team);
+		await (await editor()).addEnumValue(team);
+		selection.select({ uuid: team });
+		await inspector.refresh();
+		view = content(inspector.editProperty('value:1', 'value_1'));
+		assert.strictEqual(component(view, 'value:1').state.message, 'Another value of this enum already has this text.');
+		assert.strictEqual(saveOf(view).disabled, true);
+		// swapping both texts is valid together
+		inspector.editProperty('value:0', 'value_2');
+		view = content(inspector.view);
+		assert.deepStrictEqual([component(view, 'value:0').state.message, component(view, 'value:1').state.message, saveOf(view).disabled === true], [undefined, undefined, false]);
+		await inspector.save();
+		assert.deepStrictEqual((await loadContext()).enumEntries[0].values.map(value => value.value), ['value_2', 'value_1']);
 	});
 
 	test('Table structure: Add Column (kind) / reorder / column properties in the Inspector / Remove Column / Delete Table', async () => {

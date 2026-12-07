@@ -160,12 +160,18 @@ export interface IInspectorPropertyState {
 	/** Inline Message of an invalid draft / stored value; absent when valid. */
 	readonly message?: string;
 	readonly invalid: boolean;
+	/** The Registry Service rejected the Save of this draft: the value is not stored (Editor UI 6 Inline Validation). */
+	readonly rejected?: boolean;
 }
 
 /** One edited, not yet saved, property value. */
 export interface IInspectorPropertyDraft {
 	readonly value: unknown;
 	readonly message?: string;
+	/** The presentation input could not be read into a value (`value` is the input as entered). */
+	readonly unparsed?: boolean;
+	/** The Registry Service rejected the Save of this draft; `message` is the reject reason. */
+	readonly rejected?: boolean;
 }
 
 function sameValue(left: unknown, right: unknown): boolean {
@@ -187,6 +193,7 @@ export function createInspectorPropertyState(control: IEditorControl, draft: IIn
 		dirty: !sameValue(draft.value, control.value),
 		invalid: draft.message !== undefined,
 		...(draft.message === undefined ? {} : { message: draft.message }),
+		...(draft.rejected ? { rejected: true } : {}),
 	});
 }
 
