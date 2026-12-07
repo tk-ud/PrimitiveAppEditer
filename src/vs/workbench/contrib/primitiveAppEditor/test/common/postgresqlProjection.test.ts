@@ -231,4 +231,45 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 		assert.ok(seed(null).includes('NULL'));
 		rejects(() => seed('unknown'), PostgresqlProjectionStage.ValueRelationResolve, /not a value of enum/);
 	});
+
+	test('8. Array / Unique: DDL projects <element type>[] and UNIQUE constraints; Seed emits typed array literals and rejects duplicates', () => {
+		const ENUM = '00000000-0000-4000-8000-0000000000e9';
+		const entries = [createTableRegistryEntry({
+			uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', created_at: NOW, columns: [
+				column(1, 'code', TableColumnKind.Text, { unique: true }),
+				column(2, 'scores', TableColumnKind.Array, { element_kind: TableColumnKind.Int, not_null: true }),
+				column(3, 'tags', TableColumnKind.Array, { element_kind: TableColumnKind.Enum, enum: ENUM }),
+				column(4, 'refs', TableColumnKind.Array, { element_kind: TableColumnKind.Uuid }),
+				column(5, 'days', TableColumnKind.Array, { element_kind: TableColumnKind.Date }),
+				column(6, 'seen', TableColumnKind.Array, { element_kind: TableColumnKind.Timestamp }),
+				column(7, 'flags', TableColumnKind.Array, { element_kind: TableColumnKind.Bool }),
+				column(8, 'ratios', TableColumnKind.Array, { element_kind: TableColumnKind.Double }),
+				column(9, 'at', TableColumnKind.Timestamp, { unique: true }),
+			],
+		})];
+		const enums = [createEnumRegistryEntry({ uuid: ENUM, index: 0, name: 'tag', values: [{ value: 'red' }, { value: 'blue' }], created_at: NOW })];
+		const schema = projectPostgresqlSchema(entries);
+		assert.deepStrictEqual(schema.tables[0].columns.map(c => [c.name, c.type, c.unique]), [
+			['uuid', 'UUID', false], ['code', 'TEXT', true], ['scores', 'BIGINT[]', false], ['tags', 'TEXT[]', false], ['refs', 'UUID[]', false],
+			['days', 'DATE[]', false], ['seen', 'TIMESTAMPTZ[]', false], ['flags', 'BOOLEAN[]', false], ['ratios', 'DOUBLE PRECISION[]', false], ['at', 'TIMESTAMPTZ', true],
+		]);
+		const ddl = generatePostgresqlDdl(schema);
+		assert.ok(ddl.includes('\t"scores" BIGINT[] NOT NULL,') && ddl.includes('\t"tags" TEXT[],'), ddl);
+		assert.ok(ddl.includes(`ALTER TABLE "items"."player" ADD CONSTRAINT "uq_${expectedBase32(PLAYER, col(1))}" UNIQUE ("code");`), ddl);
+		assert.ok(ddl.includes(`ADD CONSTRAINT "uq_${expectedBase32(PLAYER, col(9))}" UNIQUE ("at");`), ddl);
+
+		const seed = (rows: { uuid: string; values: Record<string, unknown> }[]) => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: PLAYER, rows }], enums);
+		const dml = seed([
+			{ uuid: ROW1, values: { [col(1)]: `O'x`, [col(2)]: [3, 1], [col(3)]: ['red'], [col(4)]: [OWNER], [col(5)]: ['2026-12-01'], [col(6)]: ['2026-12-01T10:00:00+09:00'], [col(7)]: [true, false], [col(8)]: [0.5], [col(9)]: '2026-12-01T10:00:00+09:00' } },
+			{ uuid: ROW2, values: { [col(1)]: null, [col(2)]: [] } },
+			{ uuid: ROW3, values: { [col(1)]: null, [col(2)]: [] } },
+		]);
+		assert.ok(dml.includes(`'O''x', ARRAY[3, 1]::BIGINT[], ARRAY['red']::TEXT[], ARRAY['${OWNER}']::UUID[], ARRAY['2026-12-01']::DATE[], ARRAY['2026-12-01T01:00:00Z']::TIMESTAMPTZ[], ARRAY[TRUE, FALSE]::BOOLEAN[], ARRAY[0.5]::DOUBLE PRECISION[], '2026-12-01T01:00:00Z'`), dml);
+		assert.ok(dml.includes(`NULL, ARRAY[]::BIGINT[], NULL`), 'an empty List is a value; null unique values are not duplicates');
+		rejects(() => seed([{ uuid: ROW1, values: { [col(2)]: [1, null] } }]), PostgresqlProjectionStage.ValueRelationResolve, /kind 'array' of 'int'/);
+		rejects(() => seed([{ uuid: ROW1, values: { [col(2)]: null } }]), PostgresqlProjectionStage.ValueRelationResolve, /not_null/);
+		rejects(() => seed([{ uuid: ROW1, values: { [col(2)]: [], [col(3)]: ['green'] } }]), PostgresqlProjectionStage.ValueRelationResolve, /not a value of enum/);
+		rejects(() => seed([{ uuid: ROW1, values: { [col(1)]: 'a', [col(2)]: [] } }, { uuid: ROW2, values: { [col(1)]: 'a', [col(2)]: [] } }]), PostgresqlProjectionStage.ValueRelationResolve, /column 'code' is unique: "a" is already held by row/);
+		rejects(() => seed([{ uuid: ROW1, values: { [col(9)]: '2026-12-01T10:00:00+09:00', [col(2)]: [] } }, { uuid: ROW2, values: { [col(9)]: '2026-12-01T01:00:00Z', [col(2)]: [] } }]), PostgresqlProjectionStage.ValueRelationResolve, /column 'at' is unique/);
+	});
 });

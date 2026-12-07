@@ -14,8 +14,12 @@ import {
 	getTableRegistryInsert,
 	ITableRegistryColumnInput,
 	ITableRegistryEntryInput,
+	isEnumRegistryColumn,
 	isTableColumnKind,
 	isTableColumnValue,
+	isUniqueCapableKind,
+	TableColumnElementKind,
+	tableColumnElementKinds,
 	TableColumnKind,
 	tableColumnKinds,
 	TableColumnSemanticType,
@@ -47,8 +51,8 @@ function table(overrides: Partial<ITableRegistryEntryInput> = {}): ITableRegistr
 suite('Primitive App Editor - table_registry (8. table_registry)', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('kind lists the nine specification kinds and maps each to its Semantic Type', () => {
-		assert.deepStrictEqual(tableColumnKinds, ['uuid', 'text', 'int', 'double', 'bool', 'date', 'timestamp', 'enum', 'json']);
+	test('kind lists the ten specification kinds and maps each to its Semantic Type', () => {
+		assert.deepStrictEqual(tableColumnKinds, ['uuid', 'text', 'int', 'double', 'bool', 'date', 'timestamp', 'enum', 'json', 'array']);
 		assert.deepStrictEqual(tableColumnKinds.map(kind => getTableColumnSemantic(kind).semanticType), [
 			TableColumnSemanticType.IdentityOrRelation,
 			TableColumnSemanticType.String,
@@ -59,6 +63,7 @@ suite('Primitive App Editor - table_registry (8. table_registry)', () => {
 			TableColumnSemanticType.TimestampValue,
 			TableColumnSemanticType.EnumText,
 			TableColumnSemanticType.Structured,
+			TableColumnSemanticType.OrderedList,
 		]);
 		assert.deepStrictEqual(tableColumnKinds.filter(kind => getTableColumnSemantic(kind).enumMetadata), ['enum']);
 		assert.ok(!isTableColumnKind('integer'));
@@ -93,8 +98,8 @@ suite('Primitive App Editor - table_registry (8. table_registry)', () => {
 			name: 'player',
 			label: 'Player',
 			columns: [
-				{ uuid: C1, index: 0, name: 'hp', kind: 'int', not_null: true, writable: true, searchable: false, enum: null },
-				{ uuid: C2, index: 1, name: 'element', kind: 'enum', not_null: false, writable: true, searchable: false, enum: E },
+				{ uuid: C1, index: 0, name: 'hp', kind: 'int', not_null: true, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
+				{ uuid: C2, index: 1, name: 'element', kind: 'enum', not_null: false, writable: true, searchable: false, unique: false, enum: E, element_kind: null },
 			],
 			created_at: '2026-10-07T00:00:00.000Z',
 		});
@@ -121,6 +126,35 @@ suite('Primitive App Editor - table_registry (8. table_registry)', () => {
 		assert.strictEqual(create(table({ columns: [] })).columns.length, 0);
 	});
 
+	test('8. Array / Unique: element_kind only for array (scalar kinds, no nesting), unique never on json / array, array values checked element by element', () => {
+		const create = (input: ITableRegistryEntryInput) => createTableRegistryEntry(input, sequence(T, C1, C2), now);
+		const list = (extra: object) => column({ kind: TableColumnKind.Array, ...extra });
+		assert.deepStrictEqual(tableColumnElementKinds, ['uuid', 'text', 'int', 'double', 'bool', 'date', 'timestamp', 'enum']);
+		const created = create(table({ columns: [list({ element_kind: TableColumnKind.Int }), column({ uuid: C2, name: 'code', kind: TableColumnKind.Text, unique: true }), column({ uuid: '00000000-0000-4000-8000-0000000000c3', name: 'tags', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: E })] }));
+		assert.deepStrictEqual(created.columns.map(c => [c.kind, c.element_kind, c.unique, c.enum]), [['array', 'int', false, null], ['text', null, true, null], ['array', 'enum', false, E]]);
+		assert.deepStrictEqual(created.columns.map(c => isEnumRegistryColumn(c)), [false, false, true]);
+		assert.throws(() => create(table({ columns: [list({})] })), /kind 'array' requires element_kind/);
+		assert.throws(() => create(table({ columns: [list({ element_kind: 'array' })] })), /requires element_kind/);
+		assert.throws(() => create(table({ columns: [list({ element_kind: 'json' })] })), /requires element_kind/);
+		assert.throws(() => create(table({ columns: [column({ element_kind: TableColumnKind.Int })] })), /element_kind is only set for kind 'array'/);
+		assert.throws(() => create(table({ columns: [list({ element_kind: TableColumnKind.Enum })] })), /array' with element_kind 'enum' requires an enum_registry\.uuid/);
+		assert.throws(() => create(table({ columns: [list({ element_kind: TableColumnKind.Text, enum: E })] })), /enum is only set/);
+		assert.throws(() => create(table({ columns: [list({ element_kind: TableColumnKind.Int, unique: true })] })), /kind 'array' cannot be unique/);
+		assert.throws(() => create(table({ columns: [column({ kind: TableColumnKind.Json, unique: true })] })), /kind 'json' cannot be unique/);
+		assert.throws(() => create(table({ columns: [column({ unique: 'yes' as unknown as boolean })] })), /unique must be a bool/);
+
+		const accepts = (element_kind: TableColumnElementKind, value: unknown, not_null = true) => isTableColumnValue({ kind: TableColumnKind.Array, element_kind, not_null }, value);
+		assert.ok(accepts(TableColumnKind.Int, []) && accepts(TableColumnKind.Int, [1, -2]) && !accepts(TableColumnKind.Int, [1.5]) && !accepts(TableColumnKind.Int, [1, null]));
+		assert.ok(accepts(TableColumnKind.Text, ['a', '']) && !accepts(TableColumnKind.Text, 'a') && !accepts(TableColumnKind.Text, [['a']]));
+		assert.ok(accepts(TableColumnKind.Uuid, [T]) && !accepts(TableColumnKind.Uuid, ['x']));
+		assert.ok(accepts(TableColumnKind.Date, ['2026-12-01']) && !accepts(TableColumnKind.Date, ['2026-12-01T00:00:00Z']));
+		assert.ok(accepts(TableColumnKind.Timestamp, ['2026-12-01T10:00:00+09:00']) && !accepts(TableColumnKind.Timestamp, ['2026-12-01T10:00:00']));
+		assert.ok(accepts(TableColumnKind.Bool, [true, false]) && !accepts(TableColumnKind.Bool, [0]));
+		assert.ok(!accepts(TableColumnKind.Int, null) && accepts(TableColumnKind.Int, null, false), 'not_null applies to the List itself');
+		assert.ok(!isTableColumnValue({ kind: TableColumnKind.Array, not_null: true }, [1]), 'an array without element_kind has no value');
+		assert.ok(!isUniqueCapableKind(TableColumnKind.Json) && !isUniqueCapableKind(TableColumnKind.Array) && isUniqueCapableKind(TableColumnKind.Double));
+	});
+
 	test('table uuids are unique within table_registry', () => {
 		const a = createTableRegistryEntry(table({ uuid: T }), sequence(C1), now);
 		const b = createTableRegistryEntry(table({ uuid: T, name: 'enemy' }), sequence(C2), now);
@@ -133,7 +167,7 @@ suite('Primitive App Editor - table_registry (8. table_registry)', () => {
 		const row = encodeTableRegistryRow(entry);
 		assert.deepStrictEqual(Object.keys(row), ['uuid', 'index', 'schema', 'name', 'label', 'columns', 'created_at']);
 		assert.strictEqual(row.label, '');
-		assert.deepStrictEqual(JSON.parse(String(row.columns))[1], { uuid: C2, index: 1, name: 'meta', label: 'Meta', kind: 'json', not_null: false, writable: true, searchable: true, enum: null });
+		assert.deepStrictEqual(JSON.parse(String(row.columns))[1], { uuid: C2, index: 1, name: 'meta', label: 'Meta', kind: 'json', not_null: false, writable: true, searchable: true, unique: false, enum: null, element_kind: null });
 		assert.deepStrictEqual(decodeTableRegistryRow(row), entry);
 
 		const insert = getTableRegistryInsert(entry);

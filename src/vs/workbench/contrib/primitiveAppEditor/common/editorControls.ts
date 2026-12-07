@@ -10,7 +10,7 @@ import { EnumRegistryIndex, getEnumSelectOptions, getEnumValueLabel, isEnumColum
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { IRelationRegistryEntry, isRowIdentityReference, relationReferenceColumnUuid } from './relationRegistry.js';
 import { IAppEditorApi, IResolverOperationRequest } from './resolver.js';
-import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
 
 /**
  * Registry-driven generic editor controls.
@@ -56,6 +56,8 @@ const kindDispatch: ReadonlyMap<TableColumnKind, EditorControlType> = new Map([
 	[TableColumnKind.Timestamp, EditorControlType.DateTimePicker],
 	[TableColumnKind.Enum, EditorControlType.Select],
 	[TableColumnKind.Json, EditorControlType.JsonEditor],
+	// 8. Array: the value is a JSON List edited as JSON until the array editor (Editor UI.md 6) is in place.
+	[TableColumnKind.Array, EditorControlType.JsonEditor],
 ]);
 
 export class EditorControlError extends Error {
@@ -162,7 +164,7 @@ function explain(column: ITableRegistryColumn, control: EditorControlType, label
  */
 export function validateEditorValue(column: ITableRegistryColumn, value: unknown, enums: EnumRegistryIndex): string | undefined {
 	const normalized = column.kind === TableColumnKind.Uuid && typeof value === 'string' && isRegistryUuid(value) ? normalizeRegistryUuid(value) : value;
-	const valid = column.kind === TableColumnKind.Enum
+	const valid = isEnumRegistryColumn(column)
 		? isEnumColumnValue(enums, column, normalized)
 		: isTableColumnValue(column, normalized);
 	if (valid) {

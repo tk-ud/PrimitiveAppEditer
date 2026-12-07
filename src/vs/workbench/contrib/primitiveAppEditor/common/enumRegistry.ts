@@ -17,10 +17,12 @@ import {
 import { ensureRegistryIdentity, getRegistryDisplayText, IRegistryIdentity, normalizeRegistryUuid, RegistryIdentityError } from './registryIdentity.js';
 import {
 	compareTableRegistryOrder,
+	isEnumRegistryColumn,
 	isTableColumnValue,
 	isTimestampValue,
 	ITableRegistryColumn,
 	ITableRegistryEntry,
+	TableColumnElementKind,
 	TableColumnKind,
 } from './tableRegistry.js';
 
@@ -216,9 +218,12 @@ export class EnumRegistryIndex {
 		return this.byUuid.get(uuid.toLowerCase());
 	}
 
-	/** The entry a `kind: enum` column references; throws when the column is not enum or the entry does not exist. */
-	resolveColumn(column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'enum'>): IEnumRegistryEntry {
-		if (column.kind !== TableColumnKind.Enum || column.enum === null) {
+	/**
+	 * The entry a `kind: enum` column (or a `kind: array` column with `element_kind: enum`, 8. Array) references;
+	 * throws when the column does not reference an enum or the entry does not exist.
+	 */
+	resolveColumn(column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'enum'> & { readonly element_kind?: TableColumnElementKind | null }): IEnumRegistryEntry {
+		if (!isEnumRegistryColumn(column) || column.enum === null) {
 			throw new EnumRegistryError(`column '${column.name}' is not of kind 'enum'`);
 		}
 		const entry = this.get(column.enum);
@@ -238,23 +243,27 @@ export class EnumRegistryIndex {
 /**
  * Input Validation of a value for a `kind: enum` column: the value must satisfy the column's
  * Semantic Type (text; `null` only when not `not_null`) and, when present, be one of the values of
- * the referenced `enum_registry` entry.
+ * the referenced `enum_registry` entry. For a `kind: array` column with `element_kind: enum` every
+ * element must be one of those values (8. Array).
  */
-export function isEnumColumnValue(index: EnumRegistryIndex, column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'not_null' | 'enum'>, value: unknown): boolean {
+export function isEnumColumnValue(index: EnumRegistryIndex, column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'not_null' | 'enum'> & { readonly element_kind?: TableColumnElementKind | null }, value: unknown): boolean {
 	const entry = index.resolveColumn(column);
 	if (!isTableColumnValue(column, value)) {
 		return false;
 	}
-	return value === null || value === undefined || isEnumValue(entry, value);
+	if (value === null || value === undefined) {
+		return true;
+	}
+	return column.kind === TableColumnKind.Array ? (value as unknown[]).every(element => isEnumValue(entry, element)) : isEnumValue(entry, value);
 }
 
-/** Registry Metadata validation: every `kind: enum` column of `tables` references an existing `enum_registry` entry. */
+/** Registry Metadata validation: every `kind: enum` column (and array of enum) of `tables` references an existing `enum_registry` entry. */
 export function validateTableEnumReferences(tables: readonly Pick<ITableRegistryEntry, 'name' | 'columns'>[], enums: EnumRegistryIndex | readonly IEnumRegistryEntry[]): void {
 	assertBoundaryFlow(BoundaryNode.Enum, BoundaryNode.TextWithMetadata);
 	const index = enums instanceof EnumRegistryIndex ? enums : new EnumRegistryIndex(enums);
 	for (const table of tables) {
 		for (const column of table.columns) {
-			if (column.kind === TableColumnKind.Enum) {
+			if (isEnumRegistryColumn(column)) {
 				try {
 					index.resolveColumn(column);
 				} catch (error) {

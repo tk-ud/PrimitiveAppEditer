@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - App Editor Registry Service mutation pipeline (registry.service)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (5. Registry DDL, 6. Registry Service)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (5. Registry DDL, 6. Registry Service, 8. Array, 8. Unique)
  *--------------------------------------------------------------------------------------------*/
 
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
@@ -68,10 +68,12 @@ import {
 	expandRegistryPhysicalSchema,
 	generateRegistryColumnDefinition,
 	generateRegistryCreateTable,
+	generateRegistryUniqueIndex,
 	IRegistryPhysicalSchema,
 	IRegistryPhysicalTable,
 	projectRegistryPhysicalTable,
 	resolveRegistryPhysicalTable,
+	resolveRegistryUniqueIndexName,
 	ROW_IDENTITY_COLUMN,
 	RegistryServiceError,
 } from './registryPhysicalExpansion.js';
@@ -81,16 +83,19 @@ import {
 	getTableRegistryDelete,
 	getTableRegistryInsert,
 	getTableRegistryUpdate,
+	isEnumRegistryColumn,
 	isTableColumnValue,
 	ITableRegistryColumn,
 	ITableRegistryEntry,
 	ITableRegistryEntryInput,
 	readTableRegistry,
+	TableColumnElementKind,
 	TableColumnKind,
+	TableColumnValueType,
 	TableRegistryError,
 } from './tableRegistry.js';
 
-export { getRegistryPhysicalColumnType, resolveRegistryPhysicalTable, ROW_IDENTITY_COLUMN, RegistryServiceError } from './registryPhysicalExpansion.js';
+export { getRegistryPhysicalColumnType, resolveRegistryPhysicalTable, resolveRegistryUniqueIndexName, ROW_IDENTITY_COLUMN, RegistryServiceError } from './registryPhysicalExpansion.js';
 
 /**
  * App Editor Registry Service = the Mutation Executor of the Registry (Authority). Every Registry
@@ -150,14 +155,15 @@ function createTableSql(physicalTable: string, entry: ITableRegistryEntry): stri
 
 // #region Physical value (Type migration)
 
-/** Physical (SQLite) value of a semantic value of `kind`: `bool` as 0 / 1, `json` as JSON text. */
+/** Physical (SQLite) value of a semantic value of `kind`: `bool` as 0 / 1, `json` and `array` (the validated List) as JSON text. */
 export function encodeRegistryPhysicalValue(kind: TableColumnKind, value: unknown): ProjectSqliteValue {
 	if (value === null || value === undefined) {
 		return null;
 	}
 	switch (kind) {
 		case TableColumnKind.Bool: return value ? 1 : 0;
-		case TableColumnKind.Json: return JSON.stringify(value);
+		case TableColumnKind.Json:
+		case TableColumnKind.Array: return JSON.stringify(value);
 		default: return value as string | number;
 	}
 }
@@ -165,60 +171,71 @@ export function encodeRegistryPhysicalValue(kind: TableColumnKind, value: unknow
 /** Result of a value that is not migratable (`Invalid existing data -> migration reject`). */
 export const invalidRegistryPhysicalValue: unique symbol = Symbol('invalidRegistryPhysicalValue');
 
-/** Semantic value of a stored physical value of `kind`, or `invalidRegistryPhysicalValue` when it is not one. */
-export function decodeRegistryPhysicalValue(kind: TableColumnKind, value: ProjectSqliteValue): unknown {
+/**
+ * Semantic value of a stored physical value of `kind`, or `invalidRegistryPhysicalValue` when it is not one.
+ * An `array` value must be a JSON List whose every element is a value of `elementKind` (8. Array).
+ */
+export function decodeRegistryPhysicalValue(kind: TableColumnKind, value: ProjectSqliteValue, elementKind: TableColumnElementKind | null = null): unknown {
 	if (value === null) {
 		return null;
 	}
 	let decoded: unknown = value;
 	if (kind === TableColumnKind.Bool) {
 		decoded = value === 1 ? true : value === 0 ? false : invalidRegistryPhysicalValue;
-	} else if (kind === TableColumnKind.Json) {
+	} else if (kind === TableColumnKind.Json || kind === TableColumnKind.Array) {
 		try {
 			decoded = typeof value === 'string' ? JSON.parse(value) : invalidRegistryPhysicalValue;
 		} catch {
 			decoded = invalidRegistryPhysicalValue;
 		}
 	}
-	return decoded !== invalidRegistryPhysicalValue && isTableColumnValue({ kind, not_null: false }, decoded) ? decoded : invalidRegistryPhysicalValue;
+	return decoded !== invalidRegistryPhysicalValue && isTableColumnValue({ kind, element_kind: elementKind, not_null: false }, decoded) ? decoded : invalidRegistryPhysicalValue;
+}
+
+/** Whether a present value of an enum-referencing column (`enum`, or an array of `enum`) is in the referenced entry. */
+function isEnumRegistryValue(column: TableColumnValueType, entry: Pick<IEnumRegistryEntry, 'values'>, value: unknown): boolean {
+	if (column.kind === TableColumnKind.Array) {
+		return Array.isArray(value) && value.every(element => isEnumValue(entry, element));
+	}
+	return isEnumValue(entry, value);
 }
 
 /**
  * Type / Constraint migration of one stored value from column `from` to column `to`. The stored
  * value must be a value of `from`; it is kept when it is a value of `to`, a number becomes text
- * for a `text` / `enum` target, and anything else (or `NULL` for a `not_null` target) rejects the
- * migration. For an `enum` target the `enum_registry` entry `to` references is required and a
- * present value must be one of its values (11. Input Validation).
+ * for a `text` / `enum` target (for an `array` target: each number element for a `text` / `enum`
+ * element kind), and anything else (or `NULL` for a `not_null` target) rejects the migration. For an
+ * enum-referencing target (`enum`, array of `enum`) the `enum_registry` entry `to` references is
+ * required and a present value (every element) must be one of its values (11. Input Validation).
  */
 export function migrateRegistryPhysicalValue(
-	from: Pick<ITableRegistryColumn, 'kind'> | undefined,
-	to: Pick<ITableRegistryColumn, 'kind' | 'not_null'>,
+	from: TableColumnValueType | undefined,
+	to: TableColumnValueType & Pick<ITableRegistryColumn, 'not_null'>,
 	value: ProjectSqliteValue,
 	toEnum?: Pick<IEnumRegistryEntry, 'values'>,
 ): ProjectSqliteValue | typeof invalidRegistryPhysicalValue {
-	if (to.kind === TableColumnKind.Enum && !toEnum) {
-		throw new RegistryServiceError(`migration to kind 'enum' requires the referenced enum_registry entry`);
+	if (isEnumRegistryColumn(to) && !toEnum) {
+		throw new RegistryServiceError(`migration to ${to.kind === TableColumnKind.Enum ? `kind 'enum'` : `an array of enum`} requires the referenced enum_registry entry`);
 	}
-	const decoded = from ? decodeRegistryPhysicalValue(from.kind, value) : value;
+	const decoded = from ? decodeRegistryPhysicalValue(from.kind, value, from.element_kind ?? null) : value;
 	if (decoded === invalidRegistryPhysicalValue) {
 		return invalidRegistryPhysicalValue;
 	}
-	let migrated = decoded;
-	if (typeof migrated === 'number' && (to.kind === TableColumnKind.Text || to.kind === TableColumnKind.Enum)) {
-		migrated = String(migrated);
-	}
+	const toText = (kind: TableColumnKind | null | undefined, item: unknown) => typeof item === 'number' && (kind === TableColumnKind.Text || kind === TableColumnKind.Enum) ? String(item) : item;
+	const migrated = to.kind === TableColumnKind.Array && Array.isArray(decoded) ? decoded.map(element => toText(to.element_kind, element)) : toText(to.kind, decoded);
 	if (!isTableColumnValue(to, migrated)) {
 		return invalidRegistryPhysicalValue;
 	}
-	if (to.kind === TableColumnKind.Enum && migrated !== null && migrated !== undefined && !isEnumValue(toEnum!, migrated)) {
+	if (isEnumRegistryColumn(to) && migrated !== null && migrated !== undefined && !isEnumRegistryValue(to, toEnum!, migrated)) {
 		return invalidRegistryPhysicalValue;
 	}
 	return encodeRegistryPhysicalValue(to.kind, migrated);
 }
 
 function rejectMigratedValue(physicalTable: string, row: ProjectSqliteValue, column: string, value: ProjectSqliteValue, from: ITableRegistryColumn | undefined, to: ITableRegistryColumn): never {
-	const source = from ? `${from.kind}${from.not_null ? ' not_null' : ''}` : 'added';
-	const target = to.kind === TableColumnKind.Enum ? `kind 'enum' (enum_registry '${to.enum}')` : `kind '${to.kind}'`;
+	const kindText = (c: ITableRegistryColumn) => c.kind === TableColumnKind.Array ? `array<${c.element_kind}>` : c.kind;
+	const source = from ? `${kindText(from)}${from.not_null ? ' not_null' : ''}` : 'added';
+	const target = isEnumRegistryColumn(to) ? `kind '${kindText(to)}' (enum_registry '${to.enum}')` : `kind '${kindText(to)}'`;
 	throw new RegistryMigrationRejectedError(`table '${physicalTable}' row '${String(row)}' column '${column}': ${JSON.stringify(value)} (${source}) is not a value of ${target}${to.not_null ? ' not_null' : ''}`);
 }
 
@@ -228,7 +245,7 @@ function rejectMigratedValue(physicalTable: string, row: ProjectSqliteValue, col
  * of the NEW column (for `enum`, one of the values of the referenced `enum_registry` entry).
  */
 export async function validateRegistryColumnValues(statements: IProjectSqliteStatements, physicalTable: string, column: ITableRegistryColumn, enums: EnumRegistryIndex): Promise<void> {
-	const toEnum = column.kind === TableColumnKind.Enum ? enums.resolveColumn(column) : undefined;
+	const toEnum = isEnumRegistryColumn(column) ? enums.resolveColumn(column) : undefined;
 	const rows = await statements.all(`SELECT ${quoteIdentifier(ROW_IDENTITY_COLUMN)}, ${quoteIdentifier(column.name)} FROM ${quoteIdentifier(physicalTable)}`);
 	for (const row of rows) {
 		const value = row[column.name] ?? null;
@@ -254,6 +271,8 @@ export const enum ColumnRegistryChangeKind {
 	Delete = 'delete',
 	KindChange = 'kindChange',
 	NotNullChange = 'notNullChange',
+	/** `unique` changed: Unique Index migration (8. Unique, 6. Column UNIQUE CHANGE). */
+	UniqueChange = 'uniqueChange',
 	/** label / index / writable / searchable / enum only: Registry mutation without DDL. */
 	Metadata = 'metadata',
 }
@@ -306,11 +325,15 @@ export function diffTableRegistryEntry(before: ITableRegistryEntry | undefined, 
 		if (old!.name !== next!.name) {
 			changes.push(ColumnRegistryChangeKind.Rename);
 		}
-		if (old!.kind !== next!.kind) {
+		// An array column whose element_kind changes is a Type migration as well (8. Array).
+		if (old!.kind !== next!.kind || old!.element_kind !== next!.element_kind) {
 			changes.push(ColumnRegistryChangeKind.KindChange);
 		}
 		if (old!.not_null !== next!.not_null) {
 			changes.push(ColumnRegistryChangeKind.NotNullChange);
+		}
+		if (old!.unique !== next!.unique) {
+			changes.push(ColumnRegistryChangeKind.UniqueChange);
 		}
 		if (!sameColumnMetadata(old!, next!)) {
 			changes.push(ColumnRegistryChangeKind.Metadata);
@@ -330,6 +353,11 @@ export const enum RegistryDdlStepKind {
 	Statement = 'statement',
 	/** Type / Constraint migration: rebuild the table with the NEW definition and migrate every row. */
 	Rebuild = 'rebuild',
+	/**
+	 * Unique Index migration (8. Unique): existing Raw Data with a duplicated non-null value rejects the
+	 * migration, otherwise the UNIQUE INDEX is created.
+	 */
+	UniqueIndex = 'uniqueIndex',
 }
 
 export interface IRegistryRebuildColumn {
@@ -341,10 +369,19 @@ export interface IRegistryRebuildColumn {
 
 export type RegistryDdlStep =
 	| { readonly kind: RegistryDdlStepKind.Statement; readonly sql: string }
-	| { readonly kind: RegistryDdlStepKind.Rebuild; readonly physicalTable: string; readonly createSql: string; readonly columns: readonly IRegistryRebuildColumn[] };
+	| { readonly kind: RegistryDdlStepKind.Rebuild; readonly physicalTable: string; readonly createSql: string; readonly columns: readonly IRegistryRebuildColumn[] }
+	| { readonly kind: RegistryDdlStepKind.UniqueIndex; readonly physicalTable: string; readonly column: string; readonly sql: string };
 
 function statement(sql: string): RegistryDdlStep {
 	return Object.freeze({ kind: RegistryDdlStepKind.Statement, sql });
+}
+
+function uniqueIndex(physicalTable: string, table: ITableRegistryEntry, column: ITableRegistryColumn): RegistryDdlStep {
+	return Object.freeze({ kind: RegistryDdlStepKind.UniqueIndex, physicalTable, column: column.name, sql: generateRegistryUniqueIndex(physicalTable, table, column) });
+}
+
+function uniqueIndexes(physicalTable: string, table: ITableRegistryEntry): RegistryDdlStep[] {
+	return [...table.columns].sort(compareTableRegistryOrder).filter(column => column.unique).map(column => uniqueIndex(physicalTable, table, column));
 }
 
 /** Temporary names cannot collide with Registry names: those never contain `__`. */
@@ -357,16 +394,22 @@ const temporarySuffix = '__pae_migration';
  * Table  INSERT -> CREATE TABLE | UPDATE -> ALTER / Migration | DELETE -> DROP TABLE
  * Column ADD -> ADD COLUMN | RENAME -> RENAME COLUMN | DELETE -> DROP COLUMN
  *        KIND CHANGE -> Type migration | NOT NULL CHANGE -> Constraint migration
+ *        UNIQUE CHANGE -> Unique Index migration (CREATE UNIQUE INDEX / DROP INDEX)
  * ```
  *
  * A NOT NULL column added to a table goes through the Constraint migration so existing rows are
- * checked. Only DDL is generated: never a trigger, never a physical foreign key.
+ * checked. The UNIQUE INDEX of a column that is deleted or stops being unique is dropped first (SQLite
+ * cannot drop an indexed column); a rebuild drops the old table with its indexes, so every unique
+ * column's index is created again after it. Only DDL is generated: never a trigger, never a physical
+ * foreign key.
  */
 export function generateRegistryDdl(diff: TableRegistryDiff): readonly RegistryDdlStep[] {
 	assertBoundaryFlow(BoundaryNode.AppEditorRegistryService, BoundaryNode.SQLiteDdl);
 	switch (diff.kind) {
-		case TableRegistryChangeKind.Create:
-			return Object.freeze([statement(createTableSql(resolveRegistryPhysicalTable(diff.after), diff.after))]);
+		case TableRegistryChangeKind.Create: {
+			const table = resolveRegistryPhysicalTable(diff.after);
+			return Object.freeze([statement(createTableSql(table, diff.after)), ...uniqueIndexes(table, diff.after)]);
+		}
 		case TableRegistryChangeKind.Drop:
 			return Object.freeze([statement(`DROP TABLE ${quoteIdentifier(resolveRegistryPhysicalTable(diff.before))}`)]);
 	}
@@ -380,6 +423,9 @@ export function generateRegistryDdl(diff: TableRegistryDiff): readonly RegistryD
 	const quotedTable = quoteIdentifier(table);
 	const has = (change: IColumnRegistryChange, kind: ColumnRegistryChangeKind) => change.changes.includes(kind);
 
+	for (const change of diff.columns.filter(change => (has(change, ColumnRegistryChangeKind.Delete) && change.before!.unique) || (has(change, ColumnRegistryChangeKind.UniqueChange) && !change.after!.unique))) {
+		steps.push(statement(`DROP INDEX ${quoteIdentifier(resolveRegistryUniqueIndexName(diff.before, change.before!))}`));
+	}
 	for (const change of diff.columns.filter(change => has(change, ColumnRegistryChangeKind.Delete))) {
 		steps.push(statement(`ALTER TABLE ${quotedTable} DROP COLUMN ${quoteIdentifier(change.before!.name)}`));
 	}
@@ -411,14 +457,32 @@ export function generateRegistryDdl(diff: TableRegistryDiff): readonly RegistryD
 				to: column,
 			}))),
 		}));
+		steps.push(...uniqueIndexes(table, diff.after));
+	} else {
+		for (const change of diff.columns.filter(change => change.after?.unique && (has(change, ColumnRegistryChangeKind.Add) || has(change, ColumnRegistryChangeKind.UniqueChange)))) {
+			steps.push(uniqueIndex(table, diff.after, change.after!));
+		}
 	}
 	return Object.freeze(steps);
+}
+
+/**
+ * Unique Index migration: `Invalid existing data -> migration reject` when two rows of the physical table
+ * hold the same non-null value of `column` (null / absent is never a duplicate), otherwise CREATE UNIQUE INDEX.
+ */
+async function executeUniqueIndex(statements: IProjectSqliteStatements, step: Extract<RegistryDdlStep, { kind: RegistryDdlStepKind.UniqueIndex }>): Promise<void> {
+	const column = quoteIdentifier(step.column);
+	const duplicate = await statements.get(`SELECT ${column} AS "value", COUNT(*) AS "count" FROM ${quoteIdentifier(step.physicalTable)} WHERE ${column} IS NOT NULL GROUP BY ${column} HAVING COUNT(*) > 1 LIMIT 1`);
+	if (duplicate) {
+		throw new RegistryMigrationRejectedError(`table '${step.physicalTable}' column '${step.column}' cannot be unique: ${JSON.stringify(duplicate.value)} is held by ${String(duplicate.count)} rows`);
+	}
+	await statements.exec(step.sql);
 }
 
 async function executeRebuild(statements: IProjectSqliteStatements, step: Extract<RegistryDdlStep, { kind: RegistryDdlStepKind.Rebuild }>, enums: EnumRegistryIndex): Promise<void> {
 	const names = [ROW_IDENTITY_COLUMN, ...step.columns.map(column => column.name)];
 	const quotedNames = names.map(quoteIdentifier).join(', ');
-	const targetEnums = step.columns.map(column => column.to.kind === TableColumnKind.Enum ? enums.resolveColumn(column.to) : undefined);
+	const targetEnums = step.columns.map(column => isEnumRegistryColumn(column.to) ? enums.resolveColumn(column.to) : undefined);
 	const rows = await statements.all(`SELECT ${quotedNames} FROM ${quoteIdentifier(step.physicalTable)}`);
 	const migratedRows = rows.map(row => [row[ROW_IDENTITY_COLUMN], ...step.columns.map((column, i) => {
 		const stored = row[column.name] ?? null;
@@ -445,6 +509,8 @@ export async function applyRegistryDdl(statements: IProjectSqliteStatements, ste
 	for (const step of steps) {
 		if (step.kind === RegistryDdlStepKind.Statement) {
 			await statements.exec(step.sql);
+		} else if (step.kind === RegistryDdlStepKind.UniqueIndex) {
+			await executeUniqueIndex(statements, step);
 		} else {
 			await executeRebuild(statements, step, enums);
 		}
@@ -512,7 +578,10 @@ function tokenizeTableSql(sql: string): { readonly kind: 'word' | 'identifier' |
  * all that the Registry Service DDL Migration (ADD / RENAME / DROP COLUMN, RENAME TO, rebuild)
  * leaves in `sqlite_master.sql`. Anything else (GENERATED, CHECK, DEFAULT, COLLATE, UNIQUE,
  * REFERENCES, a table constraint, WITHOUT ROWID / STRICT, a virtual table) or an index other than
- * the row identity PRIMARY KEY index is structure the Registry does not project, so it is rejected.
+ * the row identity PRIMARY KEY index and the UNIQUE INDEX of each `unique: true` column (a plain,
+ * non-partial, ascending BINARY index over exactly that column, named by
+ * `resolveRegistryUniqueIndexName`) is structure the Registry does not project, so it is rejected; a
+ * missing UNIQUE INDEX of a `unique: true` column is rejected as well.
  */
 async function validateRegistryPhysicalTableStructure(statements: IProjectSqliteStatements, projected: IRegistryPhysicalTable): Promise<void> {
 	const table = projected.name;
@@ -548,10 +617,23 @@ async function validateRegistryPhysicalTableStructure(statements: IProjectSqlite
 			throw reject(`column '${label}' has the definition '${definition.map(token => token.text).join(' ')}'`);
 		}
 	}
-	const indexes = await statements.all(`SELECT "name", "origin" FROM pragma_index_list(?)`, [table]);
-	const index = indexes.find(row => row.origin !== 'pk');
-	if (index) {
-		throw reject(`has the index '${String(index.name)}'`);
+	const uniques = new Map(projected.columns.filter(column => column.unique).map(column => [resolveRegistryUniqueIndexName({ uuid: projected.registryUuid }, { uuid: column.registryUuid! }), column.name]));
+	const indexes = await statements.all(`SELECT "name", "unique", "origin", "partial" FROM pragma_index_list(?)`, [table]);
+	for (const index of indexes.filter(row => row.origin !== 'pk')) {
+		const name = String(index.name);
+		const column = uniques.get(name);
+		if (column === undefined || Number(index.unique) !== 1 || index.origin !== 'c' || Number(index.partial) !== 0) {
+			throw reject(`has the index '${name}'`);
+		}
+		const keys = (await statements.all(`SELECT "name", "desc", "coll", "key" FROM pragma_index_xinfo(?)`, [name])).filter(row => Number(row.key) === 1);
+		if (keys.length !== 1 || keys[0].name !== column || Number(keys[0].desc) !== 0 || String(keys[0].coll).toUpperCase() !== 'BINARY') {
+			throw reject(`has the index '${name}' that is not the UNIQUE INDEX of column '${column}'`);
+		}
+		uniques.delete(name);
+	}
+	const [missing] = uniques;
+	if (missing) {
+		throw new RegistryServiceError(`physical table '${table}' column '${missing[1]}' is unique in the Registry but has no UNIQUE INDEX '${missing[0]}'`);
 	}
 }
 
@@ -763,7 +845,7 @@ export class RegistryService {
 			return existing;
 		};
 		const referencing = (uuid: string) => tables.flatMap(table => table.columns
-			.filter(column => column.kind === TableColumnKind.Enum && column.enum === uuid)
+			.filter(column => isEnumRegistryColumn(column) && column.enum === uuid)
 			.map(column => ({ table, column })));
 
 		// UUID Complete
@@ -1115,6 +1197,10 @@ export class RegistryService {
 				const existing = await statements.get(`SELECT "type" FROM sqlite_master WHERE "name" = ?`, [table.name]);
 				if (!existing) {
 					await statements.exec(generateRegistryCreateTable(table));
+					const entry = registry.find(candidate => candidate.uuid === table.registryUuid)!;
+					for (const column of table.columns.filter(column => column.unique)) {
+						await statements.exec(generateRegistryUniqueIndex(table.name, entry, { uuid: column.registryUuid!, name: column.name }));
+					}
 					created.push(table.name);
 				} else if (existing.type !== 'table') {
 					throw new RegistryServiceError(`physical name '${table.name}' is used by a ${String(existing.type)} in project.sqlite`);
@@ -1219,7 +1305,7 @@ export class RegistryService {
 		if (diff.kind === TableRegistryChangeKind.Alter) {
 			const rebuilt = ddl.some(step => step.kind === RegistryDdlStepKind.Rebuild);
 			for (const change of diff.columns) {
-				if (!rebuilt && change.before && change.after?.kind === TableColumnKind.Enum && change.before.enum !== change.after.enum) {
+				if (!rebuilt && change.before && change.after && isEnumRegistryColumn(change.after) && change.before.enum !== change.after.enum) {
 					await validateRegistryColumnValues(statements, resolveRegistryPhysicalTable(diff.after), change.after, enums);
 				}
 			}

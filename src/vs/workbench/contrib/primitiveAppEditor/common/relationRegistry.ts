@@ -339,7 +339,7 @@ export function resolveRelation(entry: IRelationRegistryEntry, tables: readonly 
 			throw new RelationRegistryError(`${at}: main_column and join_column must not both be the Row Identity`);
 		}
 		for (const [field, column] of [['main_column', mainColumn], ['join_column', joinColumn]] as const) {
-			if (column.kind === TableColumnKind.Json) {
+			if (column.kind === TableColumnKind.Json || column.kind === TableColumnKind.Array) {
 				throw new RelationRegistryError(`${at}: ${field} ${columnText(column)} is an array / json column and cannot be joined`);
 			}
 		}

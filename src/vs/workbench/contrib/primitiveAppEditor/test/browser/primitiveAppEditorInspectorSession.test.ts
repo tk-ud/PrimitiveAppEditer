@@ -25,7 +25,7 @@ const ALICE = '00000000-0000-4000-8000-0000000000b1';
 const BOB = '00000000-0000-4000-8000-0000000000b2';
 
 function column(uuid: string, index: number, name: string, kind: TableColumnKind, notNull: boolean): ITableRegistryColumn {
-	return { uuid, index, name, kind, not_null: notNull, writable: true, searchable: false, enum: null };
+	return { uuid, index, name, kind, not_null: notNull, writable: true, searchable: false, unique: false, enum: null, element_kind: null };
 }
 
 const table: ITableRegistryEntry = {

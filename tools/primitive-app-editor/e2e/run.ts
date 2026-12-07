@@ -142,6 +142,21 @@ try {
 			&& read.body.happened_at === '2026-12-01T01:00:00.5Z' && read.body.day === '2026-02-28', JSON.stringify(read.body));
 		await api(`/api/tables/items/player/${made.body?.uuid}`, { method: 'DELETE' });
 	}
+	// 8. Array / 8. Unique: seeded array values, array round trip, per-element 400, unique violation 409.
+	step('Seed: array values are returned as JSON arrays (timestamp elements in UTC)', JSON.stringify(seeded?.scores) === '[3,1]' && JSON.stringify(seeded?.tags) === '["active"]' && JSON.stringify(seeded?.seen) === '["2026-12-01T01:00:00Z"]' && seeded?.code === 'P-1',
+		`scores=${JSON.stringify(seeded?.scores)} tags=${JSON.stringify(seeded?.tags)} seen=${JSON.stringify(seeded?.seen)} code=${seeded?.code}`);
+	const arrays = await api('/api/tables/items/player', json('POST', { label: 'arrays', code: 'P-2', scores: [], tags: ['retired', 'active'], seen: ['2026-12-01T10:00:00.5+09:00', '2026-12-02T00:00:00Z'] }));
+	const arraysRead = await api(`/api/tables/items/player/${arrays.body?.uuid}`);
+	step('Round trip: array (empty int / enum / timestamp elements normalized to UTC)', arrays.status === 201 && JSON.stringify(arraysRead.body.scores) === '[]' && JSON.stringify(arraysRead.body.tags) === '["retired","active"]'
+		&& JSON.stringify(arraysRead.body.seen) === '["2026-12-01T01:00:00.5Z","2026-12-02T00:00:00Z"]', JSON.stringify(arraysRead.body));
+	const badArray = await api('/api/tables/items/player', json('POST', { label: 'bad-array', scores: [1, null], tags: ['unknown'] }));
+	step('Validation: null element / enum element outside values are 400 problem+json', badArray.status === 400 && badArray.type.includes('application/problem+json') && ['scores', 'tags'].every(k => badArray.body.errors?.[k] !== undefined), JSON.stringify(badArray.body.errors));
+	const duplicate = await api('/api/tables/items/player', json('POST', { label: 'dup', code: 'P-1' }));
+	step('Unique: duplicate value on POST is 409 problem+json with the column error', duplicate.status === 409 && duplicate.type.includes('application/problem+json') && duplicate.body.errors?.code !== undefined, `${duplicate.status} ${JSON.stringify(duplicate.body)}`);
+	const duplicateUpdate = await api(`/api/tables/items/player/${arrays.body?.uuid}`, json('PUT', { code: 'P-1' }));
+	step('Unique: duplicate value on PUT is 409 problem+json; null is never a duplicate', duplicateUpdate.status === 409 && duplicateUpdate.body.errors?.code !== undefined
+		&& (await api(`/api/tables/items/player/${arrays.body?.uuid}`, json('PUT', { code: null }))).status === 204, `${duplicateUpdate.status} ${JSON.stringify(duplicateUpdate.body)}`);
+	await api(`/api/tables/items/player/${arrays.body?.uuid}`, { method: 'DELETE' });
 	const keep = await api('/api/tables/items/player', json('POST', { label: 'persist-me' }));
 	const removed = await api(`/api/tables/items/player/${uuid}`, { method: 'DELETE' });
 	step('CRUD: delete removes the row', removed.status < 300 && (await api(`/api/tables/items/player/${uuid}`)).status === 404);

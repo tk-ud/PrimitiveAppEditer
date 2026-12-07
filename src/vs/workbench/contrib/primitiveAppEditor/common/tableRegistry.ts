@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - table_registry contract (registry.table)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (8. table_registry, 8. kind, 8. Semantic Type)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (8. table_registry, 8. kind, 8. Array, 8. Unique, 8. Semantic Type)
  *--------------------------------------------------------------------------------------------*/
 
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
@@ -43,6 +43,8 @@ export const enum TableColumnKind {
 	Timestamp = 'timestamp',
 	Enum = 'enum',
 	Json = 'json',
+	/** Ordered List of `element_kind` values (8. Array); an independent kind, not `json`. */
+	Array = 'array',
 }
 
 /** Every `kind`, in specification order. */
@@ -56,10 +58,54 @@ export const tableColumnKinds: readonly TableColumnKind[] = Object.freeze([
 	TableColumnKind.Timestamp,
 	TableColumnKind.Enum,
 	TableColumnKind.Json,
+	TableColumnKind.Array,
 ]);
 
 export function isTableColumnKind(value: unknown): value is TableColumnKind {
 	return typeof value === 'string' && (tableColumnKinds as readonly string[]).includes(value);
+}
+
+/**
+ * `columns[].element_kind` of a `kind: array` column (8. Array): a scalar kind. `array` / `json` are not
+ * element kinds (no nested List). For `enum` the column's `enum` (enum_registry.uuid) is the element Enum.
+ */
+export type TableColumnElementKind =
+	| TableColumnKind.Uuid
+	| TableColumnKind.Text
+	| TableColumnKind.Int
+	| TableColumnKind.Double
+	| TableColumnKind.Bool
+	| TableColumnKind.Date
+	| TableColumnKind.Timestamp
+	| TableColumnKind.Enum;
+
+/** Every `element_kind`, in specification order. */
+export const tableColumnElementKinds: readonly TableColumnElementKind[] = Object.freeze([
+	TableColumnKind.Uuid,
+	TableColumnKind.Text,
+	TableColumnKind.Int,
+	TableColumnKind.Double,
+	TableColumnKind.Bool,
+	TableColumnKind.Date,
+	TableColumnKind.Timestamp,
+	TableColumnKind.Enum,
+] as const);
+
+export function isTableColumnElementKind(value: unknown): value is TableColumnElementKind {
+	return typeof value === 'string' && (tableColumnElementKinds as readonly string[]).includes(value);
+}
+
+/** `unique: true` is not allowed for these kinds (8. Unique). */
+export function isUniqueCapableKind(kind: TableColumnKind): boolean {
+	return kind !== TableColumnKind.Json && kind !== TableColumnKind.Array;
+}
+
+/**
+ * Whether the column takes its values from an `enum_registry` entry (`columns[].enum`): a `kind: enum`
+ * column, or a `kind: array` column whose `element_kind` is `enum` (8. Array).
+ */
+export function isEnumRegistryColumn(column: Pick<ITableRegistryColumn, 'kind'> & { readonly element_kind?: TableColumnElementKind | string | null }): boolean {
+	return column.kind === TableColumnKind.Enum || (column.kind === TableColumnKind.Array && column.element_kind === TableColumnKind.Enum);
 }
 
 // #endregion
@@ -79,6 +125,8 @@ export const enum TableColumnSemanticType {
 	/** text value + enum_registry metadata */
 	EnumText = 'text value + enum_registry metadata',
 	Structured = 'structured value',
+	/** ordered List of element_kind values */
+	OrderedList = 'ordered list of element_kind values',
 }
 
 export interface ITableColumnSemantic {
@@ -98,6 +146,7 @@ const semantics: ReadonlyMap<TableColumnKind, ITableColumnSemantic> = new Map(([
 	[TableColumnKind.Timestamp, TableColumnSemanticType.TimestampValue],
 	[TableColumnKind.Enum, TableColumnSemanticType.EnumText],
 	[TableColumnKind.Json, TableColumnSemanticType.Structured],
+	[TableColumnKind.Array, TableColumnSemanticType.OrderedList],
 ] as const).map(([kind, semanticType]) => [kind, Object.freeze({ kind, semanticType, enumMetadata: kind === TableColumnKind.Enum })]));
 
 export function getTableColumnSemantic(kind: TableColumnKind): ITableColumnSemantic {
@@ -166,14 +215,23 @@ function isStructuredValue(value: unknown): boolean {
 	return false;
 }
 
+/** The kind / element kind a value is validated against (`element_kind` only matters for `kind: array`). */
+export type TableColumnValueType = Pick<ITableRegistryColumn, 'kind'> & { readonly element_kind?: TableColumnElementKind | null };
+
 /**
  * Whether `value` is a value of the Semantic Type of `kind`. `null` is the absent value and is
  * accepted only for a column that is not `not_null`. For `enum` the value is text; whether it is
- * one of the referenced `enum_registry` values is enum_registry Input Validation.
+ * one of the referenced `enum_registry` values is enum_registry Input Validation. For `array` the
+ * value is a List (an empty List is a value) whose every element is a value of `element_kind`;
+ * an element is never `null` (8. Array).
  */
-export function isTableColumnValue(column: Pick<ITableRegistryColumn, 'kind' | 'not_null'>, value: unknown): boolean {
+export function isTableColumnValue(column: TableColumnValueType & Pick<ITableRegistryColumn, 'not_null'>, value: unknown): boolean {
 	if (value === null || value === undefined) {
 		return !column.not_null;
+	}
+	if (column.kind === TableColumnKind.Array) {
+		const elementKind = column.element_kind;
+		return Array.isArray(value) && isTableColumnElementKind(elementKind) && value.every(element => isTableColumnValue({ kind: elementKind, not_null: true }, element));
 	}
 	switch (column.kind) {
 		case TableColumnKind.Uuid: return isRegistryUuid(value);
@@ -200,8 +258,12 @@ export interface ITableRegistryColumn extends IRegistryIdentity {
 	readonly not_null: boolean;
 	readonly writable: boolean;
 	readonly searchable: boolean;
-	/** `enum_registry.uuid | null`: set exactly when `kind` is `enum`. */
+	/** `unique: true` = no two Raw Data rows of the table hold the same non-null value (8. Unique). */
+	readonly unique: boolean;
+	/** `enum_registry.uuid | null`: set exactly when `kind` is `enum`, or `array` with `element_kind: enum`. */
 	readonly enum: string | null;
+	/** Element kind of a `kind: array` column; `null` for every other kind (8. Array). */
+	readonly element_kind: TableColumnElementKind | null;
 }
 
 /** One `table_registry` entry. */
@@ -223,7 +285,11 @@ export interface ITableRegistryColumnInput {
 	readonly not_null: boolean;
 	readonly writable: boolean;
 	readonly searchable: boolean;
+	/** Default `false` (8. table_registry: existing columns are completed with `unique: false`). */
+	readonly unique?: boolean;
 	readonly enum?: string | null;
+	/** Default `null`; required for `kind: array`. */
+	readonly element_kind?: TableColumnElementKind | string | null;
 }
 
 /** A table INSERT / Seed input: the UUID is generated and `created_at` stamped when missing. */
@@ -283,16 +349,28 @@ function createColumn(input: ITableRegistryColumnInput, generateUuid: () => stri
 	if (!isTableColumnKind(input.kind)) {
 		throw new TableRegistryError(`${where}: unknown kind '${String(input.kind)}' (expected ${tableColumnKinds.join(' | ')})`);
 	}
+	const elementKind = input.element_kind ?? null;
+	if (input.kind === TableColumnKind.Array) {
+		if (!isTableColumnElementKind(elementKind)) {
+			throw new TableRegistryError(`${where}: kind 'array' requires element_kind ${tableColumnElementKinds.join(' | ')}, got '${String(elementKind)}' (no nested List)`);
+		}
+	} else if (elementKind !== null) {
+		throw new TableRegistryError(`${where}: element_kind is only set for kind 'array', got kind '${input.kind}'`);
+	}
+	const unique = input.unique === undefined ? false : validateFlag(input.unique, 'unique', where);
+	if (unique && !isUniqueCapableKind(input.kind)) {
+		throw new TableRegistryError(`${where}: kind '${input.kind}' cannot be unique (json / array columns are never unique)`);
+	}
 	const enumRef = input.enum ?? null;
-	if (getTableColumnSemantic(input.kind).enumMetadata) {
+	if (isEnumRegistryColumn({ kind: input.kind, element_kind: elementKind })) {
 		if (enumRef === null) {
-			throw new TableRegistryError(`${where}: kind 'enum' requires an enum_registry.uuid`);
+			throw new TableRegistryError(`${where}: ${input.kind === TableColumnKind.Enum ? `kind 'enum'` : `kind 'array' with element_kind 'enum'`} requires an enum_registry.uuid`);
 		}
 		if (!isRegistryUuid(enumRef)) {
 			throw new TableRegistryError(`${where}: enum '${enumRef}' is not an enum_registry.uuid`);
 		}
 	} else if (enumRef !== null) {
-		throw new TableRegistryError(`${where}: enum is only set for kind 'enum', got kind '${input.kind}'`);
+		throw new TableRegistryError(`${where}: enum is only set for kind 'enum' or an array of enum, got kind '${input.kind}'`);
 	}
 	return Object.freeze(withLabel({
 		uuid: identity.uuid,
@@ -302,14 +380,17 @@ function createColumn(input: ITableRegistryColumnInput, generateUuid: () => stri
 		not_null: validateFlag(input.not_null, 'not_null', where),
 		writable: validateFlag(input.writable, 'writable', where),
 		searchable: validateFlag(input.searchable, 'searchable', where),
+		unique,
 		enum: enumRef === null ? null : normalizeRegistryUuid(enumRef),
+		element_kind: elementKind as TableColumnElementKind | null,
 	}, identity.label));
 }
 
 /**
  * Builds a validated `table_registry` entry: missing table / column UUIDs are generated and
  * supplied ones kept (7. Generate), `schema` is `items | logs`, every column has a known `kind`,
- * `enum` is an `enum_registry.uuid` exactly for `kind: enum`, and column UUIDs are unique within
+ * `enum` is an `enum_registry.uuid` exactly for `kind: enum` (and arrays of enum), `element_kind` is set
+ * exactly for `kind: array`, `unique` is never set on json / array, and column UUIDs are unique within
  * the table. Name uniqueness is not part of this contract.
  */
 export function createTableRegistryEntry(
@@ -392,13 +473,19 @@ export function encodeTableRegistryRow(entry: ITableRegistryEntry): ProjectSqlit
 			not_null: column.not_null,
 			writable: column.writable,
 			searchable: column.searchable,
+			unique: column.unique,
 			enum: column.enum,
+			element_kind: column.element_kind,
 		}))),
 		created_at: entry.created_at,
 	});
 }
 
-/** Reads a stored row back into a validated entry. Stored UUIDs are kept, never generated. */
+/**
+ * Reads a stored row back into a validated entry. Stored UUIDs are kept, never generated. A column
+ * stored before `unique` / `element_kind` existed is completed with `unique: false` /
+ * `element_kind: null` (8. table_registry); the next Registry write stores the completed form.
+ */
 export function decodeTableRegistryRow(row: ProjectSqliteRow): ITableRegistryEntry {
 	const missingUuid = (): string => { throw new TableRegistryError('stored entry has no uuid'); };
 	const uuid = typeof row.uuid === 'string' && row.uuid ? row.uuid : missingUuid();
