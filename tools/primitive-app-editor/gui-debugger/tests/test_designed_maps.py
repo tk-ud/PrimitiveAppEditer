@@ -38,6 +38,29 @@ def designed_checkpoints() -> list[dict]:
 	return yaml.safe_load(block.group(1))["designed"]
 
 
+STEP7_CHECKPOINTS = (
+	"cp.function.declaration-registration",
+	"cp.registry.table-namespace",
+	"cp.registry.relation-identity",
+	"cp.data.uuid-column-input",
+	"cp.registry.column-unique-array",
+	"cp.data.value-display",
+	"cp.workbench.tab-title-rename",
+	"cp.inspector.registry-name-validation",
+	"cp.inspector.save-pointer",
+	"cp.workbench.app-explorer-programs",
+)
+
+
+def designed_pending_checkpoints() -> list[dict]:
+	"""The `designed_pending:` YAML block of GUI Debug Tool.md §17 (step 7 Checkpoints whose GUI Maps are not created yet)."""
+	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
+	section = text.split("### 設計済み・GUI Map未作成 (designed_pending)", 1)[1]
+	block = re.search(r"```yaml\n(designed_pending:.*?)```", section, re.S)
+	assert block, "designed_pending YAML block not found in GUI Debug Tool.md §17"
+	return yaml.safe_load(block.group(1))["designed_pending"] or []
+
+
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
 	"""String literals of the Primitive App Editor UI code (tests excluded) and its templated literals as patterns."""
 	literals: set[str] = set()
@@ -87,8 +110,17 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 17)
-		self.assertEqual(len({d["id"] for d in self.designed}), 17)
+		self.assertEqual(len(self.designed), 27)
+		self.assertEqual(len({d["id"] for d in self.designed}), 27)
+
+	def test_step7_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
+		self.assertEqual(designed_pending_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in STEP7_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
 
 	def test_every_designed_checkpoint_has_a_valid_map_following_its_design(self):
 		for design in self.designed:

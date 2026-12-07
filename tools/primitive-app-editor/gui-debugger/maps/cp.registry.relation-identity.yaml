@@ -1,0 +1,291 @@
+# Checkpoint: a Relation created from the Side Bar is shown by its own name / label (Human Identity), joins the Row
+# Identity of another Table through Add Join, and stays distinguishable from an existing Relation with the same main table
+# (App Editer.md §10 Human Identity / Row Identity Join, Editor UI.md §9 Registry Definition Creation / §19 Item Identity;
+# GUI Debug Tool.md §17 designed cp.registry.relation-identity).
+# Writes the Working Directory (project.sqlite relation_registry): a fixture directory generated for this run only.
+# Fixture uuid-relation-project: Tables account (Name / Code, rows Alice / Bob), member (uuid User), verification
+# (uuid Target), enum role, and Relation account_ref (label 'Account Ref', main member.user = account Row Identity).
+# UUIDs are transcribed from gui-fixtures/fixtures.ts `U` (fixture.manifest.json relations.account_ref / tables.*).
+# Identities: the new Relation gets a Registry-generated UUID, captured with new_item. New Relation asks for the main
+# table (Quick Pick "New Relation: select the main table", options "<label>, <name>") and creates the smallest unused
+# name relation_1 (RELATION_DEFAULT_NAME_PREFIX + nextRegistryName) without label and without joins.
+# Notes on the implemented UI:
+#   - sidebar.registry.new is an Icon Button without text (Accessible Label "New <Group>"), shown only while its Group row
+#     is hovered / focus-within, so the Relation Group row is hovered first and the button is resolved by role + name.
+#   - Add Join (editor.registry.add-relation-join) chooses join table / main column / join column / relation type in four
+#     consecutive Workbench Quick Picks (primitiveAppEditorRegistryEditor.ts addJoin). The Quick Pick list has no DOM id /
+#     UI Marker; it is resolved by ARIA role listbox + accessible name "<placeHolder> - <title>" and its candidates by
+#     role option + label. The designed marker editor.registry.join-column.candidate is NOT rendered by the UI code
+#     (the join column candidates are Quick Pick items, which Primitive App Editor code does not own), so the Row
+#     Identity candidate is identified by its unique option text 'Row Identity' (ROW_IDENTITY_JOIN_LABEL).
+#   - Relation joins have no UUID: a join item (editor.registry.relation-join) is identified by its display text
+#     "<main table> > <main column> = <join table> > <join column> (<relation type>)" (registryEditor.ts).
+#   - Side Bar Relation entries show the Relation label plus a description of its tables (dataEditor.ts), so a Relation
+#     node is addressed by Item Identity and its label is checked with text_contains.
+#   - Text inputs are cleared with ControlOrMeta+A + Backspace; the property Control commits its Edit Value on `change`
+#     (Tab leaves the field).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.relation-identity"
+    title: "A new Relation is named / labelled, joins a Row Identity and is told apart from a Relation with the same main table"
+    bundles:
+      - "registry.relation-identity"
+      - "editor.relation-identity-ui"
+    condition:
+      require:
+        - { bundle: "registry.relation-identity", status: ["implemented"] }
+        - { bundle: "editor.relation-identity-ui", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:uuid-relation-project (disposable Per-Checkpoint copy; Relation account_ref on member.user; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    new.relation: { kind: "role", value: "button:New Relation", within: "view.registry" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Registry Editor Tab of the Relation (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.add-join: { kind: "marker", value: "editor.registry.add-relation-join", within: "surface.registry" }
+    registry.joins: { kind: "marker", value: "editor.registry.relation-joins", within: "surface.registry" }
+    registry.join: { kind: "marker", value: "editor.registry.relation-join", within: "registry.joins" }
+    tab.new: { kind: "role", value: "tab:relation_1", within: "editor" }
+    tab.member-user: { kind: "role", value: "tab:Member User", within: "editor" }
+    tab.account-ref: { kind: "role", value: "tab:Account Ref", within: "editor" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+
+    # Code OSS Workbench Quick Picks (PrimitiveAppEditorService.pickRegistryEditorChoice: title = placeHolder), list
+    # accessible name "<placeHolder> - <title>"; an option's accessible name is "<label>[, <description>]".
+    pick.main-table: { kind: "role", value: "listbox:New Relation: select the main table - New Relation: select the main table" }
+    pick.main-table.member: { kind: "role", value: "option:Member, member", within: "pick.main-table" }
+    pick.join-table: { kind: "role", value: "listbox:Add Join: select the join table - Add Join: select the join table" }
+    pick.join-table.account: { kind: "role", value: "option:Account", within: "pick.join-table" }
+    pick.main-column: { kind: "role", value: "listbox:Add Join: select the main table column - Add Join: select the main table column" }
+    pick.main-column.user: { kind: "role", value: "option:User", within: "pick.main-column" }
+    pick.join-column: { kind: "role", value: "listbox:Add Join: select the column of Account - Add Join: select the column of Account" }
+    pick.join-column.row-identity: { kind: "role", value: "option:Row Identity", within: "pick.join-column" }
+    pick.join-column.name: { kind: "role", value: "option:Name", within: "pick.join-column" }
+    pick.join-column.code: { kind: "role", value: "option:Code", within: "pick.join-column" }
+    pick.relation-type: { kind: "role", value: "listbox:Add Join: select the relation type - Add Join: select the relation type" }
+    pick.relation-type.left: { kind: "role", value: "option:left", within: "pick.relation-type" }
+
+  inputs:
+    account_ref: "00000000-0000-4000-8000-000000000d70"  # manifest relations.account_ref (main member.user)
+    account_ref_label: "Account Ref"
+    default_name: "relation_1"
+    relation_name: "member_user"
+    relation_label: "Member User"
+    join_text: "Member > User = Account > Row Identity (left)"
+    # Item Identity of the definition property Controls: the fixed Registry field keys (registryDefinitionProperty.ts).
+    prop_name: "name"
+    prop_label: "label"
+
+  steps:
+    # --- Designed step 1: New Relation -> name 'member_user' / label 'Member User' -> Save -> Side Bar / Tab 'Member User' ---
+    - id: "s01"
+      title: "Open the Registry view; the existing Relation 'Account Ref' is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
+    - id: "s02"
+      title: "Hover the Relation group row; its New Relation action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Relation" }
+      expect:
+        - { assert: "visible", target: "new.relation" }
+    - id: "s03"
+      title: "New Relation asks for the main table"
+      action: "click"
+      target: "new.relation"
+      expect:
+        - { assert: "visible", target: "pick.main-table.member" }
+    - id: "s04"
+      title: "Pick main table 'Member': the Relation is created, selected and its Registry Editor Tab opens"
+      action: "click"
+      target: "pick.main-table.member"
+      capture: { name: "new_relation", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "visible", target: "registry.add-join" }
+        - { assert: "count", target: "registry.join", op: "eq", value: 0 }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.default_name }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.default_name }}" }
+        - { assert: "count", target: "tab.new", op: "eq", value: 1 }
+      report:
+        summary: "Side Bar New Relation does not create / select / open the new Relation"
+        category: "registry-create"
+        suspected_bundles: ["editor.relation-identity-ui"]
+    - id: "s05"
+      title: "Focus the name Control"
+      action: "focus"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      expect:
+        - { assert: "focused", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" } }
+    - id: "s06"
+      title: "Select the default name"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s07"
+      title: "Delete the default name"
+      action: "press"
+      value: "Backspace"
+    - id: "s08"
+      title: "Enter the name 'member_user'"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      value: "{{ inputs.relation_name }}"
+    - id: "s09"
+      title: "Commit the name"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s10"
+      title: "Enter the label 'Member User'"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_label }}" }
+      value: "{{ inputs.relation_label }}"
+    - id: "s11"
+      title: "Commit the label"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s12"
+      title: "Save: the Inspector, the Side Bar and the Editor Tab show the label 'Member User'"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.relation_label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.relation_name }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ captures.new_relation }}" }, value: "{{ inputs.relation_label }}" }
+        - { assert: "count", target: "tab.member-user", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.new", op: "eq", value: 0 }
+      report:
+        summary: "Relation name / label Save is not reflected in the Inspector / Side Bar / Editor Tab title"
+        category: "registry-property"
+        suspected_bundles: ["editor.relation-identity-ui", "registry.relation-identity"]
+
+    # --- Designed step 2: Add Join -> account -> main column user -> join column 'Row Identity' -> 1 join ---
+    - id: "s13"
+      title: "Add Join asks for the join table"
+      action: "click"
+      target: "registry.add-join"
+      expect:
+        - { assert: "visible", target: "pick.join-table.account" }
+    - id: "s14"
+      title: "Pick join table 'Account': the main table column is asked"
+      action: "click"
+      target: "pick.join-table.account"
+      expect:
+        - { assert: "visible", target: "pick.main-column.user" }
+    - id: "s15"
+      title: "Pick main column 'User': the join column candidates of Account include 'Row Identity'"
+      action: "click"
+      target: "pick.main-column.user"
+      expect:
+        - { assert: "visible", target: "pick.join-column.row-identity" }
+        - { assert: "count", target: "pick.join-column.row-identity", op: "eq", value: 1 }
+        - { assert: "visible", target: "pick.join-column.name" }
+        - { assert: "visible", target: "pick.join-column.code" }
+      report:
+        summary: "The join column candidates do not offer the Row Identity of the join table"
+        category: "registry-structure"
+        suspected_bundles: ["editor.relation-identity-ui", "registry.relation-identity"]
+    - id: "s16"
+      title: "Pick join column 'Row Identity': the relation type is asked"
+      action: "click"
+      target: "pick.join-column.row-identity"
+      expect:
+        - { assert: "visible", target: "pick.relation-type.left" }
+    - id: "s17"
+      title: "Pick relation type 'left': the Relation has one Row Identity join"
+      action: "click"
+      target: "pick.relation-type.left"
+      expect:
+        - { assert: "count", target: "registry.join", op: "eq", value: 1 }
+        - { assert: "count", target: "registry.join", item: { text: "{{ inputs.join_text }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Add Join with the Row Identity join column does not add the join"
+        category: "registry-structure"
+        suspected_bundles: ["registry.relation-identity", "editor.relation-identity-ui"]
+
+    # --- Designed step 3: 'Member User' and 'Account Ref' (same main table) are told apart by name / label ---
+    - id: "s18"
+      title: "Both Relations with main table Member are listed, each by its own label"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ captures.new_relation }}" }, value: "{{ inputs.relation_label }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
+      report:
+        summary: "Relations with the same main table are not shown by their own name / label in the Registry view"
+        category: "registry-identity"
+        suspected_bundles: ["editor.relation-identity-ui"]
+    - id: "s19"
+      title: "Opening 'Account Ref' shows its own label and keeps the 'Member User' Tab"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.account_ref }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.account_ref_label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "account_ref" }
+        - { assert: "count", target: "tab.account-ref", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.member-user", op: "eq", value: 1 }
+      report:
+        summary: "The existing Relation is not presented by its own name / label"
+        category: "registry-identity"
+        suspected_bundles: ["editor.relation-identity-ui"]
+    - id: "s20"
+      title: "Selecting 'Member User' again presents its own name / label"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ captures.new_relation }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.relation_label }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.relation_name }}" }
+        - { assert: "count", target: "registry.join", item: { text: "{{ inputs.join_text }}" }, op: "eq", value: 1 }
+    - id: "s21"
+      title: "The Data view lists both Relations by their own labels"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+        - { assert: "text_contains", target: "node.data", item: { identity: "{{ captures.new_relation }}" }, value: "{{ inputs.relation_label }}" }
+        - { assert: "text_contains", target: "node.data", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
+      report:
+        summary: "Relations with the same main table are not shown by their own name / label in the Data view"
+        category: "registry-identity"
+        suspected_bundles: ["editor.relation-identity-ui"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Relation Human Identity / Row Identity join check failed"
+    category: "registry"
+    suspected_bundles: ["registry.relation-identity", "editor.relation-identity-ui"]

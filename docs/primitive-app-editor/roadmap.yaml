@@ -3736,8 +3736,13 @@ section:
           - "workbench.views-tab-title"
           - "editor.inspector-inline-validation"
           - "workbench.app-explorer-programs"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/: 10 GUI Map YAMLs for the step 7 Checkpoints (cp.function.declaration-registration, cp.registry.table-namespace, cp.registry.relation-identity, cp.data.uuid-column-input, cp.registry.column-unique-array, cp.data.value-display (profile timezone-tokyo), cp.workbench.tab-title-rename, cp.inspector.registry-name-validation, cp.inspector.save-pointer, cp.workbench.app-explorer-programs); bundles / condition.require / writes / fixture follow the §17 design (commit 6df2ed64)"
+          - "docs/primitive-app-editor/GUI Debug Tool.md §17: designed_pending entries moved into the designed block (27 designed, designed_pending: []); markers_as_implemented notes where implemented markers differ from markers_to_add (array editor = inspector.property.control / inspector.property.array.add / inspector.property.array.element; join column candidate = Code OSS Quick Pick role locator option:Row Identity)"
+          - "tests/test_designed_maps.py: designed count extended 17 -> 27, new test_step7_checkpoints_moved_from_designed_pending; MarkerValuesAsImplemented covers every marker value of the new maps against the UI code"
+          - "python3 -m unittest discover -s tests -t . (tools/primitive-app-editor/gui-debugger): Ran 149 tests OK (skipped=22)"
+          - "No producer integration fix required; no product code changed. GUI execution of the maps belongs to GUI Verification Cycle step 4"
         remaining: []
 
   - name: "Function Catalog Completion"

@@ -1,0 +1,130 @@
+# Checkpoint: a value typed into an Inspector int Control is saved by one pointer click on Save while the Control still
+# has focus (no Tab / blur before the click) (Editor UI.md §6 Component Dispatch / §8 Save Icon Button; GUI Debug Tool.md
+# §17 designed cp.inspector.save-pointer, Step 6 F-15 additional verification).
+# Fixture: seeded-project. Table 'Player', Raw Data rows Alice / Bob / Carol, Alice.level = 1. UUIDs are transcribed from
+# the fixture manifest (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Save updates player.level of row Alice in the Per-Checkpoint Working Directory copy.
+# Locators: Inspector = Secondary Side Bar part (`workbench.parts.auxiliarybar`) > `inspector.root`; property rows /
+# Controls carry the column UUID as Item Identity (browser/primitiveAppEditorInspectorProperties.ts). The property row
+# carries `data-pae-draft="unsaved"` while it holds an unsaved Edit Value (Inspector dirty) and no such attribute after Save.
+# Observation notes (not a product fix; the design presupposes no fix Bundle):
+# - The int Control commits its Edit Value on the DOM `change` event, and the header Save Icon Button is `disabled` until
+#   an Edit Value exists. A typed value without blur has not fired `change` yet, so at the moment of the pointer click
+#   Save may still be disabled. The `click` action (Playwright) waits for an enabled target and never blurs the Control,
+#   so on that behaviour s07 fails with a click timeout: that failure IS the F-15 reproduction record (step 4 -> Owner
+#   triage, step 5). s06 records the pre-click state without failing on it.
+# - The stored value '1' is cleared with End + Backspace before `type` so the result is exactly '42'.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.save-pointer"
+    title: "One pointer click on Inspector Save saves a typed int value without a prior blur"
+    writes: "working-directory"
+    bundles:
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+
+  inputs:
+    player_table: "00000000-0000-4000-8000-000000000200"
+    col_level: "00000000-0000-4000-8000-000000000202"
+    row_alice: "00000000-0000-4000-8000-000000000210"
+
+  steps:
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "Raw Data 'Player' opens the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 1 " }
+    - id: "s03"
+      title: "Select row Alice: Level shows 1, Save is disabled (nothing to save)"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, source: "input_value", value: "1" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_level }}" }, name: "data-pae-draft", op: "absent" }
+        - { assert: "disabled", target: "inspector.save" }
+
+    # --- Designed step: type into the int Control without leaving it ---
+    - id: "s04"
+      title: "Focus the Level Control"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+    - id: "s05"
+      title: "Move to the end of the stored value"
+      action: "press"
+      value: "End"
+    - id: "s05b"
+      title: "Delete '1'"
+      action: "press"
+      value: "Backspace"
+    - id: "s06"
+      title: "Type 42; the Control keeps focus (no Tab, no blur)"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_level }}" }
+      value: "42"
+      expect:
+        - { assert: "focused", target: "property.control", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, source: "input_value", value: "42" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 1 " }
+
+    # --- Designed step: a single pointer click on Save -> Grid updated, Inspector not dirty ---
+    - id: "s07"
+      title: "One pointer click on Save saves the typed value"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "Alice 42 " }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_level }}" }, source: "input_value", value: "42" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_level }}" }, name: "data-pae-draft", op: "absent" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "A single pointer click on Inspector Save does not save the value typed into the focused int Control"
+        category: "inspector-save"
+        suspected_bundles: ["editor.inspector-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Inspector Save by pointer click check failed"
+    category: "inspector-save"
+    suspected_bundles: ["editor.inspector-surface"]

@@ -1491,7 +1491,7 @@ created:
 
 ### 設計済み (designed)
 
-表記: `bundles`のうち`planned:`は修正Bundle (未登録、design_changeでroadmapへ追加する予定のid)。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。それ以外のMarkerは既存。
+表記: `bundles`のうち`planned:`は修正Bundle (未登録、design_changeでroadmapへ追加する予定のid)。step 7の項目 (designed_pendingから移動) の`planned:`はroadmap.yaml section "Production Verification Fixes" に登録済みの修正Bundleを示す。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。それ以外のMarkerは既存。
 
 ```yaml
 designed:
@@ -1692,27 +1692,7 @@ designed:
       - "Table / 列作成 -> 行追加・値入力 -> Function Binding追加 -> Dependency確定 -> Preview step -> Build / Export valid -> Scaffold"
     note: "生成Applicationの起動 / API検証はDeploy E2E (completion.end-to-end) の責務で含めない"
 
-```
-
-```text
-GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2Eで検証済み。GUIへ重複させない)
-  tooling.* / repository.* / foundation.*
-  registry.* / function.* / binding.* / runtime.* / resolver.* の内部契約
-  build.application-output / postgresql / web-program / web-program-input-validation /
-    deploy-projection / deploy-setup-script の生成内容
-  workbench.project-bridge-lifecycle
-  workbench.ai-development (構成定義のみ。AI Coding Extensionは外部製品)
-  completion.end-to-end の Deploy E2E
-  build.application-code-integration / build.web-program-value-conformance の生成内容と生成APIの応答
-  registry.column-unique-array / registry.relation-identity / editor.timestamp-timezone の Storage / Projection / API の契約
-```
-
-### 設計済み・GUI Map未作成 (designed_pending)
-
-GUI Verification Cycle step 7 (Issue #224) で設計したCheckpoint。表記は「設計済み (designed)」と同じ。`bundles`の`planned:`はroadmap.yaml section "Production Verification Fixes" に登録済みで未実装の修正Bundleを示す。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-production-fixes) の後に tooling.gui-maps-production-fixes が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (designedのGUI Map存在検証 tests/test_designed_maps.py の対象をその時点で拡張する)。
-
-```yaml
-designed_pending:
+  # --- GUI Verification Cycle step 7 (Issue #224) の修正Bundle。designed_pendingから移動 (tooling.gui-maps-production-fixes) ---
   - id: "cp.function.declaration-registration"
     bundles: ["planned:function.declaration-scan-registration", "editor.inspector-surface"]
     spec: "App Editer.md §30 Function Definition Declaration、Editor UI.md §5 / §11"
@@ -1744,6 +1724,8 @@ designed_pending:
       - "Registry Editor で Add Join -> join table 'account' -> main column 'user' -> join column 候補に 'Row Identity' -> 選択 -> join 1件"
       - "既存Relation 'account_ref' (main table 同一) と並んで両方が name / label で区別できる (同じ main table 名だけの表示にならない)"
     markers_to_add: ["editor.registry.join-column.candidate (option +item。Row IdentityはItem Identityを持たないため item.text 'Row Identity' で特定)"]
+    markers_as_implemented: []
+    marker_note: "editor.relation-identity-ui は join column の選択を Workbench Quick Pick (Code OSS所有、PAE Marker付与不可) で実装した。GUI Map は Quick Pick の role locator (option:Row Identity、候補内で一意) で特定する"
 
   - id: "cp.data.uuid-column-input"
     writes: "working-directory"
@@ -1769,6 +1751,8 @@ designed_pending:
       - "別行の 'code' に既存値を入力 -> Inline Message、Save disabled"
       - "Enum 'role' の Inspector で group_tags にタグ追加 -> Save -> 再選択で保持"
     markers_to_add: ["inspector.array (+item column uuid)", "inspector.array.add (+item)", "inspector.array.element (+item)"]
+    markers_as_implemented: ["inspector.property.control (array editor group、+item column uuid)", "inspector.property.array.add (+item)", "inspector.property.array.element (+item)"]
+    marker_note: "editor.column-unique-array-ui は array editor の Marker を inspector.property.* 配下 (INSPECTOR_ARRAY_MARKERS) として実装した。GUI Map は実装済みMarkerを使用し、同一array内の要素は data-pae-item が共通のため要素単位の特定は role + accessible name で行う"
 
   - id: "cp.data.value-display"
     writes: "working-directory"
@@ -1824,6 +1808,30 @@ designed_pending:
       - "App Explorer -> Working Directory 配下に functions/linear.ts / functions/player.ts / scripts/setup.ts"
       - "App Explorer に file作成 Action がない"
     markers_to_add: []
+
+```
+
+```text
+GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2Eで検証済み。GUIへ重複させない)
+  tooling.* / repository.* / foundation.*
+  registry.* / function.* / binding.* / runtime.* / resolver.* の内部契約
+  build.application-output / postgresql / web-program / web-program-input-validation /
+    deploy-projection / deploy-setup-script の生成内容
+  workbench.project-bridge-lifecycle
+  workbench.ai-development (構成定義のみ。AI Coding Extensionは外部製品)
+  completion.end-to-end の Deploy E2E
+  build.application-code-integration / build.web-program-value-conformance の生成内容と生成APIの応答
+  registry.column-unique-array / registry.relation-identity / editor.timestamp-timezone の Storage / Projection / API の契約
+```
+
+### 設計済み・GUI Map未作成 (designed_pending)
+
+GUI Verification Cycle step 7 (Issue #224) で設計したCheckpointの待機block。`bundles`の`planned:`はroadmap.yaml section "Production Verification Fixes" に登録済みで未実装の修正Bundleを示す。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-production-fixes) の後に tooling.gui-maps-production-fixes が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (designedのGUI Map存在検証 tests/test_designed_maps.py の対象をその時点で拡張する)。
+
+tooling.gui-maps-production-fixes で全10件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 27)。
+
+```yaml
+designed_pending: []
 ```
 
 ### Verification Fixture

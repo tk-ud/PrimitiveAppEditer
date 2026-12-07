@@ -1,0 +1,235 @@
+# Checkpoint: an Editor Area Tab title follows its Target's current name after an Inspector name Save; a new definition's
+# default name does not stay on a tab, and reopening a Target reuses its tab (App Editer.md §39 Views State Consistency,
+# Editor UI.md §10 Editor Area Regulation; GUI Debug Tool.md §17 designed cp.workbench.tab-title-rename).
+# Writes the Working Directory (project.sqlite enum_registry): a fixture directory generated for this run only.
+# Fixture empty-project: no Enum, so New Enum creates enum_1 (registryEditor.ts create: nextRegistryName('enum', ...)).
+# After the first Enum is renamed to 'status' the name enum_1 is unused again, so the second New Enum is enum_1 as well.
+# Identities: both Enums get Registry-generated UUIDs, captured with new_item. The Inspector name Control carries the fixed
+# Registry field key 'name' as Item Identity (registryDefinitionProperty.ts).
+# Notes on the implemented UI:
+#   - sidebar.registry.new is shown only while its Group row is hovered / focus-within (Editor UI.md §9), so the Enum Group
+#     row is hovered before New Enum (role + accessible name "New Enum") is observed / operated.
+#   - Registry Editor tabs are opened pinned (primitiveAppEditorService.ts present: { pinned: true }), so the Code OSS tab
+#     accessible name is exactly the tab title (computeEditorAriaLabel adds ", preview" only to unpinned tabs; one editor
+#     group). PrimitiveAppEditorInput.getName() is the Target's current name / label; setLabel fires onDidChangeLabel and
+#     the tabs control recomputes the aria-label, so a renamed tab is found under its new name only.
+#   - The name Control is a text input committing on `change`: it is cleared with select-all + Backspace before `type`
+#     (which appends), and Tab commits the Edit Value.
+#   - Same-target reuse is observed as one tab per title (each named tab count == 1) after reopening 'status' from the Side
+#     Bar. The total tab count is not asserted: Code OSS tabs carry no Marker and a role locator needs an accessible name.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.workbench.tab-title-rename"
+    title: "Registry Editor tab titles follow Inspector name Saves and reopening reuses the tab"
+    bundles:
+      - "workbench.views-tab-title"
+      - "editor.registry-editor"
+    condition:
+      require:
+        - { bundle: "workbench.views-tab-title", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    registry.new: { kind: "marker", value: "sidebar.registry.new", within: "view.registry" }
+    new.enum: { kind: "role", value: "button:New Enum", within: "view.registry" }
+
+    # Registry Editor Tab (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.add-value: { kind: "marker", value: "editor.registry.add-enum-value", within: "surface.registry" }
+    # Code OSS Editor Area tabs (no Marker): ARIA role tab + accessible name (the pinned tab title).
+    tab.enum_1: { kind: "role", value: "tab:enum_1", within: "editor" }
+    tab.status: { kind: "role", value: "tab:status", within: "editor" }
+    tab.priority: { kind: "role", value: "tab:priority", within: "editor" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+
+  inputs:
+    default_name: "enum_1"
+    name_a: "status"
+    name_b: "priority"
+    # Item Identity of the definition property Control: the fixed Registry field key (registryDefinitionProperty.ts).
+    prop_name: "name"
+
+  steps:
+    # --- Designed step 1: Enum Group New -> Inspector name 'status' -> Save -> tab title 'status' ---
+    - id: "s01"
+      title: "Open the Registry view; Table / Relation / Enum / Renderer offer New"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    - id: "s01b"
+      title: "Hover the Enum group row; its New Enum action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Enum" }
+      expect:
+        - { assert: "visible", target: "new.enum" }
+    - id: "s02"
+      title: "New Enum creates enum_1, selects it and opens its Registry Editor tab titled enum_1"
+      action: "click"
+      target: "new.enum"
+      capture: { name: "enum_a", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "visible", target: "registry.add-value" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.default_name }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.default_name }}" }
+        - { assert: "count", target: "tab.enum_1", op: "eq", value: 1 }
+      report:
+        summary: "Side Bar New Enum does not create / select / open the new Enum"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s03"
+      title: "Focus the Inspector name Control"
+      action: "focus"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      expect:
+        - { assert: "focused", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" } }
+    - id: "s04"
+      title: "Select the stored name"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s05"
+      title: "Delete the stored name"
+      action: "press"
+      value: "Backspace"
+    - id: "s06"
+      title: "Enter the name 'status'"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      value: "{{ inputs.name_a }}"
+    - id: "s07"
+      title: "Commit the name; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_a }}" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s08"
+      title: "Save the name; the Registry Editor tab is retitled 'status'"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.name_a }}" }
+        - { assert: "count", target: "tab.status", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.enum_1", op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.enum_a }}", text: "{{ inputs.name_a }}" }, op: "eq", value: 1 }
+      report:
+        summary: "The Registry Editor tab keeps the default name after the Inspector name Save"
+        category: "tab-title"
+        suspected_bundles: ["workbench.views-tab-title"]
+
+    # --- Designed step 2: New Enum again -> name 'priority' -> Save -> tabs 'status' / 'priority', no 'enum_1' tab ---
+    - id: "s09"
+      title: "Hover the Enum group row again"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Enum" }
+      expect:
+        - { assert: "visible", target: "new.enum" }
+    - id: "s10"
+      title: "New Enum creates a second Enum (default name enum_1 again) in its own tab"
+      action: "click"
+      target: "new.enum"
+      capture: { name: "enum_b", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.default_name }}" }
+        - { assert: "count", target: "tab.enum_1", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.status", op: "eq", value: 1 }
+      report:
+        summary: "A second New Enum does not open its own Registry Editor tab"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s11"
+      title: "Focus the Inspector name Control of the second Enum"
+      action: "focus"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      expect:
+        - { assert: "focused", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" } }
+    - id: "s12"
+      title: "Select the stored name"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s13"
+      title: "Delete the stored name"
+      action: "press"
+      value: "Backspace"
+    - id: "s14"
+      title: "Enter the name 'priority'"
+      action: "type"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      value: "{{ inputs.name_b }}"
+    - id: "s15"
+      title: "Commit the name; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_b }}" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s16"
+      title: "Save the name; tabs 'status' and 'priority' are open and no 'enum_1' tab remains"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.name_b }}" }
+        - { assert: "count", target: "tab.status", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.priority", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.enum_1", op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.enum_b }}", text: "{{ inputs.name_b }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.enum_a }}", text: "{{ inputs.name_a }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Tab titles do not follow the second Enum's rename (default-name tab remains or 'status' is retitled)"
+        category: "tab-title"
+        suspected_bundles: ["workbench.views-tab-title"]
+
+    # --- Designed step 3: reopen 'status' from the Side Bar -> same tab reused (tab count unchanged) ---
+    - id: "s17"
+      title: "Reopen 'status' from the Side Bar; its existing tab is reused"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ captures.enum_a }}", text: "{{ inputs.name_a }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "text_contains", target: "surface.registry", value: "{{ inputs.name_a }}" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.name_a }}" }
+        - { assert: "attribute", target: "tab.status", name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "count", target: "tab.status", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.priority", op: "eq", value: 1 }
+        - { assert: "count", target: "tab.enum_1", op: "eq", value: 0 }
+      report:
+        summary: "Reopening a Target from the Side Bar does not reuse its tab"
+        category: "tab-title"
+        suspected_bundles: ["workbench.views-tab-title", "editor.registry-editor"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Editor Area tab title / tab reuse check failed"
+    category: "tab-title"
+    suspected_bundles: ["workbench.views-tab-title"]

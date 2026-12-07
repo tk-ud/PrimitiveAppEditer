@@ -1,0 +1,190 @@
+# Checkpoint: the Registry Service name rules of a Table are Inline Messages of the Inspector name Control before Save
+# (Editor UI.md §6 Inline Validation, App Editer.md §6 / §7; GUI Debug Tool.md §17 cp.inspector.registry-name-validation).
+# Writes the Working Directory (marked as a write Checkpoint: the Inspector Save path is armed): a fixture directory
+# generated for this run only. No Save is executed: every edited name is invalid, so Save stays disabled.
+# Fixture registry-duplicate-name: Table A (name enemy) and Table B (name enemy_2), both labelled 'Enemy', schema items.
+# The Side Bar shows only the label, so the Tables are addressed by data-pae-item (fixture UUIDs in inputs).
+# Notes on the implemented UI (registryDefinitionProperty.ts validateRegistryDefinitionEdits /
+# describeRegistryDefinitionRejection, inspector.ts revalidateDefinitionDrafts):
+#   - 'Enemy' fails the physical name rule (Schema Validate) -> the lowercase snake case message.
+#   - B renamed to 'enemy' resolves to A's physical table -> "Table 'enemy' already uses this name in this schema. ...".
+#   - A Selection change discards the drafts of the previous Selection (inspector.ts / InspectorViewSession), so the
+#     stored names are presented again.
+#   - The name property Control carries the fixed Registry field key 'name' as Item Identity.
+#   - Text inputs are cleared with End + Backspace (one Backspace per stored character) so `type` replaces the value;
+#     Tab commits the `change` event the Component listens to.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.registry-name-validation"
+    title: "Invalid / colliding Registry names are Inline Messages and block Save"
+    bundles:
+      - "editor.inspector-inline-validation"
+    condition:
+      require:
+        - { bundle: "editor.inspector-inline-validation", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:registry-duplicate-name (disposable Per-Checkpoint copy; two Tables labelled 'Enemy'; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+
+  inputs:
+    enemy_a: "00000000-0000-4000-8000-000000000900"  # Table A (name enemy), manifest tables["Enemy#1"]
+    enemy_b: "00000000-0000-4000-8000-000000000a00"  # Table B (name enemy_2), manifest tables["Enemy#2"]
+    label: "Enemy"
+    name_a: "enemy"
+    name_b: "enemy_2"
+    uppercase_name: "Enemy"
+    # Item Identity of the name property Control: the fixed Registry field key (registryDefinitionProperty.ts).
+    prop_name: "name"
+    name_rule_message: "Use only lowercase letters (a-z), digits and single underscores, starting with a letter (for example 'player_stats')."
+    collision_message: "Table 'enemy' already uses this name in this schema. Choose another name or schema."
+
+  steps:
+    # --- Designed step 1: Table enemy name 'Enemy' (uppercase) -> Inline Message, Save disabled ---
+    - id: "s01"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.label }}" }, op: "eq", value: 2 }
+    - id: "s02"
+      title: "Select Table A (name enemy)"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_a }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.label }}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_a }}" }
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s03"
+      title: "Focus the Name Control"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+    - id: "s04"
+      title: "Move to the end of 'enemy'"
+      action: "press"
+      value: "End"
+    - { id: "s04a", title: "Clear 'enemy' (1/5)", action: "press", value: "Backspace" }
+    - { id: "s04b", title: "Clear 'enemy' (2/5)", action: "press", value: "Backspace" }
+    - { id: "s04c", title: "Clear 'enemy' (3/5)", action: "press", value: "Backspace" }
+    - { id: "s04d", title: "Clear 'enemy' (4/5)", action: "press", value: "Backspace" }
+    - { id: "s04e", title: "Clear 'enemy' (5/5)", action: "press", value: "Backspace" }
+    - id: "s05"
+      title: "Enter the uppercase name 'Enemy'"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      value: "{{ inputs.uppercase_name }}"
+    - id: "s06"
+      title: "Commit: the name rule is an Inline Message and Save is disabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "visible", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.prop_name }}" }, value: "{{ inputs.name_rule_message }}" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_name }}" }, name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, name: "aria-invalid", op: "equals", value: "true" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save (correct the invalid value first)" }
+      report:
+        summary: "An uppercase Table name is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation"]
+
+    # --- Designed step 2: Table enemy_2 name 'enemy' -> physical name collision Inline Message, Save disabled ---
+    - id: "s07"
+      title: "Select Table B (name enemy_2)"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_b }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_b }}" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s08"
+      title: "Focus the Name Control"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+    - id: "s09"
+      title: "Move to the end of 'enemy_2'"
+      action: "press"
+      value: "End"
+    - { id: "s09a", title: "Delete '2'", action: "press", value: "Backspace" }
+    - { id: "s09b", title: "Delete '_' (the value is now 'enemy')", action: "press", value: "Backspace" }
+    - id: "s10"
+      title: "Commit: the physical name collision is an Inline Message and Save is disabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_a }}" }
+        - { assert: "visible", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.prop_name }}" }, value: "{{ inputs.collision_message }}" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_name }}" }, name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save (correct the invalid value first)" }
+      report:
+        summary: "A Table name colliding with another Table's physical table is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation"]
+
+    # --- Designed step 3: Selection change -> the stored names are presented (no violating value shown as saved) ---
+    - id: "s11"
+      title: "Select Table A again: its stored name is presented without a message"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_a }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_a }}" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_name }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save" }
+      report:
+        summary: "The rejected name draft is presented after a Selection change"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation"]
+    - id: "s12"
+      title: "Select Table B again: its stored name is presented without a message"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enemy_b }}", text: "{{ inputs.label }}" }
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.name_b }}" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.label }}" }, op: "eq", value: 2 }
+      report:
+        summary: "The rejected name draft is presented after a Selection change"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Registry name Inline Validation check failed"
+    category: "inspector-validation"
+    suspected_bundles: ["editor.inspector-inline-validation"]
