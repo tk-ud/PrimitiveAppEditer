@@ -6,24 +6,35 @@
 
 import { $, append, isHTMLInputElement } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
-import { EditorControlType } from '../common/editorControls.js';
+import { EditorControlType, IEditorControl } from '../common/editorControls.js';
 import { IInspectorPropertyComponent } from '../common/inspector.js';
-import { formatInspectorPropertyInput, InspectorPropertyInput } from '../common/inspectorProperty.js';
+import { formatInspectorPropertyInput, InspectorPropertyElementInput, InspectorPropertyInput } from '../common/inspectorProperty.js';
 
 /** UI Markers of the property Components (Editor UI 19). The column UUID is the Item Identity, never displayed. */
 export const INSPECTOR_PROPERTY_MARKER = 'inspector.property';
 export const INSPECTOR_PROPERTY_CONTROL_MARKER = 'inspector.property.control';
 export const INSPECTOR_PROPERTY_MESSAGE_MARKER = 'inspector.property.message';
 export const INSPECTOR_PROPERTY_HELP_MARKER = 'inspector.property.help';
+/** array editor (Editor UI 6 Component Dispatch): element List, element row / control / actions, Add Element. */
+export const INSPECTOR_ARRAY_MARKERS = Object.freeze({
+	elements: 'inspector.property.array.elements',
+	element: 'inspector.property.array.element',
+	elementControl: 'inspector.property.array.element.control',
+	moveUp: 'inspector.property.array.move-up',
+	moveDown: 'inspector.property.array.move-down',
+	remove: 'inspector.property.array.remove',
+	add: 'inspector.property.array.add',
+});
 
 /** Edit Value request of one Component; returns the re-validated Component (or undefined when it is gone). */
 export type InspectorPropertyEdit = (columnUuid: string, input: InspectorPropertyInput) => IInspectorPropertyComponent | undefined;
 
 let controlId = 0;
 
-function createControl(component: IInspectorPropertyComponent): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
-	const { control, state } = component;
-	const input = formatInspectorPropertyInput(control, state.value);
+/** What a scalar input control is created from: a property Component, or the element Component of an array editor. */
+type ScalarControl = Pick<IEditorControl, 'control' | 'required' | 'options' | 'integer' | 'displayValue'>;
+
+function createControl(control: ScalarControl, input: InspectorPropertyInput): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
 	switch (control.control) {
 		case EditorControlType.Checkbox: {
 			const element = $('input', { type: 'checkbox' }) as HTMLInputElement;
@@ -75,7 +86,7 @@ function createControl(component: IInspectorPropertyComponent): HTMLInputElement
 	}
 }
 
-function readControl(element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): InspectorPropertyInput {
+function readControl(element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): InspectorPropertyElementInput {
 	return isHTMLInputElement(element) && element.type === 'checkbox' ? element.checked : element.value;
 }
 
@@ -89,15 +100,22 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 	const item = control.columnUuid;
 	const id = `pae-inspector-property-${++controlId}`;
 	const row = append(parent, $('.pae-property', { 'data-pae-marker': INSPECTOR_PROPERTY_MARKER, 'data-pae-item': item }));
-	append(row, $('label.pae-property-label', { for: id }, control.label));
-	const element = append(row, createControl(component));
+	const label = append(row, $('label.pae-property-label', { for: id, id: `${id}-label` }, control.label));
+	const array = control.control === EditorControlType.ArrayEditor ? createArrayEditor(component, `${id}-label`, edit) : undefined;
+	if (array) {
+		// A group is not labelable with `for`: the label names it through aria-labelledby.
+		label.removeAttribute('for');
+	}
+	const element = append(row, array?.element ?? createControl(control, formatInspectorPropertyInput(control, component.state.value)));
 	element.id = id;
 	element.classList.add('pae-property-control');
 	element.setAttribute('data-pae-marker', INSPECTOR_PROPERTY_CONTROL_MARKER);
 	element.setAttribute('data-pae-item', item);
 	element.title = control.explanation.tooltip;
 	if (control.readOnly) {
-		element.disabled = true;
+		if (!array) {
+			(element as HTMLInputElement).disabled = true;
+		}
 		element.setAttribute('aria-readonly', 'true');
 	}
 
@@ -136,14 +154,98 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		}
 	};
 	update(component);
-	if (!control.readOnly) {
-		element.addEventListener('change', () => {
-			const next = edit(item, readControl(element));
+	if (array) {
+		array.onDidEdit = update;
+	} else if (!control.readOnly) {
+		const scalar = element as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+		scalar.addEventListener('change', () => {
+			const next = edit(item, readControl(scalar));
 			if (next) {
 				update(next);
 			}
 		});
 	}
+}
+
+/** Initial input of a new element: unchecked for a checkbox, else empty (Inline Message until a value is entered). */
+function newElementInput(control: EditorControlType): InspectorPropertyElementInput {
+	return control === EditorControlType.Checkbox ? false : '';
+}
+
+interface IArrayEditor {
+	readonly element: HTMLElement;
+	/** Called with the re-validated Component after every edit (Inline Message / invalid state of the property). */
+	onDidEdit?: (component: IInspectorPropertyComponent) => void;
+}
+
+/**
+ * array editor (Editor UI 6 Component Dispatch, App Editer 8 Array): an ordered List of element Components, each
+ * the Kind Dispatch of `element_kind`, with Move Up / Move Down / Remove per element and Add Element. Every edit
+ * reports the inputs of all elements as one Edit Value of the property; the List is validated element by element
+ * and an invalid element is the Inline Message of the property. A read-only column presents disabled elements only.
+ */
+function createArrayEditor(component: IInspectorPropertyComponent, labelId: string, edit: InspectorPropertyEdit): IArrayEditor {
+	const { control } = component;
+	const item = control.columnUuid;
+	const elementControl: ScalarControl = { control: control.element?.control ?? EditorControlType.TextField, required: true, options: control.element?.options, integer: control.element?.integer };
+	const formatted = formatInspectorPropertyInput(control, component.state.value);
+	const inputs: InspectorPropertyElementInput[] = Array.isArray(formatted) ? [...formatted] : [];
+	const group = $('.pae-array-editor', { role: 'group', 'aria-labelledby': labelId });
+	const list = append(group, $('ol.pae-array-elements', { 'data-pae-marker': INSPECTOR_ARRAY_MARKERS.elements }));
+	const editor: IArrayEditor = { element: group };
+
+	const commit = (): void => {
+		const next = edit(item, Object.freeze([...inputs]));
+		if (next) {
+			editor.onDidEdit?.(next);
+		}
+	};
+	const button = (parent: HTMLElement, icon: string, title: string, marker: string, disabled: boolean, run: () => void): void => {
+		const element = append(parent, $(`button.pae-icon-button.codicon.codicon-${icon}`, { type: 'button', title, 'aria-label': title, 'data-pae-marker': marker, 'data-pae-item': item })) as HTMLButtonElement;
+		element.disabled = disabled;
+		element.addEventListener('click', () => {
+			run();
+			render();
+			commit();
+		});
+	};
+	const render = (): void => {
+		list.textContent = '';
+		inputs.forEach((input, position) => {
+			const elementLabel = localize('primitiveAppEditor.inspector.array.element', "{0} element {1}", control.label, position + 1);
+			const row = append(list, $('li.pae-array-element', { 'data-pae-marker': INSPECTOR_ARRAY_MARKERS.element, 'data-pae-item': item }));
+			const element = append(row, createControl(elementControl, input));
+			element.classList.add('pae-property-control');
+			element.setAttribute('data-pae-marker', INSPECTOR_ARRAY_MARKERS.elementControl);
+			element.setAttribute('data-pae-item', item);
+			element.setAttribute('aria-label', elementLabel);
+			element.title = elementLabel;
+			if (control.readOnly) {
+				element.disabled = true;
+				return;
+			}
+			element.addEventListener('change', () => {
+				inputs[position] = readControl(element);
+				commit();
+			});
+			button(row, 'arrow-up', localize('primitiveAppEditor.inspector.array.moveUp', "Move {0} up", elementLabel), INSPECTOR_ARRAY_MARKERS.moveUp, position === 0, () => {
+				[inputs[position - 1], inputs[position]] = [inputs[position], inputs[position - 1]];
+			});
+			button(row, 'arrow-down', localize('primitiveAppEditor.inspector.array.moveDown', "Move {0} down", elementLabel), INSPECTOR_ARRAY_MARKERS.moveDown, position === inputs.length - 1, () => {
+				[inputs[position], inputs[position + 1]] = [inputs[position + 1], inputs[position]];
+			});
+			button(row, 'trash', localize('primitiveAppEditor.inspector.array.remove', "Remove {0}", elementLabel), INSPECTOR_ARRAY_MARKERS.remove, false, () => {
+				inputs.splice(position, 1);
+			});
+		});
+	};
+	render();
+	if (!control.readOnly) {
+		button(group, 'add', localize('primitiveAppEditor.inspector.array.add', "Add {0} element", control.label), INSPECTOR_ARRAY_MARKERS.add, false, () => {
+			inputs.push(newElementInput(elementControl.control));
+		});
+	}
+	return editor;
 }
 
 /** Appends the Properties Section: one Registry-driven Component per column, in Registry order. */

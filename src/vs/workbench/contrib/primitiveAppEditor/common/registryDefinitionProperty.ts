@@ -4,14 +4,14 @@
  *  Boundary: Editor UI.md (6. Structural / Property Responsibility), App Editer.md (6, 7, 8, 10 Human Identity, 11, 39 Tab / Inspector Property Boundary)
  *--------------------------------------------------------------------------------------------*/
 
-import { EditorControlType, IEditorControl, IEditorControlOption } from './editorControls.js';
+import { EditorControlType, IEditorControl, IEditorControlElement, IEditorControlOption } from './editorControls.js';
 import { IEnumRegistryEntry } from './enumRegistry.js';
 import { logicalNamespaces } from './projectSqlite.js';
 import { IRelationRegistryEntry } from './relationRegistry.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 import { IRendererRegistryEntry } from './rendererRegistry.js';
 import { IResolverOperationRequest } from './resolver.js';
-import { isEnumRegistryColumn, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind, tableColumnKinds } from './tableRegistry.js';
+import { isEnumRegistryColumn, isUniqueCapableKind, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, tableColumnElementKinds, TableColumnKind, tableColumnKinds } from './tableRegistry.js';
 
 /**
  * Individual Properties of one selected Registry definition, edited in the Registry Driven Inspector
@@ -19,8 +19,8 @@ import { isEnumRegistryColumn, ITableRegistryColumn, ITableRegistryEntry, TableC
  *
  * ```text
  * Table                     name / label / schema  (Logical Namespace items | logs)
- * Enum / Renderer           name / label           (+ Enum: the value / label of each value)
- * Column                    name / label / kind / enum / not_null / writable / searchable
+ * Enum / Renderer           name / label           (+ Enum: the value / label of each value, group_tags)
+ * Column                    name / label / kind / element_kind / enum / not_null / unique / writable / searchable
  * Relation                  name / label           (App Editer 10 Human Identity; its joins are structure: Registry Editor Tab)
  * ```
  *
@@ -63,16 +63,25 @@ export const enum RegistryDefinitionProperty {
 	Schema = 'schema',
 	Kind = 'kind',
 	Enum = 'enum',
+	/** `array` column only: the kind of every element (8. Array). */
+	ElementKind = 'element_kind',
 	NotNull = 'not_null',
+	/** 8. Unique: no two rows hold the same non-null value (not for json / array). */
+	Unique = 'unique',
 	Writable = 'writable',
 	Searchable = 'searchable',
+	/** Enum only: Registry Metadata text List (App Editer 11 Usage), edited with the array editor. */
+	GroupTags = 'group_tags',
 }
 
 const enumValuePrefix = 'value:';
 const enumLabelPrefix = 'label:';
 
-function control(key: string, label: string, type: EditorControlType, value: unknown, options: { readonly required?: boolean; readonly tooltip: string; readonly details?: readonly string[]; readonly choices?: readonly IEditorControlOption[] }): IEditorControl {
-	const kind = type === EditorControlType.Checkbox ? TableColumnKind.Bool : type === EditorControlType.Select ? TableColumnKind.Enum : TableColumnKind.Text;
+function control(key: string, label: string, type: EditorControlType, value: unknown, options: { readonly required?: boolean; readonly tooltip: string; readonly details?: readonly string[]; readonly choices?: readonly IEditorControlOption[]; readonly element?: IEditorControlElement }): IEditorControl {
+	const kind = type === EditorControlType.Checkbox ? TableColumnKind.Bool
+		: type === EditorControlType.Select ? TableColumnKind.Enum
+			: type === EditorControlType.ArrayEditor ? TableColumnKind.Array
+				: TableColumnKind.Text;
 	const displayValue = options.choices?.find(choice => choice.value === value)?.label;
 	return Object.freeze({
 		columnUuid: key,
@@ -84,6 +93,7 @@ function control(key: string, label: string, type: EditorControlType, value: unk
 		value: value === undefined ? null : value,
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(options.choices ? { options: Object.freeze(options.choices.map(choice => Object.freeze({ ...choice }))) } : {}),
+		...(options.element ? { element: Object.freeze({ ...options.element }) } : {}),
 		explanation: Object.freeze({ tooltip: options.tooltip, details: Object.freeze([...(options.details ?? [])]) }),
 	});
 }
@@ -160,6 +170,13 @@ export function createRegistryDefinitionControls(target: IRegistryDefinitionTarg
 						tooltip: 'Display label of this enum value; the value is shown when it is empty.',
 					}),
 				]),
+				// App Editer 11 Usage: group_tags is Registry Metadata (text List) classifying the enum; Core gives it no meaning.
+				control(RegistryDefinitionProperty.GroupTags, 'Group tags', EditorControlType.ArrayEditor, [...entry.group_tags], {
+					required: true,
+					tooltip: 'Tags that classify this enum (Registry Metadata).',
+					details: ['Add, remove, reorder or edit the tags; they are saved with the enum definition and have no meaning in the Core.'],
+					element: { kind: TableColumnKind.Text, control: EditorControlType.TextField },
+				}),
 			]);
 		}
 		case RegistryDefinitionTargetKind.Column: {
@@ -177,14 +194,23 @@ export function createRegistryDefinitionControls(target: IRegistryDefinitionTarg
 					details: ['Changing the kind migrates the stored Raw Data; a value that cannot be migrated rejects the change.'],
 					choices: tableColumnKinds.map(kind => ({ value: kind, label: kind })),
 				}),
+				control(RegistryDefinitionProperty.ElementKind, 'Element kind', EditorControlType.Select, column.element_kind, {
+					tooltip: 'The kind of every element of an array column.',
+					details: ['Required for an array column; other kinds have no element kind. An array cannot contain arrays or json.', 'Changing it migrates the stored lists; an element that cannot be migrated rejects the change.'],
+					choices: tableColumnElementKinds.map(kind => ({ value: kind, label: kind })),
+				}),
 				control(RegistryDefinitionProperty.Enum, 'Enum', EditorControlType.Select, column.enum, {
-					tooltip: 'The enum an enum column takes its values from.',
-					details: ['Required for an enum column; other kinds have no enum.'],
+					tooltip: 'The enum an enum column (or an array of enum elements) takes its values from.',
+					details: ['Required for an enum column and an array column whose element kind is enum; other columns have no enum.'],
 					choices: enums,
 				}),
 				control(RegistryDefinitionProperty.NotNull, 'Not null', EditorControlType.Checkbox, column.not_null, {
 					tooltip: 'Every row must have a value.',
 					details: ['Turning it on is rejected while a row has no value.'],
+				}),
+				control(RegistryDefinitionProperty.Unique, 'Unique', EditorControlType.Checkbox, column.unique, {
+					tooltip: 'No two rows of the table may hold the same value.',
+					details: ['An absent value is never a duplicate. Turning it on is rejected while two rows hold the same value.', 'json and array columns cannot be unique.'],
 				}),
 				control(RegistryDefinitionProperty.Writable, 'Writable', EditorControlType.Checkbox, column.writable, {
 					tooltip: 'The value can be edited in the Editor.',
@@ -207,6 +233,9 @@ export function validateRegistryDefinitionProperty(component: IEditorControl, va
 			return typeof value === 'boolean' ? undefined : 'Not a valid bool value.';
 		case EditorControlType.Select:
 			return component.options?.some(option => option.value === value) ? undefined : 'Not one of the options.';
+		case EditorControlType.ArrayEditor:
+			// group_tags: a List of text (enum_registry contract).
+			return Array.isArray(value) && value.every(element => typeof element === 'string') ? undefined : 'Not a list of text.';
 		default:
 			if (typeof value !== 'string') {
 				return 'Not a valid text value.';
@@ -219,6 +248,42 @@ export function validateRegistryDefinitionProperty(component: IEditorControl, va
 			}
 			return undefined;
 	}
+}
+
+/**
+ * Inline validation of the edited properties of one column taken together (Editor UI 6 Inline Validation): the
+ * table_registry contract the Registry Service applies on Save (8. Array / 8. Unique / 11 enum reference) is
+ * checked on the Edit Values over the stored column. Returns the Inline Message of each edited property that
+ * takes part in a violated rule (a property that is not edited has no draft to carry it).
+ */
+export function validateRegistryColumnEdits(column: ITableRegistryColumn, edits: ReadonlyMap<string, unknown>): ReadonlyMap<string, string> {
+	const value = <T>(key: RegistryDefinitionProperty, stored: T): T => edits.has(key) ? edits.get(key) as T : stored;
+	const kind = value(RegistryDefinitionProperty.Kind, column.kind as string | null) as TableColumnKind;
+	// A kind changed away from array drops the stored element kind on Save (createRegistryDefinitionAlterRequest).
+	const elementKind = value(RegistryDefinitionProperty.ElementKind, kind === TableColumnKind.Array ? column.element_kind : null);
+	const enumUuid = value(RegistryDefinitionProperty.Enum, column.enum);
+	const unique = value(RegistryDefinitionProperty.Unique, column.unique) === true;
+	const messages = new Map<string, string>();
+	const flag = (keys: readonly RegistryDefinitionProperty[], message: string) => {
+		for (const key of keys) {
+			if (edits.has(key) && !messages.has(key)) {
+				messages.set(key, message);
+			}
+		}
+	};
+	if (unique && typeof kind === 'string' && !isUniqueCapableKind(kind)) {
+		flag([RegistryDefinitionProperty.Unique, RegistryDefinitionProperty.Kind], 'A json or array column cannot be unique.');
+	}
+	if (kind === TableColumnKind.Array && (elementKind === null || elementKind === undefined)) {
+		flag([RegistryDefinitionProperty.ElementKind, RegistryDefinitionProperty.Kind], 'An array column needs an element kind.');
+	}
+	if (kind !== TableColumnKind.Array && elementKind !== null && elementKind !== undefined) {
+		flag([RegistryDefinitionProperty.ElementKind], 'Only an array column has an element kind.');
+	}
+	if (isEnumRegistryColumn({ kind, element_kind: elementKind as TableColumnElementKind | null }) && (enumUuid === null || enumUuid === undefined)) {
+		flag([RegistryDefinitionProperty.Enum, RegistryDefinitionProperty.ElementKind, RegistryDefinitionProperty.Kind], 'Select the enum the values are taken from.');
+	}
+	return messages;
 }
 
 /**
@@ -268,6 +333,10 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 				if (identity(payload, key, value)) {
 					continue;
 				}
+				if (key === RegistryDefinitionProperty.GroupTags) {
+					payload.group_tags = Array.isArray(value) ? [...value] : [];
+					continue;
+				}
 				const isValue = key.startsWith(enumValuePrefix);
 				const position = Number(key.slice((isValue ? enumValuePrefix : enumLabelPrefix).length));
 				if ((!isValue && !key.startsWith(enumLabelPrefix)) || !Number.isInteger(position) || position < 0 || position >= values.length) {
@@ -300,12 +369,16 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 				switch (key) {
 					case RegistryDefinitionProperty.Kind:
 					case RegistryDefinitionProperty.NotNull:
+					case RegistryDefinitionProperty.Unique:
 					case RegistryDefinitionProperty.Writable:
 					case RegistryDefinitionProperty.Searchable:
 						payload[key] = value;
 						break;
 					case RegistryDefinitionProperty.Enum:
 						payload.enum = value ?? null;
+						break;
+					case RegistryDefinitionProperty.ElementKind:
+						payload.element_kind = value ?? null;
 						break;
 					default:
 						unknownProperty(key);
@@ -314,7 +387,7 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 			// Only an enum column (or an array of enum) references an enum: a kind changed away from it drops the
 			// reference, and only an array column has an element_kind (8. Array).
 			const kind = payload.kind ?? found.column.kind;
-			if (kind !== TableColumnKind.Array && found.column.element_kind !== null) {
+			if (kind !== TableColumnKind.Array && (found.column.element_kind !== null || payload.element_kind !== undefined)) {
 				payload.element_kind = null;
 			}
 			const elementKind = payload.element_kind !== undefined ? payload.element_kind : found.column.element_kind;

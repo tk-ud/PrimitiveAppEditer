@@ -5,6 +5,7 @@
  *  Boundary: Editor UI.md (2, 4, 6, 7, 8, 15, 16, 19)
  *--------------------------------------------------------------------------------------------*/
 
+import { hasKey } from '../../../../base/common/types.js';
 import { EditorControlType, IEditorControl } from './editorControls.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 
@@ -23,8 +24,11 @@ import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
  * Resolver runs on Save, so an invalid draft is shown as an Inline Message and blocks Save.
  */
 
-/** Value a presentation control reports: text / option value, or the checked state of a checkbox. */
-export type InspectorPropertyInput = string | boolean;
+/** Value a scalar presentation control reports: text / option value, or the checked state of a checkbox. */
+export type InspectorPropertyElementInput = string | boolean;
+
+/** Value a presentation control reports; an `array_editor` reports the input of every element, in order. */
+export type InspectorPropertyInput = InspectorPropertyElementInput | readonly InspectorPropertyElementInput[];
 
 /** Result of reading a presentation input: the stored value, or why it cannot be one (Inline Message). */
 export type InspectorPropertyParse =
@@ -50,7 +54,12 @@ function formatTimestampInput(value: string): string {
  * the option value (the select shows the resolved label; the UUID is never rendered as text). A `uuid`
  * without a Relation (`uuid_field`) is Application Data with no human label: its UUID text is the input.
  */
-export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control'>, value: unknown): InspectorPropertyInput {
+export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'element'>, value: unknown): InspectorPropertyInput {
+	if (control.control === EditorControlType.ArrayEditor) {
+		// array_editor: one input per element, formatted by the element Component (absent = no element).
+		const element = control.element ?? { control: EditorControlType.TextField };
+		return Array.isArray(value) ? value.map(item => formatInspectorPropertyInput(element, item) as InspectorPropertyElementInput) : [];
+	}
 	if (control.control === EditorControlType.Checkbox) {
 		return value === true;
 	}
@@ -80,7 +89,13 @@ export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'cont
  *
  * The result is not yet validated against the Registry (`validateEditorValue`).
  */
-export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'required'>, input: InspectorPropertyInput): InspectorPropertyParse {
+export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'required' | 'element'>, input: InspectorPropertyInput): InspectorPropertyParse {
+	if (control.control === EditorControlType.ArrayEditor) {
+		return parseArrayInput(control, input);
+	}
+	if (Array.isArray(input)) {
+		return { message: 'Not a single value.' };
+	}
 	if (control.control === EditorControlType.Checkbox) {
 		return { value: input === true };
 	}
@@ -114,6 +129,33 @@ export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'contr
 		default:
 			return { value: text };
 	}
+}
+
+/**
+ * `array_editor` input (8. Array): every element input is read by the element Component as a required value
+ * (an element is never absent; the empty text of a text element is ''). No element is the empty List, a value;
+ * for a nullable column it is the absent value instead, as for any empty input (Editor UI 6 Empty Value).
+ */
+function parseArrayInput(control: Pick<IEditorControl, 'required' | 'element'>, input: InspectorPropertyInput): InspectorPropertyParse {
+	if (!Array.isArray(input)) {
+		return { message: 'Not a list.' };
+	}
+	if (input.length === 0) {
+		return { value: control.required ? [] : null };
+	}
+	const element = { control: control.element?.control ?? EditorControlType.TextField, required: true };
+	const values: unknown[] = [];
+	for (let position = 0; position < input.length; position++) {
+		const parsed = parseInspectorPropertyInput(element, input[position]);
+		if (hasKey(parsed, { message: true })) {
+			return { message: `Element ${position + 1}: ${parsed.message}` };
+		}
+		if (parsed.value === null) {
+			return { message: `Element ${position + 1}: A value is required.` };
+		}
+		values.push(parsed.value);
+	}
+	return { value: values };
 }
 
 /** Edit state of one property Component. */
