@@ -156,6 +156,14 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		updateZone(current.state.value);
 		row.setAttribute('data-pae-state', state);
 		element.setAttribute('data-pae-state', state);
+		// An Edit Value the Registry Service rejected on Save stays an unsaved draft, never presented as stored.
+		if (current.state.rejected) {
+			row.setAttribute('data-pae-draft', 'rejected');
+		} else if (current.state.dirty) {
+			row.setAttribute('data-pae-draft', 'unsaved');
+		} else {
+			row.removeAttribute('data-pae-draft');
+		}
 		message?.remove();
 		message = undefined;
 		if (current.state.message !== undefined) {

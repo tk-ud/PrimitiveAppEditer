@@ -34,6 +34,8 @@ export const INSPECTOR_FUNCTION_BINDING_KEY_MARKER = 'inspector.function-binding
 
 /** The Inspector operations the shell binds its Controls to (all are {@link RegistryDrivenInspector} requests). */
 export interface IInspectorShellModel {
+	/** The view the model presents now (after a rejected Save: the drafts carrying the reject reason). */
+	readonly view: IInspectorView;
 	save(): Promise<void>;
 	deleteSelectedBinding(): Promise<void>;
 	deleteBinding(bindingUuid: string): Promise<void>;
@@ -83,7 +85,7 @@ function createMessageSlot(parent: HTMLElement): (text: string | undefined) => v
 }
 
 /** Runs one Inspector request from a Control; a rejected request is reported as the Inline Message. */
-function run(button: HTMLButtonElement, report: (text: string | undefined) => void, request: () => Promise<unknown>, done: () => void): void {
+function run(button: HTMLButtonElement, report: (text: string | undefined) => void, request: () => Promise<unknown>, done: () => void, rejected?: () => boolean): void {
 	button.addEventListener('click', () => {
 		if (button.disabled) {
 			return;
@@ -92,7 +94,9 @@ function run(button: HTMLButtonElement, report: (text: string | undefined) => vo
 		button.disabled = true;
 		request().then(done, error => {
 			button.disabled = false;
-			report(errorText(error));
+			if (!rejected?.()) {
+				report(errorText(error));
+			}
 		});
 	});
 }
@@ -115,7 +119,16 @@ export function appendInspectorHeader(container: HTMLElement, view: IInspectorVi
 	for (const action of view.header.actions) {
 		if (action.command === InspectorCommand.Save) {
 			saveButton = append(actions, createInspectorIconButton(action, INSPECTOR_ACTION_SAVE_MARKER));
-			run(saveButton, report, () => model.save(), () => host.refresh());
+			// A Save the Registry Service rejected is presented next to the Controls of the rejected Edit Values
+			// (Editor UI 6 Inline Validation): the view is rendered again with those drafts and Save disabled.
+			run(saveButton, report, () => model.save(), () => host.refresh(), () => {
+				const current = model.view;
+				if (isInspectorEmpty(current) || !current.properties?.components.some(component => component.state.rejected)) {
+					return false;
+				}
+				host.render(current);
+				return true;
+			});
 		} else if (action.command === InspectorCommand.Delete) {
 			const button = append(actions, createInspectorIconButton(action, INSPECTOR_ACTION_DELETE_MARKER));
 			run(button, report, () => model.deleteSelectedBinding(), () => { host.clearSelection(); host.refresh(); });

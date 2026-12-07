@@ -240,4 +240,67 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		assert.deepStrictEqual(view.raw.inserts, []);
 		view.session.dispose();
 	});
+
+	test('Inline Validation of a Registry definition (editor.inspector-inline-validation): Table name uppercase / duplicate physical name next to the Control with Save disabled; a Save rejected by the Registry Service is shown next to the Control and the value stays an unsaved draft', async () => {
+		const ENEMY = '00000000-0000-4000-8000-0000000000a3';
+		const enemy: ITableRegistryEntry = { uuid: ENEMY, index: 1, schema: LogicalNamespace.Items, name: 'enemy', created_at: '2026-11-29T00:00:00.000Z', columns: [] };
+		const definitions: IDynamicResolveContext = { ...context, tables: [table, enemy] };
+		const alters: IResolverOperationRequest[] = [];
+		const api = {
+			...createRawData().api,
+			alter: async (request: IResolverOperationRequest) => {
+				alters.push(request);
+				throw new Error(`Primitive App Editor Registry Service: migration rejected: table 'hero' cannot be renamed: the physical table 'items__hero' already exists`);
+			},
+		};
+		const session = new InspectorViewSession({ loadResolveContext: async () => definitions, tabs: new DataEditorTabs() }, () => api);
+		const services = { database: { transaction: async () => { throw new Error('unused'); } } } as unknown as IResolverServices;
+		const container = document.createElement('div');
+		const host = { refresh: () => { }, open: () => { }, clearSelection: () => { }, changed: () => { }, select: () => { } };
+		const resolved = await session.resolve(services, { uuid: PLAYER });
+		renderInspectorView(container, resolved.view, resolved.model, host);
+		const control = () => container.querySelector<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_PROPERTY_CONTROL_MARKER}"][data-pae-item="name"]`)!;
+		const message = () => control().parentElement!.querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_MESSAGE_MARKER}"][data-pae-item="name"]`)?.textContent ?? undefined;
+		const save = () => container.querySelector<HTMLButtonElement>(`[data-pae-marker="${INSPECTOR_ACTION_SAVE_MARKER}"]`)!;
+		const change = (value: string) => {
+			control().value = value;
+			control().dispatchEvent(new Event('change'));
+		};
+		assert.strictEqual(control().value, 'player');
+
+		// uppercase: the physical name rule, before Save
+		change('Player');
+		assert.strictEqual(message(), `Use only lowercase letters (a-z), digits and single underscores, starting with a letter (for example 'player_stats').`);
+		assert.strictEqual(control().getAttribute('aria-invalid'), 'true');
+		assert.strictEqual(control().parentElement!.getAttribute('data-pae-state'), 'invalid');
+		assert.strictEqual(save().disabled, true);
+
+		// duplicate physical name with another Registry table
+		change('enemy');
+		assert.strictEqual(message(), `Table 'enemy' already uses this name in this schema. Choose another name or schema.`);
+		assert.strictEqual(save().disabled, true);
+		assert.ok(!container.textContent!.includes(ENEMY), 'no Machine UUID is presented');
+
+		// valid before Save; the Registry Service rejects it on Save (a physical table outside the Registry)
+		change('hero');
+		assert.strictEqual(message(), undefined);
+		assert.strictEqual(save().disabled, false);
+		save().click();
+		for (let i = 0; i < 10 && !message(); i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
+		assert.strictEqual(alters.length, 1);
+		assert.strictEqual(message(), `Not saved: The project already has a table 'items__hero'. Choose another name or schema. The edited value is kept as an unsaved draft.`);
+		assert.strictEqual(control().value, 'hero', 'the rejected value is presented as the draft');
+		assert.strictEqual(control().parentElement!.getAttribute('data-pae-draft'), 'rejected', 'the rejected value is not presented as stored');
+		assert.strictEqual(save().disabled, true);
+		assert.strictEqual(container.querySelector('.pae-inline-message'), null, 'the reason is next to the Control, not a detached Header message');
+
+		// editing it again re-validates and clears the rejection
+		change('hero_2');
+		assert.strictEqual(message(), undefined);
+		assert.strictEqual(control().parentElement!.getAttribute('data-pae-draft'), 'unsaved');
+		assert.strictEqual(save().disabled, false);
+		session.dispose();
+	});
 });

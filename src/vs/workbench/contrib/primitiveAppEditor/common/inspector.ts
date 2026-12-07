@@ -25,7 +25,7 @@ import {
 	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
-import { createRegistryDefinitionAlterRequest, findRegistryColumn, RegistryDefinitionTargetKind, validateRegistryColumnEdits, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
+import { createRegistryDefinitionAlterRequest, findRegistryColumn, formatRegistryDefinitionSaveRejection, RegistryDefinitionTargetKind, validateRegistryColumnEdits, validateRegistryDefinitionEdits, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IAppEditorApi } from './resolver.js';
 import { compareTableRegistryOrder, ITableRegistryColumn } from './tableRegistry.js';
@@ -503,24 +503,29 @@ export class RegistryDrivenInspector {
 	}
 
 	/**
-	 * Re-validate every draft of a Selected column definition: the property rule of each draft and the rules that
-	 * tie kind / element_kind / enum / unique together (an edit of one property can fix or break another draft).
+	 * Re-validate every draft of a Selected Registry definition (Editor UI 6 Inline Validation): the property rule of
+	 * each draft, the column rules that tie kind / element_kind / enum / unique together, and the Registry Service
+	 * Save rules (name rule, physical name collision, unique enum value) with the other drafts applied: an edit of
+	 * one property can fix or break another draft. A draft the Registry Service rejected on Save keeps its rejection
+	 * message until it is edited again, unless a rule checked before Save now applies to it.
 	 */
-	private revalidateColumnDrafts(inspector: IDynamicInspector, context: IDynamicResolveContext): void {
+	private revalidateDefinitionDrafts(inspector: IDynamicInspector, context: IDynamicResolveContext): void {
 		const target = inspector.definition;
-		const found = target?.kind === RegistryDefinitionTargetKind.Column ? findRegistryColumn(context.tables, target.uuid) : undefined;
-		if (!found) {
+		if (!target) {
 			return;
 		}
-		const edits = new Map([...this.drafts].map(([key, draft]) => [key, draft.value]));
-		const joint = validateRegistryColumnEdits(found.column, edits);
+		const edits = new Map([...this.drafts].filter(([, draft]) => !draft.unparsed).map(([key, draft]) => [key, draft.value]));
+		const found = target.kind === RegistryDefinitionTargetKind.Column ? findRegistryColumn(context.tables, target.uuid) : undefined;
+		const joint = found ? validateRegistryColumnEdits(found.column, edits) : new Map<string, string>();
+		const service = validateRegistryDefinitionEdits(target, context, edits);
 		for (const [key, draft] of this.drafts) {
 			const control = inspector.properties?.components.find(candidate => candidate.columnUuid === key);
-			if (!control) {
+			if (!control || draft.unparsed) {
 				continue;
 			}
-			const message = validateRegistryDefinitionProperty(control, draft.value) ?? joint.get(key);
-			this.drafts.set(key, Object.freeze({ value: draft.value, ...(message === undefined ? {} : { message }) }));
+			const checked = validateRegistryDefinitionProperty(control, draft.value) ?? joint.get(key) ?? service.get(key);
+			const message = checked ?? (draft.rejected ? draft.message : undefined);
+			this.drafts.set(key, Object.freeze({ value: draft.value, ...(message === undefined ? {} : { message }), ...(checked === undefined && draft.rejected ? { rejected: true } : {}) }));
 		}
 	}
 
@@ -710,7 +715,7 @@ export class RegistryDrivenInspector {
 		const parsed = parseInspectorPropertyInput(control, input, this.timeZone);
 		let draft: IInspectorPropertyDraft;
 		if (hasKey(parsed, { message: true })) {
-			draft = Object.freeze({ value: input, message: parsed.message });
+			draft = Object.freeze({ value: input, message: parsed.message, unparsed: true });
 		} else if (inspector.definition) {
 			// A Registry definition property: the Edit Value is checked inline; the Registry Service validates the definition on Save.
 			const message = validateRegistryDefinitionProperty(control, parsed.value);
@@ -721,8 +726,8 @@ export class RegistryDrivenInspector {
 			draft = Object.freeze({ value: parsed.value, ...(message === undefined ? {} : { message }) });
 		}
 		this.drafts.set(control.columnUuid, draft);
-		if (inspector.definition && !hasKey(parsed, { message: true })) {
-			this.revalidateColumnDrafts(inspector, this.context);
+		if (inspector.definition) {
+			this.revalidateDefinitionDrafts(inspector, this.context);
 		}
 		this.current = this.present(inspector, this.context);
 		return this.current;
@@ -825,7 +830,7 @@ export class RegistryDrivenInspector {
 		}
 		const column = target.kind === RegistryDefinitionTargetKind.Column ? findRegistryColumn(context.tables, target.uuid) : undefined;
 		const joint = column ? validateRegistryColumnEdits(column.column, edits) : new Map<string, string>();
-		const [violation] = joint;
+		const [violation] = joint.size > 0 ? joint : validateRegistryDefinitionEdits(target, context, edits);
 		if (violation) {
 			const control = inspector.properties?.components.find(candidate => candidate.columnUuid === violation[0]);
 			throw new InspectorError(`property '${control?.label ?? violation[0]}': ${violation[1]}`);
@@ -839,7 +844,21 @@ export class RegistryDrivenInspector {
 		} catch (error) {
 			throw new InspectorError(inlineMessage(error));
 		}
-		await this.api.alter(request);
+		try {
+			await this.api.alter(request);
+		} catch (error) {
+			// A rule not checkable before Save (e.g. a physical table outside the Registry, Raw Data a migration
+			// cannot convert): the reason is the Inline Message of every edited property, whose Edit Value stays an
+			// unsaved draft (dirty, never presented as stored) until it is edited again or discarded.
+			const message = formatRegistryDefinitionSaveRejection(error);
+			if (this.context && !isInspectorEmpty(this.current)) {
+				for (const [key, value] of edits) {
+					this.drafts.set(key, Object.freeze({ value, message, rejected: true }));
+				}
+				this.current = this.present(this.current.inspector, this.context);
+			}
+			throw new InspectorError(message);
+		}
 		for (const key of edits.keys()) {
 			this.drafts.delete(key);
 		}

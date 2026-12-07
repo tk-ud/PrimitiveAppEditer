@@ -1,14 +1,15 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Registry definition properties in the Inspector (editor.registry-editor, editor.relation-identity-ui)
- *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
+ *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (6. Inline Validation, 9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
  *  Boundary: Editor UI.md (6. Structural / Property Responsibility), App Editer.md (6, 7, 8, 10 Human Identity, 11, 39 Tab / Inspector Property Boundary)
  *--------------------------------------------------------------------------------------------*/
 
 import { EditorControlType, IEditorControl, IEditorControlElement, IEditorControlOption } from './editorControls.js';
-import { IEnumRegistryEntry } from './enumRegistry.js';
+import { createEnumRegistryEntry, IEnumRegistryEntry } from './enumRegistry.js';
 import { logicalNamespaces } from './projectSqlite.js';
 import { IRelationRegistryEntry } from './relationRegistry.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
+import { resolveRegistryPhysicalTable, validateRegistryTableColumns, validateRegistryTableSchema } from './registryPhysicalExpansion.js';
 import { IRendererRegistryEntry } from './rendererRegistry.js';
 import { IResolverOperationRequest } from './resolver.js';
 import { isEnumRegistryColumn, isUniqueCapableKind, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, tableColumnElementKinds, TableColumnKind, tableColumnKinds } from './tableRegistry.js';
@@ -402,3 +403,174 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 		}
 	}
 }
+
+// #region Registry Service rules before Save (Editor UI 6 Inline Validation)
+
+const uuidText = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * User-facing wording of a Registry / Registry Service rejection (Editor UI 6 Inline Validation): the rule is the
+ * one the Registry Service applied; only its wording is translated for the Control it belongs to. A rejection
+ * without a known wording keeps the Registry message without its module prefix and with no Machine UUID.
+ */
+export function describeRegistryDefinitionRejection(error: unknown): string {
+	const text = error instanceof Error ? error.message : String(error);
+	let match: RegExpExecArray | null;
+	if (/\bname must match\b/.test(text)) {
+		return 'Use only lowercase letters (a-z), digits and single underscores, starting with a letter (for example \'player_stats\').';
+	}
+	if ((match = /physical table '([^']+)' already exists(?: \(table '([^']+)'\))?/.exec(text))) {
+		return match[2] !== undefined
+			? `Table '${match[2]}' already uses this name in this schema. Choose another name or schema.`
+			: `The project already has a table '${match[1]}'. Choose another name or schema.`;
+	}
+	if ((match = /physical name '([^']+)' of '[^']*' is already used in project\.sqlite/.exec(text))) {
+		return `The project already has a table '${match[1]}'. Choose another name or schema.`;
+	}
+	if ((match = /tables '([^']+)' and '[^']*' resolve to the same physical table/.exec(text))) {
+		return `Table '${match[1]}' already uses this name in this schema. Choose another name or schema.`;
+	}
+	if (/is the Raw Data row identity column/.test(text)) {
+		return `'uuid' is reserved for the row identity. Choose another name.`;
+	}
+	if (/has two columns resolving to physical column/.test(text)) {
+		return 'Another column of this table already has this name.';
+	}
+	if (/duplicate value '/.test(text)) {
+		return 'Another value of this enum already has this text.';
+	}
+	let reason = text;
+	for (let previous = ''; previous !== reason;) {
+		previous = reason;
+		reason = reason.replace(/^Primitive App Editor [\w ]+: /, '').replace(/^(?:schemaValidate|columnValidate|kindDispatch): /, '');
+	}
+	reason = reason.replace(uuidText, 'an unresolved item').trim();
+	return reason.length > 0 ? reason : 'The Registry rejected the change.';
+}
+
+/** Rejection message of a Save the Registry Service refused: the reason, and that the edited value is an unsaved draft. */
+export function formatRegistryDefinitionSaveRejection(error: unknown): string {
+	const reason = describeRegistryDefinitionRejection(error);
+	return `Not saved: ${/[.!?]$/.test(reason) ? reason : `${reason}.`} The edited value is kept as an unsaved draft.`;
+}
+
+/**
+ * Attributes the violation `check` finds in the whole set of `edits` to the edited properties that cause it: a
+ * property whose edit alone (over the stored definition) violates a rule carries that rule's message; when the
+ * violation arises only from the edits together, every edited property in `keys` carries it.
+ */
+function attribute(edits: ReadonlyMap<string, unknown>, keys: readonly string[], check: (edits: ReadonlyMap<string, unknown>) => string | undefined): Map<string, string> {
+	const messages = new Map<string, string>();
+	const edited = keys.filter(key => edits.has(key));
+	const all = edited.length === 0 ? undefined : check(new Map(edited.map(key => [key, edits.get(key)])));
+	if (all === undefined) {
+		return messages;
+	}
+	for (const key of edited) {
+		const alone = check(new Map([[key, edits.get(key)]]));
+		if (alone !== undefined) {
+			messages.set(key, alone);
+		}
+	}
+	if (messages.size === 0) {
+		for (const key of edited) {
+			messages.set(key, all);
+		}
+	}
+	return messages;
+}
+
+function ruleMessage(run: () => void): string | undefined {
+	try {
+		run();
+		return undefined;
+	} catch (error) {
+		return describeRegistryDefinitionRejection(error);
+	}
+}
+
+/**
+ * Inline validation of the Registry Service Save rules of a definition (Editor UI 6 Inline Validation), evaluated on
+ * the Edit Values before Save with the rules the Registry Service applies (they are not redefined here):
+ *
+ * ```text
+ * Table    name: physical name rule (Schema Validate)   name / schema: no other Registry table resolves to the same physical table
+ * Column   name: physical column name rule, not the row identity column, unique within the table (Column Validate)
+ * Enum     value: unique within the enum (enum_registry contract)
+ * ```
+ *
+ * Only an edited property carries a message. A rule that needs the stored project (a physical table outside the
+ * Registry, Raw Data a migration cannot convert) is checked by the Registry Service on Save only.
+ */
+export function validateRegistryDefinitionEdits(target: IRegistryDefinitionTarget, context: IRegistryDefinitionContext, edits: ReadonlyMap<string, unknown>): ReadonlyMap<string, string> {
+	const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && value === value.trim();
+	switch (target.kind) {
+		case RegistryDefinitionTargetKind.Table: {
+			const table = context.tables.find(candidate => sameUuid(candidate.uuid, target.uuid));
+			if (!table) {
+				return new Map();
+			}
+			const stored = ruleMessage(() => resolveRegistryPhysicalTable(table));
+			const storedPhysical = stored === undefined ? resolveRegistryPhysicalTable(table) : undefined;
+			return attribute(edits, [RegistryDefinitionProperty.Name, RegistryDefinitionProperty.Schema], subset => {
+				const name = subset.has(RegistryDefinitionProperty.Name) ? subset.get(RegistryDefinitionProperty.Name) : table.name;
+				const schema = subset.has(RegistryDefinitionProperty.Schema) ? subset.get(RegistryDefinitionProperty.Schema) : table.schema;
+				if (!text(name) || typeof schema !== 'string') {
+					return undefined;
+				}
+				const next = { ...table, name, schema: schema as ITableRegistryEntry['schema'] };
+				let physical = '';
+				const invalid = ruleMessage(() => { physical = validateRegistryTableSchema(next); });
+				if (invalid !== undefined || physical === storedPhysical) {
+					return invalid;
+				}
+				// Schema Validate of the whole Registry: no two entries resolve to the same physical table.
+				const holder = context.tables.find(other => !sameUuid(other.uuid, table.uuid) && ruleMessage(() => resolveRegistryPhysicalTable(other)) === undefined && resolveRegistryPhysicalTable(other) === physical);
+				return holder ? describeRegistryDefinitionRejection(new Error(`tables '${holder.name}' and '${name}' resolve to the same physical table '${physical}'`)) : undefined;
+			});
+		}
+		case RegistryDefinitionTargetKind.Column: {
+			const found = findRegistryColumn(context.tables, target.uuid);
+			if (!found || !edits.has(RegistryDefinitionProperty.Name) || ruleMessage(() => validateRegistryTableColumns(found.table)) !== undefined) {
+				// A table whose stored columns already violate Column Validate is not blamed on this edit.
+				return new Map();
+			}
+			const name = edits.get(RegistryDefinitionProperty.Name);
+			if (!text(name)) {
+				return new Map();
+			}
+			const columns = found.table.columns.map(column => column === found.column ? { ...column, name } : column);
+			const message = ruleMessage(() => validateRegistryTableColumns({ name: found.table.name, columns }));
+			return message === undefined ? new Map() : new Map([[RegistryDefinitionProperty.Name, message]]);
+		}
+		case RegistryDefinitionTargetKind.Enum: {
+			const entry = context.enumEntries.find(candidate => sameUuid(candidate.uuid, target.uuid));
+			if (!entry) {
+				return new Map();
+			}
+			const values = entry.values.map(value => ({ ...value }));
+			const edited: string[] = [];
+			for (const [key, value] of edits) {
+				const position = key.startsWith(enumValuePrefix) ? Number(key.slice(enumValuePrefix.length)) : Number.NaN;
+				if (Number.isInteger(position) && position >= 0 && position < values.length && typeof value === 'string' && value !== '') {
+					values[position].value = value;
+					edited.push(key);
+				}
+			}
+			const messages = new Map<string, string>();
+			for (const key of edited) {
+				const position = Number(key.slice(enumValuePrefix.length));
+				// enum_registry contract: values are unique by `value` (the stored text).
+				const message = ruleMessage(() => createEnumRegistryEntry({ ...entry, values: values.filter((value, other) => other === position || value.value === values[position].value) }));
+				if (message !== undefined) {
+					messages.set(key, message);
+				}
+			}
+			return messages;
+		}
+		default:
+			return new Map();
+	}
+}
+
+// #endregion
