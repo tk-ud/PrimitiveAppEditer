@@ -47,7 +47,7 @@ import { BuildStatusProjection, RuntimeStatusProjection } from '../common/runtim
 import { RuntimeOutputProducer } from '../common/runtimeOutput.js';
 import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
-import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, EditorTabKind, ISideBarContext, ISideBarNode, resolveEditorTabLabel, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
+import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, editorTabOpenTitle, ISideBarContext, ISideBarNode, retitleEditorTabs, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
 import { DeployTemplateFileStore } from '../common/deployTemplateFileStore.js';
 import { resolveDisplayTimeZone, TIMESTAMP_TIME_ZONE_SETTING } from '../common/timestampTimeZone.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
@@ -231,14 +231,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	 * matched by its Target Identity (UUID), never by its title; tab identity and reuse are unchanged.
 	 */
 	private retitleProjectEditors(): void {
-		const context = this.getSideBarContext();
-		for (const group of this.editorGroupsService.groups) {
-			for (const editor of group.editors) {
-				if (editor instanceof PrimitiveAppEditorInput) {
-					editor.setLabel(resolveEditorTabLabel(context, editor.target, editor.uuid));
-				}
-			}
-		}
+		const editors = this.editorGroupsService.groups.flatMap(group => group.editors.filter((editor): editor is PrimitiveAppEditorInput => editor instanceof PrimitiveAppEditorInput));
+		retitleEditorTabs(this.getSideBarContext(), editors);
 	}
 
 	notifyAuthoringDataChanged(): void {
@@ -622,8 +616,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			case 'tab': {
 				// The Function Graph, Debug Viewer and Build / Export Configuration are one tab per project: their tab keeps its kind title.
 				// Any other tab is titled with its Target's current name / label (the caller's label only when the snapshot does not list it).
-				const singleton = activation.tabKind === EditorTabKind.FunctionGraph || activation.tabKind === EditorTabKind.DebugViewer || activation.tabKind === EditorTabKind.BuildExport;
-				const title = singleton ? undefined : resolveEditorTabLabel(this.getSideBarContext(), activation.tab.target, activation.tab.uuid) ?? label;
+				const title = editorTabOpenTitle(this.getSideBarContext(), activation.tab.target, activation.tab.uuid, label);
 				const opened = await this.editorService.openEditor(new PrimitiveAppEditorInput(activation.tab.target, activation.tab.uuid, title), { pinned: true });
 				// A reused tab keeps its input: retitle it with the current name / label as well.
 				if (opened?.input instanceof PrimitiveAppEditorInput) {
