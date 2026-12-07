@@ -1018,6 +1018,55 @@ Registry
   -> Codeに存在しないexecutorを許可しない
 ```
 
+### Registry Conformance
+
+function_registry entryのinput / constructor / parameters / outputは、そのexecutorが参照するCode PrimitiveのFunction Definition Contract (§16 / §17) と一致しなければならない。Registryはexecutorを選ぶだけで、Code Primitiveの契約を変更・拡張しない。
+
+```text
+Conformance
+  = input / constructor / parameters の各listが、Code Primitiveと同じ name 集合を持つ (順序は問わない)
+  = 同名要素の kind が一致する (Kind Variableは §15 Kind Variable に従う)
+  = output.kind が一致する
+  = constructor / parameters の default は Registry側で指定してよい
+      指定値は当該kindの値でなければならない
+      未指定の場合は Code Primitive の default を用いる (Evaluate時、§16 Linear と同じ)
+
+Conformance違反
+  Function Scan (§30 Function Definition Declaration)
+    -> 当該Declarationを登録・更新しない (Declaration単位の診断、Reject reason = contract mismatch)
+    -> Project Open / Scan は失敗させない
+  登録済みentry (Declaration導入前 / Fixture等)
+    -> 当該entryを参照するFunction BindingのRuntime Load (Execution Plan) / Build Validation (Function Executor Validate) を reject
+    -> 参照されないentryは Project Open を失敗させない
+```
+
+```text
+Registry name
+  = Human Identifier (§7、同名を許容)
+  != Primitive選択キー
+
+Registry executor
+  = Code Primitive Identity (Dispatcherの選択キー、§18)
+```
+
+### Kind Variable
+
+Code Primitiveは、複数のkindで同じFormulaを持つ場合に限り、Kind Variable `T` を持てる。`T` は登録時 (Declaration / function_registry entry) に1つの具体kindへ確定し、Registryには具体kindのみを保存する。
+
+```text
+Kind Variable T
+  = Code Primitive契約上の kind placeholder
+  = 許容kind集合を Code Primitive が定義する
+  = 1 entry 内の T はすべて同じ具体kindに確定する
+  -> 異なるkindへの確定 / 許容集合外のkind -> Conformance違反
+
+Registry
+  = 確定後の具体kindのみ (Tを保存しない)
+
+Runtime / Target Merge
+  = 確定後の output.kind で Merge Dispatch (§21) する
+```
+
 ---
 
 ## 16. Linear
@@ -1248,6 +1297,681 @@ Save / Loadは既存のFunction Binding (execution / inputs / parameters / targe
 
 Save / Loadの対象・timing・payload semanticsはApplication DefinitionのFunction Binding (execution.kind / source / target) が決め、EditorはSave / Load専用のApplication LogicやAutomatic Persistence Policyを持たない (§32、`Editor UI.md` §11)。
 
+### Catalog Scope
+
+Function Catalogの実装対象は上記に明示列挙された32種類 (数学系5 / State系5 / Input系4 / Spatial系4 / Event系4 / Story系4 / Data系4 / Persistence系2) とする。末尾の `...` は将来の追加余地を示すだけで、追加Primitiveの要件ではない。各PrimitiveのFunction Definition Contractは §16 Linear、§17 Persistence Primitive、および以下のCategory節が定義し、ここに定義されないFormulaを実装時に補完しない (§15)。
+
+### Catalog Primitive Rules
+
+Persistence系以外のCatalog Primitiveに共通の契約。
+
+```text
+Function
+  = Value Producer (§21)
+  = Evaluate(input, parameters) の純関数 (constructor値は Constructor Bind で固定、§22 Load)
+  != frame間で保持する Function Instance 内部状態
+  != Storage / Resolver / Renderer / Runtime Host へのアクセス
+
+frame間の状態 (前回値 / 開始時刻 / 累積値 / Story進行)
+  = Runtime State (Target) に保持する
+  = 必要な値は既存Source (state / time / input / event / function_output、§19 Source) で入力する
+  != Primitive固有の Runtime State field / Function Binding field の追加
+
+時間 (Delay / Repeat 等)
+  = source: time で frame time を入力する
+  = 単位は Runtime Host が渡す frame time の単位に従う (Primitiveは単位を解釈しない)
+
+入力 (Input系)
+  = source: input (key = Application定義の入力名) で frame input の値を受け取る
+  = 物理キー / ボタン / pointer device への割当は Application側の責務 (§19 Source)
+  = frame input に key が無い場合の扱いは §22 Resolve Input の既存契約に従い、Primitiveは変更しない
+
+event (Event系)
+  = source: event (key) で当該frameの同名event列 (到着順、無ければ空列) を受け取る (§22)
+```
+
+```text
+値の検証
+  double 入力 / parameter = 有限数
+  vector               = 1要素以上の有限数配列 (§21 Normalize)
+  index (Story系)       = 整数値の有限数
+  json                 = JSON値
+  text の選択値 (constructor op 等) = Primitiveが列挙した値のみ
+
+異常 (型不一致 / 範囲外の parameter / 次元不一致 / 非有限の結果)
+  = Evaluate が失敗する
+  -> 当該frameを reject する (§22 Execute: frameはatomic、Runtime State不変)
+  != 既定値・0・null での暗黙補完
+  (Primitive が「範囲外 -> 値」を Formula として定義したものは異常ではない)
+
+output
+  = output.kind の値 (§21 Merge Dispatch の kind)
+  json output = 入力から切り離した値 (Runtime Memoryを alias しない)
+```
+
+```text
+Runtime / Build 実行経路
+  Runtime (Debug Viewer Preview 等の Runtime Host)
+    = Execution Plan -> Function Instance -> Dispatcher (§18、executorで選択) -> Code Primitive
+  Build Output
+    = 既存の Function Executor Validate (§31) / Application Code Integration (IApplicationFunction、executorで解決) に従う
+    = executor の Program は include.functions に含まれ、本節の Function Definition Contract と同じ Formula を実装する
+    = Build は Code Primitive の Program を生成しない (Linear / Save / Load と同じ)
+  契約の正本
+    = 本節の Function Definition Contract (Runtime と Build Output で同じ Formula / 異常時契約)
+```
+
+各Category節のRegistry例は §14 function_registry の input / constructor / parameters / output を示す。§15 Registry Conformance により、登録entryはこの形と一致しなければならない。
+
+### Math Primitive
+
+数学系はdouble入力xからdoubleを出力する。
+
+Sin:
+
+```text
+Formula
+  y = amplitude * sin(frequency * x + phase) + offset   (角度は radian)
+
+Constructor = なし
+Signature   = Sin(); Evaluate(x, amplitude, frequency, phase, offset) -> double
+Input       = x: double
+Parameters  = amplitude: double = 1, frequency: double = 1, phase: double = 0, offset: double = 0
+Output      = double
+```
+
+Exp:
+
+```text
+Formula
+  y = a * e^(k * x) + b
+
+Constructor = なし
+Signature   = Exp(); Evaluate(a, k, x, b) -> double
+Input       = x: double
+Parameters  = a: double = 1, k: double = 1, b: double = 0
+Output      = double
+異常        = y が有限数でない (overflow) -> frame reject
+```
+
+Logistic:
+
+```text
+Formula
+  y = limit / (1 + e^(-steepness * (x - midpoint)))
+
+Constructor = なし
+Signature   = Logistic(); Evaluate(x, limit, steepness, midpoint) -> double
+Input       = x: double
+Parameters  = limit: double = 1, steepness: double = 1, midpoint: double = 0
+Output      = double
+```
+
+Noise (決定的な1次元 value noise。同じ seed / x は Runtime / Build で同じ値を返す):
+
+```text
+Formula
+  s  = frequency * x
+  i0 = floor(s), i1 = i0 + 1, t = s - i0
+  r(i) = hash(i, seed) / 4294967295 * 2 - 1          ( [-1, 1] )
+  u  = t * t * (3 - 2 * t)
+  y  = amplitude * (r(i0) + (r(i1) - r(i0)) * u)
+
+hash(i, seed)   (32bit unsigned、乗算は 2^32 で wrap)
+  h = (i * 374761393 + seed * 668265263) mod 2^32     (i / seed は 32bit 2の補数として扱う)
+  h = ((h xor (h >>> 13)) * 1274126177) mod 2^32
+  h = h xor (h >>> 16)
+
+Constructor = seed: double = 0  (整数値、-2^31 <= seed < 2^31)
+Signature   = Noise(seed); Evaluate(x, amplitude, frequency) -> double
+Input       = x: double
+Parameters  = amplitude: double = 1, frequency: double = 1
+Output      = double
+異常        = seed が範囲外 / 非整数、|frequency * x| >= 2^31 - 1 -> frame reject
+```
+
+```yaml
+sin:
+  executor: "Sin"
+  input: [{ name: x, kind: double }]
+  constructor: []
+  parameters:
+    - { name: amplitude, kind: double, default: 1 }
+    - { name: frequency, kind: double, default: 1 }
+    - { name: phase, kind: double, default: 0 }
+    - { name: offset, kind: double, default: 0 }
+  output: { kind: double }
+
+exp:
+  executor: "Exp"
+  input: [{ name: x, kind: double }]
+  constructor: []
+  parameters:
+    - { name: a, kind: double, default: 1 }
+    - { name: k, kind: double, default: 1 }
+    - { name: b, kind: double, default: 0 }
+  output: { kind: double }
+
+logistic:
+  executor: "Logistic"
+  input: [{ name: x, kind: double }]
+  constructor: []
+  parameters:
+    - { name: limit, kind: double, default: 1 }
+    - { name: steepness, kind: double, default: 1 }
+    - { name: midpoint, kind: double, default: 0 }
+  output: { kind: double }
+
+noise:
+  executor: "Noise"
+  input: [{ name: x, kind: double }]
+  constructor: [{ name: seed, kind: double, default: 0 }]
+  parameters:
+    - { name: amplitude, kind: double, default: 1 }
+    - { name: frequency, kind: double, default: 1 }
+  output: { kind: double }
+```
+
+### State Primitive
+
+State系はRuntime State (Target) へ書く値を作る。読み出す現在値は source: state で入力し、書き込みは Function Binding の target / merge (§21) が行う。
+
+```text
+Set
+  Formula     = output = value  (値の代入。json は切り離した値)
+  Constructor = なし
+  Signature   = Set(); Evaluate(value) -> T
+  Input       = value: T
+  Parameters  = なし
+  Output      = T
+  T (Kind Variable、§15) = double | vector | quaternion | bool | text | json
+
+Add
+  Formula     = output = value + amount
+  Constructor = なし
+  Signature   = Add(); Evaluate(value, amount) -> double
+  Input       = value: double
+  Parameters  = amount: double = 1
+  Output      = double
+
+Clamp
+  Formula     = output = min(max(x, min), max)
+  Constructor = なし
+  Signature   = Clamp(); Evaluate(x, min, max) -> double
+  Input       = x: double
+  Parameters  = min: double = 0, max: double = 1
+  Output      = double
+  異常        = min > max -> frame reject
+
+Toggle
+  Formula     = output = not value
+  Constructor = なし
+  Signature   = Toggle(); Evaluate(value) -> bool
+  Input       = value: bool
+  Parameters  = なし
+  Output      = bool
+
+Compare
+  Formula
+    eq = |a - b| <= epsilon      ne = not eq
+    lt = a < b   le = a <= b   gt = a > b   ge = a >= b   (epsilon は eq / ne のみに作用)
+  Constructor = op: text = "eq"  (eq | ne | lt | le | gt | ge)
+  Signature   = Compare(op); Evaluate(a, b, epsilon) -> bool
+  Input       = a: double
+  Parameters  = b: double = 0, epsilon: double = 0
+  Output      = bool
+  異常        = op が列挙外 / epsilon < 0 -> frame reject
+```
+
+```yaml
+set:
+  executor: "Set"
+  input: [{ name: value, kind: T }]     # 登録時に具体kindへ確定 (例 double)
+  constructor: []
+  parameters: []
+  output: { kind: T }
+
+add:
+  executor: "Add"
+  input: [{ name: value, kind: double }]
+  constructor: []
+  parameters: [{ name: amount, kind: double, default: 1 }]
+  output: { kind: double }
+
+clamp:
+  executor: "Clamp"
+  input: [{ name: x, kind: double }]
+  constructor: []
+  parameters:
+    - { name: min, kind: double, default: 0 }
+    - { name: max, kind: double, default: 1 }
+  output: { kind: double }
+
+toggle:
+  executor: "Toggle"
+  input: [{ name: value, kind: bool }]
+  constructor: []
+  parameters: []
+  output: { kind: bool }
+
+compare:
+  executor: "Compare"
+  input: [{ name: a, kind: double }]
+  constructor: [{ name: op, kind: text, default: "eq" }]
+  parameters:
+    - { name: b, kind: double, default: 0 }
+    - { name: epsilon, kind: double, default: 0 }
+  output: { kind: bool }
+```
+
+### Input Primitive
+
+Input系はApplication定義のframe input値 (source: input) をRuntimeで扱う値へ正規化する。入力値の形はApplication / Runtime Hostが決め、Primitiveは下記の形のみを受け付ける。
+
+```text
+Key normalization (Key / Action 共通)
+  bool          -> そのまま
+  有限数         -> value != 0
+  その他         -> 異常 (frame reject)
+
+Key
+  Formula     = output = Key normalization(value)   (押下中か)
+  Constructor = なし
+  Signature   = Key(); Evaluate(value) -> bool
+  Input       = value: json
+  Parameters  = なし
+  Output      = bool
+
+Axis
+  Formula
+    v = clamp(value, -1, 1)
+    output = (|v| < dead_zone ? 0 : v) * scale
+  Constructor = なし
+  Signature   = Axis(); Evaluate(value, dead_zone, scale) -> double
+  Input       = value: json   (有限数のみ。bool / その他は異常)
+  Parameters  = dead_zone: double = 0  (0 <= dead_zone < 1)、scale: double = 1
+  Output      = double
+
+Pointer
+  Formula     = output = [x, y]
+  Constructor = なし
+  Signature   = Pointer(); Evaluate(value) -> vector
+  Input       = value: json   ([x, y] または { x, y }、x / y は有限数。その他は異常)
+  Parameters  = なし
+  Output      = vector (2要素)
+
+Action
+  Formula
+    current = Key normalization(value)
+    pressed  = current and not previous
+    released = not current and previous
+    held     = current
+  Constructor = phase: text = "pressed"  (pressed | released | held)
+  Signature   = Action(phase); Evaluate(value, previous) -> bool
+  Input       = value: json, previous: bool
+  Parameters  = なし
+  Output      = bool
+  previous    = 直前frameの押下状態。Key の出力を書いた Target を source: state で入力する
+               (state は frame開始時の Current State を読む、§22)
+```
+
+```yaml
+key:
+  executor: "Key"
+  input: [{ name: value, kind: json }]
+  constructor: []
+  parameters: []
+  output: { kind: bool }
+
+axis:
+  executor: "Axis"
+  input: [{ name: value, kind: json }]
+  constructor: []
+  parameters:
+    - { name: dead_zone, kind: double, default: 0 }
+    - { name: scale, kind: double, default: 1 }
+  output: { kind: double }
+
+pointer:
+  executor: "Pointer"
+  input: [{ name: value, kind: json }]
+  constructor: []
+  parameters: []
+  output: { kind: vector }
+
+action:
+  executor: "Action"
+  input:
+    - { name: value, kind: json }
+    - { name: previous, kind: bool }
+  constructor: [{ name: phase, kind: text, default: "pressed" }]
+  parameters: []
+  output: { kind: bool }
+```
+
+### Spatial Primitive
+
+Spatial系はvector / quaternionを扱う。quaternionは §21 と同じ [x, y, z, w] とする。
+
+```text
+Move
+  Formula     = output = position + velocity * dt   (要素ごと)
+  Constructor = なし
+  Signature   = Move(); Evaluate(position, velocity, dt) -> vector
+  Input       = position: vector, velocity: vector
+  Parameters  = dt: double = 1
+  Output      = vector
+  異常        = position / velocity の要素数不一致 -> frame reject
+
+Rotate
+  Formula
+    n = axis / |axis|
+    output = [n.x * sin(angle / 2), n.y * sin(angle / 2), n.z * sin(angle / 2), cos(angle / 2)]
+  Constructor = なし
+  Signature   = Rotate(); Evaluate(axis, angle) -> quaternion
+  Input       = angle: double  (radian)
+  Parameters  = axis: vector = [0, 0, 1]
+  Output      = quaternion
+  異常        = axis が3要素でない / 長さ0 -> frame reject
+
+Scale
+  Formula     = output = value * factor   (要素ごと)
+  Constructor = なし
+  Signature   = Scale(); Evaluate(value, factor) -> vector
+  Input       = value: vector
+  Parameters  = factor: double = 1
+  Output      = vector
+
+Distance
+  Formula     = output = sqrt(Σ (a_i - b_i)^2)
+  Constructor = なし
+  Signature   = Distance(); Evaluate(a, b) -> double
+  Input       = a: vector, b: vector
+  Parameters  = なし
+  Output      = double
+  異常        = 要素数不一致 -> frame reject
+```
+
+```yaml
+move:
+  executor: "Move"
+  input:
+    - { name: position, kind: vector }
+    - { name: velocity, kind: vector }
+  constructor: []
+  parameters: [{ name: dt, kind: double, default: 1 }]
+  output: { kind: vector }
+
+rotate:
+  executor: "Rotate"
+  input: [{ name: angle, kind: double }]
+  constructor: []
+  parameters: [{ name: axis, kind: vector, default: [0, 0, 1] }]
+  output: { kind: quaternion }
+
+scale:
+  executor: "Scale"
+  input: [{ name: value, kind: vector }]
+  constructor: []
+  parameters: [{ name: factor, kind: double, default: 1 }]
+  output: { kind: vector }
+
+distance:
+  executor: "Distance"
+  input:
+    - { name: a, kind: vector }
+    - { name: b, kind: vector }
+  constructor: []
+  parameters: []
+  output: { kind: double }
+```
+
+### Event Primitive
+
+Event系はevent列・bool信号・frame timeから、そのframeで成立する信号を出力する。開始時刻等のframe間状態はTargetに保持し source: state で入力する (§17 Catalog Primitive Rules)。
+
+```text
+Trigger
+  Formula     = output = (events の要素数 > 0)   (当該frameに key の event が発生したか)
+  Constructor = なし
+  Signature   = Trigger(); Evaluate(events) -> bool
+  Input       = events: json  (source: event の event列。配列以外は異常)
+  Parameters  = なし
+  Output      = bool
+
+Gate
+  Formula     = output = signal and open
+  Constructor = なし
+  Signature   = Gate(); Evaluate(signal, open) -> bool
+  Input       = signal: bool
+  Parameters  = open: bool = true
+  Output      = bool
+
+Delay
+  Formula     = output = (time - start >= duration)
+  Constructor = なし
+  Signature   = Delay(); Evaluate(time, start, duration) -> bool
+  Input       = time: double  (source: time)
+  Parameters  = start: double = 0, duration: double = 0
+  Output      = bool
+  異常        = duration < 0 -> frame reject
+
+Repeat
+  Formula
+    time < start  -> output = 0
+    time >= start -> output = floor((time - start) / interval)   (完了した interval の回数)
+  Constructor = なし
+  Signature   = Repeat(); Evaluate(time, start, interval) -> double
+  Input       = time: double  (source: time)
+  Parameters  = start: double = 0, interval: double = 1
+  Output      = double
+  異常        = interval <= 0 -> frame reject
+```
+
+```yaml
+trigger:
+  executor: "Trigger"
+  input: [{ name: events, kind: json }]
+  constructor: []
+  parameters: []
+  output: { kind: bool }
+
+gate:
+  executor: "Gate"
+  input: [{ name: signal, kind: bool }]
+  constructor: []
+  parameters: [{ name: open, kind: bool, default: true }]
+  output: { kind: bool }
+
+delay:
+  executor: "Delay"
+  input: [{ name: time, kind: double }]
+  constructor: []
+  parameters:
+    - { name: start, kind: double, default: 0 }
+    - { name: duration, kind: double, default: 0 }
+  output: { kind: bool }
+
+repeat:
+  executor: "Repeat"
+  input: [{ name: time, kind: double }]
+  constructor: []
+  parameters:
+    - { name: start, kind: double, default: 0 }
+    - { name: interval, kind: double, default: 1 }
+  output: { kind: double }
+```
+
+### Story Primitive
+
+Story系はApplication定義のStory Data (json / text) から表示・分岐の値を選ぶ。Storyの内容・進行規則・Flagの意味はApplication Responsibilityであり、Coreは解釈しない。進行位置 (index) やFlagはTargetに保持する。
+
+```text
+Dialogue
+  Formula
+    0 <= index < length(lines) -> output = lines[index]
+    それ以外                    -> output = ""   (台詞の終端)
+  Constructor = なし
+  Signature   = Dialogue(); Evaluate(lines, index) -> text
+  Input       = lines: json  (text の配列。それ以外は異常)
+  Parameters  = index: double = 0  (整数値。非整数は異常)
+  Output      = text
+
+Choice
+  Formula
+    0 <= selection < length(options) -> output = options[selection]
+    それ以外                          -> output = null   (未選択)
+  Constructor = なし
+  Signature   = Choice(); Evaluate(options, selection) -> json
+  Input       = options: json (配列。それ以外は異常), selection: double (整数値。非整数は異常)
+  Parameters  = なし
+  Output      = json
+
+Branch
+  Formula     = output = condition ? when_true : when_false
+  Constructor = なし
+  Signature   = Branch(); Evaluate(condition, when_true, when_false) -> text
+  Input       = condition: bool
+  Parameters  = when_true: text = "", when_false: text = ""
+  Output      = text
+
+Flag
+  Formula     = output = (flags が name を自身のkeyとして持ち、その値が true)
+  Constructor = なし
+  Signature   = Flag(); Evaluate(flags, name) -> bool
+  Input       = flags: json  (object。null / 配列 / その他は異常)
+  Parameters  = name: text  (前後空白を除去し、空は異常)
+  Output      = bool
+```
+
+```yaml
+dialogue:
+  executor: "Dialogue"
+  input: [{ name: lines, kind: json }]
+  constructor: []
+  parameters: [{ name: index, kind: double, default: 0 }]
+  output: { kind: text }
+
+choice:
+  executor: "Choice"
+  input:
+    - { name: options, kind: json }
+    - { name: selection, kind: double }
+  constructor: []
+  parameters: []
+  output: { kind: json }
+
+branch:
+  executor: "Branch"
+  input: [{ name: condition, kind: bool }]
+  constructor: []
+  parameters:
+    - { name: when_true, kind: text, default: "" }
+    - { name: when_false, kind: text, default: "" }
+  output: { kind: text }
+
+flag:
+  executor: "Flag"
+  input: [{ name: flags, kind: json }]
+  constructor: []
+  parameters: [{ name: name, kind: text }]
+  output: { kind: bool }
+```
+
+### Data Primitive
+
+Data系はRuntime Memory上のjson値 (record = JSON object の配列) を対象とする。
+
+```text
+Data Primitive Boundary
+  = 入力は source: state / input / function_output 等で渡された json値のみ
+  != SQLite / registry.current / Storage の直接操作 (§22、§24、§34)
+  != Resolver Request / Dynamic Resolve の発行 (Resolver.md はEditorのRequest解決のAuthority)
+  != frameごとの Query / Storage 読込
+  Storageの値を使う場合は Load (§17 Persistence Primitive) 等の既存経路で Runtime State に読み込んだ値を入力する
+
+record 比較
+  scalar = text | 有限数 | bool | null
+  eq / ne = scalar の厳密一致 (kindと値が同じ)。record が field を持たない場合は不一致
+  lt / le / gt / ge = 両方が数、または両方が text の場合のみ比較 (text は UTF-16 code unit 順)。それ以外は不成立
+```
+
+```text
+Query
+  Formula     = output = records のうち field の値が value に eq で一致する最初の record (無ければ null)
+  Constructor = なし
+  Signature   = Query(); Evaluate(records, field, value) -> json
+  Input       = records: json  (object の配列。それ以外は異常)
+  Parameters  = field: text (空は異常), value: json = null (scalar。それ以外は異常)
+  Output      = json
+
+Filter
+  Formula     = output = records のうち field の値と value の比較 op が成立する record の配列 (元の順序)
+  Constructor = op: text = "eq"  (eq | ne | lt | le | gt | ge)
+  Signature   = Filter(op); Evaluate(records, field, value) -> json
+  Input       = records: json
+  Parameters  = field: text, value: json = null (scalar)
+  Output      = json
+
+Aggregate
+  Formula
+    count   = records の要素数
+    sum     = field の値の総和 (空は 0)
+    min / max / average = field の値の最小 / 最大 / 平均 (空は empty)
+  Constructor = op: text = "count"  (count | sum | min | max | average)
+  Signature   = Aggregate(op); Evaluate(records, field, empty) -> double
+  Input       = records: json
+  Parameters  = field: text = ""  (count 以外では必須。空は異常), empty: double = 0
+  Output      = double
+  異常        = count 以外で field の値が有限数でない record がある -> frame reject
+
+Snapshot
+  Formula     = output = value の切り離した複製 (評価したframeの値を固定する)
+  Constructor = なし
+  Signature   = Snapshot(); Evaluate(value) -> json
+  Input       = value: json
+  Parameters  = なし
+  Output      = json
+  利用        = execution.kind: event / input で評価し、target (json、overwrite) へ書くことで
+               その時点の値を保持する
+```
+
+```yaml
+query:
+  executor: "Query"
+  input: [{ name: records, kind: json }]
+  constructor: []
+  parameters:
+    - { name: field, kind: text }
+    - { name: value, kind: json, default: null }
+  output: { kind: json }
+
+filter:
+  executor: "Filter"
+  input: [{ name: records, kind: json }]
+  constructor: [{ name: op, kind: text, default: "eq" }]
+  parameters:
+    - { name: field, kind: text }
+    - { name: value, kind: json, default: null }
+  output: { kind: json }
+
+aggregate:
+  executor: "Aggregate"
+  input: [{ name: records, kind: json }]
+  constructor: [{ name: op, kind: text, default: "count" }]
+  parameters:
+    - { name: field, kind: text, default: "" }
+    - { name: empty, kind: double, default: 0 }
+  output: { kind: double }
+
+snapshot:
+  executor: "Snapshot"
+  input: [{ name: value, kind: json }]
+  constructor: []
+  parameters: []
+  output: { kind: json }
+```
+
 ### Primitive Structure
 
 各Primitive：
@@ -1269,14 +1993,14 @@ Implementation
 Execution OrderはDispatcherへ持たせない。
 
 ```csharp
-object Dispatch(string functionName, FunctionArguments args)
+object Dispatch(string executor, FunctionArguments args)
 {
-    return functionName switch
+    return executor switch
     {
-        "linear" => ExecuteLinear(args),
-        "sin"    => ExecuteSin(args),
-        "exp"    => ExecuteExp(args),
-        _        => throw new UnknownFunctionException(functionName)
+        "Linear" => ExecuteLinear(args),
+        "Sin"    => ExecuteSin(args),
+        "Exp"    => ExecuteExp(args),
+        _        => throw new UnknownFunctionException(executor)
     };
 }
 ```
@@ -1287,6 +2011,24 @@ Dispatcher
 ├─ Primitive Select
 ├─ Argument Dispatch
 └─ Output Return
+```
+
+### Executor Dispatch
+
+DispatcherはPrimitiveをfunction_registryの`executor` (Code Primitive Identity、§15 Registry Conformance) で選択する。Registryの`name`はHuman Identifier (§7、同名を許容) であり、Primitiveの選択に使わない。
+
+```text
+Function Name Resolve
+  = Function Binding -> function_registry entry -> executor
+
+Primitive Select
+  = executor -> Code Primitive (§17 Function Catalogの実装済みexecutor)
+  未知のexecutor -> UnknownFunctionException (Load時は Executor Resolve で reject、§22 Load)
+
+例
+  name: player_speed, executor: Linear  -> Linear
+  name: linear,       executor: Linear  -> Linear
+  同じ executor を参照する複数entry      -> 同じ Code Primitive (constructor / parameters / Binding は entry ごと)
 ```
 
 ```text
@@ -2306,6 +3048,7 @@ Register
 Reject (Project Open / Scan を失敗させず、Declaration単位の診断としてBuild Log等に示す)
   = JSON / 必須field不正
   = executor が Code に存在しない (Missing executor)
+  = input / constructor / parameters / output が Code Primitive の契約と一致しない (contract mismatch、§15 Registry Conformance)
   = 同一 path + name の重複
   -> 不正なDeclarationは登録・更新しない
 ```
