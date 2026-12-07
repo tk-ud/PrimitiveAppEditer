@@ -76,6 +76,28 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		assert.ok(!parent.querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_MESSAGE_MARKER}"]`), 'valid values have no Inline Message');
 	});
 
+	test('a uuid column without a Relation renders a uuid_field text input with the UUID value and an Inline Message for an invalid format (editor.uuid-column-input)', () => {
+		const TARGET = '00000000-0000-4000-8000-0000000000c6';
+		const field = control(TARGET, TableColumnKind.Uuid, EditorControlType.UuidField, 'Target', ALICE);
+		const parent = document.createElement('div');
+		appendInspectorProperties(parent, [component(field)], (_columnUuid, input) => {
+			const parsed = parseInspectorPropertyInput(field, input);
+			const value = hasKey(parsed, { value: true }) ? parsed.value : input;
+			const message = typeof value === 'string' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? 'Not a valid UUID (8-4-4-4-12 hex).' : undefined;
+			return component(field, { value, ...(message ? { message } : {}) });
+		});
+		const input = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, TARGET) as HTMLInputElement;
+		assert.deepStrictEqual([input.tagName, input.type, input.value, input.spellcheck], ['INPUT', 'text', ALICE, false]);
+		assert.strictEqual(parent.querySelectorAll('select').length, 0, 'no empty select for a uuid column without a Relation');
+		input.value = 'abc';
+		input.dispatchEvent(new Event('change'));
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, TARGET)!.textContent, 'Not a valid UUID (8-4-4-4-12 hex).');
+		assert.strictEqual(input.getAttribute('aria-invalid'), 'true');
+		input.value = ALICE.toUpperCase();
+		input.dispatchEvent(new Event('change'));
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, TARGET), null);
+	});
+
 	test('writable=false is disabled and its explanation stays reachable from the help Icon Button', () => {
 		const parent = render();
 		const locked = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, LOCKED) as HTMLInputElement;

@@ -281,6 +281,48 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		inspector.dispose();
 	});
 
+	test('uuid column without a Relation: uuid_field Edit Value -> Inline Message / Save; re-rendered Inspector follows an added / removed Relation; no Row Identity control (editor.uuid-column-input)', async () => {
+		const { storage, resolver, inspector, selection } = await open();
+		const ENEMY = '00000000-0000-4000-8000-0000000000a3';
+		const TARGET = '00000000-0000-4000-8000-0000000000c3';
+		const FOE = '00000000-0000-4000-8000-0000000000b9';
+		const REL = '00000000-0000-4000-8000-0000000000e9';
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: ENEMY, index: 1, schema: LogicalNamespace.Items, name: 'enemy', columns: [{ uuid: TARGET, index: 0, name: 'target', label: 'Target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false }] } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: FOE }, payload: {} });
+		const raw = async () => (await new RawDataService(storage.database).select(ENEMY))[0].values[TARGET];
+
+		selection.select({ uuid: FOE, table_uuid: ENEMY });
+		const field = content(await inspector.refresh());
+		// Registry Columns only: the row's own Row Identity has no input control
+		assert.deepStrictEqual(field.properties!.components.map(c => [c.control.label, c.control.control, c.control.value, c.control.options]), [['Target', 'uuid_field', null, undefined]]);
+		assert.ok(!field.properties!.components.some(c => c.control.columnUuid === FOE));
+
+		// Invalid UUID text: Inline Message, Save disabled, Raw Data unchanged
+		const invalid = content(inspector.editProperty(TARGET, 'not-a-uuid')).properties!;
+		assert.deepStrictEqual([invalid.components[0].state.invalid, invalid.components[0].state.message, invalid.save.enabled], [true, 'Not a valid UUID (8-4-4-4-12 hex).', false]);
+		await assert.rejects(inspector.saveProperties(), /invalid/);
+		// Empty input of a nullable column is absent (null): equal to the stored value, nothing to save
+		const cleared = content(inspector.editProperty(TARGET, '')).properties!;
+		assert.deepStrictEqual([cleared.components[0].state.value, cleared.components[0].state.dirty, cleared.components[0].state.invalid], [null, false, false]);
+		// A valid UUID (any case) is saved lower-case through the generic update
+		const valid = content(inspector.editProperty(TARGET, ROW.toUpperCase())).properties!;
+		assert.deepStrictEqual([valid.components[0].state.value, valid.save.enabled], [ROW, true]);
+		await inspector.saveProperties();
+		assert.strictEqual(await raw(), ROW);
+		assert.strictEqual(content(inspector.view).properties!.components[0].control.value, ROW);
+
+		// Relation added (Row Identity join to player): the re-rendered Inspector dispatches relation/select with the related row label
+		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, name: 'target', main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: TARGET }, join_column: { row_identity: true }, relation_type: 'left' }] } });
+		const related = content(await inspector.refresh()).properties!.components[0].control;
+		assert.deepStrictEqual([related.control, related.options, related.displayValue], ['relation/select', [{ value: ROW, label: 'Alice' }], 'Alice']);
+
+		// Relation removed: back to uuid_field with the stored UUID value
+		await resolver.drop({ target: { kind: 'relation', uuid: REL } });
+		const again = content(await inspector.refresh()).properties!.components[0].control;
+		assert.deepStrictEqual([again.control, again.value, again.options], ['uuid_field', ROW, undefined]);
+		inspector.dispose();
+	});
+
 	test('Inspector shell: Header Save / Delete, Binding Section INSERT with an Initial Binding Definition, Function Binding component Edit -> Save = UPDATE (editor.inspector-surface)', async () => {
 		const { storage, inspector, selection } = await open();
 		const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;

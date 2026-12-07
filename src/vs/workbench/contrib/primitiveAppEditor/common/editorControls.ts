@@ -41,8 +41,10 @@ export const enum EditorControlType {
 	DateTimePicker = 'datetime_picker',
 	Select = 'select',
 	JsonEditor = 'json_editor',
-	/** `uuid`: relation / select with the human label resolved. */
+	/** `uuid` that is the `main_column` of a Relation: relation / select with the human label resolved. */
 	RelationSelect = 'relation/select',
+	/** `uuid` without a Relation: direct UUID text input (8-4-4-4-12 hex), App Editer 7 exception. */
+	UuidField = 'uuid_field',
 }
 
 const kindDispatch: ReadonlyMap<TableColumnKind, EditorControlType> = new Map([
@@ -54,7 +56,6 @@ const kindDispatch: ReadonlyMap<TableColumnKind, EditorControlType> = new Map([
 	[TableColumnKind.Timestamp, EditorControlType.DateTimePicker],
 	[TableColumnKind.Enum, EditorControlType.Select],
 	[TableColumnKind.Json, EditorControlType.JsonEditor],
-	[TableColumnKind.Uuid, EditorControlType.RelationSelect],
 ]);
 
 export class EditorControlError extends Error {
@@ -64,8 +65,16 @@ export class EditorControlError extends Error {
 	}
 }
 
-/** Kind Dispatch: the Editor Component of a `kind`. */
-export function dispatchEditorControl(kind: TableColumnKind): EditorControlType {
+/**
+ * Kind Dispatch: the Editor Component of a `kind`. A `uuid` column dispatches by the Relation definition
+ * state (App Editer 25 Kind Dispatch): `relation/select` when it is the `main_column` of a Relation
+ * (`related`), else `uuid_field`. The state is resolved again on every render, so added / removed
+ * Relations take effect when the Inspector / Data Grid is re-rendered.
+ */
+export function dispatchEditorControl(kind: TableColumnKind, related = false): EditorControlType {
+	if (kind === TableColumnKind.Uuid) {
+		return related ? EditorControlType.RelationSelect : EditorControlType.UuidField;
+	}
 	const control = kindDispatch.get(kind);
 	if (!control) {
 		throw new EditorControlError(`no editor component for kind '${String(kind)}'`);
@@ -116,18 +125,25 @@ export interface IEditorControl {
 
 /** Resolves a `uuid` column to the rows it can select (`relation/select`). */
 export interface IEditorRelationSource {
+	/** The column is the `main_column` of a Relation whose related table exists: Kind Dispatch `relation/select`, else `uuid_field`. */
+	related(column: ITableRegistryColumn): boolean;
 	/** Row options of the table a `uuid` column relates to, with labels already resolved. Absent: the column has no relation. */
 	options(column: ITableRegistryColumn): Promise<readonly IEditorControlOption[] | undefined>;
 }
 
-function describeKind(column: ITableRegistryColumn): string {
-	return column.kind === TableColumnKind.Enum ? 'enum (select)' : column.kind;
+function describeKind(column: ITableRegistryColumn, control: EditorControlType): string {
+	switch (control) {
+		case EditorControlType.Select: return 'enum (select)';
+		case EditorControlType.RelationSelect: return 'uuid (related row)';
+		case EditorControlType.UuidField: return 'uuid (UUID text)';
+		default: return column.kind;
+	}
 }
 
-function explain(column: ITableRegistryColumn, label: string, message: string | undefined): IEditorControlExplanation {
+function explain(column: ITableRegistryColumn, control: EditorControlType, label: string, message: string | undefined): IEditorControlExplanation {
 	const flags = [column.not_null ? 'required' : undefined, column.writable ? undefined : 'read-only'].filter(Boolean).join(', ');
 	return Object.freeze({
-		tooltip: `${label}: ${describeKind(column)}${flags ? ` (${flags})` : ''}`,
+		tooltip: `${label}: ${describeKind(column, control)}${flags ? ` (${flags})` : ''}`,
 		details: Object.freeze([
 			`Kind '${column.kind}' is defined by the Registry; this control is derived from it.`,
 			column.writable
@@ -155,12 +171,14 @@ export function validateEditorValue(column: ITableRegistryColumn, value: unknown
 	if ((value === null || value === undefined) && column.not_null) {
 		return 'A value is required.';
 	}
+	if (column.kind === TableColumnKind.Uuid) {
+		return 'Not a valid UUID (8-4-4-4-12 hex).';
+	}
 	return `Not a valid ${column.kind} value.`;
 }
 
 /** Kind Dispatch of one column against its current Raw Data value. */
 export async function createEditorControl(column: ITableRegistryColumn, value: unknown, enums: EnumRegistryIndex, relations?: IEditorRelationSource): Promise<IEditorControl> {
-	const control = dispatchEditorControl(column.kind);
 	const label = getRegistryDisplayText(column);
 	const stored = value === undefined ? null : value;
 	const message = stored === null && !column.not_null ? undefined : validateEditorValue(column, stored, enums);
@@ -172,9 +190,11 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		options = getEnumSelectOptions(entry);
 		displayValue = typeof stored === 'string' ? getEnumValueLabel(entry, stored) : undefined;
 	} else if (column.kind === TableColumnKind.Uuid) {
+		// Relation present: the related row options; absent: no options and the uuid_field (the value is the UUID text).
 		options = await relations?.options(column);
 		displayValue = options === undefined ? undefined : resolveRelationOptionLabel(options, stored);
 	}
+	const control = dispatchEditorControl(column.kind, options !== undefined);
 
 	return Object.freeze({
 		columnUuid: column.uuid,
@@ -187,7 +207,7 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(control === EditorControlType.NumberField ? { integer: column.kind === TableColumnKind.Int } : {}),
 		...(options === undefined ? {} : { options }),
-		explanation: explain(column, label, message),
+		explanation: explain(column, control, label, message),
 	});
 }
 
@@ -281,13 +301,21 @@ export function resolveRowLabel(table: Pick<ITableRegistryEntry, 'name' | 'label
 
 /** {@link IEditorRelationSource} over the registry and the generic `select` primitive. */
 export function createRelationSource(api: Pick<IAppEditorApi, 'select'>, mainTable: Pick<ITableRegistryEntry, 'uuid'>, tables: readonly ITableRegistryEntry[], relations: readonly IRelationRegistryEntry[]): IEditorRelationSource {
+	const resolve = (column: ITableRegistryColumn) => {
+		const relation = resolveRelationTarget(column, mainTable, relations);
+		const target = relation === undefined ? undefined : tables.find(table => table.uuid === relation.tableUuid);
+		return relation && target ? { relation, target } : undefined;
+	};
 	return {
+		related(column) {
+			return resolve(column) !== undefined;
+		},
 		async options(column) {
-			const relation = resolveRelationTarget(column, mainTable, relations);
-			const target = relation === undefined ? undefined : tables.find(table => table.uuid === relation.tableUuid);
-			if (!relation || !target) {
+			const resolved = resolve(column);
+			if (!resolved) {
 				return undefined;
 			}
+			const { relation, target } = resolved;
 			const selected = await api.select({ target: { kind: 'raw', uuid: target.uuid }, payload: {} });
 			const rows = selected.result as readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[];
 			const options: IEditorControlOption[] = [];

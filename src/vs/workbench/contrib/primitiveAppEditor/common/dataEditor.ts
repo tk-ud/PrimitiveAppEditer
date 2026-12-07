@@ -297,7 +297,7 @@ export interface IDataGridCell {
 	readonly columnUuid: string;
 	/** Stored value (`null` = absent). */
 	readonly value: unknown;
-	/** Human text for `enum` (label) and `uuid` (related row label) cells. */
+	/** Human text for `enum` (label) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
 	readonly displayValue?: string;
 	/** A `uuid` cell has a value but no related row matches it (Relation Value Resolve): shown as unresolved, never as the UUID. */
 	readonly unresolved?: boolean;
@@ -335,7 +335,7 @@ export class DataGridModel {
 			columnUuid: column.uuid,
 			header: getRegistryDisplayText(column),
 			kind: column.kind,
-			control: dispatchEditorControl(column.kind),
+			control: dispatchEditorControl(column.kind, this.relations?.related(column) === true),
 			required: column.not_null,
 			readOnly: !column.writable,
 		})));
@@ -377,8 +377,15 @@ export class DataGridModel {
 			const entry = this.enums.resolveColumn(column);
 			displayValue = getEnumValueLabel(entry, value);
 		} else if (column.kind === TableColumnKind.Uuid && value !== null && value !== '') {
-			displayValue = resolveRelationOptionLabel(this.options.get(column.uuid) ?? [], value);
-			unresolved = displayValue === undefined;
+			const options = this.options.get(column.uuid);
+			if (options) {
+				// relation/select: the related row label, or the unresolved indication (never the UUID).
+				displayValue = resolveRelationOptionLabel(options, value);
+				unresolved = displayValue === undefined;
+			} else if (typeof value === 'string') {
+				// uuid_field (no Relation): the UUID value itself is the display (App Editer 7 exception).
+				displayValue = value;
+			}
 		}
 		return Object.freeze({ columnUuid: column.uuid, value, ...(displayValue === undefined ? {} : { displayValue }), ...(unresolved ? { unresolved } : {}) });
 	}

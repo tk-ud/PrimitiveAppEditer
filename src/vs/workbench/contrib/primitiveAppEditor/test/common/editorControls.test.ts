@@ -45,10 +45,13 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 
 	test('Kind Dispatch maps every kind to one generic component', () => {
 		assert.deepStrictEqual(tableColumnKinds.map(kind => dispatchEditorControl(kind)), [
-			EditorControlType.RelationSelect, EditorControlType.TextField, EditorControlType.NumberField, EditorControlType.NumberField,
+			EditorControlType.UuidField, EditorControlType.TextField, EditorControlType.NumberField, EditorControlType.NumberField,
 			EditorControlType.Checkbox, EditorControlType.DatePicker, EditorControlType.DateTimePicker, EditorControlType.Select, EditorControlType.JsonEditor,
 		]);
 		assert.throws(() => dispatchEditorControl('blob' as TableColumnKind), EditorControlError);
+		// uuid: relation/select only when the column is the main_column of a Relation; the flag does not affect other kinds
+		assert.strictEqual(dispatchEditorControl(TableColumnKind.Uuid, true), EditorControlType.RelationSelect);
+		assert.strictEqual(dispatchEditorControl(TableColumnKind.Text, true), EditorControlType.TextField);
 	});
 
 	test('components are derived from the Registry in column order, with human labels and no UUID', async () => {
@@ -56,7 +59,7 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.deepStrictEqual(controls.map(control => control.label), ['hp', 'speed', 'alive', 'born', 'seen', 'Name', 'element', 'Owner', 'locked', 'meta']);
 		assert.deepStrictEqual(controls.map(control => control.control), [
 			EditorControlType.NumberField, EditorControlType.NumberField, EditorControlType.Checkbox, EditorControlType.DatePicker, EditorControlType.DateTimePicker,
-			EditorControlType.TextField, EditorControlType.Select, EditorControlType.RelationSelect, EditorControlType.Checkbox, EditorControlType.JsonEditor,
+			EditorControlType.TextField, EditorControlType.Select, EditorControlType.UuidField, EditorControlType.Checkbox, EditorControlType.JsonEditor,
 		]);
 		assert.strictEqual(controls[0].integer, true);
 		assert.strictEqual(controls[1].integer, false);
@@ -112,6 +115,59 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.strictEqual((await createEditorControl(column(0xca), P1, enums, source)).displayValue, undefined);
 		assert.deepStrictEqual([PK1, P1, null, ''].map(value => resolveRelationOptionLabel(control.options!, value)), ['Alice', undefined, undefined, undefined]);
 		assert.strictEqual((await createEditorControl(column(0xca), P1, enums)).options, undefined);
+	});
+
+	test('uuid Kind Dispatch follows the Relation definition state: relation/select with a Relation, uuid_field without (editor.uuid-column-input)', async () => {
+		const api = { select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: [{ uuid: P1, values: { [id(0xc6)]: 'Alice', [id(0xc8)]: PK1 } }] }) };
+		const owner = column(0xca);
+
+		// No Relation: uuid_field; the stored UUID is the value / display (App Editer 7 exception), no options, no human label
+		const none = createRelationSource(api, enemy, [enemy, player], []);
+		assert.strictEqual(none.related(owner), false);
+		const field = await createEditorControl(owner, PK1, enums, none);
+		assert.deepStrictEqual([field.control, field.value, field.options, field.displayValue, field.explanation.message], [EditorControlType.UuidField, PK1, undefined, undefined, undefined]);
+		assert.strictEqual(field.explanation.tooltip, 'Owner: uuid (UUID text)');
+
+		// Relation added (re-render with the new definition state): relation/select of related row labels
+		const added = createRelationSource(api, enemy, [enemy, player], [relation]);
+		assert.strictEqual(added.related(owner), true);
+		const select = await createEditorControl(owner, PK1, enums, added);
+		assert.deepStrictEqual([select.control, select.options, select.displayValue], [EditorControlType.RelationSelect, [{ value: PK1, label: 'Alice' }], 'Alice']);
+		assert.strictEqual(select.explanation.tooltip, 'Owner: uuid (related row)');
+
+		// A Relation whose related table no longer exists is not a resolvable Relation: uuid_field
+		const orphan = createRelationSource(api, enemy, [enemy], [relation]);
+		assert.deepStrictEqual([orphan.related(owner), (await createEditorControl(owner, PK1, enums, orphan)).control], [false, EditorControlType.UuidField]);
+
+		// Relation removed again: back to uuid_field
+		assert.strictEqual((await createEditorControl(owner, PK1, enums, createRelationSource(api, enemy, [enemy, player], []))).control, EditorControlType.UuidField);
+	});
+
+	test('uuid_field validates the UUID format (8-4-4-4-12 hex) with an Inline Message and follows not_null for Empty Value (editor.uuid-column-input)', async () => {
+		const owner = column(0xca);
+		assert.strictEqual(validateEditorValue(owner, PK1, enums), undefined);
+		assert.strictEqual(validateEditorValue(owner, PK1.toUpperCase(), enums), undefined);
+		assert.strictEqual(validateEditorValue(owner, 'not-a-uuid', enums), 'Not a valid UUID (8-4-4-4-12 hex).');
+		assert.strictEqual(validateEditorValue(owner, '00000000-0000-4000-8000-00000000000', enums), 'Not a valid UUID (8-4-4-4-12 hex).');
+		assert.strictEqual(validateEditorValue(owner, null, enums), undefined, 'nullable: empty is absent');
+		const required = { ...owner, not_null: true };
+		assert.strictEqual(validateEditorValue(required, null, enums), 'A value is required.');
+		assert.strictEqual((await createEditorControl(owner, 'xyz', enums)).explanation.message, 'Not a valid UUID (8-4-4-4-12 hex).');
+		assert.strictEqual((await createEditorControl(owner, null, enums)).explanation.message, undefined);
+		assert.strictEqual((await createEditorControl(required, null, enums)).explanation.message, 'A value is required.');
+
+		const requests: IResolverOperationRequest[] = [];
+		const update = { update: async (request: IResolverOperationRequest) => { requests.push(request); return { operation: ResolverOperation.Update, kind: 'raw', result: 'ok' }; } };
+		await assert.rejects(saveEditorValue(update, { tableUuid: ENEMY, rowUuid: R1 }, owner, 'xyz', enums), /Not a valid UUID/);
+		assert.strictEqual(await saveEditorValue(update, { tableUuid: ENEMY, rowUuid: R1 }, owner, PK1, enums), 'ok');
+		assert.deepStrictEqual(requests.map(request => request.payload), [{ [id(0xca)]: PK1 }]);
+	});
+
+	test('the row Row Identity has no input control: components are the Registry Columns only (editor.uuid-column-input)', async () => {
+		const controls = await createEditorControls(enemy, { [id(0xc1)]: 5 }, enums, createRelationSource({ select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: [] }) }, enemy, [enemy, player], []));
+		assert.deepStrictEqual(controls.map(control => control.columnUuid).sort(), enemy.columns.map(candidate => candidate.uuid).sort());
+		assert.ok(!controls.some(control => control.columnUuid === R1 || control.label === 'uuid'));
+		assert.deepStrictEqual(controls.filter(control => control.kind === TableColumnKind.Uuid).map(control => control.control), [EditorControlType.UuidField]);
 	});
 
 	test('Save is one generic update request; invalid and non-writable values are not dispatched', async () => {

@@ -32,6 +32,11 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30'), { value: '2026-11-29T10:20:30Z' });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.Select), ''), { value: null });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.RelationSelect), '00000000-0000-4000-8000-0000000000b1'), { value: '00000000-0000-4000-8000-0000000000b1' });
+		// uuid_field (uuid column without a Relation): Empty Value per not_null, a valid UUID stored lower-case, invalid text kept for the Inline Message
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.UuidField), ''), { value: null });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.UuidField, true), '  '), { value: null });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.UuidField), ' 00000000-0000-4000-8000-0000000000AB '), { value: '00000000-0000-4000-8000-0000000000ab' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.UuidField), 'abc'), { value: 'abc' });
 	});
 
 	test('stored values format to the presentation input', () => {
@@ -40,6 +45,8 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.NumberField), null), '');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.JsonEditor), { a: 1 }), '{\n  "a": 1\n}');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30+09:00'), '2026-11-29T01:20:30');
+		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), '00000000-0000-4000-8000-0000000000b1'), '00000000-0000-4000-8000-0000000000b1');
+		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), null), '');
 	});
 
 	test('edit state and the aggregate save state exposed to the Save action', () => {
