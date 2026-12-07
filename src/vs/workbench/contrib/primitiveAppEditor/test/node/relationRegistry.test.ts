@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - relation_registry and logical join resolution (registry.relation)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Resolve, 10. Validate)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Human Identity,
+ *  10. Row Identity Join, 10. Resolve, 10. Validate)
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -25,6 +26,7 @@ import {
 	IRelationRegistryEntryInput,
 	queryLogicalJoin,
 	readRelationRegistry,
+	relationRegistryPhysicalTable,
 	RelationRegistryError,
 	RelationType,
 	resolveRelation,
@@ -90,10 +92,10 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	/** Opens the project through the lifecycle; `Registry Load` reads table_registry and relation_registry and validates the relations. */
-	async function open(): Promise<{ storage: ProjectSqliteStorage; tables: readonly ITableRegistryEntry[]; relations: readonly IRelationRegistryEntry[] }> {
+	async function open(resources = editorDdlResources, load = true): Promise<{ storage: ProjectSqliteStorage; tables: readonly ITableRegistryEntry[]; relations: readonly IRelationRegistryEntry[] }> {
 		const storage = new ProjectSqliteStorage(factory);
 		storages.push(storage);
-		const migrator = new EditorDdlMigrator(storage, editorDdlResources);
+		const migrator = new EditorDdlMigrator(storage, resources);
 		let tables: readonly ITableRegistryEntry[] = [];
 		let relations: readonly IRelationRegistryEntry[] = [];
 		const done = async () => { };
@@ -104,6 +106,9 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 			schemaVersionResolve: context => migrator.schemaVersionResolve(context),
 			migrationApply: context => migrator.migrationApply(context),
 			registryLoad: async () => {
+				if (!load) {
+					return;
+				}
 				tables = await readTableRegistry(storage.database);
 				relations = await readRelationRegistry(storage.database);
 				validateRelationReferences(relations, tables);
@@ -148,6 +153,8 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 
 		const itemOwners = (await service.createRelation({ uuid: ITEM_OWNERS, index: 1, main_table: ITEM, relations: [{ join_table: PLAYER, main_column: { column_uuid: ITEM_OWNER }, join_column: { column_uuid: PLAYER_NAME }, relation_type: RelationType.Inner }] })).entry!;
 		const created = (await service.createRelation(left)).entry!;
+		// Human Identity: a Relation created without a name gets the default name rule; a given name / label is kept.
+		assert.deepStrictEqual([itemOwners.name, itemOwners.label, created.name, created.label], ['relation_1', undefined, 'relation_2', undefined]);
 		await assert.rejects(service.createRelation(left), /duplicate relation uuid/);
 		await assert.rejects(service.alterRelation({ ...left, uuid: MISSING }), /relation_registry has no entry/);
 
@@ -160,6 +167,7 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 		assert.deepStrictEqual(await joined(first.storage.database, created), [[ROW_ALICE, 'red'], [ROW_BOB, '-']]);
 		const altered = (await service.alterRelation({ ...playerGuilds(RelationType.Full), uuid: PLAYER_GUILDS })).entry!;
 		assert.strictEqual(altered.created_at, created.created_at, 'UPDATE keeps created_at');
+		assert.strictEqual(altered.name, 'relation_2', 'UPDATE without a name keeps the name');
 		await first.storage.close();
 
 		// Registry Load on the next Open: same identities, Registry order, references validated.
@@ -225,10 +233,78 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 		const { storage } = await open();
 		const service = new RegistryService(storage.database);
 		await service.create(playerTable);
-		const dangling = createRelationRegistryEntry(playerGuilds(RelationType.Left));
+		const dangling = createRelationRegistryEntry({ ...playerGuilds(RelationType.Left), name: 'player_guilds' });
 		const insert = getRelationRegistryInsert(dangling);
 		await storage.database.run(insert.sql, insert.params);
 		await storage.close();
 		await assert.rejects(open(), (error: Error) => error instanceof RelationRegistryError && /join_table '.*' does not exist in table_registry/.test(error.message));
+	});
+
+	test('011_relation_registry_identity.sql: existing relations get the default-rule name in Registry order and an empty label; uuid / main_table / relations unchanged', async () => {
+		// A Project created by an Editor before name / label, holding three relations.
+		const before = editorDdlResources.filter(resource => resource.name !== '011_relation_registry_identity.sql');
+		assert.strictEqual(before.length, editorDdlResources.length - 1);
+		const old = await open(before, false);
+		const service = new RegistryService(old.storage.database);
+		await service.create(playerTable);
+		await service.create(guildTable);
+		await service.create(itemTable);
+		const join = (main: string, joinTable: string, joinColumn: string) => JSON.stringify([{ join_table: joinTable, main_column: { column_uuid: main }, join_column: { column_uuid: joinColumn }, relation_type: 'left' }]);
+		const stored = [
+			[PLAYER_GUILDS, 1, PLAYER, join(PLAYER_GUILD, GUILD, GUILD_ID)],
+			[ITEM_OWNERS, 0, ITEM, join(ITEM_OWNER, PLAYER, PLAYER_NAME)],
+			[MISSING, 1, ITEM, join(ITEM_OWNER, GUILD, GUILD_ID)],
+		];
+		for (const [uuid, index, main, relations] of stored) {
+			await old.storage.database.run(`INSERT INTO "${relationRegistryPhysicalTable}" ("uuid", "index", "main_table", "relations", "created_at") VALUES (?, ?, ?, ?, '2026-10-14T00:00:00.000Z')`, [uuid, index, main, relations]);
+		}
+		await old.storage.close();
+
+		const migrated = await open();
+		assert.deepStrictEqual(migrated.relations.map(entry => [entry.uuid, entry.index, entry.name, entry.label, entry.main_table, JSON.stringify(entry.relations)]), [
+			[ITEM_OWNERS, 0, 'relation_1', undefined, ITEM, join(ITEM_OWNER, PLAYER, PLAYER_NAME)],
+			[PLAYER_GUILDS, 1, 'relation_2', undefined, PLAYER, join(PLAYER_GUILD, GUILD, GUILD_ID)],
+			[MISSING, 1, 'relation_3', undefined, ITEM, join(ITEM_OWNER, GUILD, GUILD_ID)],
+		]);
+		assert.deepStrictEqual(await migrated.storage.database.all(`SELECT "label" FROM "${relationRegistryPhysicalTable}"`), [{ label: '' }, { label: '' }, { label: '' }]);
+		// The next created relation continues the default name rule.
+		const next = await new RegistryService(migrated.storage.database).createRelation({ index: 2, main_table: PLAYER, relations: [] });
+		assert.strictEqual(next.entry!.name, 'relation_4');
+	});
+
+	test('Row Identity Join: item.owner (uuid) = player Row Identity is validated by the Registry Service and resolved into a Logical JOIN on the Physical uuid column', async () => {
+		const { storage } = await open();
+		const db = storage.database;
+		const service = new RegistryService(db);
+		await service.create(playerTable);
+		await service.create(guildTable);
+		await service.create(itemTable);
+		await seedRows(db);
+		const ROW_SWORD = '00000000-0000-4000-8000-0000000000e1';
+		const ROW_SHIELD = '00000000-0000-4000-8000-0000000000e2';
+		await db.run(`INSERT INTO "items__item" ("uuid", "owner") VALUES (?, ?), (?, ?)`, [ROW_SWORD, ROW_ALICE, ROW_SHIELD, NONE_ID]);
+
+		const ownerJoin = { join_table: PLAYER, main_column: { column_uuid: ITEM_OWNER }, join_column: { row_identity: true as const }, relation_type: RelationType.Left };
+		const reject = (relations: IRelationRegistryEntryInput['relations'], message: RegExp) => assert.rejects(service.createRelation({ index: 0, name: 'item_owner', main_table: ITEM, relations }), (error: Error) => error instanceof RegistryServiceError && message.test(error.message));
+		await reject([{ ...ownerJoin, main_column: { row_identity: true } }], /must not both be the Row Identity/);
+		await reject([{ ...ownerJoin, join_table: GUILD, main_column: { row_identity: true }, join_column: { column_uuid: GUILD_NAME } }], /join_column 'name' \(kind text\) is joined with the Row Identity and must be kind uuid/);
+		await reject([{ ...ownerJoin, join_column: { row_identity: true, column_uuid: PLAYER_NAME } as unknown as { row_identity: true } }], /exactly one of/);
+		assert.deepStrictEqual(await readRelationRegistry(db), []);
+
+		const relation = (await service.createRelation({ uuid: ITEM_OWNERS, index: 0, name: 'item_owner', label: 'Item Owner', main_table: ITEM, relations: [ownerJoin] })).entry!;
+		assert.deepStrictEqual(relation.relations[0].join_column, { row_identity: true });
+		const query = generateLogicalJoinQuery(resolveRelation(relation, await readTableRegistry(db)));
+		assert.ok(query.sql.endsWith('LEFT JOIN "items__player" AS "t1" ON "t0"."owner" = "t1"."uuid"'), query.sql);
+		const rows = await queryLogicalJoin(db, query);
+		assert.deepStrictEqual(rows.map(row => [row[0]?.uuid, row[1]?.uuid ?? '-', String(row[1]?.values[PLAYER_NAME] ?? '-')]).sort((a, b) => a.join().localeCompare(b.join())), [
+			[ROW_SWORD, ROW_ALICE, 'alice'],
+			[ROW_SHIELD, '-', '-'],
+		]);
+		for (const table of ['registry__relation_registry', 'items__player', 'items__item']) {
+			assert.deepStrictEqual(await db.all(`SELECT * FROM pragma_foreign_key_list(?)`, [table]), [], table);
+		}
+		await storage.close();
+		const reopened = await open();
+		assert.deepStrictEqual(reopened.relations, [relation], 'Registry Load keeps the Row Identity reference, name and label');
 	});
 });

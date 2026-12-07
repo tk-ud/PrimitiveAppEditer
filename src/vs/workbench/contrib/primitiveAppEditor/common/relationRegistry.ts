@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - relation_registry and logical join resolution (registry.relation)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Resolve, 10. Validate)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (10. relation_registry, 10. Human Identity,
+ *  10. Row Identity Join, 10. Resolve, 10. Validate)
  *--------------------------------------------------------------------------------------------*/
 
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
@@ -15,14 +16,18 @@ import {
 	quoteIdentifier,
 	REGISTRY_SCHEMA,
 } from './projectSqlite.js';
-import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
+import { ensureRegistryIdentity, IRegistryIdentity, isRegistryUuid, normalizeRegistryUuid, RegistryIdentityError } from './registryIdentity.js';
 import { resolveRegistryPhysicalTable, ROW_IDENTITY_COLUMN } from './registryPhysicalExpansion.js';
-import { compareTableRegistryOrder, isTimestampValue, ITableRegistryColumn, ITableRegistryEntry } from './tableRegistry.js';
+import { compareTableRegistryOrder, isTimestampValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
 
 /**
  * `relation_registry` = the Relation Authority: a logical Relation from one `main_table` to the
  * `join_table`s of its `relations`, each joined on `main_column = join_column` with a
- * `relation_type`. Every reference is a Machine Identity (`table_registry.uuid` / column uuid).
+ * `relation_type`. Every reference is a Machine Identity (`table_registry.uuid` / column uuid); a
+ * column reference is either a Registry Column (`{ column_uuid }`) or the table's Row Identity
+ * (`{ row_identity: true }`, the Physical `uuid` column of the Raw Data row, kind uuid). Like every
+ * other Registry, a Relation has a Human Identifier `name` (default name rule `relation_<n>`, same
+ * names allowed) and a Human Display `label` (empty = `name`).
  *
  * `SQLite FK = none`: no physical foreign key is generated (`Relation -X-> Physical FK`); the
  * Relation is resolved into a Logical JOIN by the App Editor Query Resolver (`Relation -> Logical JOIN`):
@@ -53,9 +58,26 @@ export function isRelationType(value: unknown): value is RelationType {
 	return typeof value === 'string' && (relationTypes as readonly string[]).includes(value);
 }
 
-/** A column reference of a relation: `{ column_uuid }`. */
-export interface IRelationColumnReference {
+/** A Registry Column reference of a relation: `{ column_uuid }`. */
+export interface IRelationRegistryColumnReference {
 	readonly column_uuid: string;
+}
+
+/** A Row Identity reference of a relation: `{ row_identity: true }` (7. Row Identity; not a Registry Column). */
+export interface IRelationRowIdentityReference {
+	readonly row_identity: true;
+}
+
+/** A column reference of a relation: exactly one of `{ column_uuid }` or `{ row_identity: true }`. */
+export type IRelationColumnReference = IRelationRegistryColumnReference | IRelationRowIdentityReference;
+
+export function isRowIdentityReference(reference: IRelationColumnReference): reference is IRelationRowIdentityReference {
+	return (reference as Partial<IRelationRowIdentityReference>).row_identity === true;
+}
+
+/** The Registry Column uuid of a reference; `undefined` for a Row Identity reference. */
+export function relationReferenceColumnUuid(reference: IRelationColumnReference): string | undefined {
+	return isRowIdentityReference(reference) ? undefined : reference.column_uuid;
 }
 
 /** One `relation_registry.relations` element. */
@@ -69,10 +91,8 @@ export interface IRelationRegistryJoin {
 	readonly relation_type: RelationType;
 }
 
-/** One `relation_registry` entry. */
-export interface IRelationRegistryEntry {
-	/** Machine Identity. */
-	readonly uuid: string;
+/** One `relation_registry` entry: `uuid` = Machine Identity, `name` = Human Identifier, `label` = Human Display. */
+export interface IRelationRegistryEntry extends IRegistryIdentity {
 	readonly index: number;
 	/** `table_registry.uuid`. */
 	readonly main_table: string;
@@ -89,10 +109,16 @@ export interface IRelationRegistryJoinInput {
 	readonly relation_type: RelationType | string;
 }
 
-/** An INSERT / Seed input: the UUID is generated and `created_at` stamped when missing. */
+/**
+ * An INSERT / Seed input: the UUID is generated and `created_at` stamped when missing. `name` is
+ * required here; the Registry Service completes a missing name by the default name rule
+ * ({@link RELATION_DEFAULT_NAME_PREFIX}) before building the entry.
+ */
 export interface IRelationRegistryEntryInput {
 	readonly uuid?: string;
 	readonly index: number;
+	readonly name?: string;
+	readonly label?: string;
 	readonly main_table: string;
 	readonly relations: readonly IRelationRegistryJoinInput[];
 	readonly created_at?: string;
@@ -112,11 +138,30 @@ function uuidReference(value: unknown, field: string, where: string): string {
 	return normalizeRegistryUuid(value);
 }
 
+/** `relation_registry` default name rule prefix: a Relation created without a name is `relation_<n>`. */
+export const RELATION_DEFAULT_NAME_PREFIX = 'relation';
+
+/**
+ * `column reference = { column_uuid } | { row_identity: true }`: specifying both or neither is
+ * invalid, and `row_identity` is only ever `true`.
+ */
 function columnReference(value: unknown, field: string, where: string): IRelationColumnReference {
-	if (typeof value !== 'object' || value === null) {
-		throw new RelationRegistryError(`${where}: ${field} must be { column_uuid }`);
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		throw new RelationRegistryError(`${where}: ${field} must be { column_uuid } or { row_identity: true }`);
 	}
-	return Object.freeze({ column_uuid: uuidReference((value as Partial<IRelationColumnReference>).column_uuid, `${field}.column_uuid`, where) });
+	const reference = value as { readonly column_uuid?: unknown; readonly row_identity?: unknown };
+	const hasColumn = reference.column_uuid !== undefined;
+	const hasRowIdentity = reference.row_identity !== undefined;
+	if (hasColumn === hasRowIdentity) {
+		throw new RelationRegistryError(`${where}: ${field} must be exactly one of { column_uuid } or { row_identity: true }${hasColumn ? ', not both' : ''}`);
+	}
+	if (hasRowIdentity) {
+		if (reference.row_identity !== true) {
+			throw new RelationRegistryError(`${where}: ${field}.row_identity must be true`);
+		}
+		return Object.freeze({ row_identity: true });
+	}
+	return Object.freeze({ column_uuid: uuidReference(reference.column_uuid, `${field}.column_uuid`, where) });
 }
 
 function createJoin(input: IRelationRegistryJoinInput, where: string): IRelationRegistryJoin {
@@ -126,30 +171,41 @@ function createJoin(input: IRelationRegistryJoinInput, where: string): IRelation
 	if (!isRelationType(input.relation_type)) {
 		throw new RelationRegistryError(`${where}: relation_type must be ${relationTypes.join(' | ')}, got '${String(input.relation_type)}'`);
 	}
+	const mainColumn = columnReference(input.main_column, 'main_column', where);
+	const joinColumn = columnReference(input.join_column, 'join_column', where);
+	if (isRowIdentityReference(mainColumn) && isRowIdentityReference(joinColumn)) {
+		throw new RelationRegistryError(`${where}: main_column and join_column must not both be the Row Identity`);
+	}
 	return Object.freeze({
 		join_table: uuidReference(input.join_table, 'join_table', where),
-		main_column: columnReference(input.main_column, 'main_column', where),
-		join_column: columnReference(input.join_column, 'join_column', where),
+		main_column: mainColumn,
+		join_column: joinColumn,
 		relation_type: input.relation_type,
 	});
 }
 
 /**
  * Builds a validated `relation_registry` entry: a missing UUID is generated and a supplied one kept
- * (7. Generate), `index` is an int, `main_table` / `join_table` / `column_uuid` are UUIDs,
- * `relation_type` is `inner | left | right | full` and `created_at` a timestamp. Whether the
- * referenced tables and columns exist is checked against table_registry by {@link resolveRelation}.
+ * (7. Generate), `name` is a Human Identifier and an empty `label` is absent (7. UUID Identity),
+ * `index` is an int, `main_table` / `join_table` / `column_uuid` are UUIDs, a column reference is
+ * exactly one of `{ column_uuid }` / `{ row_identity: true }` and not both sides of a join are the
+ * Row Identity, `relation_type` is `inner | left | right | full` and `created_at` a timestamp.
+ * Whether the referenced tables and columns exist (and their kinds) is checked against
+ * table_registry by {@link resolveRelation}. Name uniqueness is not part of this contract.
  */
 export function createRelationRegistryEntry(
 	input: IRelationRegistryEntryInput,
 	generateUuid: () => string = generateRandomUuid,
 	now: () => Date = () => new Date(),
 ): IRelationRegistryEntry {
-	const uuid = input.uuid === undefined || input.uuid === '' ? generateUuid() : input.uuid;
-	if (!isRegistryUuid(uuid)) {
-		throw new RelationRegistryError(`'${uuid}' is not a UUID`);
+	let identity: IRegistryIdentity;
+	try {
+		identity = ensureRegistryIdentity({ uuid: input.uuid, name: input.name!, label: input.label }, generateUuid);
+	} catch (error) {
+		throw error instanceof RegistryIdentityError ? new RelationRegistryError(error.message) : error;
 	}
-	const where = `relation '${uuid.toLowerCase()}'`;
+	const uuid = identity.uuid;
+	const where = `relation '${identity.name}'`;
 	if (typeof input.index !== 'number' || !Number.isSafeInteger(input.index)) {
 		throw new RelationRegistryError(`${where}: index must be an int`);
 	}
@@ -161,8 +217,10 @@ export function createRelationRegistryEntry(
 		throw new RelationRegistryError(`${where}: created_at must be a timestamp`);
 	}
 	return Object.freeze({
-		uuid: normalizeRegistryUuid(uuid),
+		uuid,
 		index: input.index,
+		name: identity.name,
+		...identity.label !== undefined ? { label: identity.label } : {},
 		main_table: uuidReference(input.main_table, 'main_table', where),
 		relations: Object.freeze(input.relations.map((join, i) => createJoin(join, `${where} relations[${i}]`))),
 		created_at: new Date(createdAt).toISOString(),
@@ -185,17 +243,40 @@ export function validateRelationRegistry(entries: readonly IRelationRegistryEntr
 
 // #region Resolve / Validate
 
+/** A Row Identity resolved to its Physical column (`uuid`, kind uuid; not a Registry Column). */
+export interface IResolvedRowIdentityColumn {
+	readonly rowIdentity: true;
+	/** Physical column name of the Row Identity. */
+	readonly name: typeof ROW_IDENTITY_COLUMN;
+	readonly kind: TableColumnKind.Uuid;
+}
+
+/** A resolved column reference: a Registry Column or the table's Row Identity. */
+export type ResolvedRelationColumn = ITableRegistryColumn | IResolvedRowIdentityColumn;
+
+export const resolvedRowIdentityColumn: IResolvedRowIdentityColumn = Object.freeze({ rowIdentity: true, name: ROW_IDENTITY_COLUMN, kind: TableColumnKind.Uuid });
+
+export function isResolvedRowIdentity(column: ResolvedRelationColumn): column is IResolvedRowIdentityColumn {
+	return (column as Partial<IResolvedRowIdentityColumn>).rowIdentity === true;
+}
+
+/** Table / Column Resolve: the Physical column name a resolved reference joins on (`row_identity -> uuid`). */
+export function resolveRelationPhysicalColumn(column: ResolvedRelationColumn): string {
+	return column.name;
+}
+
 /** One join resolved to its table_registry entry and columns. */
 export interface IResolvedRelationJoin {
 	readonly joinTable: ITableRegistryEntry;
-	readonly mainColumn: ITableRegistryColumn;
-	readonly joinColumn: ITableRegistryColumn;
+	readonly mainColumn: ResolvedRelationColumn;
+	readonly joinColumn: ResolvedRelationColumn;
 	readonly relationType: RelationType;
 }
 
 /** A `relation_registry` entry resolved against table_registry (UUID Resolve -> Table / Column Resolve). */
 export interface IResolvedRelation {
 	readonly uuid: string;
+	readonly name: string;
 	readonly mainTable: ITableRegistryEntry;
 	readonly joins: readonly IResolvedRelationJoin[];
 }
@@ -205,20 +286,34 @@ function findTable(tables: readonly ITableRegistryEntry[], uuid: string): ITable
 	return tables.find(table => table.uuid === normalized);
 }
 
-function findColumn(table: ITableRegistryEntry, reference: IRelationColumnReference): ITableRegistryColumn | undefined {
+function findColumn(table: ITableRegistryEntry, reference: IRelationColumnReference): ResolvedRelationColumn | undefined {
+	if (isRowIdentityReference(reference)) {
+		return resolvedRowIdentityColumn;
+	}
 	const normalized = reference.column_uuid.toLowerCase();
 	return table.columns.find(column => column.uuid === normalized);
+}
+
+function columnText(column: ResolvedRelationColumn): string {
+	return isResolvedRowIdentity(column) ? 'the Row Identity' : `'${column.name}' (kind ${column.kind})`;
 }
 
 /**
  * UUID Resolve -> Table / Column Resolve of one entry, which is also its Validate:
  *
  * ```text
- * main_table exists, join_table exists, main_column exists (in main_table),
- * join_column exists (in join_table), relation_type valid
+ * main_table exists, join_table exists,
+ * main_column exists (column_uuid in main_table, or row_identity),
+ * join_column exists (column_uuid in join_table, or row_identity),
+ * column reference is one of column_uuid / row_identity (createRelationRegistryEntry),
+ * the column joined with a Row Identity is kind uuid,
+ * main_column / join_column are not both the Row Identity,
+ * no array / json column as main_column / join_column,
+ * relation_type valid
  * ```
  *
- * Tables and columns are resolved by Machine Identity only, never by name.
+ * Tables and columns are resolved by Machine Identity only, never by name; a Row Identity
+ * resolves to the Physical `uuid` column of the table (kind uuid).
  */
 export function resolveRelation(entry: IRelationRegistryEntry, tables: readonly ITableRegistryEntry[]): IResolvedRelation {
 	const where = `relation '${entry.uuid}'`;
@@ -234,18 +329,30 @@ export function resolveRelation(entry: IRelationRegistryEntry, tables: readonly 
 		}
 		const mainColumn = findColumn(mainTable, join.main_column);
 		if (!mainColumn) {
-			throw new RelationRegistryError(`${at}: main_column '${join.main_column.column_uuid}' does not exist in main_table '${mainTable.name}'`);
+			throw new RelationRegistryError(`${at}: main_column '${relationReferenceColumnUuid(join.main_column)}' does not exist in main_table '${mainTable.name}'`);
 		}
 		const joinColumn = findColumn(joinTable, join.join_column);
 		if (!joinColumn) {
-			throw new RelationRegistryError(`${at}: join_column '${join.join_column.column_uuid}' does not exist in join_table '${joinTable.name}'`);
+			throw new RelationRegistryError(`${at}: join_column '${relationReferenceColumnUuid(join.join_column)}' does not exist in join_table '${joinTable.name}'`);
+		}
+		if (isResolvedRowIdentity(mainColumn) && isResolvedRowIdentity(joinColumn)) {
+			throw new RelationRegistryError(`${at}: main_column and join_column must not both be the Row Identity`);
+		}
+		for (const [field, column] of [['main_column', mainColumn], ['join_column', joinColumn]] as const) {
+			if (column.kind === TableColumnKind.Json) {
+				throw new RelationRegistryError(`${at}: ${field} ${columnText(column)} is an array / json column and cannot be joined`);
+			}
+		}
+		if ((isResolvedRowIdentity(mainColumn) || isResolvedRowIdentity(joinColumn)) && (mainColumn.kind !== TableColumnKind.Uuid || joinColumn.kind !== TableColumnKind.Uuid)) {
+			const other = isResolvedRowIdentity(mainColumn) ? ['join_column', joinColumn] as const : ['main_column', mainColumn] as const;
+			throw new RelationRegistryError(`${at}: ${other[0]} ${columnText(other[1])} is joined with the Row Identity and must be kind uuid`);
 		}
 		if (!isRelationType(join.relation_type)) {
 			throw new RelationRegistryError(`${at}: relation_type '${String(join.relation_type)}' is not ${relationTypes.join(' | ')}`);
 		}
 		return Object.freeze({ joinTable, mainColumn, joinColumn, relationType: join.relation_type });
 	});
-	return Object.freeze({ uuid: entry.uuid, mainTable, joins: Object.freeze(joins) });
+	return Object.freeze({ uuid: entry.uuid, name: entry.name, mainTable, joins: Object.freeze(joins) });
 }
 
 /** Validate of a whole `relation_registry` against `tables`: unique UUIDs and every reference resolves. */
@@ -254,6 +361,47 @@ export function validateRelationReferences(entries: readonly IRelationRegistryEn
 	for (const entry of entries) {
 		resolveRelation(entry, tables);
 	}
+}
+
+// #endregion
+
+// #region Build Projection
+
+/** A column reference of the Application Definition: the stored reference plus its resolved Physical column. */
+export type IRelationDefinitionColumn = IRelationColumnReference & {
+	/** Physical column name the Logical JOIN uses (`row_identity -> uuid`). */
+	readonly physical_column: string;
+};
+
+/** One `relations` element of the Application Definition. */
+export interface IRelationDefinitionJoin extends Omit<IRelationRegistryJoin, 'main_column' | 'join_column'> {
+	readonly main_column: IRelationDefinitionColumn;
+	readonly join_column: IRelationDefinitionColumn;
+}
+
+/** One Relation of the Application Definition (Build Projection; still Logical: no Physical FK). */
+export interface IRelationDefinition extends Omit<IRelationRegistryEntry, 'relations'> {
+	readonly relations: readonly IRelationDefinitionJoin[];
+}
+
+/**
+ * Build Projection of `relation_registry` into the Application Definition: UUID Resolve -> Table /
+ * Column Resolve of every entry (validated against `tables`), keeping the stored references and
+ * adding the Physical column each side joins on, so a Row Identity reference resolves to the
+ * Physical `uuid` column. No foreign key is projected.
+ */
+export function projectRelationDefinitions(entries: readonly IRelationRegistryEntry[], tables: readonly ITableRegistryEntry[]): readonly IRelationDefinition[] {
+	return Object.freeze(entries.map(entry => {
+		const resolved = resolveRelation(entry, tables);
+		return Object.freeze({
+			...entry,
+			relations: Object.freeze(entry.relations.map((join, i) => Object.freeze({
+				...join,
+				main_column: Object.freeze({ ...join.main_column, physical_column: resolveRelationPhysicalColumn(resolved.joins[i].mainColumn) }),
+				join_column: Object.freeze({ ...join.join_column, physical_column: resolveRelationPhysicalColumn(resolved.joins[i].joinColumn) }),
+			}))),
+		});
+	}));
 }
 
 // #endregion
@@ -288,7 +436,8 @@ const joinOperator: Readonly<Record<RelationType, string>> = Object.freeze({
 /**
  * App Editor Query Resolver: the Logical JOIN of a resolved Relation on the Registry Physical
  * Schema. Every source gets its own alias (`t0` = main_table, `t<i>` = `relations[i - 1]`) so the
- * same table may be joined more than once; the ON clause is `t0.main_column = t<i>.join_column`.
+ * same table may be joined more than once; the ON clause is `t0.main_column = t<i>.join_column`,
+ * where a Row Identity reference resolves to the Physical `uuid` column (`row_identity -> uuid`).
  * The JOIN exists only in the query: no physical foreign key is read or required.
  */
 export function generateLogicalJoinQuery(relation: IResolvedRelation): ILogicalJoinQuery {
@@ -307,7 +456,7 @@ export function generateLogicalJoinQuery(relation: IResolvedRelation): ILogicalJ
 	const from = [`${quoteIdentifier(resolveRegistryPhysicalTable(relation.mainTable))} AS "t0"`];
 	relation.joins.forEach((join, i) => {
 		const alias = quoteIdentifier(`t${i + 1}`);
-		from.push(`${joinOperator[join.relationType]} ${quoteIdentifier(resolveRegistryPhysicalTable(join.joinTable))} AS ${alias} ON "t0".${quoteIdentifier(join.mainColumn.name)} = ${alias}.${quoteIdentifier(join.joinColumn.name)}`);
+		from.push(`${joinOperator[join.relationType]} ${quoteIdentifier(resolveRegistryPhysicalTable(join.joinTable))} AS ${alias} ON "t0".${quoteIdentifier(resolveRelationPhysicalColumn(join.mainColumn))} = ${alias}.${quoteIdentifier(resolveRelationPhysicalColumn(join.joinColumn))}`);
 	});
 	return Object.freeze({
 		relation: relation.uuid,
@@ -356,13 +505,15 @@ export const relationRegistryTable = Object.freeze({ schema: REGISTRY_SCHEMA, ta
 
 export const relationRegistryPhysicalTable = corePhysicalTableNameResolver.resolve(relationRegistryTable.schema, relationRegistryTable.table);
 
-const storedColumns = ['uuid', 'index', 'main_table', 'relations', 'created_at'] as const;
+const storedColumns = ['uuid', 'index', 'name', 'label', 'main_table', 'relations', 'created_at'] as const;
 
-/** Stored form: scalars as columns, `relations` as one JSON list in the specification shape. */
+/** Stored form: scalars as columns, an absent label as `''`, `relations` as one JSON list in the specification shape. */
 export function encodeRelationRegistryRow(entry: IRelationRegistryEntry): ProjectSqliteRow {
 	return Object.freeze({
 		uuid: entry.uuid,
 		index: entry.index,
+		name: entry.name,
+		label: entry.label ?? '',
 		main_table: entry.main_table,
 		relations: JSON.stringify(entry.relations),
 		created_at: entry.created_at,
@@ -385,6 +536,8 @@ export function decodeRelationRegistryRow(row: ProjectSqliteRow): IRelationRegis
 	return createRelationRegistryEntry({
 		uuid,
 		index: row.index as number,
+		name: row.name as string,
+		label: typeof row.label === 'string' ? row.label : undefined,
 		main_table: row.main_table as string,
 		relations: relations as IRelationRegistryJoinInput[],
 		created_at: row.created_at as string,

@@ -187,7 +187,7 @@ suite('Primitive App Editor - Raw Data on project.sqlite', () => {
 		await raw.insert(PLAYER, { uuid: R2, name: 'alice', enemy: R1 });
 		await raw.insert(PLAYER, { uuid: R3, name: 'bob' });
 		const tables = await readTableRegistry(storage.database);
-		const relation = createRelationRegistryEntry({ index: 0, main_table: PLAYER, relations: [{ join_table: ENEMY, main_column: { column_uuid: P_ENEMY }, join_column: { column_uuid: HP }, relation_type: RelationType.Left }] });
+		const relation = createRelationRegistryEntry({ index: 0, name: 'relation_1', main_table: PLAYER, relations: [{ join_table: ENEMY, main_column: { column_uuid: P_ENEMY }, join_column: { column_uuid: HP }, relation_type: RelationType.Left }] });
 		// uuid-kind column joined to the enemy hp column is only a shape check; the query resolves on Registry physical names.
 		const rows = await queryLogicalJoin(storage.database, generateLogicalJoinQuery(resolveRelation(relation, tables)));
 		assert.deepStrictEqual(rows.map(row => row[0]?.uuid).sort(), [R2, R3]);

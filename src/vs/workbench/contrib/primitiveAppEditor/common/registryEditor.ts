@@ -7,8 +7,8 @@
 import { IDynamicResolveContext, IDynamicSelection } from './dynamicResolve.js';
 import { IEnumRegistryEntry, IEnumRegistryValue } from './enumRegistry.js';
 import { findRegistryColumn } from './registryDefinitionProperty.js';
-import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
-import { IRelationRegistryEntry, IRelationRegistryJoinInput, RelationType } from './relationRegistry.js';
+import { getRegistryDisplayText, nextRegistryName, normalizeRegistryUuid } from './registryIdentity.js';
+import { IRelationColumnReference, IRelationRegistryEntry, IRelationRegistryJoinInput, isRowIdentityReference, RELATION_DEFAULT_NAME_PREFIX, RelationType } from './relationRegistry.js';
 import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './rendererPrimitive.js';
 import { IAppEditorApi, IResolverResult } from './resolver.js';
 import { compareTableRegistryOrder, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
@@ -70,16 +70,8 @@ export function registryDefinitionKindLabel(kind: RegistryDefinitionKind): strin
 	}
 }
 
-/** The smallest unused snake case name `<prefix>_<n>` (n >= 1) among `names`. */
-export function nextRegistryName(prefix: string, names: Iterable<string>): string {
-	const used = new Set(names);
-	for (let n = 1; ; n++) {
-		const name = `${prefix}_${n}`;
-		if (!used.has(name)) {
-			return name;
-		}
-	}
-}
+/** The smallest unused snake case name `<prefix>_<n>` (n >= 1) among `names` (the Registry default name rule). */
+export { nextRegistryName };
 
 function nextIndex(entries: readonly { readonly index: number }[]): number {
 	return entries.reduce((max, entry) => Math.max(max, entry.index), -1) + 1;
@@ -150,8 +142,11 @@ function tableText(context: Pick<IDynamicResolveContext, 'tables'>, uuid: string
 	return table ? getRegistryDisplayText(table) : 'Missing table';
 }
 
-function columnText(context: Pick<IDynamicResolveContext, 'tables'>, uuid: string): string {
-	const found = findRegistryColumn(context.tables, uuid);
+function columnText(context: Pick<IDynamicResolveContext, 'tables'>, reference: IRelationColumnReference): string {
+	if (isRowIdentityReference(reference)) {
+		return 'Row Identity';
+	}
+	const found = findRegistryColumn(context.tables, reference.column_uuid);
 	return found ? getRegistryDisplayText(found.column) : 'Missing column';
 }
 
@@ -192,7 +187,7 @@ export function createRegistryEditorView(context: IDynamicResolveContext, uuid: 
 			kind: RegistryDefinitionKind.Relation, uuid: relation.uuid, label: relationLabel(context, relation), deletable: true,
 			joins: positions(relation.relations, (join, position, first, last) => ({
 				position,
-				label: `${tableText(context, relation.main_table)} > ${columnText(context, join.main_column.column_uuid)} = ${tableText(context, join.join_table)} > ${columnText(context, join.join_column.column_uuid)} (${join.relation_type})`,
+				label: `${tableText(context, relation.main_table)} > ${columnText(context, join.main_column)} = ${tableText(context, join.join_table)} > ${columnText(context, join.join_column)} (${join.relation_type})`,
 				first, last,
 			})) as readonly IRegistryEditorRelationJoin[],
 		});
@@ -270,7 +265,8 @@ export class RegistryEditorModel {
 				if (!mainTable) {
 					throw new RegistryEditorError('a Relation needs its main table: select a Table of the Registry');
 				}
-				result = await this.api.create({ target: { kind: 'relation' }, payload: { index: nextIndex(context.relations), main_table: mainTable.uuid, relations: [] } });
+				const name = nextRegistryName(RELATION_DEFAULT_NAME_PREFIX, context.relations.map(entry => entry.name));
+				result = await this.api.create({ target: { kind: 'relation' }, payload: { index: nextIndex(context.relations), name, main_table: mainTable.uuid, relations: [] } });
 				break;
 			}
 			case RegistryDefinitionKind.Renderer: {

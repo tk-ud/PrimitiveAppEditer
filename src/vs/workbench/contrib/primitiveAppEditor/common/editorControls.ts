@@ -8,7 +8,7 @@
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { EnumRegistryIndex, getEnumSelectOptions, getEnumValueLabel, isEnumColumnValue } from './enumRegistry.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
-import { IRelationRegistryEntry } from './relationRegistry.js';
+import { IRelationRegistryEntry, relationReferenceColumnUuid } from './relationRegistry.js';
 import { IAppEditorApi, IResolverOperationRequest } from './resolver.js';
 import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
 
@@ -231,8 +231,10 @@ export function resolveRelationTarget(column: Pick<ITableRegistryColumn, 'uuid'>
 			continue;
 		}
 		for (const join of relation.relations) {
-			if (join.main_column.column_uuid === column.uuid) {
-				targets.set(`${join.join_table}:${join.join_column.column_uuid}`, Object.freeze({ tableUuid: join.join_table, columnUuid: join.join_column.column_uuid }));
+			// Only Registry Column joins resolve a value here; a Row Identity join has no join_column value to match.
+			const joinColumn = relationReferenceColumnUuid(join.join_column);
+			if (relationReferenceColumnUuid(join.main_column) === column.uuid && joinColumn !== undefined) {
+				targets.set(`${join.join_table}:${joinColumn}`, Object.freeze({ tableUuid: join.join_table, columnUuid: joinColumn }));
 			}
 		}
 	}

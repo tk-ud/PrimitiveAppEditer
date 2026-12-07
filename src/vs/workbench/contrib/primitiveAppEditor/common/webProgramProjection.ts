@@ -6,6 +6,7 @@
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
+import { projectRelationDefinitions } from './relationRegistry.js';
 
 /**
  * ```text
@@ -195,7 +196,7 @@ function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSche
 			name: table.name,
 			columns: table.columns.map(column => ({ uuid: column.registryUuid ?? null, name: column.name, kind: column.kind, notNull: column.notNull, searchable: column.searchable })),
 		})),
-		relations: definition.schema.relations,
+		relations: projectRelationDefinitions(definition.schema.relations, definition.schema.tables),
 		functions: definition.schema.functions,
 		renderers: definition.schema.renderers,
 		bindings: {
