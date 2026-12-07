@@ -283,6 +283,14 @@ export function summarizeArrayValue(column: Pick<ITableRegistryColumn, 'name' | 
 	return `[${value.map(element => arrayElementLabel(column.element_kind, element, entry, timeZone)).join(', ')}]`;
 }
 
+/**
+ * Data Grid summary of a `json` value (Editor UI 6 Structural / Property Responsibility): the stored structured value
+ * as single-line JSON text, never the default object string (`[object Object]`). The value is edited in the Inspector json editor.
+ */
+export function summarizeJsonValue(value: unknown): string {
+	return JSON.stringify(value) ?? String(value);
+}
+
 /** Kind Dispatch of one column against its current Raw Data value. */
 export async function createEditorControl(column: ITableRegistryColumn, value: unknown, enums: EnumRegistryIndex, relations?: IEditorRelationSource): Promise<IEditorControl> {
 	const label = getRegistryDisplayText(column);
