@@ -165,8 +165,9 @@ export function createDataEditorNavigation(context: IDataEditorContext): readonl
 	const relations = byIndex(context.relations).map((relation): IDataEditorEntry => Object.freeze({
 		section: DataEditorSection.Relation,
 		uuid: relation.uuid,
-		label: tableLabel(relation.main_table),
-		description: relation.relations.map(join => tableLabel(join.join_table)).join(', '),
+		// Human Identity (App Editer 10): the Relation's label (name fallback); its tables are the description.
+		label: getRegistryDisplayText(relation),
+		description: [tableLabel(relation.main_table), ...relation.relations.map(join => tableLabel(join.join_table))].join(', '),
 		selection: Object.freeze({ uuid: relation.uuid }),
 		open: Object.freeze({ surface: DynamicSurface.EditorArea, target: DataEditorTarget.RelationGraph, uuid: relation.uuid }),
 	}));

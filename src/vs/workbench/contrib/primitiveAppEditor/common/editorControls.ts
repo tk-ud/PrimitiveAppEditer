@@ -8,7 +8,7 @@
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { EnumRegistryIndex, getEnumSelectOptions, getEnumValueLabel, isEnumColumnValue } from './enumRegistry.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
-import { IRelationRegistryEntry, relationReferenceColumnUuid } from './relationRegistry.js';
+import { IRelationRegistryEntry, isRowIdentityReference, relationReferenceColumnUuid } from './relationRegistry.js';
 import { IAppEditorApi, IResolverOperationRequest } from './resolver.js';
 import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
 
@@ -213,11 +213,13 @@ export async function createEditorControls(
 
 // #region relation / select
 
-/** The related side of a `uuid` column: the `join_table` and the `join_column` its value matches. */
-export interface IRelationTarget {
-	readonly tableUuid: string;
-	readonly columnUuid: string;
-}
+/**
+ * The related side of a `uuid` column: the `join_table` and the `join_column` its value matches: a Registry
+ * Column (`columnUuid`) or the related row's Row Identity (`rowIdentity`, App Editer 10 Row Identity Join).
+ */
+export type IRelationTarget =
+	| { readonly tableUuid: string; readonly columnUuid: string; readonly rowIdentity?: undefined }
+	| { readonly tableUuid: string; readonly rowIdentity: true; readonly columnUuid?: undefined };
 
 /**
  * Relation Value Resolve (App Editer 25): the related side of a `uuid` column, derived from the
@@ -231,10 +233,14 @@ export function resolveRelationTarget(column: Pick<ITableRegistryColumn, 'uuid'>
 			continue;
 		}
 		for (const join of relation.relations) {
-			// Only Registry Column joins resolve a value here; a Row Identity join has no join_column value to match.
-			const joinColumn = relationReferenceColumnUuid(join.join_column);
-			if (relationReferenceColumnUuid(join.main_column) === column.uuid && joinColumn !== undefined) {
-				targets.set(`${join.join_table}:${joinColumn}`, Object.freeze({ tableUuid: join.join_table, columnUuid: joinColumn }));
+			if (relationReferenceColumnUuid(join.main_column) !== column.uuid) {
+				continue;
+			}
+			// The join_column kind is the relation_registry definition (Registry Column or Row Identity), never guessed.
+			if (isRowIdentityReference(join.join_column)) {
+				targets.set(`${join.join_table}:row_identity`, Object.freeze({ tableUuid: join.join_table, rowIdentity: true }));
+			} else {
+				targets.set(`${join.join_table}:${join.join_column.column_uuid}`, Object.freeze({ tableUuid: join.join_table, columnUuid: join.join_column.column_uuid }));
 			}
 		}
 	}
@@ -286,8 +292,9 @@ export function createRelationSource(api: Pick<IAppEditorApi, 'select'>, mainTab
 			const rows = selected.result as readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[];
 			const options: IEditorControlOption[] = [];
 			rows.forEach((row, position) => {
-				// The option value is the related row's join_column value, never its Row Identity; a row without one cannot be selected.
-				const value = row.values[relation.columnUuid];
+				// The option value is the related row's join_column value: its Row Identity for a Row Identity join,
+				// else the Registry Column value (a row without one cannot be selected).
+				const value = relation.rowIdentity ? row.uuid : row.values[relation.columnUuid];
 				if (typeof value === 'string' && value !== '') {
 					options.push(Object.freeze({ value: normalizeRelationValue(value), label: resolveRowLabel(target, row.values, position) }));
 				}

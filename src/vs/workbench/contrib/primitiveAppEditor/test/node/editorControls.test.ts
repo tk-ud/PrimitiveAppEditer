@@ -13,7 +13,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { FileService } from '../../../../../platform/files/common/fileService.js';
 import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { createEditorControls, createRelationSource, dispatchEditorControl, EditorControlType, saveEditorValue } from '../../common/editorControls.js';
+import { createEditorControls, createRelationSource, dispatchEditorControl, EditorControlType, resolveRelationOptionLabel, resolveRelationTarget, saveEditorValue } from '../../common/editorControls.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
 import { EnumRegistryIndex, readEnumRegistry } from '../../common/enumRegistry.js';
@@ -154,5 +154,31 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 		// Empty Selection: no row, no Mutation Target
 		assert.deepStrictEqual(await createEditorControls(enemy, undefined, enums, source), []);
 		assert.strictEqual(dispatchEditorControl(TableColumnKind.Json), EditorControlType.JsonEditor);
+	});
+
+	test('Relation Value Resolve on a Row Identity join: options carry the related row Row Identity, the Inspector / Data Grid labels resolve through it (editor.relation-identity-ui)', async () => {
+		const { storage, resolver } = await open();
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: PLAYER, index: 1, schema: LogicalNamespace.Items, name: 'player', columns: [col(NAME, 0, 'name', TableColumnKind.Text), col(PID, 1, 'pid', TableColumnKind.Uuid)] } });
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', columns: [col(OWNER, 0, 'owner', TableColumnKind.Uuid, { label: 'Owner' })] } });
+		// enemy.owner (uuid) = player Row Identity
+		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, name: 'owner', main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: OWNER }, join_column: { row_identity: true }, relation_type: 'left' }] } });
+		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice', pid: PK1 } });
+
+		const tables = await readTableRegistry(storage.database);
+		const enemy = tables.find(table => table.uuid === ENEMY)!;
+		const enums = new EnumRegistryIndex(await readEnumRegistry(storage.database));
+		const relations = await readRelationRegistry(storage.database);
+		assert.deepStrictEqual(resolveRelationTarget(enemy.columns[0], enemy, relations), { tableUuid: PLAYER, rowIdentity: true });
+		const source = createRelationSource(resolver, enemy, tables, relations);
+
+		// option value = the related row's Row Identity (not a Registry Column value), label = its human label
+		const byRowIdentity = await createEditorControls(enemy, { [OWNER]: P1 }, enums, source);
+		assert.deepStrictEqual(byRowIdentity[0].options, [{ value: P1, label: 'Alice' }]);
+		assert.strictEqual(byRowIdentity[0].displayValue, 'Alice');
+		// the join_column kind is never guessed: a Registry Column value does not match a Row Identity join
+		assert.strictEqual((await createEditorControls(enemy, { [OWNER]: PK1 }, enums, source))[0].displayValue, undefined);
+		// no value -> Empty Value
+		assert.strictEqual((await createEditorControls(enemy, { [OWNER]: null }, enums, source))[0].displayValue, undefined);
+		assert.strictEqual(resolveRelationOptionLabel(byRowIdentity[0].options!, P1.toUpperCase()), 'Alice');
 	});
 });

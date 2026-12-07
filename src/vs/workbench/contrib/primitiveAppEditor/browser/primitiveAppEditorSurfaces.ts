@@ -90,7 +90,7 @@ function renderDefinition(parent: HTMLElement, input: PrimitiveAppEditorInput, c
 	}
 	const relation = context.relations.find(candidate => candidate.uuid === uuid);
 	if (relation) {
-		definition(parent, tableLabel(context, relation.main_table), relation.relations.map((join): readonly [string, string] => [tableLabel(context, join.join_table), join.relation_type]));
+		definition(parent, getRegistryDisplayText(relation), relation.relations.map((join): readonly [string, string] => [tableLabel(context, join.join_table), join.relation_type]));
 		return;
 	}
 	append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));

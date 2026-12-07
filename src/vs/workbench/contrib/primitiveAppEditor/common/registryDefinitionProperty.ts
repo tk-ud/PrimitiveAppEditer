@@ -1,12 +1,13 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Registry definition properties in the Inspector (editor.registry-editor)
+ *  Primitive App Editor - Registry definition properties in the Inspector (editor.registry-editor, editor.relation-identity-ui)
  *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
- *  Boundary: Editor UI.md (6. Structural / Property Responsibility), App Editer.md (6, 7, 8, 11, 39 Tab / Inspector Property Boundary)
+ *  Boundary: Editor UI.md (6. Structural / Property Responsibility), App Editer.md (6, 7, 8, 10 Human Identity, 11, 39 Tab / Inspector Property Boundary)
  *--------------------------------------------------------------------------------------------*/
 
 import { EditorControlType, IEditorControl, IEditorControlOption } from './editorControls.js';
 import { IEnumRegistryEntry } from './enumRegistry.js';
 import { logicalNamespaces } from './projectSqlite.js';
+import { IRelationRegistryEntry } from './relationRegistry.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 import { IRendererRegistryEntry } from './rendererRegistry.js';
 import { IResolverOperationRequest } from './resolver.js';
@@ -20,7 +21,7 @@ import { ITableRegistryColumn, ITableRegistryEntry, TableColumnKind, tableColumn
  * Table                     name / label / schema  (Logical Namespace items | logs)
  * Enum / Renderer           name / label           (+ Enum: the value / label of each value)
  * Column                    name / label / kind / enum / not_null / writable / searchable
- * Relation                  no individual property (its joins are structure: Registry Editor Tab)
+ * Relation                  name / label           (App Editer 10 Human Identity; its joins are structure: Registry Editor Tab)
  * ```
  *
  * The structure (Table columns / Enum values / Relation joins: add / remove / reorder) is edited in the
@@ -35,6 +36,7 @@ export const enum RegistryDefinitionTargetKind {
 	Table = 'table',
 	Enum = 'enum',
 	Renderer = 'renderer',
+	Relation = 'relation',
 	Column = 'column',
 }
 
@@ -51,6 +53,7 @@ export interface IRegistryDefinitionContext {
 	readonly tables: readonly ITableRegistryEntry[];
 	readonly enumEntries: readonly IEnumRegistryEntry[];
 	readonly renderers: readonly IRendererRegistryEntry[];
+	readonly relations: readonly IRelationRegistryEntry[];
 }
 
 /** Fixed property keys (Registry field names). An Enum value property is `value:<position>` / `label:<position>`. */
@@ -135,6 +138,10 @@ export function createRegistryDefinitionControls(target: IRegistryDefinitionTarg
 		case RegistryDefinitionTargetKind.Renderer: {
 			const renderer = context.renderers.find(candidate => sameUuid(candidate.uuid, target.uuid));
 			return Object.freeze(renderer ? identityControls(renderer, 'renderer') : []);
+		}
+		case RegistryDefinitionTargetKind.Relation: {
+			const relation = context.relations.find(candidate => sameUuid(candidate.uuid, target.uuid));
+			return Object.freeze(relation ? identityControls(relation, 'relation') : []);
 		}
 		case RegistryDefinitionTargetKind.Enum: {
 			const entry = context.enumEntries.find(candidate => sameUuid(candidate.uuid, target.uuid));
@@ -234,7 +241,8 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 	const unknownProperty = (key: string): never => { throw new Error(`'${key}' is not a property of the ${target.kind} definition`); };
 	switch (target.kind) {
 		case RegistryDefinitionTargetKind.Table:
-		case RegistryDefinitionTargetKind.Renderer: {
+		case RegistryDefinitionTargetKind.Renderer:
+		case RegistryDefinitionTargetKind.Relation: {
 			const payload: Record<string, unknown> = {};
 			for (const [key, value] of edits) {
 				if (identity(payload, key, value)) {

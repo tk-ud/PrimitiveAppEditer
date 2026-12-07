@@ -235,7 +235,7 @@ async function addJoin(relationUuid: string, model: RegistryEditorModel, host: I
 		return;
 	}
 	if (choices.mainColumns.length === 0 || choices.tables.length === 0) {
-		host.report(localize('primitiveAppEditor.registryEditor.joinNeedsColumns', "A join needs a column of the main table and a table with columns to join."));
+		host.report(localize('primitiveAppEditor.registryEditor.joinNeedsColumns', "A join needs the main table and a table to join."));
 		return;
 	}
 	const joinTable = await host.pick(localize('primitiveAppEditor.registryEditor.joinTable', "Add Join: select the join table"), choices.tables.map(table => ({ label: table.label, value: table.uuid })));
@@ -243,11 +243,14 @@ async function addJoin(relationUuid: string, model: RegistryEditorModel, host: I
 	if (!table) {
 		return;
 	}
-	const mainColumn = await host.pick(localize('primitiveAppEditor.registryEditor.mainColumn', "Add Join: select the main table column"), choices.mainColumns.map(column => ({ label: column.label, value: column.uuid })));
+	// Candidates are the Registry Columns and the Row Identity (Editor UI 9 / App Editer 10 Row Identity Join).
+	const mainPicked = await host.pick(localize('primitiveAppEditor.registryEditor.mainColumn', "Add Join: select the main table column"), choices.mainColumns.map(column => ({ label: column.label, value: column.value })));
+	const mainColumn = choices.mainColumns.find(candidate => candidate.value === mainPicked);
 	if (mainColumn === undefined) {
 		return;
 	}
-	const joinColumn = await host.pick(localize('primitiveAppEditor.registryEditor.joinColumn', "Add Join: select the column of {0}", table.label), table.columns.map(column => ({ label: column.label, value: column.uuid })));
+	const joinPicked = await host.pick(localize('primitiveAppEditor.registryEditor.joinColumn', "Add Join: select the column of {0}", table.label), table.columns.map(column => ({ label: column.label, value: column.value })));
+	const joinColumn = table.columns.find(candidate => candidate.value === joinPicked);
 	if (joinColumn === undefined) {
 		return;
 	}
@@ -255,5 +258,5 @@ async function addJoin(relationUuid: string, model: RegistryEditorModel, host: I
 	if (relationType === undefined) {
 		return;
 	}
-	await run(button, () => model.addRelationJoin(relationUuid, { joinTable: table.uuid, mainColumn, joinColumn, relationType }));
+	await run(button, () => model.addRelationJoin(relationUuid, { joinTable: table.uuid, mainColumn: mainColumn.reference, joinColumn: joinColumn.reference, relationType }));
 }

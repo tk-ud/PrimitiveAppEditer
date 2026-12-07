@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Registry Editor Tab and Registry definition creation (editor.registry-editor)
+ *  Primitive App Editor - Registry Editor Tab and Registry definition creation (editor.registry-editor, editor.relation-identity-ui)
  *  Specification SSOT: docs/primitive-app-editor/Editor UI.md (9. Registry Definition Creation), App Editer.md (39. Registry Editor Tab)
  *  Boundary: Editor UI.md (6. Structural / Property Responsibility, 8, 10, 19), App Editer.md (6, 7, 8, 10, 11, 27, 30, 39)
  *--------------------------------------------------------------------------------------------*/
@@ -150,9 +150,38 @@ function columnText(context: Pick<IDynamicResolveContext, 'tables'>, reference: 
 	return found ? getRegistryDisplayText(found.column) : 'Missing column';
 }
 
-/** Relation label: the main table's name / label (a Relation has no name of its own). */
-export function relationLabel(context: Pick<IDynamicResolveContext, 'tables'>, entry: IRelationRegistryEntry): string {
-	return tableText(context, entry.main_table);
+/** Relation label (App Editer 10 Human Identity): the Relation's own label, else its name; never the main table name in its place. */
+export function relationLabel(entry: Pick<IRelationRegistryEntry, 'name' | 'label'>): string {
+	return getRegistryDisplayText(entry);
+}
+
+/** Choice value of the Row Identity in the Add Join candidates (never a UUID, so it cannot collide with a column). */
+export const ROW_IDENTITY_JOIN_CHOICE = 'row_identity';
+
+/** Display name of the Row Identity among the Add Join candidates (Editor UI 9). */
+export const ROW_IDENTITY_JOIN_LABEL = 'Row Identity';
+
+/** One main_column / join_column candidate of an Add Join: a Registry Column or the table's Row Identity. */
+export interface IRelationJoinColumnChoice {
+	/** The column UUID, or {@link ROW_IDENTITY_JOIN_CHOICE}. */
+	readonly value: string;
+	readonly label: string;
+	readonly reference: IRelationColumnReference;
+}
+
+/** The `relation_registry` column reference of an Add Join candidate value (App Editer 10 Row Identity Join). */
+export function relationJoinColumnReference(value: string | IRelationColumnReference): IRelationColumnReference {
+	if (typeof value !== 'string') {
+		return isRowIdentityReference(value) ? Object.freeze({ row_identity: true }) : Object.freeze({ column_uuid: normalizeRegistryUuid(value.column_uuid) });
+	}
+	return value === ROW_IDENTITY_JOIN_CHOICE ? Object.freeze({ row_identity: true }) : Object.freeze({ column_uuid: normalizeRegistryUuid(value) });
+}
+
+/** Add Join candidates of `table`: its Registry Columns in Registry order, followed by its Row Identity. */
+function joinColumnChoices(table: ITableRegistryEntry | undefined): readonly IRelationJoinColumnChoice[] {
+	const columns = table ? sortedColumns(table).map((column): IRelationJoinColumnChoice => Object.freeze({ value: column.uuid, label: getRegistryDisplayText(column), reference: Object.freeze({ column_uuid: column.uuid }) })) : [];
+	const rowIdentity: IRelationJoinColumnChoice = Object.freeze({ value: ROW_IDENTITY_JOIN_CHOICE, label: ROW_IDENTITY_JOIN_LABEL, reference: Object.freeze({ row_identity: true }) });
+	return Object.freeze(table ? [...columns, rowIdentity] : []);
 }
 
 function sortedColumns(table: ITableRegistryEntry): ITableRegistryColumn[] {
@@ -184,7 +213,7 @@ export function createRegistryEditorView(context: IDynamicResolveContext, uuid: 
 	const relation = context.relations.find(candidate => sameUuid(candidate.uuid, uuid));
 	if (relation) {
 		return Object.freeze({
-			kind: RegistryDefinitionKind.Relation, uuid: relation.uuid, label: relationLabel(context, relation), deletable: true,
+			kind: RegistryDefinitionKind.Relation, uuid: relation.uuid, label: relationLabel(relation), deletable: true,
 			joins: positions(relation.relations, (join, position, first, last) => ({
 				position,
 				label: `${tableText(context, relation.main_table)} > ${columnText(context, join.main_column)} = ${tableText(context, join.join_table)} > ${columnText(context, join.join_column)} (${join.relation_type})`,
@@ -429,13 +458,17 @@ export class RegistryEditorModel {
 		return this.api.alter({ target: { kind: 'relation', uuid: entry.uuid }, payload: { relations: joins.map(join => ({ ...join })) } });
 	}
 
-	/** Add Join: `main_column = join_column` with the join table (validated by the Registry: tables / columns exist, type valid). */
-	async addRelationJoin(relationUuid: string, join: { readonly joinTable: string; readonly mainColumn: string; readonly joinColumn: string; readonly relationType: RelationType | string }): Promise<void> {
+	/**
+	 * Add Join: `main_column = join_column` with the join table (validated by the Registry: tables / columns exist,
+	 * type valid, Row Identity kind consistency). A column is a column UUID, {@link ROW_IDENTITY_JOIN_CHOICE} or a
+	 * column reference (App Editer 10 Row Identity Join).
+	 */
+	async addRelationJoin(relationUuid: string, join: { readonly joinTable: string; readonly mainColumn: string | IRelationColumnReference; readonly joinColumn: string | IRelationColumnReference; readonly relationType: RelationType | string }): Promise<void> {
 		const entry = this.relation(relationUuid);
 		await this.alterJoins(entry, [...entry.relations, {
 			join_table: normalizeRegistryUuid(join.joinTable),
-			main_column: { column_uuid: normalizeRegistryUuid(join.mainColumn) },
-			join_column: { column_uuid: normalizeRegistryUuid(join.joinColumn) },
+			main_column: relationJoinColumnReference(join.mainColumn),
+			join_column: relationJoinColumnReference(join.joinColumn),
 			relation_type: join.relationType,
 		}]);
 	}
@@ -452,15 +485,18 @@ export class RegistryEditorModel {
 		await this.alterJoins(entry, move(entry.relations, position, delta));
 	}
 
-	/** The choices of an Add Join: the main table's columns and the tables (with columns) it can join. */
-	joinChoices(relationUuid: string): { readonly mainColumns: readonly { readonly uuid: string; readonly label: string }[]; readonly tables: readonly { readonly uuid: string; readonly label: string; readonly columns: readonly { readonly uuid: string; readonly label: string }[] }[] } {
+	/**
+	 * The choices of an Add Join (Editor UI 9): the main table's main_column candidates and the tables it can
+	 * join with their join_column candidates. The candidates are the Registry Columns and the Row Identity
+	 * ("Row Identity"); the Registry validates the pair (kind uuid counterpart, not both Row Identity).
+	 */
+	joinChoices(relationUuid: string): { readonly mainColumns: readonly IRelationJoinColumnChoice[]; readonly tables: readonly { readonly uuid: string; readonly label: string; readonly columns: readonly IRelationJoinColumnChoice[] }[] } {
 		const entry = this.relation(relationUuid);
-		const option = (column: ITableRegistryColumn) => Object.freeze({ uuid: column.uuid, label: getRegistryDisplayText(column) });
 		const main = this.context.tables.find(candidate => sameUuid(candidate.uuid, entry.main_table));
 		return Object.freeze({
-			mainColumns: Object.freeze(main ? sortedColumns(main).map(option) : []),
-			tables: Object.freeze([...this.context.tables].sort(compareTableRegistryOrder).filter(table => table.columns.length > 0).map(table => Object.freeze({
-				uuid: table.uuid, label: getRegistryDisplayText(table), columns: Object.freeze(sortedColumns(table).map(option)),
+			mainColumns: joinColumnChoices(main),
+			tables: Object.freeze([...this.context.tables].sort(compareTableRegistryOrder).map(table => Object.freeze({
+				uuid: table.uuid, label: getRegistryDisplayText(table), columns: joinColumnChoices(table),
 			}))),
 		});
 	}

@@ -25,7 +25,7 @@ import { IInspectorViewContent, InspectorCommand, isInspectorEmpty, RegistryDriv
 import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDirectory.js';
 import { listPhysicalTables, ProjectSqliteStorage } from '../../common/projectSqlite.js';
 import { RawDataService } from '../../common/rawData.js';
-import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel } from '../../common/registryEditor.js';
+import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
 import { RegistryService } from '../../common/registryService.js';
 import { readRelationRegistry } from '../../common/relationRegistry.js';
 import { createRendererEditorView, RendererEditorModel } from '../../common/rendererEditor.js';
@@ -354,8 +354,9 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		const teamId = await (await editor()).addColumn(team, { kind: TableColumnKind.Uuid });
 		const relation = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: player });
 		const choices = (await editor()).joinChoices(relation);
-		assert.deepStrictEqual(choices.mainColumns.map(column => column.uuid), [playerTeam]);
-		assert.deepStrictEqual(choices.tables.map(table => table.uuid), [player, team]);
+		// the candidates are the Registry Columns and the Row Identity ("Row Identity"), never a UUID label
+		assert.deepStrictEqual(choices.mainColumns.map(column => [column.value, column.label]), [[playerTeam, 'column_1'], [ROW_IDENTITY_JOIN_CHOICE, 'Row Identity']]);
+		assert.deepStrictEqual(choices.tables.map(table => [table.uuid, table.columns.map(column => column.label)]), [[player, ['column_1', 'Row Identity']], [team, ['column_1', 'Row Identity']]]);
 
 		await (await editor()).addRelationJoin(relation, { joinTable: team, mainColumn: playerTeam, joinColumn: teamId, relationType: 'left' });
 		await (await editor()).addRelationJoin(relation, { joinTable: player, mainColumn: playerTeam, joinColumn: playerTeam, relationType: 'inner' });
@@ -424,5 +425,54 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		await resolver.delete({ target: { kind: 'renderer_binding', uuid: binding.uuid } });
 		await (await renderers()).removeInput(renderer, 'scale');
 		assert.deepStrictEqual(await inputs(), ['position_x:double', 'position_y:double', 'asset:asset']);
+	});
+
+	test('Relation human identity and Row Identity join: name / label in the Inspector, label shown instead of the main table, Row Identity join candidate (editor.relation-identity-ui)', async () => {
+		const { editor, inspector, selection, loadContext } = await open();
+		const config = await (await editor()).create(RegistryDefinitionKind.Table);
+		const verification = await (await editor()).create(RegistryDefinitionKind.Table);
+		const target = await (await editor()).addColumn(verification, { kind: TableColumnKind.Uuid });
+		const relation = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: verification });
+
+		// a created Relation is shown by its default name, not by the main table name
+		let view = createRegistryEditorView(await loadContext(), relation)!;
+		assert.ok(view.kind === RegistryDefinitionKind.Relation);
+		assert.strictEqual(view.label, 'relation_1');
+
+		// Inspector header and properties: the Relation's name / label (no UUID), edited through one relation alter
+		selection.select({ uuid: relation });
+		let shown = content(await inspector.refresh());
+		assert.strictEqual(shown.inspector.label, 'relation_1');
+		assert.deepStrictEqual(shown.properties!.components.map(component => [component.control.columnUuid, component.control.value]), [['name', 'relation_1'], ['label', null]]);
+		assert.ok(!JSON.stringify(shown.properties!.components.map(component => [component.control.label, component.control.value])).includes(relation));
+		inspector.editProperty('name', 'stock_target');
+		inspector.editProperty('label', 'Stock Target');
+		await inspector.save();
+		let stored = (await loadContext()).relations.find(entry => entry.uuid === relation)!;
+		assert.deepStrictEqual([stored.uuid, stored.name, stored.label, stored.main_table], [relation, 'stock_target', 'Stock Target', verification]);
+		shown = content(await inspector.refresh());
+		assert.strictEqual(shown.inspector.label, 'Stock Target');
+		view = createRegistryEditorView(await loadContext(), relation)!;
+		assert.strictEqual(view.label, 'Stock Target');
+		// an emptied label falls back to the name
+		inspector.editProperty('label', '');
+		await inspector.save();
+		stored = (await loadContext()).relations.find(entry => entry.uuid === relation)!;
+		assert.strictEqual(stored.label, undefined);
+		assert.strictEqual(content(await inspector.refresh()).inspector.label, 'stock_target');
+
+		// Row Identity join: verification.target (uuid) = config Row Identity, chosen from the Add Join candidates
+		const choices = (await editor()).joinChoices(relation);
+		const mainColumn = choices.mainColumns.find(column => column.value === target)!;
+		const joinColumn = choices.tables.find(table => table.uuid === config)!.columns.find(column => column.label === 'Row Identity')!;
+		await (await editor()).addRelationJoin(relation, { joinTable: config, mainColumn: mainColumn.reference, joinColumn: joinColumn.reference, relationType: 'left' });
+		stored = (await loadContext()).relations.find(entry => entry.uuid === relation)!;
+		assert.deepStrictEqual(stored.relations.map(join => [join.join_table, join.main_column, join.join_column]), [[config, { column_uuid: target }, { row_identity: true }]]);
+		view = createRegistryEditorView(await loadContext(), relation)!;
+		assert.ok(view.kind === RegistryDefinitionKind.Relation);
+		assert.deepStrictEqual(view.joins.map(join => join.label), ['table_2 > column_1 = table_1 > Row Identity (left)']);
+		// both sides Row Identity is rejected by the Registry
+		await assert.rejects((await editor()).addRelationJoin(relation, { joinTable: config, mainColumn: ROW_IDENTITY_JOIN_CHOICE, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'left' }));
+		assert.strictEqual((await loadContext()).relations.find(entry => entry.uuid === relation)!.relations.length, 1);
 	});
 });
