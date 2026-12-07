@@ -217,7 +217,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		});
 
 		test('Build Validation rejects an enum column whose enum_registry entry is missing', () => {
-			assert.throws(() => projectWebProgramApplicationOutput(withEnum([]), configuration()), (error: unknown) => error instanceof BuildValidationError && /missing enum_registry entry/.test(error.message));
+			assert.throws(() => projectWebProgramApplicationOutput(withEnum([]), configuration()), /build \(Registry Validate\): .*missing enum_registry entry/);
 		});
 
 		test('Request Validation rejects enum values outside the Definition, zone-less timestamps and dates with a time part', () => {
