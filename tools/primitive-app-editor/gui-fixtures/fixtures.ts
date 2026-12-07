@@ -655,6 +655,7 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 	}
 	return {
 		tables: registry.tables,
+		enums: registry.enums,
 		relations: registry.relations,
 		functions: registry.functions,
 		bindings: await database.transaction(statements => readFunctionBindings(statements)),
