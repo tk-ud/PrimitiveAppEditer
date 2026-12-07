@@ -8,7 +8,7 @@ import { formatTimestampDisplay, getLocalTimeZone } from './timestampTimeZone.js
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { DynamicSurface, IDynamicSelection } from './dynamicResolve.js';
-import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, resolveRelationOptionLabel, summarizeArrayValue } from './editorControls.js';
+import { dispatchEditorControl, EditorControlType, IEditorControlOption, IEditorRelationSource, resolveRelationOptionLabel, summarizeArrayValue, summarizeJsonValue } from './editorControls.js';
 import { EnumRegistryIndex, getEnumValueLabel } from './enumRegistry.js';
 import { IFunctionBindingEntry, resolveFunctionBindingAddressDisplay } from './functionBinding.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
@@ -298,7 +298,7 @@ export interface IDataGridCell {
 	readonly columnUuid: string;
 	/** Stored value (`null` = absent). */
 	readonly value: unknown;
-	/** Human text for `enum` (label), `array` (List of element labels), `timestamp` (display time zone, with the zone) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
+	/** Human text for `enum` (label), `array` (List of element labels), `json` (JSON text summary), `timestamp` (display time zone, with the zone) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
 	readonly displayValue?: string;
 	/** A `uuid` cell has a value but no related row matches it (Relation Value Resolve): shown as unresolved, never as the UUID. */
 	readonly unresolved?: boolean;
@@ -382,6 +382,9 @@ export class DataGridModel {
 		} else if (column.kind === TableColumnKind.Array && Array.isArray(value)) {
 			// array: the List summary of the element display labels (edited in the Inspector array editor).
 			displayValue = summarizeArrayValue(column, value, this.enums, this.timeZone);
+		} else if (column.kind === TableColumnKind.Json && value !== null) {
+			// json: the JSON text summary of the structured value (edited in the Inspector json editor).
+			displayValue = summarizeJsonValue(value);
 		} else if (column.kind === TableColumnKind.Timestamp && typeof value === 'string') {
 			// timestamp: the stored UTC instant in the display time zone, with the zone (Editor UI 6 Date / Timestamp Input).
 			displayValue = formatTimestampDisplay(value, this.timeZone);
