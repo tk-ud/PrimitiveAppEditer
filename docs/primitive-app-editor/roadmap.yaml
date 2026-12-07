@@ -3578,8 +3578,13 @@ section:
               - "§25 Kind Dispatch"
         depends_on:
           - "editor.data-grid-structural"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Code: src/vs/workbench/contrib/primitiveAppEditor/common/editorControls.ts summarizeJsonValue (single-line JSON text of the structured value); common/dataEditor.ts DataGridModel.cell sets displayValue = summarizeJsonValue(value) for json cells with a non-null value, so the Grid (browser/primitiveAppEditorDataGrid.ts) never falls back to String(value) / [object Object]. Commit ec1df684."
+          - "Display only: the Grid json column still dispatches json_editor and the value is edited / saved through the Inspector json editor (Editor UI 6 Structural / Property Responsibility); absent (null) json keeps the empty cell."
+          - "Tests: test/node/dataGridJsonDisplay.test.ts (2 on project.sqlite: summarizeJsonValue object / array / empty / string / number / bool; Data Grid json cells for object, array, string, number, bool and absent values via Resolver insert + DataGridModel.load, no [object Object] in any cell, Inspector json_editor edit + Save reflected in the reloaded Grid summary)."
+          - "Verification: mocha node runner (Node 24, primitiveAppEditor common + node): 503 passing, 0 failing; tsc -p src/tsconfig.json --noEmit: 0 errors in primitiveAppEditor; eslint --max-warnings=0 and build/hygiene.ts on changed files: clean. Browser runner not run (Playwright browser unavailable in this environment); no browser code changed."
+          - "Required integration fixes: none (editor.data-ui producer DataGridModel.cell extended within the bundle target)."
         remaining: []
 
       - id: "workbench.views-tab-title"
