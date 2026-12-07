@@ -3602,14 +3602,8 @@ section:
         depends_on:
           - "workbench.views-state-consistency"
           - "editor.registry-editor"
-        status: "implemented"
-        evidence:
-          - "Code (commit f65baaf5): common/workbenchViews.ts resolveEditorTabLabel(context, target, uuid) resolves the current name / label of the Target a tab represents from the same snapshot the Side Bar lists, matched by Target UUID (case-insensitive) only on the node representing the Target itself (a Column never names its Table tab); one-per-project tabs (Function Graph / Debug Viewer / Build / Export Configuration) resolve undefined and keep their kind title"
-          - "browser/primitiveAppEditorEditorInput.ts PrimitiveAppEditorInput.setLabel fires onDidChangeLabel only on a changed, resolved title; Target Identity (target + uuid resource) and matches() (same-Target tab reuse, Editor UI 10) unchanged; the UUID is never shown in the title"
-          - "browser/primitiveAppEditorService.ts retitleProjectEditors(): after every Registry reload (Inspector name / label Save -> notifyAuthoringDataChanged -> reloadRegistry), Function rescan and Deploy Template change, every open PrimitiveAppEditorInput is retitled; present() titles a new or reused tab with the current name / label (caller label only when the snapshot does not list the Target yet), so a newly created definition does not keep its default name"
-          - "Tests: test/common/workbenchViews.test.ts suite 'Editor Area Tab title follows the current name / label' (two Enums created with default names enum_1 / enum_2, renamed in turn incl. label Save and same-name rename resolved by UUID; tab reuse / identity unchanged; Table tab never named by a Column; singleton tabs and unknown Targets resolve nothing); test/browser/primitiveAppEditorEditorInput.test.ts (two Enum tabs retitled in turn, onDidChangeLabel events, no-op on unchanged / unresolved title, resource and matches unchanged)"
-          - "Verification: node 24 unit runner primitiveAppEditor common + node: 505 passing, 0 failing; browser test file primitiveAppEditorEditorInput.test.js via node runner: 2 passing; tsc -p src/tsconfig.json --noEmit: 0 errors in primitiveAppEditor; eslint --max-warnings 0 and build/hygiene.ts on the changed files: clean"
-          - "Required integration fixes: workbench.views-state-consistency producer (PrimitiveAppEditorInput / service tab presentation) extended so the tab title is no longer fixed at creation; no other producer changed. GUI observation delegated to UI Map Checkpoints"
+        status: "not started"
+        evidence: []
         remaining: []
 
       - id: "editor.inspector-inline-validation"
