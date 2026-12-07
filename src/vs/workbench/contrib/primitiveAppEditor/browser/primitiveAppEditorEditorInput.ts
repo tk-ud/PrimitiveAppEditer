@@ -54,7 +54,7 @@ export class PrimitiveAppEditorInput extends EditorInput {
 	constructor(
 		readonly target: DataEditorTarget,
 		readonly uuid: string,
-		private readonly label: string | undefined,
+		private label: string | undefined,
 	) {
 		super();
 		this.resource = URI.from({ scheme: PrimitiveAppEditorInput.SCHEME, path: `/${target}/${uuid}` });
@@ -69,6 +69,19 @@ export class PrimitiveAppEditorInput extends EditorInput {
 	override get editorId(): string | undefined { return PrimitiveAppEditorInput.ID; }
 
 	override get capabilities(): EditorInputCapabilities { return EditorInputCapabilities.Readonly; }
+
+	/**
+	 * Retitles the tab with the Target's current name / label (App Editer 39 Views State Consistency). The Target
+	 * Identity (`target` + `uuid`) and so the tab reuse are unchanged. Returns whether the title changed.
+	 */
+	setLabel(label: string | undefined): boolean {
+		if (!label || label === this.label) {
+			return false;
+		}
+		this.label = label;
+		this._onDidChangeLabel.fire();
+		return true;
+	}
 
 	override getName(): string {
 		return this.label ? this.label : editorTabTitle(this.tabKind);

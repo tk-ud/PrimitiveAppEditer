@@ -25,7 +25,7 @@ import { LogicalNamespace } from '../../common/projectSqlite.js';
 import {
 	activityBarContainerId, ActivityBarItem, activityBarItems, activityBarViewId, bottomPanelViews, BottomPanelOutput, BottomPanelSeverity,
 	BottomPanelView, createSideBarTree, DeployTemplateAction, editorTabKindOf, editorTabKinds, EditorTabKind, GenerationGuard, InspectorRevealer, ISideBarContext, ISideBarNode,
-	subscribeInspectorRevealTriggers, WorkbenchViewsModel,
+	editorTabOpenTitle, findEditorTabLabel, IRetitlableEditorTab, resolveEditorTabLabel, retitleEditorTabs, subscribeInspectorRevealTriggers, WorkbenchViewsModel,
 } from '../../common/workbenchViews.js';
 
 const ENEMY = '00000000-0000-4000-8000-0000000000a1';
@@ -327,6 +327,113 @@ suite('Primitive App Editor - workbench views', () => {
 		assert.strictEqual(model.applyProjectState(false, undefined), true);
 		assert.strictEqual(model.selection.selection, undefined);
 		assert.ok(seen.includes(undefined));
+	});
+
+	suite('Editor Area Tab title follows the current name / label (workbench.views-tab-title)', () => {
+
+		const ENUM_A = '00000000-0000-4000-8000-0000000000e2';
+		const ENUM_B = '00000000-0000-4000-8000-0000000000e3';
+
+		function withEnums(enums: readonly { readonly uuid: string; readonly index: number; readonly name: string; readonly label?: string }[]): ISideBarContext {
+			const base = context();
+			return { ...base, registry: { ...base.registry!, enums: enums.map(entry => createEnumRegistryEntry({ ...entry, values: [] }, undefined, now)) } };
+		}
+
+		test('two Enums created with default names and renamed in turn: each open tab follows its own Target', () => {
+			const model = new WorkbenchViewsModel();
+			// Created: the default names.
+			let snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'enum_1' }]);
+			const tabA = model.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: ENUM_A });
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_A), 'enum_1');
+			snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'enum_1' }, { uuid: ENUM_B, index: 1, name: 'enum_2' }]);
+			const tabB = model.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: ENUM_B });
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_B), 'enum_2');
+
+			// First Enum renamed (name Save), then its label Save: only its tab is retitled, the default name is not kept.
+			snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity' }, { uuid: ENUM_B, index: 1, name: 'enum_2' }]);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_A), 'rarity');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_B), 'enum_2');
+			snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity', label: 'Rarity' }, { uuid: ENUM_B, index: 1, name: 'enum_2' }]);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_A), 'Rarity');
+
+			// Second Enum renamed to the same name as the first: still resolved by its UUID, never by the name.
+			snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity', label: 'Rarity' }, { uuid: ENUM_B, index: 1, name: 'rarity' }]);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_A), 'Rarity');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_B), 'rarity');
+
+			// Tab identity (UUID) and same-Target reuse are unchanged by the renames.
+			const againA = model.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: ENUM_A });
+			const againB = model.open({ kind: 'tab', target: DataEditorTarget.RegistryEditor, uuid: ENUM_B });
+			assert.ok(tabA.kind === 'tab' && tabB.kind === 'tab' && againA.kind === 'tab' && againB.kind === 'tab');
+			assert.strictEqual(againA.reused, true);
+			assert.strictEqual(againB.reused, true);
+			assert.strictEqual(againA.tab, tabA.tab);
+			assert.strictEqual(againB.tab, tabB.tab);
+			assert.strictEqual(model.tabs.openTabs.length, 2);
+		});
+
+		test('a Column node that opens its Table tab never names it, even when it is visited before the Table node', () => {
+			const registry = createSideBarTree(ActivityBarItem.Registry, context());
+			const tableGroup = registry.find(node => node.id === 'registry:table')!;
+			const columnGroup = registry.find(node => node.id === 'registry:column')!;
+			// Precondition: Column nodes open the Table's Registry Editor tab with their own (Column) label.
+			const columnOpeningEnemy = flatten([columnGroup]).filter(node => node.open?.kind === 'tab' && node.open.uuid === ENEMY);
+			assert.deepStrictEqual(columnOpeningEnemy.map(node => node.label), ['name', 'hp']);
+			// Column group first (and alone): the Columns are visited first, still no Column label names the Table tab.
+			assert.strictEqual(findEditorTabLabel([columnGroup], DataEditorTarget.RegistryEditor, ENEMY), undefined);
+			assert.strictEqual(findEditorTabLabel([columnGroup, tableGroup], DataEditorTarget.RegistryEditor, ENEMY), 'Enemy');
+			assert.strictEqual(findEditorTabLabel([columnGroup, tableGroup], DataEditorTarget.RegistryEditor, PLAYER), 'player');
+		});
+
+		class FakeTab implements IRetitlableEditorTab {
+			constructor(readonly target: DataEditorTarget, readonly uuid: string, public label: string | undefined) { }
+			setLabel(label: string | undefined): boolean {
+				if (!label || label === this.label) {
+					return false;
+				}
+				this.label = label;
+				return true;
+			}
+		}
+
+		test('retitleEditorTabs: after each rename Save only the renamed Target\'s open tab is retitled; singleton and unlisted tabs keep their title', () => {
+			const tabA = new FakeTab(DataEditorTarget.RegistryEditor, ENUM_A, 'enum_1');
+			const tabB = new FakeTab(DataEditorTarget.RegistryEditor, ENUM_B, 'enum_2');
+			const graph = new FakeTab(DataEditorTarget.FunctionGraph, functionGraphTabUuid, undefined);
+			const gone = new FakeTab(DataEditorTarget.RegistryEditor, ENEMY.replace('a1', 'ff'), 'deleted');
+			const tabs = [tabA, tabB, graph, gone];
+
+			assert.deepStrictEqual(retitleEditorTabs(withEnums([{ uuid: ENUM_A, index: 0, name: 'enum_1' }, { uuid: ENUM_B, index: 1, name: 'enum_2' }]), tabs), []);
+			assert.deepStrictEqual(retitleEditorTabs(withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity' }, { uuid: ENUM_B, index: 1, name: 'enum_2' }]), tabs), [tabA]);
+			assert.deepStrictEqual(retitleEditorTabs(withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity' }, { uuid: ENUM_B, index: 1, name: 'element', label: 'Element' }]), tabs), [tabB]);
+			assert.deepStrictEqual(tabs.map(tab => tab.label), ['rarity', 'Element', undefined, 'deleted']);
+		});
+
+		test('editorTabOpenTitle: a new or reused tab gets the current name / label, the caller label only for a Target not yet listed', () => {
+			const snapshot = withEnums([{ uuid: ENUM_A, index: 0, name: 'rarity', label: 'Rarity' }]);
+			// Reused tab still titled with the default name: the open retitles it.
+			const reused = new FakeTab(DataEditorTarget.RegistryEditor, ENUM_A, 'enum_1');
+			assert.strictEqual(reused.setLabel(editorTabOpenTitle(snapshot, DataEditorTarget.RegistryEditor, ENUM_A, 'enum_1')), true);
+			assert.strictEqual(reused.label, 'Rarity');
+			// A definition just created (snapshot not reloaded yet): the caller's label.
+			assert.strictEqual(editorTabOpenTitle(snapshot, DataEditorTarget.RegistryEditor, ENUM_B, 'enum_2'), 'enum_2');
+			assert.strictEqual(editorTabOpenTitle(snapshot, DataEditorTarget.FunctionGraph, functionGraphTabUuid, 'Damage'), undefined);
+			assert.strictEqual(editorTabOpenTitle(snapshot, DataEditorTarget.BuildExport, buildExportTabUuid, 'x'), undefined);
+		});
+
+		test('one-per-project tabs keep their kind title, unknown Targets resolve nothing', () => {
+			const snapshot = context();
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENEMY), 'Enemy');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENEMY.toUpperCase()), 'Enemy');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.PhysicalTable, PLAYER), 'player');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RendererEditor, SPRITE), 'Sprite');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.AssetEditor, IMG), 'hero');
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.FunctionGraph, functionGraphTabUuid), undefined);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.DebugViewer, debugViewerTabUuid), undefined);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.BuildExport, buildExportTabUuid), undefined);
+			assert.strictEqual(resolveEditorTabLabel(snapshot, DataEditorTarget.RegistryEditor, ENUM_A), undefined);
+			assert.strictEqual(resolveEditorTabLabel(context(false), DataEditorTarget.RegistryEditor, ENEMY), undefined);
+		});
 	});
 
 	suite('Inspector reveal on Registry Selection and Deploy Template Selection', () => {

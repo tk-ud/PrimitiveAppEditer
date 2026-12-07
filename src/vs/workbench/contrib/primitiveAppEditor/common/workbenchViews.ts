@@ -462,6 +462,83 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 	}
 }
 
+/** One-per-project tabs (Function Graph / Debug Viewer / Build / Export Configuration) keep their kind title. */
+function isSingletonEditorTab(target: DataEditorTarget): boolean {
+	const kind = editorTabKindOf(target);
+	return kind === EditorTabKind.FunctionGraph || kind === EditorTabKind.DebugViewer || kind === EditorTabKind.BuildExport;
+}
+
+/**
+ * The label of the node of `nodes` (depth first, in order) that represents the Target itself: a node opening the
+ * Target's tab AND carrying the Target's own UUID (or its Deploy Template). A child that merely opens its parent's
+ * tab (a Column opening its Table) never names it, whatever the order. Matched by UUID, never by a name.
+ */
+export function findEditorTabLabel(nodes: readonly ISideBarNode[], target: DataEditorTarget, uuid: string): string | undefined {
+	const wanted = uuid.toLowerCase();
+	for (const candidate of nodes) {
+		const open = candidate.open;
+		if (open?.kind === 'tab' && open.target === target && open.uuid.toLowerCase() === wanted
+			&& (candidate.uuid?.toLowerCase() === wanted || candidate.deployTemplateId !== undefined)) {
+			return candidate.label;
+		}
+		const found = findEditorTabLabel(candidate.children, target, uuid);
+		if (found !== undefined) {
+			return found;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The current title of the Editor Area tab of a Target (App Editer 39 Views State Consistency): the current name /
+ * label of the definition the tab represents, read from the same snapshot the Side Bar lists. `undefined`: a
+ * one-per-project tab (kind title) or a Target the snapshot does not list (the caller keeps the current title).
+ * Read-only: the Target Identity (UUID) is matched, never inferred from a name.
+ */
+export function resolveEditorTabLabel(context: ISideBarContext, target: DataEditorTarget, uuid: string): string | undefined {
+	if (isSingletonEditorTab(target)) {
+		return undefined;
+	}
+	for (const item of activityBarItems) {
+		const found = findEditorTabLabel(createSideBarTree(item, context), target, uuid);
+		if (found !== undefined) {
+			return found;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The title an opened (new or reused) tab gets: the Target's current name / label, else the caller's label (a
+ * definition just created and not yet in the snapshot). One-per-project tabs: `undefined` (kind title).
+ */
+export function editorTabOpenTitle(context: ISideBarContext, target: DataEditorTarget, uuid: string, fallback: string | undefined): string | undefined {
+	return isSingletonEditorTab(target) ? undefined : resolveEditorTabLabel(context, target, uuid) ?? fallback;
+}
+
+/** An open Editor Area tab that can be retitled (the Workbench tab input). Its identity is `target` + `uuid`. */
+export interface IRetitlableEditorTab {
+	readonly target: DataEditorTarget;
+	readonly uuid: string;
+	/** Retitles the tab; `undefined` keeps the current title. Returns whether the title changed. */
+	setLabel(label: string | undefined): boolean;
+}
+
+/**
+ * Retitles every open tab with its Target's current name / label from `context` (after a name / label Save, i.e. a
+ * Registry reload). Tabs are matched by their Target Identity, never by their title; identity and reuse are
+ * unchanged. Returns the tabs whose title changed.
+ */
+export function retitleEditorTabs<T extends IRetitlableEditorTab>(context: ISideBarContext, tabs: Iterable<T>): T[] {
+	const changed: T[] = [];
+	for (const tab of tabs) {
+		if (tab.setLabel(resolveEditorTabLabel(context, tab.target, tab.uuid))) {
+			changed.push(tab);
+		}
+	}
+	return changed;
+}
+
 function deployTemplateOriginLabel(origin: DeployTemplateOrigin): string {
 	return origin === DeployTemplateOrigin.Builtin ? localize('primitiveAppEditor.sideBar.deployTemplateBuiltin', "Built-in") : localize('primitiveAppEditor.sideBar.deployTemplateUser', "User");
 }
