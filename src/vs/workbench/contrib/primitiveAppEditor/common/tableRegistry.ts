@@ -126,6 +126,29 @@ export function isTimestampValue(value: unknown): value is string {
 	return typeof value === 'string' && timestampPattern.test(value) && isDateValue(value.slice(0, 10)) && !Number.isNaN(Date.parse(value));
 }
 
+/**
+ * The UTC form of a `timestamp value` (8. Date / Timestamp: Server Side / Runtime / Storage are UTC):
+ * `YYYY-MM-DDTHH:mm:ss[.fraction]Z`. The instant is kept exactly (the fraction digits are carried
+ * over unchanged, as offsets are whole minutes); a value without an explicit zone is rejected, never
+ * read as UTC.
+ */
+export function normalizeTimestampUtc(value: string): string {
+	const match = isTimestampValue(value) ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value) : null;
+	if (!match) {
+		throw new TableRegistryError(`'${value}' is not a timestamp value with an explicit offset`);
+	}
+	const [, year, month, day, hour, minute, second, fraction, zone, sign, offsetHours, offsetMinutes] = match;
+	const offset = zone === 'Z' ? 0 : (sign === '-' ? -1 : 1) * (Number(offsetHours) * 60 + Number(offsetMinutes));
+	const date = new Date(0);
+	date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+	date.setUTCHours(Number(hour), Number(minute) - offset, Number(second ?? '0'), 0);
+	if (date.getUTCFullYear() < 0 || date.getUTCFullYear() > 9999) {
+		throw new TableRegistryError(`'${value}' is outside the representable UTC year range 0000-9999`);
+	}
+	const utc = date.toISOString();
+	return `${utc.slice(0, 19)}${fraction !== undefined ? `.${fraction}` : ''}Z`;
+}
+
 function isStructuredValue(value: unknown): boolean {
 	if (value === null || typeof value === 'string' || typeof value === 'boolean') {
 		return true;

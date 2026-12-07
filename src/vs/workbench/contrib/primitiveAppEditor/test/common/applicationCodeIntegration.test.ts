@@ -80,6 +80,7 @@ function authoring(paths: readonly string[] = Object.keys(SAMPLE_WORKING_DIRECTO
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
+		enums: [],
 		tables: [player],
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],

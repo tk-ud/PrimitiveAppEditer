@@ -6,7 +6,9 @@
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
+import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
+import { ITableRegistryColumn, TableColumnKind } from './tableRegistry.js';
 
 /**
  * ```text
@@ -186,15 +188,25 @@ function serializeUiApplication(application: readonly IApplicationCodeFile[]): s
 
 // #region Application Definition
 
-/** Serializes the Application Definition (Schema / Binding). Seed Raw Data stays in `002_seed_data.sql`. */
+/**
+ * Serializes the Application Definition (Schema / Binding). Seed Raw Data stays in `002_seed_data.sql`.
+ * Each `kind: enum` column carries the `values[].value` of its `enum_registry` entry (`enumValues`, 11. Usage:
+ * Input Validation), so Request Validation derives its rule from the Definition only; other columns carry `null`.
+ */
 function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSchema): string {
 	const { definition } = output;
+	const enums = new EnumRegistryIndex(definition.schema.enums);
+	const registryColumns = new Map<string, ITableRegistryColumn>(definition.schema.tables.flatMap(table => table.columns.map(column => [column.uuid, column] as const)));
+	const enumValues = (registryUuid: string | undefined): readonly string[] | null => {
+		const column = registryUuid === undefined ? undefined : registryColumns.get(registryUuid);
+		return column?.kind === TableColumnKind.Enum ? enums.resolveColumn(column).values.map(value => value.value) : null;
+	};
 	return `${JSON.stringify({
 		tables: schema.tables.map(table => ({
 			uuid: table.registryUuid,
 			schema: table.schema,
 			name: table.name,
-			columns: table.columns.map(column => ({ uuid: column.registryUuid ?? null, name: column.name, kind: column.kind, notNull: column.notNull, searchable: column.searchable })),
+			columns: table.columns.map(column => ({ uuid: column.registryUuid ?? null, name: column.name, kind: column.kind, notNull: column.notNull, searchable: column.searchable, enumValues: enumValues(column.registryUuid) })),
 		})),
 		relations: projectRelationDefinitions(definition.schema.relations, definition.schema.tables),
 		functions: definition.schema.functions,
@@ -242,7 +254,8 @@ const DEFINITION_CS = `using System.Text.Json;
 
 namespace ${API_NAMESPACE};
 
-public sealed record ColumnDefinition(string? Uuid, string Name, string Kind, bool NotNull, bool Searchable);
+/// <summary>One column. <c>EnumValues</c> is the <c>enum_registry</c> <c>values[].value</c> list of a <c>kind: enum</c> column, otherwise null.</summary>
+public sealed record ColumnDefinition(string? Uuid, string Name, string Kind, bool NotNull, bool Searchable, IReadOnlyList<string>? EnumValues);
 
 public sealed record TableDefinition(string Uuid, string Schema, string Name, IReadOnlyList<ColumnDefinition> Columns)
 {
@@ -293,14 +306,14 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \tpublic async Task<IReadOnlyList<Dictionary<string, object?>>> SelectAsync(TableDefinition table, CancellationToken cancellation)
 \t{
 \t\tawait using var command = dataSource.CreateCommand($"SELECT * FROM {table.Qualified} ORDER BY {TableDefinition.Quote(RowIdentity)}");
-\t\treturn await ReadAsync(command, cancellation);
+\t\treturn await ReadAsync(table, command, cancellation);
 \t}
 
 \tpublic async Task<Dictionary<string, object?>?> SelectOneAsync(TableDefinition table, Guid uuid, CancellationToken cancellation)
 \t{
 \t\tawait using var command = dataSource.CreateCommand($"SELECT * FROM {table.Qualified} WHERE {TableDefinition.Quote(RowIdentity)} = $1");
 \t\tcommand.Parameters.AddWithValue(NpgsqlDbType.Uuid, uuid);
-\t\treturn (await ReadAsync(command, cancellation)).FirstOrDefault();
+\t\treturn (await ReadAsync(table, command, cancellation)).FirstOrDefault();
 \t}
 
 \tpublic async Task InsertAsync(TableDefinition table, Guid uuid, JsonElement values, CancellationToken cancellation)
@@ -341,7 +354,7 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \t\treturn await command.ExecuteNonQueryAsync(cancellation) > 0;
 \t}
 
-\tprivate static async Task<IReadOnlyList<Dictionary<string, object?>>> ReadAsync(NpgsqlCommand command, CancellationToken cancellation)
+\tprivate static async Task<IReadOnlyList<Dictionary<string, object?>>> ReadAsync(TableDefinition table, NpgsqlCommand command, CancellationToken cancellation)
 \t{
 \t\tvar rows = new List<Dictionary<string, object?>>();
 \t\tawait using var reader = await command.ExecuteReaderAsync(cancellation);
@@ -350,7 +363,9 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \t\t\tvar row = new Dictionary<string, object?>();
 \t\t\tfor (var i = 0; i < reader.FieldCount; i++)
 \t\t\t{
-\t\t\t\trow[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+\t\t\t\tvar name = reader.GetName(i);
+\t\t\t\tvar kind = table.Columns.FirstOrDefault(c => c.Name == name)?.Kind;
+\t\t\t\trow[name] = reader.IsDBNull(i) ? null : ResponseValue.FromDatabase(kind, reader.GetValue(i));
 \t\t\t}
 \t\t\trows.Add(row);
 \t\t}
@@ -370,22 +385,44 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \t\t\t"int" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value.GetInt64() },
 \t\t\t"double" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Double, Value = value.GetDouble() },
 \t\t\t"bool" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = value.GetBoolean() },
-\t\t\t"date" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = DateOnly.Parse(value.GetString()!, CultureInfo.InvariantCulture) },
-\t\t\t"timestamp" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = DateTimeOffset.Parse(value.GetString()!, CultureInfo.InvariantCulture).UtcDateTime },
+\t\t\t"date" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = DateOnly.ParseExact(value.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture) },
+\t\t\t// 8. Date / Timestamp: the explicit offset (checked by RequestValidation) is applied and the instant is stored as UTC.
+\t\t\t"timestamp" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = DateTimeOffset.Parse(value.GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.None).UtcDateTime },
 \t\t\t"json" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = value.GetRawText() },
 \t\t\t_ => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = value.GetString() },
 \t\t};
 \t}
 }
+
+/// <summary>
+/// Response Value: a stored value -> the JSON value of the column's Semantic Type (App Editer.md 31. Request Validation).
+/// json -> JSON value (never a JSON string of it), timestamp -> UTC ISO 8601 (Z), date -> yyyy-MM-dd.
+/// </summary>
+public static class ResponseValue
+{
+\tpublic static object? FromDatabase(string? kind, object value) => (kind, value) switch
+\t{
+\t\t("json", string text) => JsonDocument.Parse(text).RootElement.Clone(),
+\t\t("timestamp", DateTime instant) => FormatTimestamp(instant.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(instant, DateTimeKind.Utc) : instant.ToUniversalTime()),
+\t\t("timestamp", DateTimeOffset instant) => FormatTimestamp(instant.UtcDateTime),
+\t\t("date", DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+\t\t("date", DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+\t\t_ => value,
+\t};
+
+\t/// <summary>yyyy-MM-ddTHH:mm:ss[.fffffff]Z: the fraction is written only when it is not zero, without trailing zeros.</summary>
+\tpublic static string FormatTimestamp(DateTime utc) => utc.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
+}
 `;
 
 const REQUEST_VALIDATION_CS = `using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ${API_NAMESPACE};
 
 /// <summary>
-/// Request Validation for Insert / Update bodies. Rules derive only from the Application Definition (column kind / not_null);
+/// Request Validation for Insert / Update bodies. Rules derive only from the Application Definition (column kind / not_null / enum values);
 /// every violation is collected so that one 400 ProblemDetails reports them all. Unknown keys are ignored.
 /// </summary>
 public static class RequestValidation
@@ -431,6 +468,11 @@ public static class RequestValidation
 \t\t\t{
 \t\t\t\terrors[column.Name] = [Expected(column.Kind)];
 \t\t\t}
+\t\t\telse if (column.Kind == "enum" && !(column.EnumValues ?? []).Contains(value.GetString()!, StringComparer.Ordinal))
+\t\t\t{
+\t\t\t\t// 11. Usage (Input Validation): only enum_registry values[].value are valid.
+\t\t\t\terrors[column.Name] = ["Must be one of the enum values: " + string.Join(", ", column.EnumValues ?? []) + "."];
+\t\t\t}
 \t\t}
 \t\treturn errors;
 \t}
@@ -448,12 +490,25 @@ public static class RequestValidation
 \t\t\t"int" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _),
 \t\t\t"double" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var d) && double.IsFinite(d),
 \t\t\t"bool" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
-\t\t\t"date" => value.ValueKind == JsonValueKind.String && DateOnly.TryParse(value.GetString(), CultureInfo.InvariantCulture, out _),
-\t\t\t"timestamp" => value.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+\t\t\t"date" => value.ValueKind == JsonValueKind.String && IsDate(value.GetString()!),
+\t\t\t"timestamp" => value.ValueKind == JsonValueKind.String && IsTimestamp(value.GetString()!),
 \t\t\t"json" => true,
 \t\t\t_ => value.ValueKind == JsonValueKind.String,
 \t\t};
 \t}
+
+\t/// <summary>date: a calendar day yyyy-MM-dd only (no time part, no offset).</summary>
+\tinternal static bool IsDate(string text) =>
+\t\tDatePattern.IsMatch(text) && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+\t/// <summary>timestamp: ISO 8601 date-time with an explicit offset (Z or +hh:mm / -hh:mm). A zone-less value is never read as UTC.</summary>
+\tinternal static bool IsTimestamp(string text) =>
+\t\tTimestampPattern.IsMatch(text)
+\t\t&& IsDate(text[..10])
+\t\t&& DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+\tprivate static readonly Regex DatePattern = new(@"^\\d{4}-\\d{2}-\\d{2}$", RegexOptions.CultureInvariant);
+\tprivate static readonly Regex TimestampPattern = new(@"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,7})?)?(Z|[+-]\\d{2}:\\d{2})$", RegexOptions.CultureInvariant);
 
 \tprivate static string Expected(string kind) => kind switch
 \t{
@@ -461,8 +516,8 @@ public static class RequestValidation
 \t\t"int" => "Must be a 64-bit integer.",
 \t\t"double" => "Must be a finite number.",
 \t\t"bool" => "Must be true or false.",
-\t\t"date" => "Must be a date string (yyyy-MM-dd).",
-\t\t"timestamp" => "Must be a timestamp string (ISO 8601).",
+\t\t"date" => "Must be a date string (yyyy-MM-dd) without a time part.",
+\t\t"timestamp" => "Must be an ISO 8601 timestamp string with an explicit offset (Z or +hh:mm).",
 \t\t_ => "Must be a string.",
 \t};
 }

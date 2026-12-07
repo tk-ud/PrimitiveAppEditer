@@ -13,6 +13,7 @@ import {
 	ISelectedAuthoringView,
 	validateBuild,
 } from './buildValidation.js';
+import { IEnumRegistryEntry } from './enumRegistry.js';
 import { IFunctionBindingEntry } from './functionBinding.js';
 import { IFunctionDependencyEntry } from './functionDependency.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
@@ -39,6 +40,8 @@ import { ITableRegistryEntry } from './tableRegistry.js';
 export interface IApplicationDefinition {
 	readonly schema: {
 		readonly tables: readonly ITableRegistryEntry[];
+		/** `enum_registry`: the Enum values of the `kind: enum` columns (11. Usage). */
+		readonly enums: readonly IEnumRegistryEntry[];
 		readonly relations: readonly IRelationRegistryEntry[];
 		readonly functions: readonly IFunctionRegistryEntry[];
 		readonly renderers: readonly IRendererRegistryEntry[];
@@ -87,7 +90,7 @@ export function createApplicationOutput(view: ISelectedAuthoringView, configurat
 		runtime_storage_target: configuration.runtime_storage_target,
 		output_path: configuration.output_path,
 		definition: Object.freeze({
-			schema: Object.freeze({ tables: view.tables, relations: view.relations, functions: view.functions, renderers: view.renderers }),
+			schema: Object.freeze({ tables: view.tables, enums: view.enums, relations: view.relations, functions: view.functions, renderers: view.renderers }),
 			data: Object.freeze({ seed: view.rawData }),
 			binding: Object.freeze({ functions: view.bindings, dependencies: view.dependencies, renderers: view.rendererBindings }),
 		}),

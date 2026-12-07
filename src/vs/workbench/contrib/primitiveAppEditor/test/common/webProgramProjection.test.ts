@@ -6,6 +6,7 @@
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { BuildValidationError, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../common/buildValidation.js';
+import { createEnumRegistryEntry } from '../../common/enumRegistry.js';
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
@@ -31,6 +32,7 @@ function authoring(tableName = 'player', schema = LogicalNamespace.Items): IBuil
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
+		enums: [],
 		tables: [player],
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
@@ -76,6 +78,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
 		const definition = JSON.parse(result.files.find(file => file.path === WEB_PROGRAM_DEFINITION_FILE)!.content);
 		assert.deepStrictEqual(Object.keys(definition).sort(), ['bindings', 'functions', 'relations', 'renderers', 'tables']);
+		assert.deepStrictEqual(definition.tables[0].columns.map((c: { enumValues: unknown }) => c.enumValues), [null, null]);
 		assert.deepStrictEqual(definition.tables.map((t: { uuid: string; schema: string; name: string }) => [t.uuid, t.schema, t.name]), [[PLAYER, 'items', 'player']]);
 		assert.deepStrictEqual(definition.tables[0].columns.map((c: { name: string; kind: string }) => [c.name, c.kind]), [['uuid', 'uuid'], ['fatigue', 'double']]);
 		assert.strictEqual(definition.bindings.functions[0].uuid, BIND);
@@ -195,5 +198,46 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 
 		const invalid = { ...data, relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'verification_target', main_table: STOCK, relations: [{ join_table: PLAYER, main_column: { row_identity: true }, join_column: { column_uuid: FATIGUE }, relation_type: RelationType.Left }] }, undefined, () => new Date(NOW))] };
 		assert.throws(() => projectWebProgramApplicationOutput(invalid, config), /join_column 'fatigue' \(kind double\) is joined with the Row Identity and must be kind uuid/);
+	});
+
+	suite('value conformance (31. Request Validation / 8. Date / Timestamp / 11. Usage)', () => {
+		const STATUS = '00000000-0000-4000-8000-0000000000c3';
+		const STATUS_ENUM = '00000000-0000-4000-8000-0000000000c7';
+		function withEnum(enums = [createEnumRegistryEntry({ uuid: STATUS_ENUM, index: 0, name: 'status', values: [{ value: 'active', label: 'Active' }, { value: 'retired' }], created_at: NOW })]): IBuildAuthoringData {
+			const base = authoring();
+			const status = { uuid: STATUS, index: 1, name: 'status', kind: TableColumnKind.Enum, not_null: false, writable: true, searchable: false, enum: STATUS_ENUM };
+			return { ...base, enums, tables: [createTableRegistryEntry({ ...base.tables[0], columns: [...base.tables[0].columns, status] })] };
+		}
+		const file = (data: IBuildAuthoringData, path: string) => projectWebProgramApplicationOutput(data, configuration()).result.files.find(f => f.path === path)!.content;
+
+		test('the Application Definition carries each enum column\'s values[].value; other columns carry null', () => {
+			const definition = JSON.parse(file(withEnum(), WEB_PROGRAM_DEFINITION_FILE));
+			assert.deepStrictEqual(definition.tables[0].columns.map((c: { name: string; enumValues: unknown }) => [c.name, c.enumValues]), [['uuid', null], ['fatigue', null], ['status', ['active', 'retired']]]);
+			assert.match(file(withEnum(), 'api/ApplicationDefinition.cs'), /IReadOnlyList<string>\? EnumValues\)/);
+		});
+
+		test('Build Validation rejects an enum column whose enum_registry entry is missing', () => {
+			assert.throws(() => projectWebProgramApplicationOutput(withEnum([]), configuration()), (error: unknown) => error instanceof BuildValidationError && /missing enum_registry entry/.test(error.message));
+		});
+
+		test('Request Validation rejects enum values outside the Definition, zone-less timestamps and dates with a time part', () => {
+			const validation = file(withEnum(), 'api/RequestValidation.cs');
+			assert.match(validation, /column\.Kind == "enum" && !\(column\.EnumValues \?\? \[\]\)\.Contains\(value\.GetString\(\)!, StringComparer\.Ordinal\)/);
+			assert.ok(validation.includes(String.raw`TimestampPattern = new(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,7})?)?(Z|[+-]\d{2}:\d{2})$"`), 'timestamp requires an explicit offset');
+			assert.ok(validation.includes(String.raw`DatePattern = new(@"^\d{4}-\d{2}-\d{2}$"`), 'date is yyyy-MM-dd only');
+			assert.match(validation, /"date" => value\.ValueKind == JsonValueKind\.String && IsDate\(/);
+			assert.match(validation, /"timestamp" => value\.ValueKind == JsonValueKind\.String && IsTimestamp\(/);
+			assert.ok(!/DateOnly\.TryParse\(|DateTimeStyles\.Assume/.test(validation), 'no lenient parse / implicit zone');
+		});
+
+		test('TableRuntime stores timestamps as UTC and answers json / timestamp / date by Semantic Type', () => {
+			const runtime = file(withEnum(), 'api/TableRuntime.cs');
+			assert.match(runtime, /"timestamp" => new NpgsqlParameter \{ NpgsqlDbType = NpgsqlDbType\.TimestampTz, Value = DateTimeOffset\.Parse\(value\.GetString\(\)!, CultureInfo\.InvariantCulture, DateTimeStyles\.None\)\.UtcDateTime \}/);
+			assert.match(runtime, /"date" => new NpgsqlParameter \{ NpgsqlDbType = NpgsqlDbType\.Date, Value = DateOnly\.ParseExact\(value\.GetString\(\)!, "yyyy-MM-dd"/);
+			assert.match(runtime, /ResponseValue\.FromDatabase\(kind, reader\.GetValue\(i\)\)/);
+			assert.match(runtime, /\("json", string text\) => JsonDocument\.Parse\(text\)\.RootElement\.Clone\(\)/);
+			assert.ok(runtime.includes(`"yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF'Z'"`));
+			assert.match(runtime, /\("date", DateTime day\) => day\.ToString\("yyyy-MM-dd"/);
+		});
 	});
 });

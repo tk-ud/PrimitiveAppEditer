@@ -5,6 +5,7 @@
 
 import { IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, projectDeployScaffold } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
+import { createEnumRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/enumRegistry.js';
 import { createFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
@@ -15,6 +16,11 @@ import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workb
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';
 export const FATIGUE = '00000000-0000-4000-8000-0000000000c1';
 export const NAME = '00000000-0000-4000-8000-0000000000c2';
+const STATUS = '00000000-0000-4000-8000-0000000000c3';
+const PAYLOAD = '00000000-0000-4000-8000-0000000000c4';
+const HAPPENED_AT = '00000000-0000-4000-8000-0000000000c5';
+const DAY = '00000000-0000-4000-8000-0000000000c6';
+const STATUS_ENUM = '00000000-0000-4000-8000-0000000000c7';
 const ROW1 = '00000000-0000-4000-8000-0000000000b1';
 const FN = '00000000-0000-4000-8000-0000000000f1';
 const BIND = '00000000-0000-4000-8000-0000000000d1';
@@ -25,11 +31,17 @@ const NOW = '2026-10-18T00:00:00.000Z';
 function authoring(): IBuildAuthoringData {
 	const fatigue = { uuid: FATIGUE, index: 0, name: 'fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: true };
 	const name = { uuid: NAME, index: 1, name: 'label', kind: TableColumnKind.Text, not_null: true, writable: true, searchable: true };
-	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [fatigue, name], created_at: NOW });
+	// Value conformance columns (App Editer.md 31. Request Validation / 8. Date / Timestamp / 11. Usage).
+	const status = { uuid: STATUS, index: 2, name: 'status', kind: TableColumnKind.Enum, not_null: false, writable: true, searchable: false, enum: STATUS_ENUM };
+	const payload = { uuid: PAYLOAD, index: 3, name: 'payload', kind: TableColumnKind.Json, not_null: false, writable: true, searchable: false };
+	const happenedAt = { uuid: HAPPENED_AT, index: 4, name: 'happened_at', kind: TableColumnKind.Timestamp, not_null: false, writable: true, searchable: false };
+	const day = { uuid: DAY, index: 5, name: 'day', kind: TableColumnKind.Date, not_null: false, writable: true, searchable: false };
+	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [fatigue, name, status, payload, happenedAt, day], created_at: NOW });
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
 		tables: [player],
+		enums: [createEnumRegistryEntry({ uuid: STATUS_ENUM, index: 0, name: 'player_status', values: [{ value: 'active' }, { value: 'retired' }], created_at: NOW })],
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
@@ -40,7 +52,7 @@ function authoring(): IBuildAuthoringData {
 		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now)],
 		assets: [],
-		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player' } }] }],
+		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01' } }] }],
 		workingDirectoryPaths: ['functions/linear.ts'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
 		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,

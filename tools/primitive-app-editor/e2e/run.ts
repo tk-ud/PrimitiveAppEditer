@@ -125,6 +125,20 @@ try {
 	step('CRUD: update persists', updated.status < 300 && afterUpdate.body.fatigue === 9, `fatigue=${afterUpdate.body.fatigue}`);
 	const invalid = await api('/api/tables/items/player', json('POST', { fatigue: 'not-a-number' }));
 	step('Validation: invalid input is 400 problem+json, not 500', invalid.status === 400 && invalid.type.includes('application/problem+json') && invalid.body.errors !== undefined);
+	// Value conformance (App Editer.md 31. Request Validation / 8. Date / Timestamp / 11. Usage).
+	const seeded = rows.find((r: any) => r.label === 'seed-player');
+	step('Seed: timestamp is stored as UTC and returned as UTC ISO 8601 (Z)', seeded?.happened_at === '2026-12-01T01:00:00Z', `happened_at=${seeded?.happened_at}`);
+	step('Seed: json is returned as a JSON value and date as YYYY-MM-DD', JSON.stringify(seeded?.payload) === JSON.stringify({ level: 3, tags: ['a'] }) && seeded?.day === '2026-12-01', `payload=${JSON.stringify(seeded?.payload)} day=${seeded?.day}`);
+	const badValues = await api('/api/tables/items/player', json('POST', { label: 'bad', status: 'unknown', happened_at: '2026-12-01T10:00:00', day: '2026-12-01T00:00:00Z' }));
+	step('Validation: enum outside values, zone-less timestamp and date with a time part are 400 in one response',
+		badValues.status === 400 && badValues.type.includes('application/problem+json') && ['status', 'happened_at', 'day'].every(k => badValues.body.errors?.[k] !== undefined), JSON.stringify(badValues.body.errors));
+	for (const payload of [[1, 'two', { three: 3 }], 'scalar', 42, { nested: { ok: true } }]) {
+		const made = await api('/api/tables/items/player', json('POST', { label: 'conform', status: 'retired', payload, happened_at: '2026-12-01T10:00:00.5+09:00', day: '2026-02-28' }));
+		const read = await api(`/api/tables/items/player/${made.body?.uuid}`);
+		step(`Round trip: json ${JSON.stringify(payload)} / enum / timestamp (normalized to UTC) / date`, made.status === 201 && JSON.stringify(read.body.payload) === JSON.stringify(payload) && read.body.status === 'retired'
+			&& read.body.happened_at === '2026-12-01T01:00:00.5Z' && read.body.day === '2026-02-28', JSON.stringify(read.body));
+		await api(`/api/tables/items/player/${made.body?.uuid}`, { method: 'DELETE' });
+	}
 	const keep = await api('/api/tables/items/player', json('POST', { label: 'persist-me' }));
 	const removed = await api(`/api/tables/items/player/${uuid}`, { method: 'DELETE' });
 	step('CRUD: delete removes the row', removed.status < 300 && (await api(`/api/tables/items/player/${uuid}`)).status === 404);
