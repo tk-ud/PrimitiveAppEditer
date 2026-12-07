@@ -3441,8 +3441,15 @@ section:
         depends_on:
           - "build.web-program-input-validation"
           - "build.postgresql"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "PR #237 commits 26687ee9 (implementation) and 48370d60 (CI fixes): common/buildValidation.ts IBuildAuthoringData / ISelectedAuthoringView carry enums (enum_registry), Registry Validate runs validateEnumRegistry + validateTableEnumReferences (enum column with a missing entry rejected); common/applicationOutput.ts IApplicationDefinition.schema.enums."
+          - "common/webProgramProjection.ts: application.definition.json columns carry enumValues (values[].value for kind enum, null otherwise); generated RequestValidation.cs rejects enum values outside enumValues (ordinal), date only yyyy-MM-dd (time part -> 400), timestamp only ISO 8601 with explicit offset Z / +hh:mm (zone-less -> 400, never read as UTC), all violations in one ProblemDetails; generated TableRuntime.cs stores timestamps as UTC and ResponseValue returns json as a JSON value (no double serialization), timestamp as UTC ISO 8601 (Z, fraction only when non-zero), date as yyyy-MM-dd."
+          - "common/postgresqlProjection.ts + tableRegistry.ts normalizeTimestampUtc: 002_seed_data.sql emits timestamps as UTC (Z) keeping the instant and fraction digits; Seed enum values validated against the referenced enum_registry entry."
+          - "Required integration fix (build.application-output / build-validation / gui-fixtures): the Build had no enum_registry input, so the Definition could not carry Enum values; enums threaded through IBuildAuthoringData (browser primitiveAppEditorService.loadBuildAuthoringData supplies context.enumEntries; tools/primitive-app-editor/gui-fixtures loadBuildAuthoringData supplies registry.enums - Fixture Generator tests failed with 'entries is not iterable' before the fix and pass after)."
+          - "Tests: esbuild bundle of all primitiveAppEditor test/common + test/node + mocha (tdd) + @vscode/sqlite3 5.1.12-vscode on Node 22 -> 479 passing, 0 failing (new: Definition enumValues, missing enum entry rejected, Request Validation enum / date / timestamp rules, TableRuntime UTC storage and Response Value, Seed UTC timestamps, Seed enum validation). tsc --strict --noUnusedLocals --noUnusedParameters on changed sources: no errors."
+          - "Generated C# contract test tools/primitive-app-editor/e2e/contract.ts (compiles generated ApplicationDefinition.cs / RequestValidation.cs / TableRuntime.cs with .NET 8 and runs them against the fixture Definition): 27/27 PASS locally (.NET 8.0.134) and in CI (deploy-e2e.yml step)."
+          - "Deploy E2E (CI run on head 48370d60, job 146515565682): E2E OK 27 checks - Seed '2026-12-01T10:00:00+09:00' returned as 2026-12-01T01:00:00Z; Seed json returned as object and date as 2026-12-01; one 400 ProblemDetails with status / happened_at / day errors; POST -> GET round trip of json array / scalar string / number / nested object, enum 'retired', '+09:00' fractional timestamp -> 2026-12-01T01:00:00.5Z, date 2026-02-28. jsonb does not keep object key order, so json values are compared with sorted keys. Fixture Generator tests (ubuntu / windows / macos): success."
         remaining: []
 
       - id: "registry.column-unique-array"

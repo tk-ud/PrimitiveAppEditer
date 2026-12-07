@@ -18,7 +18,8 @@ import {
 	projectPostgresqlSchema,
 } from '../../common/postgresqlProjection.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
-import { createTableRegistryEntry, ITableRegistryColumnInput, TableColumnKind } from '../../common/tableRegistry.js';
+import { createEnumRegistryEntry } from '../../common/enumRegistry.js';
+import { createTableRegistryEntry, ITableRegistryColumnInput, normalizeTimestampUtc, TableColumnKind } from '../../common/tableRegistry.js';
 
 const PLAYER = '00000000-0000-4000-8000-0000000000a1';
 const LOG = '00000000-0000-4000-8000-0000000000a2';
@@ -60,6 +61,7 @@ function tables() {
 
 function authoring(): IBuildAuthoringData {
 	return {
+		enums: [],
 		tables: tables(),
 		relations: [], functions: [], bindings: [], dependencies: [], renderers: [], rendererBindings: [], assets: [],
 		rawData: [
@@ -187,7 +189,7 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 	test('Seed: Value Resolve rejects unknown tables / columns, kind and not_null violations, duplicate or invalid identities', () => {
 		const schema = projectPostgresqlSchema(tables());
 		const entries = tables();
-		const seed = (rows: { uuid: string; values: Record<string, unknown> }[], table = PLAYER) => () => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: table, rows }]);
+		const seed = (rows: { uuid: string; values: Record<string, unknown> }[], table = PLAYER) => () => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: table, rows }], []);
 		const stage = PostgresqlProjectionStage.ValueRelationResolve;
 		rejects(seed([], '00000000-0000-4000-8000-0000000000ff'), stage, /not in table_registry/);
 		rejects(seed([{ uuid: ROW1, values: { [col(1)]: 'a', [col(99)]: 1 } }]), stage, /not a column/);
@@ -196,7 +198,7 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 		rejects(seed([{ uuid: ROW1, values: { [col(1)]: 'a' } }, { uuid: ROW1, values: { [col(1)]: 'b' } }]), stage, /unique UUID/);
 		rejects(seed([{ uuid: 'x', values: { [col(1)]: 'a' } }]), stage, /unique UUID/);
 		rejects(seed([{ uuid: ROW1, values: { [col(1)]: 'a\0' } }]), stage, /NUL/);
-		rejects(() => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: PLAYER, rows: [] }, { table_uuid: PLAYER, rows: [] }]), stage, /twice/);
+		rejects(() => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: PLAYER, rows: [] }, { table_uuid: PLAYER, rows: [] }], []), stage, /twice/);
 	});
 
 	test('Build Validation still gates the Projection and nothing in Authoring Data is modified', () => {
@@ -206,5 +208,27 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 		assert.throws(() => projectPostgresqlApplicationOutput(data, { ...configuration(), build_target: 'Other' }), BuildValidationError);
 		projectPostgresqlApplicationOutput(data, configuration());
 		assert.strictEqual(JSON.stringify(data), before);
+	});
+
+	test('Seed: timestamps are emitted as UTC ISO 8601 (Z), keeping the instant and the fraction digits (8. Date / Timestamp)', () => {
+		assert.strictEqual(normalizeTimestampUtc('2026-12-01T10:00:00+09:00'), '2026-12-01T01:00:00Z');
+		assert.strictEqual(normalizeTimestampUtc('2026-12-01T10:00+09:30'), '2026-12-01T00:30:00Z');
+		assert.strictEqual(normalizeTimestampUtc('2026-12-31T22:00:00.123456-05:00'), '2027-01-01T03:00:00.123456Z');
+		assert.strictEqual(normalizeTimestampUtc('2026-10-18T00:00:00.000Z'), '2026-10-18T00:00:00.000Z');
+		assert.throws(() => normalizeTimestampUtc('2026-12-01T10:00:00'), /explicit offset/);
+		const schema = projectPostgresqlSchema(tables());
+		const seed = generatePostgresqlSeedDml(schema, tables(), [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [col(1)]: 'a', [col(5)]: '2026-12-01', [col(6)]: '2026-12-01T10:00:00+09:00' } }] }], []);
+		assert.ok(seed.includes(`'2026-12-01', '2026-12-01T01:00:00Z'`), seed);
+	});
+
+	test('Seed: enum values must be values[].value of the referenced enum_registry entry (11. Usage)', () => {
+		const ENUM = '00000000-0000-4000-8000-0000000000e9';
+		const entries = [createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [column(1, 'status', TableColumnKind.Enum, { enum: ENUM })], created_at: NOW })];
+		const enums = [createEnumRegistryEntry({ uuid: ENUM, index: 0, name: 'status', values: [{ value: 'active' }], created_at: NOW })];
+		const schema = projectPostgresqlSchema(entries);
+		const seed = (value: unknown) => generatePostgresqlSeedDml(schema, entries, [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [col(1)]: value } }] }], enums);
+		assert.ok(seed('active').includes(`'active'`));
+		assert.ok(seed(null).includes('NULL'));
+		rejects(() => seed('unknown'), PostgresqlProjectionStage.ValueRelationResolve, /not a value of enum/);
 	});
 });

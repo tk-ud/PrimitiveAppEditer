@@ -8,7 +8,8 @@ import { IBuildAuthoringData, IBuildRawDataTable, POSTGRESQL_WEB_APPLICATION_OUT
 import { expandRegistryPhysicalSchema, RegistryServiceError } from './registryPhysicalExpansion.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { quoteIdentifier } from './projectSqlite.js';
-import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { EnumRegistryIndex, IEnumRegistryEntry, isEnumColumnValue } from './enumRegistry.js';
+import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, normalizeTimestampUtc, TableColumnKind } from './tableRegistry.js';
 
 /**
  * `Registry -> Registry Resolve -> Logical Namespace Resolve -> Table / Column Resolve -> Kind
@@ -244,13 +245,17 @@ function valueLiteral(kind: TableColumnKind, value: unknown): string {
 			return value ? 'TRUE' : 'FALSE';
 		case TableColumnKind.Json:
 			return `${textLiteral(JSON.stringify(value))}::jsonb`;
+		case TableColumnKind.Timestamp:
+			// 8. Date / Timestamp: Storage is UTC, so the Seed emits the UTC ISO 8601 form (Z).
+			return textLiteral(normalizeTimestampUtc(String(value)));
 		default:
 			return textLiteral(String(value));
 	}
 }
 
-function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, data: IBuildRawDataTable): string[] {
+function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, data: IBuildRawDataTable, enums: EnumRegistryIndex): string[] {
 	const columns = new Map(entry.columns.map((column: ITableRegistryColumn) => [normalizeRegistryUuid(column.uuid), column]));
+	const registryColumns = new Map(entry.columns.map(column => [column.uuid, column]));
 	const seen = new Set<string>();
 	return [...data.rows].sort((a, b) => a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0).map(row => {
 		const where = `table '${entry.name}' row '${row.uuid}'`;
@@ -274,6 +279,11 @@ function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, da
 			if (!isTableColumnValue({ kind: column.kind, not_null: column.notNull }, value)) {
 				throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}': ${JSON.stringify(value)} is not a value of kind '${column.kind}'${column.notNull ? ' not_null' : ''}`);
 			}
+			const registryColumn = registryColumns.get(column.registryUuid)!;
+			// 11. Usage (Input Validation): a Seed enum value must be one of the referenced enum_registry values.
+			if (column.kind === TableColumnKind.Enum && value !== null && !isEnumColumnValue(enums, registryColumn, value)) {
+				throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}': ${JSON.stringify(value)} is not a value of enum '${registryColumn.enum}'`);
+			}
 			return valueLiteral(column.kind, value);
 		});
 		return `(${literals.join(', ')})`;
@@ -285,7 +295,8 @@ function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, da
  * Row identity. Relation values are plain UUID values (Logical references, no physical foreign key),
  * so no insertion order between tables is required. A table with no selected row emits nothing.
  */
-export function generatePostgresqlSeedDml(schema: IPostgresqlSchema, entries: readonly ITableRegistryEntry[], seed: readonly IBuildRawDataTable[]): string {
+export function generatePostgresqlSeedDml(schema: IPostgresqlSchema, entries: readonly ITableRegistryEntry[], seed: readonly IBuildRawDataTable[], enums: readonly IEnumRegistryEntry[]): string {
+	const enumIndex = new EnumRegistryIndex(enums);
 	const tables = new Map(schema.tables.map(table => [normalizeRegistryUuid(table.registryUuid), table]));
 	const registry = new Map(entries.map(entry => [normalizeRegistryUuid(entry.uuid), entry]));
 	const statements: string[] = [];
@@ -303,7 +314,7 @@ export function generatePostgresqlSeedDml(schema: IPostgresqlSchema, entries: re
 			throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `Raw Data table '${data.table_uuid}' appears twice in the Seed`);
 		}
 		seeded.add(key);
-		const rows = resolveSeedRows(table, entry, data);
+		const rows = resolveSeedRows(table, entry, data, enumIndex);
 		if (rows.length > 0) {
 			statements.push(`INSERT INTO ${qualifiedName(table)} (${table.columns.map(column => quoteIdentifier(column.name)).join(', ')}) VALUES\n${rows.map(row => `\t${row}`).join(',\n')};`);
 		}
@@ -336,7 +347,7 @@ export const postgresqlApplicationOutputProjection: ApplicationOutputProjection<
 	const entries = output.definition.schema.tables;
 	const schema = projectPostgresqlSchema(entries);
 	const files: IPostgresqlProjectionFile[] = [Object.freeze({ path: POSTGRESQL_INIT_FILE, content: generatePostgresqlDdl(schema) })];
-	const seed = generatePostgresqlSeedDml(schema, entries, output.definition.data.seed);
+	const seed = generatePostgresqlSeedDml(schema, entries, output.definition.data.seed, output.definition.schema.enums);
 	if (seed.length > 0) {
 		files.push(Object.freeze({ path: POSTGRESQL_SEED_FILE, content: seed }));
 	}

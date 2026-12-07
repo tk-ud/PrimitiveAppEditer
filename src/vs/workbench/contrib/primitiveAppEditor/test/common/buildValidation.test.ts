@@ -47,6 +47,7 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBinding
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
+		enums: [],
 		tables: [player, enemy],
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],

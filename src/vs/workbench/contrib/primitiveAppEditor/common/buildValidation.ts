@@ -5,6 +5,7 @@
 
 import { hasKey } from '../../../../base/common/types.js';
 import { IAsset, validateAssetRegistry } from './assetRegistry.js';
+import { IEnumRegistryEntry, validateEnumRegistry, validateTableEnumReferences } from './enumRegistry.js';
 import { IFunctionBindingEntry, validateFunctionBindingAgainstRegistry, validateFunctionBindings } from './functionBinding.js';
 import { buildFunctionExecutionPlan, IFunctionDependencyEntry, validateFunctionDependencies } from './functionDependency.js';
 import { IFunctionExecutorCatalog, IFunctionRegistryEntry } from './functionRegistry.js';
@@ -270,6 +271,8 @@ export type BuildExecutorProgramResolver = (executor: string) => string | undefi
  */
 export interface IBuildAuthoringData {
 	readonly tables: readonly ITableRegistryEntry[];
+	/** `enum_registry`: the Enum values of every `kind: enum` column (11. Usage: Input Validation). */
+	readonly enums: readonly IEnumRegistryEntry[];
 	readonly relations: readonly IRelationRegistryEntry[];
 	readonly functions: readonly IFunctionRegistryEntry[];
 	readonly bindings: readonly IFunctionBindingEntry[];
@@ -290,6 +293,7 @@ export interface IBuildAuthoringData {
 export interface ISelectedAuthoringView {
 	/** Registry and every binding pass through whole (not filter targets). */
 	readonly tables: readonly ITableRegistryEntry[];
+	readonly enums: readonly IEnumRegistryEntry[];
 	readonly relations: readonly IRelationRegistryEntry[];
 	readonly functions: readonly IFunctionRegistryEntry[];
 	readonly renderers: readonly IRendererRegistryEntry[];
@@ -324,6 +328,7 @@ export function applyBuildTargetFilter(authoring: IBuildAuthoringData, configura
 
 	return Object.freeze({
 		tables: authoring.tables,
+		enums: authoring.enums,
 		relations: authoring.relations,
 		functions: authoring.functions,
 		renderers: authoring.renderers,
@@ -423,6 +428,8 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 
 	wrap(BuildValidationStage.Registry, () => {
 		validateTableRegistry(authoring.tables);
+		validateEnumRegistry(authoring.enums);
+		validateTableEnumReferences(authoring.tables, authoring.enums);
 		validateRelationRegistry(authoring.relations);
 		validateRendererRegistry(authoring.renderers);
 		validateAssetRegistry(authoring.assets);

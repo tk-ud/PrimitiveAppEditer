@@ -443,6 +443,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		}
 		return {
 			tables: context.tables,
+			enums: context.enumEntries,
 			relations: context.relations,
 			functions: context.functions,
 			bindings: context.functionBindings,
