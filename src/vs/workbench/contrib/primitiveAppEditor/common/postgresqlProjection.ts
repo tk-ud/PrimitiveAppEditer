@@ -9,7 +9,7 @@ import { expandRegistryPhysicalSchema, RegistryServiceError } from './registryPh
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { quoteIdentifier } from './projectSqlite.js';
 import { EnumRegistryIndex, IEnumRegistryEntry, isEnumColumnValue } from './enumRegistry.js';
-import { compareTableRegistryOrder, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, normalizeTimestampUtc, TableColumnKind } from './tableRegistry.js';
+import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, normalizeTimestampUtc, TableColumnElementKind, TableColumnKind } from './tableRegistry.js';
 
 /**
  * `Registry -> Registry Resolve -> Logical Namespace Resolve -> Table / Column Resolve -> Kind
@@ -43,8 +43,11 @@ export class PostgresqlProjectionError extends Error {
 
 // #region Kind Dispatch
 
-/** Kind Dispatch table: every `table_registry` kind (8. kind) to its PostgreSQL column type. */
-export const postgresqlKindTypes: Readonly<Record<TableColumnKind, string>> = Object.freeze({
+/**
+ * Kind Dispatch table: every scalar / json `table_registry` kind (8. kind) to its PostgreSQL column type.
+ * `array` is `<element_kind type>[]` ({@link dispatchPostgresqlColumnType}; enum elements are `TEXT[]`).
+ */
+export const postgresqlKindTypes: Readonly<Record<Exclude<TableColumnKind, TableColumnKind.Array>, string>> = Object.freeze({
 	[TableColumnKind.Uuid]: 'UUID',
 	[TableColumnKind.Text]: 'TEXT',
 	[TableColumnKind.Int]: 'BIGINT',
@@ -54,12 +57,20 @@ export const postgresqlKindTypes: Readonly<Record<TableColumnKind, string>> = Ob
 	[TableColumnKind.Timestamp]: 'TIMESTAMPTZ',
 	[TableColumnKind.Enum]: 'TEXT',
 	[TableColumnKind.Json]: 'JSONB',
-} satisfies Record<TableColumnKind, string>);
+} satisfies Record<Exclude<TableColumnKind, TableColumnKind.Array>, string>);
 
-function dispatchPostgresqlKind(kind: TableColumnKind): string {
-	const type = postgresqlKindTypes[kind];
+/** Kind Dispatch of a column: its kind's type, or `<element_kind type>[]` for `kind: array` (31. PostgreSQL DDL). */
+export function dispatchPostgresqlColumnType(column: { readonly kind: TableColumnKind; readonly element_kind?: TableColumnElementKind | null }): string {
+	if (column.kind === TableColumnKind.Array) {
+		const element = column.element_kind;
+		if (element === null || element === undefined || !Object.prototype.hasOwnProperty.call(postgresqlKindTypes, element) || (element as TableColumnKind) === TableColumnKind.Json) {
+			throw new PostgresqlProjectionError(PostgresqlProjectionStage.KindDispatch, `kind 'array' has no valid element_kind ('${String(element)}')`);
+		}
+		return `${postgresqlKindTypes[element]}[]`;
+	}
+	const type = (postgresqlKindTypes as Readonly<Record<string, string>>)[column.kind];
 	if (type === undefined) {
-		throw new PostgresqlProjectionError(PostgresqlProjectionStage.KindDispatch, `unknown kind '${String(kind)}'`);
+		throw new PostgresqlProjectionError(PostgresqlProjectionStage.KindDispatch, `unknown kind '${String(column.kind)}'`);
 	}
 	return type;
 }
@@ -78,8 +89,12 @@ export interface IPostgresqlColumn {
 	readonly name: string;
 	readonly type: string;
 	readonly kind: TableColumnKind;
+	/** `element_kind` of a `kind: array` column, otherwise `null`. */
+	readonly elementKind: TableColumnElementKind | null;
 	readonly notNull: boolean;
 	readonly searchable: boolean;
+	/** `unique: true` (8. Unique): projected as a UNIQUE constraint ({@link getPostgresqlUniqueConstraintName}). */
+	readonly unique: boolean;
 	/** `table_registry` column uuid; `undefined` for the row identity column. */
 	readonly registryUuid: string | undefined;
 }
@@ -125,10 +140,13 @@ export function projectPostgresqlSchema(entries: readonly ITableRegistryEntry[])
 			throw new PostgresqlProjectionError(PostgresqlProjectionStage.TableColumnResolve, `tables '${owners.get(key)}' and '${entry.name}' resolve to the same PostgreSQL table '${key}'`);
 		}
 		owners.set(key, entry.name);
-		const columns: IPostgresqlColumn[] = [{ name: ROW_IDENTITY, type: 'UUID', kind: TableColumnKind.Uuid, notNull: true, searchable: false, registryUuid: undefined }];
+		const columns: IPostgresqlColumn[] = [{ name: ROW_IDENTITY, type: 'UUID', kind: TableColumnKind.Uuid, elementKind: null, notNull: true, searchable: false, unique: false, registryUuid: undefined }];
 		for (const column of [...entry.columns].sort(compareTableRegistryOrder)) {
 			checkIdentifier(PostgresqlProjectionStage.TableColumnResolve, column.name, 'column');
-			columns.push({ name: column.name, type: dispatchPostgresqlKind(column.kind), kind: column.kind, notNull: column.not_null, searchable: column.searchable, registryUuid: column.uuid });
+			columns.push({
+				name: column.name, type: dispatchPostgresqlColumnType(column), kind: column.kind, elementKind: column.element_kind,
+				notNull: column.not_null, searchable: column.searchable, unique: column.unique, registryUuid: column.uuid,
+			});
 		}
 		return Object.freeze({ registryUuid: entry.uuid, schema: entry.schema, name: entry.name, columns: Object.freeze(columns.map(column => Object.freeze(column))) });
 	});
@@ -147,7 +165,8 @@ function qualifiedName(table: Pick<IPostgresqlTable, 'schema' | 'name'>): string
 /**
  * Constraint / index names are relation names shared by one PostgreSQL schema, so they derive from the
  * Machine Identity (never from table / column names, whose `_` makes concatenations ambiguous):
- * `pk_<table uuid>` and `idx_<base32 of table uuid + column uuid>` (both full 128-bit UUIDs, lowercase RFC 4648
+ * `pk_<table uuid>`, `idx_<base32 of table uuid + column uuid>` and `uq_<base32 of table uuid + column uuid>`
+ * (both full 128-bit UUIDs, lowercase RFC 4648
  * Base32 without padding: 52 characters, 56 bytes in total), at most 63 bytes, injective and identical for
  * identical Registry input. `generatePostgresqlDdl` still rejects any residual clash.
  */
@@ -181,8 +200,16 @@ function indexName(table: Pick<IPostgresqlTable, 'registryUuid'>, column: Pick<I
 }
 
 /**
+ * Name of the UNIQUE constraint of a `unique: true` column. The generated API maps a unique violation
+ * (`23505` on this constraint) back to the column (31. Request Validation: 409 ProblemDetails).
+ */
+export function getPostgresqlUniqueConstraintName(table: Pick<IPostgresqlTable, 'registryUuid'>, column: Pick<IPostgresqlColumn, 'registryUuid'>): string {
+	return `uq_${base32OfHex(hexOf(table.registryUuid) + hexOf(column.registryUuid!))}`;
+}
+
+/**
  * DDL Generate: `Required Runtime Schema` (`CREATE SCHEMA`), `CREATE TABLE`, `ALTER / Constraint`
- * (row identity primary key) and `Index` (searchable columns). No physical foreign key, trigger or
+ * (row identity primary key, UNIQUE of `unique: true` columns) and `Index` (searchable columns). No physical foreign key, trigger or
  * enum type: Relation and Enum stay Registry-level Logical references.
  */
 export function generatePostgresqlDdl(schema: IPostgresqlSchema): string {
@@ -212,6 +239,13 @@ export function generatePostgresqlDdl(schema: IPostgresqlSchema): string {
 		statements.push(`ALTER TABLE ${qualifiedName(table)} ADD CONSTRAINT ${quoteIdentifier(constraint)} PRIMARY KEY (${quoteIdentifier(ROW_IDENTITY)});`);
 	}
 	for (const table of schema.tables) {
+		for (const column of table.columns.filter(column => column.unique)) {
+			const constraint = getPostgresqlUniqueConstraintName(table, column);
+			claim(table, constraint, `unique constraint of column '${table.name}.${column.name}'`);
+			statements.push(`ALTER TABLE ${qualifiedName(table)} ADD CONSTRAINT ${quoteIdentifier(constraint)} UNIQUE (${quoteIdentifier(column.name)});`);
+		}
+	}
+	for (const table of schema.tables) {
 		for (const column of table.columns.filter(column => column.searchable)) {
 			const index = indexName(table, column);
 			claim(table, index, `index of column '${table.name}.${column.name}'`);
@@ -232,10 +266,16 @@ function textLiteral(value: string): string {
 	return `'${value.replace(/'/g, `''`)}'`;
 }
 
-/** Value Resolve: the PostgreSQL literal of a Raw Data value of `column` (already a valid value of its kind). */
-function valueLiteral(kind: TableColumnKind, value: unknown): string {
+/**
+ * Value Resolve: the PostgreSQL literal of a Raw Data value of `column` (already a valid value of its kind).
+ * An `array` value is an `ARRAY[...]` literal cast to the column type (`ARRAY[]::<type>[]` when empty).
+ */
+function valueLiteral(kind: TableColumnKind, value: unknown, column?: Pick<IPostgresqlColumn, 'type' | 'elementKind'>): string {
 	if (value === null || value === undefined) {
 		return 'NULL';
+	}
+	if (kind === TableColumnKind.Array) {
+		return `ARRAY[${(value as unknown[]).map(element => valueLiteral(column!.elementKind!, element)).join(', ')}]::${column!.type}`;
 	}
 	switch (kind) {
 		case TableColumnKind.Int:
@@ -257,6 +297,10 @@ function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, da
 	const columns = new Map(entry.columns.map((column: ITableRegistryColumn) => [normalizeRegistryUuid(column.uuid), column]));
 	const registryColumns = new Map(entry.columns.map(column => [column.uuid, column]));
 	const seen = new Set<string>();
+	// 8. Unique: a Seed must satisfy the UNIQUE constraints of 001_init_postgresql.sql (instants / UUIDs compared as PostgreSQL does).
+	const uniqueKey = (column: IPostgresqlColumn, value: unknown) =>
+		column.kind === TableColumnKind.Timestamp ? normalizeTimestampUtc(String(value)) : column.kind === TableColumnKind.Uuid ? normalizeRegistryUuid(String(value)) : JSON.stringify(value);
+	const uniqueSeen = new Map<string, Map<string, string>>();
 	return [...data.rows].sort((a, b) => a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0).map(row => {
 		const where = `table '${entry.name}' row '${row.uuid}'`;
 		if (!isRegistryUuid(row.uuid) || seen.has(normalizeRegistryUuid(row.uuid))) {
@@ -276,15 +320,26 @@ function resolveSeedRows(table: IPostgresqlTable, entry: ITableRegistryEntry, da
 				return textLiteral(normalizeRegistryUuid(row.uuid));
 			}
 			const value = given.get(column.registryUuid) ?? null;
-			if (!isTableColumnValue({ kind: column.kind, not_null: column.notNull }, value)) {
-				throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}': ${JSON.stringify(value)} is not a value of kind '${column.kind}'${column.notNull ? ' not_null' : ''}`);
+			if (!isTableColumnValue({ kind: column.kind, element_kind: column.elementKind, not_null: column.notNull }, value)) {
+				const kind = column.kind === TableColumnKind.Array ? `array' of '${column.elementKind}` : column.kind;
+				throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}': ${JSON.stringify(value)} is not a value of kind '${kind}'${column.notNull ? ' not_null' : ''}`);
 			}
 			const registryColumn = registryColumns.get(column.registryUuid)!;
-			// 11. Usage (Input Validation): a Seed enum value must be one of the referenced enum_registry values.
-			if (column.kind === TableColumnKind.Enum && value !== null && !isEnumColumnValue(enums, registryColumn, value)) {
+			// 11. Usage (Input Validation): a Seed enum value (every element of an array of enum) must be one of the referenced enum_registry values.
+			if (isEnumRegistryColumn(registryColumn) && value !== null && !isEnumColumnValue(enums, registryColumn, value)) {
 				throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}': ${JSON.stringify(value)} is not a value of enum '${registryColumn.enum}'`);
 			}
-			return valueLiteral(column.kind, value);
+			if (column.unique && value !== null) {
+				const values = uniqueSeen.get(column.registryUuid) ?? new Map<string, string>();
+				uniqueSeen.set(column.registryUuid, values);
+				const key = uniqueKey(column, value);
+				const holder = values.get(key);
+				if (holder !== undefined) {
+					throw new PostgresqlProjectionError(PostgresqlProjectionStage.ValueRelationResolve, `${where} column '${column.name}' is unique: ${JSON.stringify(value)} is already held by row '${holder}'`);
+				}
+				values.set(key, row.uuid);
+			}
+			return valueLiteral(column.kind, value, column);
 		});
 		return `(${literals.join(', ')})`;
 	});

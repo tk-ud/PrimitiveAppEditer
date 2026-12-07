@@ -36,7 +36,7 @@ function table(name: string, columns: ITableRegistryColumnInput[], schema = Logi
 }
 
 function sqlOf(steps: readonly RegistryDdlStep[]): string[] {
-	return steps.map(step => step.kind === RegistryDdlStepKind.Statement ? step.sql : `REBUILD ${step.physicalTable}: ${step.createSql}`);
+	return steps.map(step => step.kind === RegistryDdlStepKind.Statement ? step.sql : step.kind === RegistryDdlStepKind.UniqueIndex ? `UNIQUE ${step.sql}` : `REBUILD ${step.physicalTable}: ${step.createSql}`);
 }
 
 suite('Primitive App Editor - Registry Service', () => {
@@ -47,7 +47,7 @@ suite('Primitive App Editor - Registry Service', () => {
 		assert.strictEqual(resolveRegistryPhysicalTable({ schema: LogicalNamespace.Items, name: 'player' }), 'items__player');
 		assert.strictEqual(resolveRegistryPhysicalTable({ schema: LogicalNamespace.Logs, name: 'battle_log' }), 'logs__battle_log');
 		assert.throws(() => resolveRegistryPhysicalTable({ schema: LogicalNamespace.Items, name: 'Player Name' }), RegistryServiceError);
-		assert.deepStrictEqual(tableColumnKinds.map(getRegistryPhysicalColumnType), ['TEXT', 'TEXT', 'INTEGER', 'REAL', 'INTEGER', 'TEXT', 'TEXT', 'TEXT', 'TEXT']);
+		assert.deepStrictEqual(tableColumnKinds.map(getRegistryPhysicalColumnType), ['TEXT', 'TEXT', 'INTEGER', 'REAL', 'INTEGER', 'TEXT', 'TEXT', 'TEXT', 'TEXT', 'TEXT']);
 	});
 
 	test('Table INSERT -> CREATE TABLE, DELETE -> DROP TABLE; never a trigger or a foreign key', () => {

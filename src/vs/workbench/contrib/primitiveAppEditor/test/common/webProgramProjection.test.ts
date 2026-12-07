@@ -213,7 +213,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		test('the Application Definition carries each enum column\'s values[].value; other columns carry null', () => {
 			const definition = JSON.parse(file(withEnum(), WEB_PROGRAM_DEFINITION_FILE));
 			assert.deepStrictEqual(definition.tables[0].columns.map((c: { name: string; enumValues: unknown }) => [c.name, c.enumValues]), [['uuid', null], ['fatigue', null], ['status', ['active', 'retired']]]);
-			assert.match(file(withEnum(), 'api/ApplicationDefinition.cs'), /IReadOnlyList<string>\? EnumValues\)/);
+			assert.match(file(withEnum(), 'api/ApplicationDefinition.cs'), /IReadOnlyList<string>\? EnumValues, string\? ElementKind = null, bool Unique = false, string\? UniqueConstraint = null\)/);
 		});
 
 		test('Build Validation rejects an enum column whose enum_registry entry is missing', () => {
@@ -234,10 +234,45 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 			const runtime = file(withEnum(), 'api/TableRuntime.cs');
 			assert.match(runtime, /"timestamp" => new NpgsqlParameter \{ NpgsqlDbType = NpgsqlDbType\.TimestampTz, Value = DateTimeOffset\.Parse\(value\.GetString\(\)!, CultureInfo\.InvariantCulture, DateTimeStyles\.None\)\.UtcDateTime \}/);
 			assert.match(runtime, /"date" => new NpgsqlParameter \{ NpgsqlDbType = NpgsqlDbType\.Date, Value = DateOnly\.ParseExact\(value\.GetString\(\)!, "yyyy-MM-dd"/);
-			assert.match(runtime, /ResponseValue\.FromDatabase\(kind, reader\.GetValue\(i\)\)/);
+			assert.match(runtime, /ResponseValue\.FromDatabase\(column\?\.Kind, column\?\.ElementKind, reader\.GetValue\(i\)\)/);
 			assert.match(runtime, /\("json", string text\) => JsonDocument\.Parse\(text\)\.RootElement\.Clone\(\)/);
 			assert.ok(runtime.includes(`"yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF'Z'"`));
 			assert.match(runtime, /\("date", DateTime day\) => day\.ToString\("yyyy-MM-dd"/);
+		});
+
+		test('8. Array / Unique: the Definition carries elementKind / unique / uniqueConstraint; arrays are validated per element; a unique violation is 409', () => {
+			const base = withEnum();
+			const TAGS = '00000000-0000-4000-8000-0000000000c8';
+			const CODE = '00000000-0000-4000-8000-0000000000c9';
+			const data: IBuildAuthoringData = {
+				...base, tables: [createTableRegistryEntry({
+					...base.tables[0], columns: [...base.tables[0].columns,
+					{ uuid: TAGS, index: 2, name: 'tags', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: STATUS_ENUM, not_null: false, writable: true, searchable: false },
+					{ uuid: CODE, index: 3, name: 'code', kind: TableColumnKind.Text, unique: true, not_null: false, writable: true, searchable: false }],
+				})],
+			};
+			const definition = JSON.parse(file(data, WEB_PROGRAM_DEFINITION_FILE));
+			const columns = definition.tables[0].columns as { name: string; kind: string; elementKind: string | null; unique: boolean; uniqueConstraint: string | null; enumValues: string[] | null }[];
+			assert.deepStrictEqual(columns.map(c => [c.name, c.kind, c.elementKind, c.unique, c.enumValues]), [
+				['uuid', 'uuid', null, false, null], ['fatigue', 'double', null, false, null], ['status', 'enum', null, false, ['active', 'retired']],
+				['tags', 'array', 'enum', false, ['active', 'retired']], ['code', 'text', null, true, null],
+			]);
+			const pg = projectPostgresqlApplicationOutput(data, configuration()).result;
+			const init = pg.files.find(f => f.path === POSTGRESQL_INIT_FILE)!.content;
+			const constraint = columns.find(c => c.name === 'code')!.uniqueConstraint!;
+			assert.ok(/^uq_[a-z2-7]{52}$/.test(constraint) && init.includes(`ADD CONSTRAINT "${constraint}" UNIQUE ("code");`), 'uniqueConstraint names the DDL UNIQUE constraint');
+			assert.ok(columns.filter(c => c.name !== 'code').every(c => c.uniqueConstraint === null));
+
+			const validation = file(data, 'api/RequestValidation.cs');
+			assert.ok(validation.includes('value.ValueKind != JsonValueKind.Array || !value.EnumerateArray().All(item => IsValid(column.ElementKind ?? "", item, allowNull: false))'), 'array: JSON array, every element valid, no null element');
+			assert.ok(validation.includes('column.ElementKind == "enum" && value.EnumerateArray().Any(item => !(column.EnumValues ?? []).Contains(item.GetString()!, StringComparer.Ordinal))'));
+			assert.ok(validation.includes('table.Columns.FirstOrDefault(c => c.Unique && c.UniqueConstraint == constraint)'));
+			const runtime = file(data, 'api/TableRuntime.cs');
+			assert.ok(runtime.includes('"array" => ArrayParameter(column.ElementKind, value)') && runtime.includes('NpgsqlDbType.Array | NpgsqlDbType.TimestampTz'));
+			assert.ok(runtime.includes('kind == "array" && value is Array items ? items.Cast<object>().Select(item => FromDatabase(elementKind, item)).ToArray()'));
+			const program = file(data, 'api/Program.cs');
+			assert.strictEqual(program.split('e.SqlState == PostgresErrorCodes.UniqueViolation && RequestValidation.UniqueViolation(t, e.ConstraintName) is { } conflict').length, 3, 'POST and PUT map a unique violation');
+			assert.ok(program.includes('Results.ValidationProblem(conflict, statusCode: StatusCodes.Status409Conflict'));
 		});
 	});
 });

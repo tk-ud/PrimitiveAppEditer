@@ -22,7 +22,11 @@ Needs only the .NET 8 SDK (NuGet restore of Npgsql), no Docker. It compiles the 
 `RequestValidation.cs` / `TableRuntime.cs` as is and checks them against the fixture's Application Definition:
 enum values outside `values[].value`, zone-less timestamps and dates with a time part are rejected (all violations in
 one response), and response values are JSON values for json, UTC ISO 8601 (Z) for timestamp and YYYY-MM-DD for date.
-The Deploy E2E (`run.ts`) checks the same value conformance end to end through PostgreSQL (Seed and CRUD round trip).
+Array columns (registry.column-unique-array): the Definition carries `elementKind` / `unique` / `uniqueConstraint`, arrays are
+validated element by element (null element, element of another kind, enum element outside the values -> 400) and returned as
+JSON arrays, and a PostgreSQL unique violation on the UNIQUE constraint of a unique column maps to the column (409).
+The Deploy E2E (`run.ts`) checks the same value conformance end to end through PostgreSQL (Seed and CRUD round trip,
+array round trip, 409 ProblemDetails on a duplicated unique value for POST and PUT).
 
 ## CI / diagnostics
 

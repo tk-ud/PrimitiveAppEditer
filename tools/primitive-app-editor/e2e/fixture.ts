@@ -21,6 +21,10 @@ const PAYLOAD = '00000000-0000-4000-8000-0000000000c4';
 const HAPPENED_AT = '00000000-0000-4000-8000-0000000000c5';
 const DAY = '00000000-0000-4000-8000-0000000000c6';
 const STATUS_ENUM = '00000000-0000-4000-8000-0000000000c7';
+const CODE = '00000000-0000-4000-8000-0000000000c8';
+const SCORES = '00000000-0000-4000-8000-0000000000c9';
+const TAGS = '00000000-0000-4000-8000-0000000000ca';
+const SEEN = '00000000-0000-4000-8000-0000000000cb';
 const ROW1 = '00000000-0000-4000-8000-0000000000b1';
 const FN = '00000000-0000-4000-8000-0000000000f1';
 const BIND = '00000000-0000-4000-8000-0000000000d1';
@@ -36,7 +40,12 @@ function authoring(): IBuildAuthoringData {
 	const payload = { uuid: PAYLOAD, index: 3, name: 'payload', kind: TableColumnKind.Json, not_null: false, writable: true, searchable: false };
 	const happenedAt = { uuid: HAPPENED_AT, index: 4, name: 'happened_at', kind: TableColumnKind.Timestamp, not_null: false, writable: true, searchable: false };
 	const day = { uuid: DAY, index: 5, name: 'day', kind: TableColumnKind.Date, not_null: false, writable: true, searchable: false };
-	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [fatigue, name, status, payload, happenedAt, day], created_at: NOW });
+	// Unique / array columns (App Editer.md 8. Unique / 8. Array).
+	const code = { uuid: CODE, index: 6, name: 'code', kind: TableColumnKind.Text, unique: true, not_null: false, writable: true, searchable: false };
+	const scores = { uuid: SCORES, index: 7, name: 'scores', kind: TableColumnKind.Array, element_kind: TableColumnKind.Int, not_null: false, writable: true, searchable: false };
+	const tags = { uuid: TAGS, index: 8, name: 'tags', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: STATUS_ENUM, not_null: false, writable: true, searchable: false };
+	const seen = { uuid: SEEN, index: 9, name: 'seen', kind: TableColumnKind.Array, element_kind: TableColumnKind.Timestamp, not_null: false, writable: true, searchable: false };
+	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [fatigue, name, status, payload, happenedAt, day, code, scores, tags, seen], created_at: NOW });
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	return {
@@ -52,7 +61,7 @@ function authoring(): IBuildAuthoringData {
 		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now)],
 		assets: [],
-		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01' } }] }],
+		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01', [CODE]: 'P-1', [SCORES]: [3, 1], [TAGS]: ['active'], [SEEN]: ['2026-12-01T10:00:00+09:00'] } }] }],
 		workingDirectoryPaths: ['functions/linear.ts'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
 		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,

@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Raw Data CRUD over projected physical tables (data.raw)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (12. Raw Data, 9. Physical Table Expansion)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (12. Raw Data, 9. Physical Table Expansion, 8. Array, 8. Unique)
  *  Dispatch contract: docs/primitive-app-editor/Resolver.md (7 truncate, 9 insert, 10 delete, 11 update, 12 upsert, 13 select, 15 Service Dispatch)
  *--------------------------------------------------------------------------------------------*/
 
@@ -19,7 +19,7 @@ import {
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { resolveRegistryPhysicalTable, ROW_IDENTITY_COLUMN, RegistryServiceError } from './registryPhysicalExpansion.js';
 import { decodeRegistryPhysicalValue, encodeRegistryPhysicalValue, invalidRegistryPhysicalValue } from './registryService.js';
-import { isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, readTableRegistry, TableColumnKind } from './tableRegistry.js';
+import { isEnumRegistryColumn, isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, readTableRegistry, TableColumnKind } from './tableRegistry.js';
 
 /**
  * Raw Data = the Rows of a Physical Table (12. Raw Data).
@@ -32,8 +32,9 @@ import { isTableColumnValue, ITableRegistryColumn, ITableRegistryEntry, readTabl
  *
  * Every operation is one generic Resolver dispatch (no per-application `update_enemy_hp()`): it resolves
  * the target table and its columns from `table_registry` (Registry Resolve), validates the payload
- * against the Registry (Kind Validate; `enum` values against `enum_registry`), maps it onto the
- * Physical Table (Payload Map) and runs one Storage Operation in one transaction. Registry
+ * against the Registry (Kind Validate; `enum` values against `enum_registry`; `array` values element
+ * by element), rejects a duplicated value of a `unique: true` column before it is saved (8. Unique),
+ * maps it onto the Physical Table (Payload Map) and runs one Storage Operation in one transaction. Registry
  * Definition is never changed here (`create / alter / drop` belong to the Registry Service) and
  * `truncate` never drops the table. The Physical Schema is not an Authority: it is only the
  * storage the Registry resolved.
@@ -104,14 +105,22 @@ function resolveColumn(target: IResolvedTarget, key: string): ITableRegistryColu
 	return matches[0];
 }
 
-/** Kind Validate -> physical value. `enum` is validated against `enum_registry`. */
+const normalizeUuid = (value: unknown) => typeof value === 'string' && isRegistryUuid(value) ? normalizeRegistryUuid(value) : value;
+
+/**
+ * Kind Validate -> physical value. `enum` (and an array of enum) is validated against `enum_registry`;
+ * an `array` value is a List whose every element is a value of `element_kind` (8. Array).
+ */
 function mapValue(target: IResolvedTarget, column: ITableRegistryColumn, value: unknown): ProjectSqliteValue {
-	const normalized = column.kind === TableColumnKind.Uuid && typeof value === 'string' && isRegistryUuid(value) ? normalizeRegistryUuid(value) : value;
-	const valid = column.kind === TableColumnKind.Enum
+	const normalized = column.kind === TableColumnKind.Uuid ? normalizeUuid(value)
+		: column.kind === TableColumnKind.Array && column.element_kind === TableColumnKind.Uuid && Array.isArray(value) ? value.map(normalizeUuid)
+			: value;
+	const valid = isEnumRegistryColumn(column)
 		? isEnumColumnValue(target.enums, column, normalized)
 		: isTableColumnValue(column, normalized);
 	if (!valid) {
-		throw new RawDataError(`table '${target.physical}' column '${column.name}': ${JSON.stringify(value) ?? 'undefined'} is not a value of kind '${column.kind}'${column.not_null ? ' not_null' : ''}`);
+		const kind = column.kind === TableColumnKind.Array ? `array' of '${column.element_kind}` : column.kind;
+		throw new RawDataError(`table '${target.physical}' column '${column.name}': ${JSON.stringify(value) ?? 'undefined'} is not a value of kind '${kind}'${column.not_null ? ' not_null' : ''}`);
 	}
 	return encodeRegistryPhysicalValue(column.kind, normalized);
 }
@@ -150,7 +159,7 @@ function mapRow(target: IResolvedTarget, row: ProjectSqliteRow, resolveLabels = 
 	const labels: Record<string, string> = {};
 	for (const column of target.table.columns) {
 		const stored = row[column.name] ?? null;
-		const decoded = decodeRegistryPhysicalValue(column.kind, stored);
+		const decoded = decodeRegistryPhysicalValue(column.kind, stored, column.element_kind);
 		if (decoded === invalidRegistryPhysicalValue) {
 			throw new RawDataError(`table '${target.physical}' row '${String(row[ROW_IDENTITY_COLUMN])}' column '${column.name}': stored ${JSON.stringify(stored)} is not a value of kind '${column.kind}'`);
 		}
@@ -190,6 +199,7 @@ export class RawDataService {
 				throw new RawDataError(`table '${target.physical}' already has a row '${uuid}'`);
 			}
 			this.assertRequiredColumns(target, payload);
+			await this.assertUniqueValues(statements, target, uuid, payload);
 			await this.insertRow(statements, target, uuid, payload);
 			return { uuid, row: await this.readRow(statements, target, uuid) };
 		});
@@ -207,15 +217,17 @@ export class RawDataService {
 				throw new RawDataError('update requires at least one column value');
 			}
 			await this.requireRow(statements, target, rowUuid);
+			await this.assertUniqueValues(statements, target, rowUuid, payload);
 			await this.updateRow(statements, target, rowUuid, payload);
 			return { uuid: rowUuid, row: await this.readRow(statements, target, rowUuid) };
 		});
 	}
 
 	/**
-	 * `upsert(request)`: the Conflict Identity is resolved from the Registry projection, which defines
-	 * exactly one unique identity for Raw Data: the Row identity `uuid` (PRIMARY KEY). It is never guessed:
-	 * a request without it is rejected.
+	 * `upsert(request)`: the Conflict Identity is resolved from the Registry projection: the Row identity
+	 * `uuid` (PRIMARY KEY). A `unique: true` column (8. Unique) is a constraint, not a Conflict Identity: a
+	 * duplicated value is rejected, never merged. The Conflict Identity is never guessed: a request without
+	 * it is rejected.
 	 */
 	upsert(tableUuid: string, values: RawDataValues): Promise<IRawDataUpsertResult> {
 		return this.run(tableUuid, async (statements, target) => {
@@ -226,11 +238,13 @@ export class RawDataService {
 			const uuid = payload.uuid;
 			if (await this.findRow(statements, target, uuid)) {
 				if (payload.columns.size > 0) {
+					await this.assertUniqueValues(statements, target, uuid, payload);
 					await this.updateRow(statements, target, uuid, payload);
 				}
 				return { operation: 'update' as const, uuid, row: await this.readRow(statements, target, uuid) };
 			}
 			this.assertRequiredColumns(target, payload);
+			await this.assertUniqueValues(statements, target, uuid, payload);
 			await this.insertRow(statements, target, uuid, payload);
 			return { operation: 'insert' as const, uuid, row: await this.readRow(statements, target, uuid) };
 		});
@@ -319,6 +333,25 @@ export class RawDataService {
 			const value = [...payload.columns].find(([given]) => given === column)?.[1];
 			if (column.not_null && (value === undefined || value === null)) {
 				throw new RawDataError(`table '${target.physical}' column '${column.name}' is not_null and requires a value`);
+			}
+		}
+	}
+
+	/**
+	 * 8. Unique (Raw Data Save): a non-null value of a `unique: true` column that another Row of the table
+	 * already holds is rejected before the save. `null` (absent) is never a duplicate. The physical UNIQUE
+	 * INDEX projected by the Registry Service enforces the same constraint in storage.
+	 */
+	private async assertUniqueValues(statements: IProjectSqliteStatements, target: IResolvedTarget, uuid: string, payload: IMappedPayload): Promise<void> {
+		for (const [column, value] of payload.columns) {
+			if (!column.unique || value === null) {
+				continue;
+			}
+			const holder = await statements.get(
+				`SELECT ${quoteIdentifier(ROW_IDENTITY_COLUMN)} FROM ${quoteIdentifier(target.physical)} WHERE ${quoteIdentifier(column.name)} = ? AND ${quoteIdentifier(ROW_IDENTITY_COLUMN)} <> ? LIMIT 1`,
+				[value, uuid]);
+			if (holder) {
+				throw new RawDataError(`table '${target.physical}' column '${column.name}' is unique: ${JSON.stringify(decodeRegistryPhysicalValue(column.kind, value, column.element_kind))} is already held by row '${String(holder[ROW_IDENTITY_COLUMN])}'`);
 			}
 		}
 	}

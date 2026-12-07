@@ -52,7 +52,7 @@ suite('Primitive App Editor - Physical Table Expansion', () => {
 
 	test('Kind Dispatch covers every table_registry kind and rejects anything else', () => {
 		assert.deepStrictEqual(Object.keys(registryKindProjections).sort(), [...tableColumnKinds].sort());
-		assert.deepStrictEqual(tableColumnKinds.map(kind => dispatchRegistryKind(kind).type), ['TEXT', 'TEXT', 'INTEGER', 'REAL', 'INTEGER', 'TEXT', 'TEXT', 'TEXT', 'TEXT']);
+		assert.deepStrictEqual(tableColumnKinds.map(kind => dispatchRegistryKind(kind).type), ['TEXT', 'TEXT', 'INTEGER', 'REAL', 'INTEGER', 'TEXT', 'TEXT', 'TEXT', 'TEXT', 'TEXT']);
 		assert.strictEqual(stageOf(() => dispatchRegistryKind('float' as TableColumnKind)), RegistryExpansionStage.KindDispatch);
 	});
 
@@ -91,7 +91,7 @@ suite('Primitive App Editor - Physical Table Expansion', () => {
 	});
 
 	test('Column Validate rejects invalid, duplicate and row identity column names before Kind Dispatch', () => {
-		const columns = (...names: string[]) => names.map((name, index) => ({ uuid: `00000000-0000-4000-8000-0000000000${(0xc1 + index).toString(16)}`, index, name, kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, enum: null }));
+		const columns = (...names: string[]) => names.map((name, index) => ({ uuid: `00000000-0000-4000-8000-0000000000${(0xc1 + index).toString(16)}`, index, name, kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null }));
 		validateRegistryTableColumns({ name: 'player', columns: columns('hp', 'max_hp') });
 		assert.strictEqual(stageOf(() => validateRegistryTableColumns({ name: 'player', columns: columns('Max HP') })), RegistryExpansionStage.ColumnValidate);
 		assert.strictEqual(stageOf(() => validateRegistryTableColumns({ name: 'player', columns: columns('uuid') })), RegistryExpansionStage.ColumnValidate);

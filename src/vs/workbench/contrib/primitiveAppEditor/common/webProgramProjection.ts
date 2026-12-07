@@ -5,10 +5,10 @@
 
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
-import { IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
+import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
-import { ITableRegistryColumn, TableColumnKind } from './tableRegistry.js';
+import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
 
 /**
  * ```text
@@ -190,8 +190,10 @@ function serializeUiApplication(application: readonly IApplicationCodeFile[]): s
 
 /**
  * Serializes the Application Definition (Schema / Binding). Seed Raw Data stays in `002_seed_data.sql`.
- * Each `kind: enum` column carries the `values[].value` of its `enum_registry` entry (`enumValues`, 11. Usage:
- * Input Validation), so Request Validation derives its rule from the Definition only; other columns carry `null`.
+ * Each `kind: enum` column (and array of enum) carries the `values[].value` of its `enum_registry` entry (`enumValues`,
+ * 11. Usage: Input Validation), so Request Validation derives its rule from the Definition only; other columns carry
+ * `null`. An array column carries its `elementKind` (8. Array); a `unique: true` column carries the name of its
+ * PostgreSQL UNIQUE constraint (`uniqueConstraint`), through which the API maps a unique violation to 409 (8. Unique).
  */
 function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSchema): string {
 	const { definition } = output;
@@ -199,14 +201,17 @@ function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSche
 	const registryColumns = new Map<string, ITableRegistryColumn>(definition.schema.tables.flatMap(table => table.columns.map(column => [column.uuid, column] as const)));
 	const enumValues = (registryUuid: string | undefined): readonly string[] | null => {
 		const column = registryUuid === undefined ? undefined : registryColumns.get(registryUuid);
-		return column?.kind === TableColumnKind.Enum ? enums.resolveColumn(column).values.map(value => value.value) : null;
+		return column && isEnumRegistryColumn(column) ? enums.resolveColumn(column).values.map(value => value.value) : null;
 	};
 	return `${JSON.stringify({
 		tables: schema.tables.map(table => ({
 			uuid: table.registryUuid,
 			schema: table.schema,
 			name: table.name,
-			columns: table.columns.map(column => ({ uuid: column.registryUuid ?? null, name: column.name, kind: column.kind, notNull: column.notNull, searchable: column.searchable, enumValues: enumValues(column.registryUuid) })),
+			columns: table.columns.map(column => ({
+				uuid: column.registryUuid ?? null, name: column.name, kind: column.kind, notNull: column.notNull, searchable: column.searchable, enumValues: enumValues(column.registryUuid),
+				elementKind: column.elementKind, unique: column.unique, uniqueConstraint: column.unique ? getPostgresqlUniqueConstraintName(table, column) : null,
+			})),
 		})),
 		relations: projectRelationDefinitions(definition.schema.relations, definition.schema.tables),
 		functions: definition.schema.functions,
@@ -254,8 +259,12 @@ const DEFINITION_CS = `using System.Text.Json;
 
 namespace ${API_NAMESPACE};
 
-/// <summary>One column. <c>EnumValues</c> is the <c>enum_registry</c> <c>values[].value</c> list of a <c>kind: enum</c> column, otherwise null.</summary>
-public sealed record ColumnDefinition(string? Uuid, string Name, string Kind, bool NotNull, bool Searchable, IReadOnlyList<string>? EnumValues);
+/// <summary>
+/// One column. <c>EnumValues</c> is the <c>enum_registry</c> <c>values[].value</c> list of a <c>kind: enum</c> column (or an array of enum),
+/// otherwise null. <c>ElementKind</c> is the element kind of a <c>kind: array</c> column. <c>UniqueConstraint</c> is the PostgreSQL
+/// UNIQUE constraint of a <c>unique: true</c> column.
+/// </summary>
+public sealed record ColumnDefinition(string? Uuid, string Name, string Kind, bool NotNull, bool Searchable, IReadOnlyList<string>? EnumValues, string? ElementKind = null, bool Unique = false, string? UniqueConstraint = null);
 
 public sealed record TableDefinition(string Uuid, string Schema, string Name, IReadOnlyList<ColumnDefinition> Columns)
 {
@@ -364,8 +373,8 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \t\t\tfor (var i = 0; i < reader.FieldCount; i++)
 \t\t\t{
 \t\t\t\tvar name = reader.GetName(i);
-\t\t\t\tvar kind = table.Columns.FirstOrDefault(c => c.Name == name)?.Kind;
-\t\t\t\trow[name] = reader.IsDBNull(i) ? null : ResponseValue.FromDatabase(kind, reader.GetValue(i));
+\t\t\t\tvar column = table.Columns.FirstOrDefault(c => c.Name == name);
+\t\t\t\trow[name] = reader.IsDBNull(i) ? null : ResponseValue.FromDatabase(column?.Kind, column?.ElementKind, reader.GetValue(i));
 \t\t\t}
 \t\t\trows.Add(row);
 \t\t}
@@ -389,17 +398,38 @@ public sealed class TableRuntime(NpgsqlDataSource dataSource)
 \t\t\t// 8. Date / Timestamp: the explicit offset (checked by RequestValidation) is applied and the instant is stored as UTC.
 \t\t\t"timestamp" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = DateTimeOffset.Parse(value.GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.None).UtcDateTime },
 \t\t\t"json" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = value.GetRawText() },
+\t\t\t// 8. Array: a PostgreSQL array of the element kind (enum elements are text).
+\t\t\t"array" => ArrayParameter(column.ElementKind, value),
 \t\t\t_ => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = value.GetString() },
+\t\t};
+\t}
+
+\tprivate static NpgsqlParameter ArrayParameter(string? elementKind, JsonElement value)
+\t{
+\t\tvar items = value.EnumerateArray().ToList();
+\t\treturn elementKind switch
+\t\t{
+\t\t\t"uuid" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid, Value = items.Select(i => i.GetGuid()).ToArray() },
+\t\t\t"int" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = items.Select(i => i.GetInt64()).ToArray() },
+\t\t\t"double" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Double, Value = items.Select(i => i.GetDouble()).ToArray() },
+\t\t\t"bool" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Boolean, Value = items.Select(i => i.GetBoolean()).ToArray() },
+\t\t\t"date" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Date, Value = items.Select(i => DateOnly.ParseExact(i.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToArray() },
+\t\t\t"timestamp" => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = items.Select(i => DateTimeOffset.Parse(i.GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.None).UtcDateTime).ToArray() },
+\t\t\t_ => new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text, Value = items.Select(i => i.GetString()!).ToArray() },
 \t\t};
 \t}
 }
 
 /// <summary>
 /// Response Value: a stored value -> the JSON value of the column's Semantic Type (App Editer.md 31. Request Validation).
-/// json -> JSON value (never a JSON string of it), timestamp -> UTC ISO 8601 (Z), date -> yyyy-MM-dd.
+/// json -> JSON value (never a JSON string of it), timestamp -> UTC ISO 8601 (Z), date -> yyyy-MM-dd,
+/// array -> JSON array whose elements are the element kind's representation.
 /// </summary>
 public static class ResponseValue
 {
+\tpublic static object? FromDatabase(string? kind, string? elementKind, object value) =>
+\t\tkind == "array" && value is Array items ? items.Cast<object>().Select(item => FromDatabase(elementKind, item)).ToArray() : FromDatabase(kind, value);
+
 \tpublic static object? FromDatabase(string? kind, object value) => (kind, value) switch
 \t{
 \t\t("json", string text) => JsonDocument.Parse(text).RootElement.Clone(),
@@ -422,8 +452,9 @@ using System.Text.RegularExpressions;
 namespace ${API_NAMESPACE};
 
 /// <summary>
-/// Request Validation for Insert / Update bodies. Rules derive only from the Application Definition (column kind / not_null / enum values);
-/// every violation is collected so that one 400 ProblemDetails reports them all. Unknown keys are ignored.
+/// Request Validation for Insert / Update bodies. Rules derive only from the Application Definition (column kind / element kind /
+/// not_null / enum values); every violation is collected so that one 400 ProblemDetails reports them all. Unknown keys are ignored.
+/// A unique violation reported by PostgreSQL on the UNIQUE constraint of a unique column maps to 409 (<see cref="UniqueViolation"/>).
 /// </summary>
 public static class RequestValidation
 {
@@ -464,7 +495,19 @@ public static class RequestValidation
 \t\t\t\t}
 \t\t\t\tcontinue;
 \t\t\t}
-\t\t\tif (!IsValid(column.Kind, value, allowNull: true))
+\t\t\tif (column.Kind == "array")
+\t\t\t{
+\t\t\t\t// 8. Array: a JSON array whose every element is a value of the element kind; an element is never null.
+\t\t\t\tif (value.ValueKind != JsonValueKind.Array || !value.EnumerateArray().All(item => IsValid(column.ElementKind ?? "", item, allowNull: false)))
+\t\t\t\t{
+\t\t\t\t\terrors[column.Name] = ["Must be a JSON array of non-null elements. Each element: " + Expected(column.ElementKind ?? "")];
+\t\t\t\t}
+\t\t\t\telse if (column.ElementKind == "enum" && value.EnumerateArray().Any(item => !(column.EnumValues ?? []).Contains(item.GetString()!, StringComparer.Ordinal)))
+\t\t\t\t{
+\t\t\t\t\terrors[column.Name] = ["Every element must be one of the enum values: " + string.Join(", ", column.EnumValues ?? []) + "."];
+\t\t\t\t}
+\t\t\t}
+\t\t\telse if (!IsValid(column.Kind, value, allowNull: true))
 \t\t\t{
 \t\t\t\terrors[column.Name] = [Expected(column.Kind)];
 \t\t\t}
@@ -475,6 +518,16 @@ public static class RequestValidation
 \t\t\t}
 \t\t}
 \t\treturn errors;
+\t}
+
+\t/// <summary>
+\t/// 8. Unique: the errors (column name -> message) of a unique violation on <paramref name="constraint"/>, or null when the
+\t/// constraint is not the UNIQUE constraint of a unique column (other DB constraints are not translated to 4xx).
+\t/// </summary>
+\tpublic static Dictionary<string, string[]>? UniqueViolation(TableDefinition table, string? constraint)
+\t{
+\t\tvar column = constraint is null ? null : table.Columns.FirstOrDefault(c => c.Unique && c.UniqueConstraint == constraint);
+\t\treturn column is null ? null : new Dictionary<string, string[]> { [column.Name] = ["The value is already used by another row (unique)."] };
 \t}
 
 \t/// <summary>Kind Dispatch of the column kind to the accepted JSON type / format (the inverse of TableRuntime.Parameter).</summary>
@@ -653,7 +706,14 @@ tables.MapPost("", async (string schema, string table, JsonElement values, Appli
 \tif (definition.Find(schema, table) is not { } t) { return Results.NotFound(); }
 \tif (RequestValidation.Validate(t, values, isInsert: true) is { Count: > 0 } errors) { return Results.ValidationProblem(errors); }
 \tvar uuid = values.TryGetProperty("uuid", out var given) ? given.GetGuid() : Guid.NewGuid();
-\tawait runtime.InsertAsync(t, uuid, values, cancellation);
+\ttry
+\t{
+\t\tawait runtime.InsertAsync(t, uuid, values, cancellation);
+\t}
+\tcatch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && RequestValidation.UniqueViolation(t, e.ConstraintName) is { } conflict)
+\t{
+\t\treturn Results.ValidationProblem(conflict, statusCode: StatusCodes.Status409Conflict, title: "Unique constraint violation.");
+\t}
 \treturn Results.Created($"/api/tables/{schema}/{table}/{uuid}", new { uuid });
 });
 
@@ -661,7 +721,14 @@ tables.MapPut("{uuid:guid}", async (string schema, string table, Guid uuid, Json
 {
 \tif (definition.Find(schema, table) is not { } t) { return Results.NotFound(); }
 \tif (RequestValidation.Validate(t, values, isInsert: false) is { Count: > 0 } errors) { return Results.ValidationProblem(errors); }
-\treturn await runtime.UpdateAsync(t, uuid, values, cancellation) ? Results.NoContent() : Results.NotFound();
+\ttry
+\t{
+\t\treturn await runtime.UpdateAsync(t, uuid, values, cancellation) ? Results.NoContent() : Results.NotFound();
+\t}
+\tcatch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation && RequestValidation.UniqueViolation(t, e.ConstraintName) is { } conflict)
+\t{
+\t\treturn Results.ValidationProblem(conflict, statusCode: StatusCodes.Status409Conflict, title: "Unique constraint violation.");
+\t}
 });
 
 tables.MapDelete("{uuid:guid}", async (string schema, string table, Guid uuid, ApplicationDefinition definition, TableRuntime runtime, CancellationToken cancellation) =>

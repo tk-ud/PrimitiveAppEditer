@@ -41,9 +41,9 @@ const now = () => new Date('2026-11-29T00:00:00Z');
 const table: ITableRegistryEntry = {
 	uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player', created_at: '2026-11-29T00:00:00.000Z',
 	columns: [
-		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, enum: null },
-		{ uuid: FATIGUE, index: 1, name: 'fatigue', label: 'Fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: false, enum: null },
-		{ uuid: HP, index: 2, name: 'hp', kind: TableColumnKind.Int, not_null: true, writable: true, searchable: false, enum: null },
+		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
+		{ uuid: FATIGUE, index: 1, name: 'fatigue', label: 'Fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
+		{ uuid: HP, index: 2, name: 'hp', kind: TableColumnKind.Int, not_null: true, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
 	],
 };
 const fn = createFunctionRegistryEntry({
@@ -294,8 +294,8 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		const view = createView({
 			functions: [createFunctionRegistryEntry({ uuid: SAVE_FN, ...toFunctionRegistryEntryInput(saveDefinition, 1) }, undefined, now)],
 			columns: [
-				{ uuid: PROFILE, index: 3, name: 'profile', kind: TableColumnKind.Json, not_null: false, writable: true, searchable: false, enum: null },
-				{ uuid: SAVED, index: 4, name: 'saved', kind: TableColumnKind.Bool, not_null: false, writable: true, searchable: false, enum: null },
+				{ uuid: PROFILE, index: 3, name: 'profile', kind: TableColumnKind.Json, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
+				{ uuid: SAVED, index: 4, name: 'saved', kind: TableColumnKind.Bool, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
 			],
 		});
 		await view.show(ROW, PLAYER);

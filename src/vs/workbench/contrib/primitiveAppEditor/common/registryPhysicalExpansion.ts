@@ -124,6 +124,8 @@ export const registryKindProjections: Readonly<Record<TableColumnKind, IRegistry
 	[TableColumnKind.Timestamp]: Object.freeze({ type: 'TEXT' }),
 	[TableColumnKind.Enum]: Object.freeze({ type: 'TEXT' }),
 	[TableColumnKind.Json]: Object.freeze({ type: 'TEXT' }),
+	// 8. Array: the validated List is stored as JSON text.
+	[TableColumnKind.Array]: Object.freeze({ type: 'TEXT' }),
 } satisfies Record<TableColumnKind, IRegistryKindProjection>);
 
 /** Kind Dispatch of one column `kind`. */
@@ -148,6 +150,8 @@ export interface IRegistryPhysicalColumn {
 	readonly type: string;
 	readonly notNull: boolean;
 	readonly primaryKey: boolean;
+	/** `unique: true` (8. Unique): projected as a SQLite UNIQUE INDEX ({@link resolveRegistryUniqueIndexName}). */
+	readonly unique: boolean;
 	/** `table_registry` column uuid; `undefined` for the row identity column. */
 	readonly registryUuid: string | undefined;
 }
@@ -164,10 +168,10 @@ export interface IRegistryPhysicalSchema {
 	readonly tables: readonly IRegistryPhysicalTable[];
 }
 
-const rowIdentityColumn: IRegistryPhysicalColumn = Object.freeze({ name: ROW_IDENTITY_COLUMN, type: 'TEXT', notNull: true, primaryKey: true, registryUuid: undefined });
+const rowIdentityColumn: IRegistryPhysicalColumn = Object.freeze({ name: ROW_IDENTITY_COLUMN, type: 'TEXT', notNull: true, primaryKey: true, unique: false, registryUuid: undefined });
 
-function projectColumn(column: Pick<ITableRegistryColumn, 'uuid' | 'name' | 'kind' | 'not_null'>, notNull = column.not_null): IRegistryPhysicalColumn {
-	return Object.freeze({ name: column.name, type: dispatchRegistryKind(column.kind).type, notNull, primaryKey: false, registryUuid: column.uuid });
+function projectColumn(column: Pick<ITableRegistryColumn, 'uuid' | 'name' | 'kind' | 'not_null'> & { readonly unique?: boolean }, notNull = column.not_null): IRegistryPhysicalColumn {
+	return Object.freeze({ name: column.name, type: dispatchRegistryKind(column.kind).type, notNull, primaryKey: false, unique: column.unique === true, registryUuid: column.uuid });
 }
 
 /** Expands one entry: Schema Validate -> Column Validate -> Kind Dispatch. */
@@ -205,6 +209,22 @@ export function expandRegistryPhysicalSchema(entries: readonly ITableRegistryEnt
 
 // #region DDL Generate
 
+/**
+ * Name of the SQLite UNIQUE INDEX projecting `unique: true` of a column (8. Unique). It derives from the
+ * Machine Identity of the table and the column (never from names, so a table / column rename keeps it), and
+ * contains `__`, which Registry names never do, so it cannot collide with a projected table.
+ */
+export function resolveRegistryUniqueIndexName(table: Pick<ITableRegistryEntry, 'uuid'>, column: Pick<ITableRegistryColumn, 'uuid'>): string {
+	const hex = (uuid: string) => uuid.toLowerCase().replace(/-/g, '');
+	return `pae_unique__${hex(table.uuid)}__${hex(column.uuid)}`;
+}
+
+/** `CREATE UNIQUE INDEX` of a `unique: true` column on the physical table `physicalTable`. */
+export function generateRegistryUniqueIndex(physicalTable: string, table: Pick<ITableRegistryEntry, 'uuid'>, column: Pick<ITableRegistryColumn, 'uuid' | 'name'>): string {
+	assertBoundaryFlow(BoundaryNode.AppEditorRegistryService, BoundaryNode.SQLiteDdl);
+	return `CREATE UNIQUE INDEX ${quoteIdentifier(resolveRegistryUniqueIndexName(table, column))} ON ${quoteIdentifier(physicalTable)} (${quoteIdentifier(column.name)})`;
+}
+
 /** Physical column definition; `notNull` overrides the Registry constraint (e.g. ADD COLUMN before a Constraint migration). */
 export function generateRegistryColumnDefinition(column: Pick<ITableRegistryColumn, 'uuid' | 'name' | 'kind' | 'not_null'>, notNull = column.not_null): string {
 	return physicalColumnDefinition(projectColumn(column, notNull));
@@ -216,7 +236,8 @@ function physicalColumnDefinition(column: IRegistryPhysicalColumn): string {
 
 /**
  * DDL Generate of a physical table: `CREATE TABLE` named `physicalName` (default: the projected
- * name). Only DDL: no trigger, no physical foreign key.
+ * name). Only DDL: no trigger, no physical foreign key. The UNIQUE INDEX of a `unique: true` column is
+ * a separate statement ({@link generateRegistryUniqueIndex}).
  */
 export function generateRegistryCreateTable(table: IRegistryPhysicalTable, physicalName = table.name): string {
 	assertBoundaryFlow(BoundaryNode.AppEditorRegistryService, BoundaryNode.SQLiteDdl);

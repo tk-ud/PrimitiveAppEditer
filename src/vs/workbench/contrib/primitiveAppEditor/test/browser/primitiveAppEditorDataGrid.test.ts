@@ -22,8 +22,8 @@ const BOB = '00000000-0000-4000-8000-0000000000b2';
 const table: ITableRegistryEntry = {
 	uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player', created_at: '2026-11-29T00:00:00.000Z',
 	columns: [
-		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, enum: null },
-		{ uuid: HP, index: 1, name: 'hp', kind: TableColumnKind.Int, not_null: true, writable: true, searchable: false, enum: null },
+		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
+		{ uuid: HP, index: 1, name: 'hp', kind: TableColumnKind.Int, not_null: true, writable: true, searchable: false, unique: false, enum: null, element_kind: null },
 	],
 };
 
@@ -94,7 +94,7 @@ suite('PrimitiveAppEditor Data Grid structural editing', () => {
 		const RED_KEY = '00000000-0000-4000-8000-000000000120';
 		const MISSING_KEY = '00000000-0000-4000-8000-000000000129';
 		const CAROL = '00000000-0000-4000-8000-0000000000b3';
-		const teamTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TEAM_COLUMN, index: 1, name: 'team', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, enum: null }] };
+		const teamTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TEAM_COLUMN, index: 1, name: 'team', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null }] };
 		const rows = [{ uuid: ALICE, values: { [NAME]: 'Alice', [TEAM_COLUMN]: RED_KEY.toUpperCase() } }, { uuid: BOB, values: { [NAME]: 'Bob', [TEAM_COLUMN]: null } }, { uuid: CAROL, values: { [NAME]: 'Carol', [TEAM_COLUMN]: MISSING_KEY } }];
 		const api = {
 			select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: rows }),
@@ -111,7 +111,7 @@ suite('PrimitiveAppEditor Data Grid structural editing', () => {
 	test('a uuid column without a Relation shows its UUID value (uuid_field), never an unresolved indication (editor.uuid-column-input)', async () => {
 		const TARGET_COLUMN = '00000000-0000-4000-8000-0000000000c4';
 		const TARGET = '00000000-0000-4000-8000-000000000130';
-		const targetTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TARGET_COLUMN, index: 1, name: 'target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, enum: null }] };
+		const targetTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TARGET_COLUMN, index: 1, name: 'target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, unique: false, enum: null, element_kind: null }] };
 		const rows = [{ uuid: ALICE, values: { [NAME]: 'Alice', [TARGET_COLUMN]: TARGET } }, { uuid: BOB, values: { [NAME]: 'Bob', [TARGET_COLUMN]: null } }];
 		const api = {
 			select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: rows }),

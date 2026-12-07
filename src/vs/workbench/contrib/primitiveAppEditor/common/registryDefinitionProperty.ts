@@ -11,7 +11,7 @@ import { IRelationRegistryEntry } from './relationRegistry.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 import { IRendererRegistryEntry } from './rendererRegistry.js';
 import { IResolverOperationRequest } from './resolver.js';
-import { ITableRegistryColumn, ITableRegistryEntry, TableColumnKind, tableColumnKinds } from './tableRegistry.js';
+import { isEnumRegistryColumn, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind, tableColumnKinds } from './tableRegistry.js';
 
 /**
  * Individual Properties of one selected Registry definition, edited in the Registry Driven Inspector
@@ -311,9 +311,14 @@ export function createRegistryDefinitionAlterRequest(target: IRegistryDefinition
 						unknownProperty(key);
 				}
 			}
-			// Only an enum column references an enum: a kind changed away from enum drops the reference.
+			// Only an enum column (or an array of enum) references an enum: a kind changed away from it drops the
+			// reference, and only an array column has an element_kind (8. Array).
 			const kind = payload.kind ?? found.column.kind;
-			if (kind !== TableColumnKind.Enum && (payload.enum !== undefined || found.column.enum !== null)) {
+			if (kind !== TableColumnKind.Array && found.column.element_kind !== null) {
+				payload.element_kind = null;
+			}
+			const elementKind = payload.element_kind !== undefined ? payload.element_kind : found.column.element_kind;
+			if (!isEnumRegistryColumn({ kind: kind as TableColumnKind, element_kind: elementKind as TableColumnElementKind | null }) && (payload.enum !== undefined || found.column.enum !== null)) {
 				payload.enum = null;
 			}
 			return Object.freeze({
