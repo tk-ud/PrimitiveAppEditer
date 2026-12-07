@@ -29,6 +29,7 @@ import { RendererBindingService } from '../../common/rendererRegistry.js';
 import { Resolver } from '../../common/resolver.js';
 import { TableColumnKind } from '../../common/tableRegistry.js';
 import { ActivityBarItem, createSideBarTree, EditorTabKind, ISideBarContext, WorkbenchViewsModel } from '../../common/workbenchViews.js';
+import { discoverFunctionPrograms } from '../../common/functionProgramScan.js';
 import { ProjectSqliteBridgeDatabaseFactory } from '../../common/projectSqliteBridge.js';
 import { ProjectSqliteBridgeChannel } from '../../node/projectSqliteBridgeChannel.js';
 
@@ -89,19 +90,27 @@ suite('Primitive App Editor - Workbench views over a Ready Project (workbench.vi
 			await session.close();
 			await fs.mkdir(join(tempRoot, 'game', 'functions'), { recursive: true });
 			await fs.writeFile(join(tempRoot, 'game', 'functions', 'enemy.cs'), '// program');
+			await fs.mkdir(join(tempRoot, 'game', 'scripts'), { recursive: true });
+			await fs.writeFile(join(tempRoot, 'game', 'scripts', 'seed.py'), '# script');
 
 			const state = await session.open(root);
 			assert.strictEqual(state.state, ProjectOpenState.Ready);
+			// The App Explorer listing (workbench.app-explorer-programs): Program Discovery of functions/ and scripts/ on disk.
+			const listing = { functions: await discoverFunctionPrograms(fileService, state.result!.paths.functions), scripts: await discoverFunctionPrograms(fileService, state.result!.paths.scripts) };
 			const context: ISideBarContext = {
 				registry: state.registry,
 				functionBindings: await session.database!.transaction(statements => readFunctionBindings(statements)),
 				assets: state.assets ?? [],
-				programs: state.functionScan?.programs ?? [],
+				programs: listing.functions,
+				scripts: listing.scripts,
 				rootName: 'game',
 			};
 
 			const explorer = createSideBarTree(ActivityBarItem.Explorer, context);
-			assert.deepStrictEqual(explorer[0].children.map(node => [node.label, node.open]), [['enemy.cs', { kind: 'file', path: 'functions/enemy.cs' }]]);
+			assert.deepStrictEqual(explorer[0].children.map(node => [node.label, node.children.map(file => [file.label, file.open])]), [
+				['functions', [['enemy.cs', { kind: 'file', path: 'functions/enemy.cs' }]]],
+				['scripts', [['seed.py', { kind: 'file', path: 'scripts/seed.py' }]]],
+			]);
 			const registry = createSideBarTree(ActivityBarItem.Registry, context);
 			assert.deepStrictEqual(registry[0].children.map(node => [node.label, node.uuid]), [['Enemy', ENEMY]]);
 			assert.deepStrictEqual(registry[1].children[0].children.map(node => [node.label, node.description]), [['name', 'text'], ['hp', 'int']]);

@@ -62,6 +62,7 @@ function context(ready = true): ISideBarContext {
 		functionBindings: ready ? [binding] : [],
 		assets: ready ? [createAsset({ uuid: IMG, index: 0, name: 'hero', kind: AssetKind.Image, source: 'assets/image/hero.png' }), createAsset({ index: 1, name: 'bgm', kind: AssetKind.Audio, source: 'assets/audio/bgm.ogg' })] : [],
 		programs: ready ? [{ path: 'player.cs', resource: URI.file('/p/functions/player.cs') }, { path: 'ai/enemy.cs', resource: URI.file('/p/functions/ai/enemy.cs') }] : [],
+		scripts: ready ? [{ path: 'build.sh', resource: URI.file('/p/scripts/build.sh') }] : [],
 		rootName: 'game',
 	};
 }
@@ -105,8 +106,17 @@ suite('Primitive App Editor - workbench views', () => {
 		const tree = createSideBarTree(ActivityBarItem.Explorer, context());
 		assert.strictEqual(tree[0].label, 'game');
 		const files = flatten(tree).filter(entry => entry.open?.kind === 'file');
-		assert.deepStrictEqual(files.map(entry => [entry.label, entry.open]), [['enemy.cs', { kind: 'file', path: 'functions/ai/enemy.cs' }], ['player.cs', { kind: 'file', path: 'functions/player.cs' }]]);
+		assert.deepStrictEqual(files.map(entry => [entry.label, entry.open]), [['enemy.cs', { kind: 'file', path: 'functions/ai/enemy.cs' }], ['player.cs', { kind: 'file', path: 'functions/player.cs' }], ['build.sh', { kind: 'file', path: 'scripts/build.sh' }]]);
 		assert.ok(files.every(entry => entry.selection === undefined && entry.uuid === undefined), 'a file is not a Registry Item');
+	});
+
+	test('Explorer shows functions/ and scripts/ under the Working Directory node with no create action (workbench.app-explorer-programs)', () => {
+		const tree = createSideBarTree(ActivityBarItem.Explorer, context());
+		assert.deepStrictEqual(tree[0].children.map(entry => [entry.id, entry.label]), [['explorer:functions', 'functions'], ['explorer:scripts', 'scripts']]);
+		assert.deepStrictEqual(tree[0].children[1].children.map(entry => entry.label), ['build.sh']);
+		assert.ok(flatten(tree).every(entry => entry.create === undefined && entry.deployTemplateActions === undefined), 'the App Explorer has no file creation action');
+		const empty = createSideBarTree(ActivityBarItem.Explorer, { ...context(), programs: [], scripts: undefined });
+		assert.deepStrictEqual(empty[0].children.map(entry => [entry.label, entry.children.length]), [['functions', 0], ['scripts', 0]]);
 	});
 
 	test('Registry lists Table / Column / Relation / Enum / Function / Renderer in Registry order with Item Identity', () => {

@@ -3663,8 +3663,14 @@ section:
               - "§39 Application Code Boundary"
         depends_on:
           - "workbench.views"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit 3b2127f0: common/workingDirectoryPrograms.ts (WorkingDirectoryPrograms) discovers the files of functions/ and scripts/ via discoverFunctionPrograms and re-discovers them (RunOnceScheduler debounce) on IFileService.onDidFilesChange affecting either directory and on onDidRunOperation (create / delete / move / copy) whose resource or target is in / above either directory; onDidChange fires only when the listing differs, stale results are dropped, failures go to onDidFail (previous listing kept)"
+          - "common/workbenchViews.ts: ISideBarContext.scripts added; Explorer tree = Working Directory node -> 'functions' (explorer:functions) and 'scripts' (explorer:scripts) groups, files open { kind: 'file', path: 'functions/...' | 'scripts/...' } in the Code Editor; no create / Context Action on any Explorer node (creation / editing stays with Code OSS Explorer / Code Editor)"
+          - "browser/primitiveAppEditorService.ts: on Project Ready a WorkingDirectoryPrograms instance (MutableDisposable, cleared on every state change) watches functions/ and scripts/; its change fires onDidChangeProject (generation guarded) so the App Explorer view re-renders without Window Reload; getSideBarContext returns its functions / scripts listing (fallback: Function Scan programs). Integration fix of workbench.views: previously only functions/ (Function Scan programs) was listed and scripts/ never appeared"
+          - "Test test/common/workingDirectoryPrograms.test.ts (FileService + InMemoryFileSystemProvider): missing scripts/ lists nothing; create scripts/tools/build.sh, rename functions/player.cs -> hero.cs, delete scripts/tools each refresh the listing via onDidChange; a change under assets/ does not; listing feeds the Explorer tree. Mutation check: disabling the scheduler trigger makes the create / rename / delete test fail (restored afterwards)"
+          - "Test test/common/workbenchViews.test.ts: Explorer files include scripts/build.sh; functions / scripts groups under the Working Directory node, both shown when empty, no create action. test/node/workbenchViews.test.ts: real-disk Ready Project with functions/enemy.cs and scripts/seed.py lists both under their groups"
+          - "Verification: mocha (tdd) over primitiveAppEditor test/common + test/node compiled with tsc 5.9: 514 passing, 0 failing; tsc type check of those tests + browser service/views: 0 errors in primitiveAppEditor except the pre-existing missing @vscode/sqlite3 typings of the local environment. eslint / hygiene not run locally (repository node_modules not installed); left to CI"
         remaining: []
 
       - id: "tooling.gui-fixtures-production-fixes"
