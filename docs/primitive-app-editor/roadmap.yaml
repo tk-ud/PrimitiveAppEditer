@@ -3646,6 +3646,197 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Function Catalog Completion"
+    bundle:
+      - id: "function.executor-dispatch-conformance"
+        title: "Executor Dispatch and Registry Conformance (App Editer.md §18 Executor Dispatch, §15 Registry Conformance / Kind Variable, §30 Function Definition Declaration contract mismatch): the Function Instance invokes the Dispatcher with the function_registry `executor` (Code Primitive Identity) instead of the Registry `name` (Human Identifier, duplicates allowed), so a Declaration such as `name: player_speed, executor: Linear` executes Linear; the dispatcher table is keyed by executor (Linear / Save / Load) and an unknown executor raises UnknownFunctionException. A function_registry entry must conform to its Code Primitive's Function Definition Contract: input / constructor / parameters name sets and kinds and output.kind equal (order free), Registry defaults allowed when valid for the kind, absent default -> Code Primitive default; Kind Variable T (allowed kind set defined by the Code Primitive, every T of one entry resolved to the same concrete kind, only concrete kinds stored). Function Scan rejects a non-conforming Declaration as a Declaration diagnostic (reason contract mismatch) without failing Project Open; a stored non-conforming entry referenced by a Function Binding rejects Runtime Load (Execution Plan) and Build Validation (Function Executor Validate), an unreferenced one does not fail Project Open. Linear / Save / Load behavior, Persistence Request flow and existing conforming fixtures unchanged. Tests: dispatch by executor with name != executor through Declaration Scan -> function_registry -> Function Binding -> Execution Plan -> Runtime frame; each conformance violation (missing / extra name, kind mismatch, output kind mismatch, invalid default, inconsistent Kind Variable) in Scan / Load / Build; Linear / Save / Load regression - fix of function.dispatcher / runtime.execution-plan / function.declaration-scan-registration (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§15 Registry Conformance"
+              - "§15 Kind Variable"
+              - "§18 Executor Dispatch"
+              - "§30 Function Definition Declaration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§7 UUID Identity"
+              - "§15 Function Definition Contract"
+              - "§22 Load"
+              - "§31 Build Validation"
+        depends_on:
+          - "function.dispatcher"
+          - "runtime.execution-plan"
+          - "function.declaration-scan-registration"
+          - "build.validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-math"
+        title: "Math Primitives Sin / Exp / Logistic / Noise (App Editer.md §17 Math Primitive): Function Definition Contracts (formula / signature / input / constructor / parameters / output) in functionPrimitive.ts and implementedFunctionPrimitives, executors in the Dispatcher (by executor); Noise implements the specified 32bit hash value noise exactly (seed constructor, deterministic). Common rules of §17 Catalog Primitive Rules: pure Evaluate, no Function Instance state across frames, invalid values / non-finite results fail Evaluate -> frame reject with Runtime State unchanged, no implicit completion. Tests: normal values, boundary values (defaults, Exp overflow, Noise lattice points / seed range / |frequency * x| limit, fixed Noise reference values), errors, Registry Conformance of each definition, Runtime frame through a Function Binding; Linear / Save / Load regression (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Math Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§15 Registry Conformance"
+              - "§18 Executor Dispatch"
+              - "§22 Execute"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-state"
+        title: "State Primitives Set / Add / Clamp / Toggle / Compare (App Editer.md §17 State Primitive): Function Definition Contracts and Dispatcher executors; Set uses the Kind Variable T (double | vector | quaternion | bool | text | json, json output detached) resolved at registration; Compare op constructor (eq | ne | lt | le | gt | ge, epsilon for eq / ne only). Values read through source: state and written by the Function Binding target / merge only; no State-specific Runtime State or Function Binding field. Tests: normal / boundary / error per primitive (Clamp min > max, Compare unknown op / negative epsilon), Set with every allowed kind and a rejected kind, Runtime frame with state source and overwrite / overlay targets; existing primitive regression (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 State Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§15 Kind Variable"
+              - "§15 Registry Conformance"
+              - "§21 Merge Dispatch"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-input"
+        title: "Input Primitives Key / Axis / Pointer / Action (App Editer.md §17 Input Primitive): Function Definition Contracts and Dispatcher executors normalizing Application-defined frame input values received through source: input (Key normalization bool / finite number, Axis clamp / dead_zone / scale, Pointer [x, y] or { x, y } -> 2-element vector, Action pressed / released / held from value and previous read via source: state). No physical key / device mapping and no change to the existing §22 Resolve Input handling of an absent key. Tests: normal / boundary / error per primitive, Action edges across consecutive Runtime frames with an execution.kind input binding and a Key target read back as previous (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Input Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§19 Source"
+              - "§22 Execute"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-spatial"
+        title: "Spatial Primitives Move / Rotate / Scale / Distance (App Editer.md §17 Spatial Primitive): Function Definition Contracts and Dispatcher executors over vector / quaternion ([x, y, z, w] as §21); Rotate axis-angle -> unit quaternion composing under overlay. Tests: normal / boundary / error per primitive (dimension mismatch, zero or non-3D axis), Runtime frame writing vector (additive overlay) and quaternion (compose overlay) targets (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Spatial Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§21 Merge Dispatch"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-event"
+        title: "Event Primitives Trigger / Gate / Delay / Repeat (App Editer.md §17 Event Primitive): Function Definition Contracts and Dispatcher executors; Trigger reads the event list of source: event, Delay / Repeat take frame time through source: time and start through parameters (frame-to-frame state kept in Targets via source: state, no Function Instance state). Tests: normal / boundary / error per primitive (empty / non-array events, duration < 0, interval <= 0, time < start), multi-frame Runtime runs with event / time sources (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Event Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§19 Source"
+              - "§22 Execute"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-story"
+        title: "Story Primitives Dialogue / Choice / Branch / Flag (App Editer.md §17 Story Primitive): Function Definition Contracts and Dispatcher executors selecting values from Application-defined Story Data (Dialogue out of range -> '', Choice out of range -> null, Branch text select, Flag own-key true check); story content / progression semantics stay Application Responsibility. Tests: normal / boundary / error per primitive (non-integer index / selection, non-text line, non-object flags, empty name), Runtime frame with json / text targets (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Story Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§21 Merge Dispatch"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-data"
+        title: "Data Primitives Query / Filter / Aggregate / Snapshot (App Editer.md §17 Data Primitive): Function Definition Contracts and Dispatcher executors over json records in Runtime Memory only (scalar eq / ne, number / text ordering, Aggregate count / sum / min / max / average with empty, Snapshot detached copy); no SQLite / registry.current / Storage access and no Resolver Request from the primitives or the Runtime Loop. Tests: normal / boundary / error per primitive (non-array records, non-object record, non-scalar value, missing field, mixed kinds, non-finite field for sum / min / max / average, empty records), json output not aliasing the input, Runtime frame with json overwrite targets and a check that no Storage / Resolver dependency is introduced (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Data Primitive"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Catalog Primitive Rules"
+              - "§22 Persistence Request"
+              - "§24 Runtime State"
+              - "§21 Merge Dispatch"
+        depends_on:
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.catalog-integration"
+        title: "Function Catalog completion integration (App Editer.md §17 Catalog Scope / Catalog Primitive Rules Runtime / Build 実行経路): implementedFunctionPrimitives, the executor catalog and the Dispatcher cover exactly the 32 explicitly listed Catalog primitives (the trailing `...` adds none); for every primitive a Function Definition Declaration conforming to its Registry example is registered by Function Scan, bound by a Function Binding, planned and executed by the Runtime Loop (Debug Viewer Preview Runtime path), and accepted by Build Validation Function Executor Validate when its executor Program is in include.functions (rejected when absent); Build does not generate primitive Programs. Integration / contract tests only plus fixes required to make the earlier Catalog bundles work together; Linear / Save / Load regression (Issue #230)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Catalog Scope"
+              - "§17 Catalog Primitive Rules"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§15 Registry Conformance"
+              - "§18 Executor Dispatch"
+              - "§30 Function Definition Declaration"
+              - "§31 Build Validation"
+              - "§31 Application Code Integration"
+        depends_on:
+          - "function.primitive-math"
+          - "function.primitive-state"
+          - "function.primitive-input"
+          - "function.primitive-spatial"
+          - "function.primitive-event"
+          - "function.primitive-story"
+          - "function.primitive-data"
+          - "editor.debug-viewer"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
