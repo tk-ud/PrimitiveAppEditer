@@ -188,6 +188,38 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 		await assert.rejects(grid.deleteRow(MISSING, selection), /not in the loaded Raw Data/);
 	});
 
+	test('Data Grid: a uuid column without a Relation dispatches uuid_field and shows its UUID value; an added Relation switches it to relation/select (editor.uuid-column-input)', async () => {
+		const { storage, resolver } = await open();
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: PLAYER, index: 1, schema: LogicalNamespace.Items, name: 'player', columns: [col(NAME, 0, 'name', TableColumnKind.Text), col(PID, 1, 'pid', TableColumnKind.Uuid)] } });
+		await resolver.create({ target: { kind: 'table' }, payload: { uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', columns: [col(OWNER, 0, 'owner', TableColumnKind.Uuid, { label: 'Owner' })] } });
+		await resolver.insert({ target: { kind: 'raw', uuid: PLAYER }, address: { row_uuid: P1 }, payload: { name: 'Alice', pid: PK1 } });
+		const EMPTY = '00000000-0000-4000-8000-0000000000b4';
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: R1 }, payload: { owner: P1 } });
+		await resolver.insert({ target: { kind: 'raw', uuid: ENEMY }, address: { row_uuid: EMPTY }, payload: {} });
+		const grid = async () => {
+			const tables = await readTableRegistry(storage.database);
+			const enemy = tables.find(table => table.uuid === ENEMY)!;
+			const model = new DataGridModel(resolver, enemy, new EnumRegistryIndex(await readEnumRegistry(storage.database)), createRelationSource(resolver, enemy, tables, await readRelationRegistry(storage.database)));
+			await model.load();
+			return model;
+		};
+		const cells = (model: DataGridModel) => [R1, EMPTY].map(uuid => model.rows.find(row => row.uuid === uuid)!.cells.map(cell => [cell.displayValue, cell.unresolved]));
+
+		const field = await grid();
+		assert.deepStrictEqual(field.columns.map(column => column.control), [EditorControlType.UuidField]);
+		// the UUID value is the display (App Editer 7 exception), never an unresolved indication; no value is Empty Value
+		assert.deepStrictEqual(cells(field), [[[P1, undefined]], [[undefined, undefined]]]);
+
+		await resolver.create({ target: { kind: 'relation', uuid: REL }, payload: { index: 0, main_table: ENEMY, relations: [{ join_table: PLAYER, main_column: { column_uuid: OWNER }, join_column: { row_identity: true }, relation_type: 'left' }] } });
+		const related = await grid();
+		assert.deepStrictEqual(related.columns.map(column => column.control), [EditorControlType.RelationSelect]);
+		assert.deepStrictEqual(cells(related), [[['Alice', undefined]], [[undefined, undefined]]]);
+
+		await resolver.drop({ target: { kind: 'relation', uuid: REL } });
+		const removed = await grid();
+		assert.deepStrictEqual([removed.columns.map(column => column.control), cells(removed)], [[EditorControlType.UuidField], [[[P1, undefined]], [[undefined, undefined]]]]);
+	});
+
 	test('Data Grid resolves a Row Identity join through the related row Row Identity; an unmatched value is unresolved (editor.relation-identity-ui)', async () => {
 		const { storage, resolver } = await open();
 		await resolver.create({ target: { kind: 'table' }, payload: { uuid: PLAYER, index: 1, schema: LogicalNamespace.Items, name: 'player', columns: [col(NAME, 0, 'name', TableColumnKind.Text), col(PID, 1, 'pid', TableColumnKind.Uuid)] } });

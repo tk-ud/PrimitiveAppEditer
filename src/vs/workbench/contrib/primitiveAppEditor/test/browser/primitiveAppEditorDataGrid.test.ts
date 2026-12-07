@@ -7,6 +7,7 @@ import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { appendDataGrid, DATA_GRID_ADD_ROW_MARKER, DATA_GRID_DELETE_ROW_MARKER, DATA_GRID_ROW_MARKER } from '../../browser/primitiveAppEditorDataGrid.js';
 import { DataEditorSelection, DataGridModel } from '../../common/dataEditor.js';
+import { EditorControlType } from '../../common/editorControls.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
@@ -99,12 +100,30 @@ suite('PrimitiveAppEditor Data Grid structural editing', () => {
 			select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: rows }),
 			delete: async () => ({ operation: ResolverOperation.Delete, kind: 'raw', result: 0 }),
 		};
-		const model = new DataGridModel(api, teamTable, new EnumRegistryIndex([]), { options: async () => [{ value: RED_KEY, label: 'Red' }] });
+		const model = new DataGridModel(api, teamTable, new EnumRegistryIndex([]), { related: () => true, options: async () => [{ value: RED_KEY, label: 'Red' }] });
 		await model.load();
 		const container = document.createElement('div');
 		appendDataGrid(container, model, { selection: new DataEditorSelection(), confirmDeleteRow: async () => false, changed: () => { }, report: () => { } });
 		assert.deepStrictEqual([...container.querySelectorAll<HTMLElement>(`[data-pae-marker="${DATA_GRID_ROW_MARKER}"]`)].map(row => [...row.querySelectorAll('td')].slice(0, 2).map(cell => cell.textContent)), [['Alice', 'Red'], ['Bob', ''], ['Carol', 'Unresolved value']]);
 		assert.ok(![RED_KEY, MISSING_KEY].some(key => container.textContent!.toLowerCase().includes(key)), 'no relation UUID is displayed');
+	});
+
+	test('a uuid column without a Relation shows its UUID value (uuid_field), never an unresolved indication (editor.uuid-column-input)', async () => {
+		const TARGET_COLUMN = '00000000-0000-4000-8000-0000000000c4';
+		const TARGET = '00000000-0000-4000-8000-000000000130';
+		const targetTable: ITableRegistryEntry = { ...table, columns: [table.columns[0], { uuid: TARGET_COLUMN, index: 1, name: 'target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false, enum: null }] };
+		const rows = [{ uuid: ALICE, values: { [NAME]: 'Alice', [TARGET_COLUMN]: TARGET } }, { uuid: BOB, values: { [NAME]: 'Bob', [TARGET_COLUMN]: null } }];
+		const api = {
+			select: async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: rows }),
+			delete: async () => ({ operation: ResolverOperation.Delete, kind: 'raw', result: 0 }),
+		};
+		const model = new DataGridModel(api, targetTable, new EnumRegistryIndex([]), { related: () => false, options: async () => undefined });
+		await model.load();
+		assert.deepStrictEqual(model.columns.map(column => column.control), [EditorControlType.TextField, EditorControlType.UuidField]);
+		const container = document.createElement('div');
+		appendDataGrid(container, model, { selection: new DataEditorSelection(), confirmDeleteRow: async () => false, changed: () => { }, report: () => { } });
+		assert.deepStrictEqual([...container.querySelectorAll<HTMLElement>(`[data-pae-marker="${DATA_GRID_ROW_MARKER}"]`)].map(row => [...row.querySelectorAll('td')].slice(0, 2).map(cell => cell.textContent)), [['Alice', TARGET], ['Bob', '']]);
+		assert.strictEqual(container.querySelectorAll('input, select, textarea').length, 0, 'cells stay display only');
 	});
 
 	test('Delete Row: confirmation -> DELETE by Item Identity; the Selected Row is cleared; cancel deletes nothing', async () => {

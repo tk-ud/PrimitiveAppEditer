@@ -6,6 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { EditorControlType, IEditorControl } from './editorControls.js';
+import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 
 /**
  * Edit Value of one Registry-driven property Component of the Inspector.
@@ -45,8 +46,9 @@ function formatTimestampInput(value: string): string {
 }
 
 /**
- * Presentation input of a stored value for the Component of `control`. `uuid` / `enum` values stay
- * the option value (the select shows the resolved label; the UUID is never rendered as text).
+ * Presentation input of a stored value for the Component of `control`. `enum` / related `uuid` values stay
+ * the option value (the select shows the resolved label; the UUID is never rendered as text). A `uuid`
+ * without a Relation (`uuid_field`) is Application Data with no human label: its UUID text is the input.
  */
 export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control'>, value: unknown): InspectorPropertyInput {
 	if (control.control === EditorControlType.Checkbox) {
@@ -101,6 +103,11 @@ export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'contr
 			} catch {
 				return { message: 'Not valid JSON.' };
 			}
+		case EditorControlType.UuidField: {
+			// The uuid_field value is a UUID text; a valid UUID is stored lower-case, an invalid one stays as typed for the Inline Message.
+			const uuid = text.trim();
+			return { value: isRegistryUuid(uuid) ? normalizeRegistryUuid(uuid) : uuid };
+		}
 		case EditorControlType.DateTimePicker:
 			// `datetime-local` has no zone: the input is UTC, the stored `timestamp` carries the explicit zone.
 			return { value: /(?:Z|[+-]\d{2}:\d{2})$/.test(text) ? text : `${text}Z` };

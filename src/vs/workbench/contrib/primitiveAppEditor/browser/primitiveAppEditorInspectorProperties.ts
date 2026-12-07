@@ -63,6 +63,11 @@ function createControl(component: IInspectorPropertyComponent): HTMLInputElement
 				element.step = control.integer ? '1' : 'any';
 			} else if (control.control === EditorControlType.DateTimePicker) {
 				element.step = '1';
+			} else if (control.control === EditorControlType.UuidField) {
+				// uuid_field: UUID text (8-4-4-4-12 hex) of a `uuid` column without a Relation.
+				element.placeholder = '00000000-0000-0000-0000-000000000000';
+				element.spellcheck = false;
+				element.setAttribute('autocomplete', 'off');
 			}
 			element.value = typeof input === 'string' ? input : '';
 			return element;
