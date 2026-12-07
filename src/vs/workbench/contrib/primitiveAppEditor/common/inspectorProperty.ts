@@ -8,6 +8,7 @@
 import { hasKey } from '../../../../base/common/types.js';
 import { EditorControlType, IEditorControl } from './editorControls.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
+import { formatTimestampInput, getLocalTimeZone, parseTimestampInput } from './timestampTimeZone.js';
 
 /**
  * Edit Value of one Registry-driven property Component of the Inspector.
@@ -35,30 +36,18 @@ export type InspectorPropertyParse =
 	| { readonly value: unknown }
 	| { readonly message: string };
 
-function pad(value: number, length = 2): string {
-	return String(value).padStart(length, '0');
-}
-
-/** `timestamp` (ISO 8601 with zone) -> the zone-less UTC text of a `datetime-local` input. */
-function formatTimestampInput(value: string): string {
-	const time = Date.parse(value);
-	if (Number.isNaN(time)) {
-		return value;
-	}
-	const date = new Date(time);
-	return `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
-}
-
 /**
  * Presentation input of a stored value for the Component of `control`. `enum` / related `uuid` values stay
  * the option value (the select shows the resolved label; the UUID is never rendered as text). A `uuid`
  * without a Relation (`uuid_field`) is Application Data with no human label: its UUID text is the input.
+ * A `timestamp` (stored UTC) is the local date time of the display time zone `timeZone` (Editor UI 6 Date / Timestamp Input);
+ * a `date` stays the YYYY-MM-DD text (no conversion).
  */
-export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'element'>, value: unknown): InspectorPropertyInput {
+export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'element'>, value: unknown, timeZone: string = getLocalTimeZone()): InspectorPropertyInput {
 	if (control.control === EditorControlType.ArrayEditor) {
 		// array_editor: one input per element, formatted by the element Component (absent = no element).
 		const element = control.element ?? { control: EditorControlType.TextField };
-		return Array.isArray(value) ? value.map(item => formatInspectorPropertyInput(element, item) as InspectorPropertyElementInput) : [];
+		return Array.isArray(value) ? value.map(item => formatInspectorPropertyInput(element, item, timeZone) as InspectorPropertyElementInput) : [];
 	}
 	if (control.control === EditorControlType.Checkbox) {
 		return value === true;
@@ -70,7 +59,7 @@ export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'cont
 		case EditorControlType.JsonEditor:
 			return JSON.stringify(value, undefined, 2) ?? '';
 		case EditorControlType.DateTimePicker:
-			return typeof value === 'string' ? formatTimestampInput(value) : String(value);
+			return typeof value === 'string' ? formatTimestampInput(value, timeZone) : String(value);
 		default:
 			return typeof value === 'string' ? value : String(value);
 	}
@@ -87,11 +76,13 @@ export function formatInspectorPropertyInput(control: Pick<IEditorControl, 'cont
  *                   any other empty input -> absent (null) -> Validation "A value is required."
  * ```
  *
+ * A `datetime_picker` input is the local date time of the display time zone `timeZone`, saved as ISO 8601 UTC.
+ *
  * The result is not yet validated against the Registry (`validateEditorValue`).
  */
-export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'required' | 'element'>, input: InspectorPropertyInput): InspectorPropertyParse {
+export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'control' | 'required' | 'element'>, input: InspectorPropertyInput, timeZone: string = getLocalTimeZone()): InspectorPropertyParse {
 	if (control.control === EditorControlType.ArrayEditor) {
-		return parseArrayInput(control, input);
+		return parseArrayInput(control, input, timeZone);
 	}
 	if (Array.isArray(input)) {
 		return { message: 'Not a single value.' };
@@ -123,9 +114,11 @@ export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'contr
 			const uuid = text.trim();
 			return { value: isRegistryUuid(uuid) ? normalizeRegistryUuid(uuid) : uuid };
 		}
-		case EditorControlType.DateTimePicker:
-			// `datetime-local` has no zone: the input is UTC, the stored `timestamp` carries the explicit zone.
-			return { value: /(?:Z|[+-]\d{2}:\d{2})$/.test(text) ? text : `${text}Z` };
+		case EditorControlType.DateTimePicker: {
+			// `datetime-local` has no zone: the input is read in the display time zone and stored as ISO 8601 UTC.
+			const value = parseTimestampInput(text, timeZone);
+			return value === undefined ? { message: 'Not a valid timestamp value.' } : { value };
+		}
 		default:
 			return { value: text };
 	}
@@ -136,7 +129,7 @@ export function parseInspectorPropertyInput(control: Pick<IEditorControl, 'contr
  * (an element is never absent; the empty text of a text element is ''). No element is the empty List, a value;
  * for a nullable column it is the absent value instead, as for any empty input (Editor UI 6 Empty Value).
  */
-function parseArrayInput(control: Pick<IEditorControl, 'required' | 'element'>, input: InspectorPropertyInput): InspectorPropertyParse {
+function parseArrayInput(control: Pick<IEditorControl, 'required' | 'element'>, input: InspectorPropertyInput, timeZone: string): InspectorPropertyParse {
 	if (!Array.isArray(input)) {
 		return { message: 'Not a list.' };
 	}
@@ -146,7 +139,7 @@ function parseArrayInput(control: Pick<IEditorControl, 'required' | 'element'>, 
 	const element = { control: control.element?.control ?? EditorControlType.TextField, required: true };
 	const values: unknown[] = [];
 	for (let position = 0; position < input.length; position++) {
-		const parsed = parseInspectorPropertyInput(element, input[position]);
+		const parsed = parseInspectorPropertyInput(element, input[position], timeZone);
 		if (hasKey(parsed, { message: true })) {
 			return { message: `Element ${position + 1}: ${parsed.message}` };
 		}

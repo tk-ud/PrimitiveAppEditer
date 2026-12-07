@@ -47,6 +47,12 @@ export class PrimitiveAppEditorPane extends EditorPane {
 				void this.renderInput(this.input, CancellationToken.None, false);
 			}
 		}));
+		// The display time zone setting changed: the Data Grid presents its `timestamp` cells in the new zone.
+		this._register(this.appEditor.onDidChangeTimeZone(() => {
+			if (this.input instanceof PrimitiveAppEditorInput && this.input.target === DataEditorTarget.DataGrid) {
+				void this.renderInput(this.input, CancellationToken.None, false);
+			}
+		}));
 	}
 
 	override async setInput(input: EditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {

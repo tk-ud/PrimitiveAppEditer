@@ -8,6 +8,7 @@ import { hasKey } from '../../../../../base/common/types.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	appendInspectorProperties, INSPECTOR_ARRAY_MARKERS, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_HELP_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER,
+	INSPECTOR_PROPERTY_TIME_ZONE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { EditorControlType, IEditorControl } from '../../common/editorControls.js';
 import { IInspectorPropertyComponent, InspectorCommand } from '../../common/inspector.js';
@@ -139,6 +140,31 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		assert.deepStrictEqual(edits.at(-1), ['fire', 'fire']);
 		assert.strictEqual(elements().length, 2);
 		assert.ok(!parent.textContent!.includes('0000'), 'UUID is not displayed');
+	});
+
+	test('a datetime picker presents the stored UTC instant in the display time zone, shows the zone and reports the local input (editor.timestamp-timezone)', () => {
+		const AT = '00000000-0000-4000-8000-0000000000c9';
+		const DAY = '00000000-0000-4000-8000-0000000000ca';
+		const at = control(AT, TableColumnKind.Timestamp, EditorControlType.DateTimePicker, 'At', '2026-12-01T01:00:00Z');
+		const day = control(DAY, TableColumnKind.Date, EditorControlType.DatePicker, 'Day', '2026-12-01');
+		const parent = document.createElement('div');
+		const edits: [string, InspectorPropertyInput][] = [];
+		appendInspectorProperties(parent, [component(at), component(day)], (columnUuid, input) => {
+			edits.push([columnUuid, input]);
+			const parsed = parseInspectorPropertyInput(at, input, 'Asia/Tokyo');
+			return component(at, hasKey(parsed, { message: true }) ? { value: input, message: parsed.message } : { value: parsed.value });
+		}, 'Asia/Tokyo');
+		const input = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, AT) as HTMLInputElement;
+		assert.deepStrictEqual([input.type, input.value], ['datetime-local', '2026-12-01T10:00'], 'the browser normalizes :00 seconds of a datetime-local value');
+		const zone = marked(parent, INSPECTOR_PROPERTY_TIME_ZONE_MARKER, AT)!;
+		assert.strictEqual(zone.textContent, 'Asia/Tokyo UTC+09:00');
+		assert.strictEqual(input.getAttribute('aria-description'), 'Asia/Tokyo UTC+09:00');
+		const date = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, DAY) as HTMLInputElement;
+		assert.deepStrictEqual([date.type, date.value], ['date', '2026-12-01'], 'date: no conversion');
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_TIME_ZONE_MARKER, DAY), null, 'date has no time zone');
+		input.value = '2026-12-01T11:30';
+		input.dispatchEvent(new Event('change'));
+		assert.deepStrictEqual(edits, [[AT, '2026-12-01T11:30']]);
 	});
 
 	test('a read-only array column presents disabled elements without add / remove / reorder', () => {

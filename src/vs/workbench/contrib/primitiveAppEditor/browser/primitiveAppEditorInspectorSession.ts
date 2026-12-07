@@ -22,6 +22,8 @@ export type InspectorViewApi = ConstructorParameters<typeof RegistryDrivenInspec
 export interface IInspectorViewSessionHost {
 	loadResolveContext(): Promise<IDynamicResolveContext>;
 	readonly tabs: DataEditorTabs;
+	/** Display time zone of `timestamp` values (Editor UI 6 Date / Timestamp Input); absent = the OS local time zone. */
+	timeZone?(): string;
 }
 
 /**
@@ -53,6 +55,9 @@ export class InspectorViewSession {
 	/** Resolve the Shared Selection Context with the Inspector of the open project database (draft-preserving for the same Selection). */
 	async resolve(services: IResolverServices, selection: IDynamicSelection): Promise<{ readonly model: RegistryDrivenInspector; readonly view: IInspectorView }> {
 		const model = this.inspectorFor(services);
+		if (this.host.timeZone) {
+			model.timeZone = this.host.timeZone();
+		}
 		const own = this.current!.selection;
 		const previous = own.selection;
 		if (!sameInspectorSelection(previous, selection)) {
@@ -123,7 +128,7 @@ function renderInspectorContent(container: HTMLElement, view: IInspectorViewCont
 				host.refresh();
 				return undefined;
 			}
-		});
+		}, model.timeZone);
 	}
 	if (view.properties?.functionBinding) {
 		appendFunctionBindingComponent(container, view.properties.functionBinding, model, shellHost);

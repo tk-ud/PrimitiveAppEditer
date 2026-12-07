@@ -22,6 +22,7 @@ import { ProjectOpenState } from '../../common/projectOpenSession.js';
 import { UnavailableProjectSqliteDatabaseFactory } from '../../common/projectSqliteService.js';
 import { RuntimeLoop } from '../../common/runtimeLoop.js';
 import { createRuntimeState } from '../../common/runtimeState.js';
+import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { BottomPanelView } from '../../common/workbenchViews.js';
 import { BuildStatus, RuntimeStatus } from '../../common/runtimeBuildStatus.js';
 
@@ -41,7 +42,7 @@ suite('PrimitiveAppEditor service - Bottom Panel runtime output connection', () 
 		const groups = { groups: [] } as unknown as IEditorGroupsService;
 		return new PrimitiveAppEditorService(
 			fileService, profiles, {} as IDialogService, {} as IQuickInputService,
-			new UnavailableProjectSqliteDatabaseFactory(), {} as IEditorService, {} as IViewsService, groups,
+			new UnavailableProjectSqliteDatabaseFactory(), {} as IEditorService, {} as IViewsService, groups, new TestConfigurationService(),
 		);
 	}
 

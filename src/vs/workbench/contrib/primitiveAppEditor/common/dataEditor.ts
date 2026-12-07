@@ -4,6 +4,7 @@
  *  Boundary: App Editer.md (25. Editor UI), Editor UI.md (3, 9, 10, 15)
  *--------------------------------------------------------------------------------------------*/
 
+import { formatTimestampDisplay, getLocalTimeZone } from './timestampTimeZone.js';
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { DynamicSurface, IDynamicSelection } from './dynamicResolve.js';
@@ -297,7 +298,7 @@ export interface IDataGridCell {
 	readonly columnUuid: string;
 	/** Stored value (`null` = absent). */
 	readonly value: unknown;
-	/** Human text for `enum` (label), `array` (List of element labels) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
+	/** Human text for `enum` (label), `array` (List of element labels), `timestamp` (display time zone, with the zone) and `uuid` cells: the related row label, or the UUID value of a `uuid` column without a Relation. */
 	readonly displayValue?: string;
 	/** A `uuid` cell has a value but no related row matches it (Relation Value Resolve): shown as unresolved, never as the UUID. */
 	readonly unresolved?: boolean;
@@ -328,6 +329,8 @@ export class DataGridModel {
 		readonly table: ITableRegistryEntry,
 		private readonly enums: EnumRegistryIndex,
 		private readonly relations?: IEditorRelationSource,
+		/** Display time zone of `timestamp` cells (Editor UI 6 Date / Timestamp Input); default the OS local time zone. */
+		readonly timeZone: string = getLocalTimeZone(),
 	) { }
 
 	get columns(): readonly IDataGridColumn[] {
@@ -378,7 +381,10 @@ export class DataGridModel {
 			displayValue = getEnumValueLabel(entry, value);
 		} else if (column.kind === TableColumnKind.Array && Array.isArray(value)) {
 			// array: the List summary of the element display labels (edited in the Inspector array editor).
-			displayValue = summarizeArrayValue(column, value, this.enums);
+			displayValue = summarizeArrayValue(column, value, this.enums, this.timeZone);
+		} else if (column.kind === TableColumnKind.Timestamp && typeof value === 'string') {
+			// timestamp: the stored UTC instant in the display time zone, with the zone (Editor UI 6 Date / Timestamp Input).
+			displayValue = formatTimestampDisplay(value, this.timeZone);
 		} else if (column.kind === TableColumnKind.Uuid && value !== null && value !== '') {
 			const options = this.options.get(column.uuid);
 			if (options) {

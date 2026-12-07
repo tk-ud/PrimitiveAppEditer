@@ -5,7 +5,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Disposable, MutableDisposable } from '../../../../base/common/lifecycle.js';
+import { localize } from '../../../../nls.js';
+import { ConfigurationScope, Extensions as ConfigurationExtensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { IStatusbarEntry, IStatusbarEntryAccessor, IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
@@ -14,8 +17,24 @@ import { IProjectOpenSessionState, ProjectOpenSession, ProjectOpenState } from '
 import { PROJECT_STATUS_ENTRY_ID, toProjectStatusEntry } from '../common/projectStatusEntry.js';
 import { BUILD_STATUS_ENTRY_ID, RUNTIME_STATUS_ENTRY_ID, toBuildStatusEntry, toRuntimeStatusEntry } from '../common/runtimeBuildStatus.js';
 import { IProjectSqliteDatabaseFactoryService, UnavailableProjectSqliteDatabaseFactory } from '../common/projectSqliteService.js';
+import { TIMESTAMP_TIME_ZONE_SETTING } from '../common/timestampTimeZone.js';
 
 registerSingleton(IProjectSqliteDatabaseFactoryService, UnavailableProjectSqliteDatabaseFactory, InstantiationType.Delayed);
+
+/** Display time zone of `timestamp` values (Editor UI 6 Date / Timestamp Input, editor.timestamp-timezone). */
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
+	id: 'primitiveAppEditor',
+	title: localize('primitiveAppEditor.configuration.title', "Primitive App Editor"),
+	type: 'object',
+	properties: {
+		[TIMESTAMP_TIME_ZONE_SETTING]: {
+			type: 'string',
+			default: '',
+			scope: ConfigurationScope.APPLICATION,
+			markdownDescription: localize('primitiveAppEditor.configuration.timestampTimeZone', "Display time zone of `timestamp` values in the Inspector and the Data Grid, as an IANA time zone name (e.g. `Asia/Tokyo`, `America/New_York`). Empty uses the OS local time zone. A datetime entered in the Inspector is read in this time zone and saved as UTC; `date` values are never converted."),
+		},
+	},
+});
 
 /**
  * The {@link ProjectOpenSession} is owned by the {@link IPrimitiveAppEditorService} so the Workbench views

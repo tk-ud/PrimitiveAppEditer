@@ -9,12 +9,15 @@ import { localize } from '../../../../nls.js';
 import { EditorControlType, IEditorControl } from '../common/editorControls.js';
 import { IInspectorPropertyComponent } from '../common/inspector.js';
 import { formatInspectorPropertyInput, InspectorPropertyElementInput, InspectorPropertyInput } from '../common/inspectorProperty.js';
+import { formatTimeZoneIndication, getLocalTimeZone } from '../common/timestampTimeZone.js';
 
 /** UI Markers of the property Components (Editor UI 19). The column UUID is the Item Identity, never displayed. */
 export const INSPECTOR_PROPERTY_MARKER = 'inspector.property';
 export const INSPECTOR_PROPERTY_CONTROL_MARKER = 'inspector.property.control';
 export const INSPECTOR_PROPERTY_MESSAGE_MARKER = 'inspector.property.message';
 export const INSPECTOR_PROPERTY_HELP_MARKER = 'inspector.property.help';
+/** Time zone indication of a datetime picker (Editor UI 6 Date / Timestamp Input): the display time zone its input is read in. */
+export const INSPECTOR_PROPERTY_TIME_ZONE_MARKER = 'inspector.property.timezone';
 /** array editor (Editor UI 6 Component Dispatch): element List, element row / control / actions, Add Element. */
 export const INSPECTOR_ARRAY_MARKERS = Object.freeze({
 	elements: 'inspector.property.array.elements',
@@ -95,18 +98,18 @@ function readControl(element: HTMLInputElement | HTMLSelectElement | HTMLTextAre
  * Accessible Label give the short explanation and whose popover gives the details, and the Inline Message of
  * an invalid value. A `writable=false` column is a disabled control whose explanation stays reachable.
  */
-function appendInspectorProperty(parent: HTMLElement, component: IInspectorPropertyComponent, edit: InspectorPropertyEdit): void {
+function appendInspectorProperty(parent: HTMLElement, component: IInspectorPropertyComponent, timeZone: string, edit: InspectorPropertyEdit): void {
 	const { control } = component;
 	const item = control.columnUuid;
 	const id = `pae-inspector-property-${++controlId}`;
 	const row = append(parent, $('.pae-property', { 'data-pae-marker': INSPECTOR_PROPERTY_MARKER, 'data-pae-item': item }));
 	const label = append(row, $('label.pae-property-label', { for: id, id: `${id}-label` }, control.label));
-	const array = control.control === EditorControlType.ArrayEditor ? createArrayEditor(component, `${id}-label`, edit) : undefined;
+	const array = control.control === EditorControlType.ArrayEditor ? createArrayEditor(component, `${id}-label`, timeZone, edit) : undefined;
 	if (array) {
 		// A group is not labelable with `for`: the label names it through aria-labelledby.
 		label.removeAttribute('for');
 	}
-	const element = append(row, array?.element ?? createControl(control, formatInspectorPropertyInput(control, component.state.value)));
+	const element = append(row, array?.element ?? createControl(control, formatInspectorPropertyInput(control, component.state.value, timeZone)));
 	element.id = id;
 	element.classList.add('pae-property-control');
 	element.setAttribute('data-pae-marker', INSPECTOR_PROPERTY_CONTROL_MARKER);
@@ -134,10 +137,23 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		details.hidden = !details.hidden;
 		help.setAttribute('aria-expanded', String(!details.hidden));
 	});
+	// timestamp: the local date time is entered / shown in the display time zone and saved as UTC; the zone (with its
+	// offset at the presented instant) is always shown (Editor UI 6 Date / Timestamp Input).
+	const zone = control.control === EditorControlType.DateTimePicker || control.element?.control === EditorControlType.DateTimePicker
+		? append(row, $('span.pae-property-timezone', { id: `${id}-timezone`, 'data-pae-marker': INSPECTOR_PROPERTY_TIME_ZONE_MARKER, 'data-pae-item': item }))
+		: undefined;
+	const updateZone = (value: unknown): void => {
+		if (zone) {
+			const instant = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+			zone.textContent = formatTimeZoneIndication(timeZone, Number.isNaN(instant) ? undefined : instant);
+			element.setAttribute('aria-description', zone.textContent);
+		}
+	};
 
 	let message: HTMLElement | undefined;
 	const update = (current: IInspectorPropertyComponent): void => {
 		const state = current.state.invalid ? 'invalid' : 'valid';
+		updateZone(current.state.value);
 		row.setAttribute('data-pae-state', state);
 		element.setAttribute('data-pae-state', state);
 		message?.remove();
@@ -184,11 +200,11 @@ interface IArrayEditor {
  * reports the inputs of all elements as one Edit Value of the property; the List is validated element by element
  * and an invalid element is the Inline Message of the property. A read-only column presents disabled elements only.
  */
-function createArrayEditor(component: IInspectorPropertyComponent, labelId: string, edit: InspectorPropertyEdit): IArrayEditor {
+function createArrayEditor(component: IInspectorPropertyComponent, labelId: string, timeZone: string, edit: InspectorPropertyEdit): IArrayEditor {
 	const { control } = component;
 	const item = control.columnUuid;
 	const elementControl: ScalarControl = { control: control.element?.control ?? EditorControlType.TextField, required: true, options: control.element?.options, integer: control.element?.integer };
-	const formatted = formatInspectorPropertyInput(control, component.state.value);
+	const formatted = formatInspectorPropertyInput(control, component.state.value, timeZone);
 	const inputs: InspectorPropertyElementInput[] = Array.isArray(formatted) ? [...formatted] : [];
 	const group = $('.pae-array-editor', { role: 'group', 'aria-labelledby': labelId });
 	const list = append(group, $('ol.pae-array-elements', { 'data-pae-marker': INSPECTOR_ARRAY_MARKERS.elements }));
@@ -248,11 +264,11 @@ function createArrayEditor(component: IInspectorPropertyComponent, labelId: stri
 	return editor;
 }
 
-/** Appends the Properties Section: one Registry-driven Component per column, in Registry order. */
-export function appendInspectorProperties(parent: HTMLElement, components: readonly IInspectorPropertyComponent[], edit: InspectorPropertyEdit): HTMLElement {
+/** Appends the Properties Section: one Registry-driven Component per column, in Registry order; `timestamp` values in the display time zone `timeZone`. */
+export function appendInspectorProperties(parent: HTMLElement, components: readonly IInspectorPropertyComponent[], edit: InspectorPropertyEdit, timeZone: string = getLocalTimeZone()): HTMLElement {
 	const section = append(parent, $('.pae-properties', { 'data-pae-marker': 'inspector.properties' }));
 	for (const component of components) {
-		appendInspectorProperty(section, component, edit);
+		appendInspectorProperty(section, component, timeZone, edit);
 	}
 	return section;
 }

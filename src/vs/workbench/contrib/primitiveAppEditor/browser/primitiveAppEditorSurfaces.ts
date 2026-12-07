@@ -148,7 +148,7 @@ async function renderDataGrid(parent: HTMLElement, input: PrimitiveAppEditorInpu
 		return;
 	}
 	const resolver = new Resolver(services);
-	const model = new DataGridModel(resolver, table, context.enums, createRelationSource(resolver, table, context.tables, context.relations));
+	const model = new DataGridModel(resolver, table, context.enums, createRelationSource(resolver, table, context.tables, context.relations), appEditor.timeZone);
 	await model.load();
 	appendDataGrid(parent, model, {
 		selection: appEditor.views.selection,

@@ -253,12 +253,13 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		this._register({ dispose: this.appEditor.views.selection.onDidChange(() => this.refresh()) });
 		this._register({ dispose: this.appEditor.views.deployTemplateSelection.onDidChange(() => this.refresh()) });
 		this._register(this.appEditor.onDidChangeDeployTemplates(() => this.refresh()));
+		this._register(this.appEditor.onDidChangeTimeZone(() => this.refresh()));
 	}
 
 	private readonly renderGuard = new GenerationGuard();
 
 	/** One Registry Driven Inspector per open project database; kept across renders so unsaved Edit Values of the Selection survive a re-render. */
-	private readonly session = new InspectorViewSession({ loadResolveContext: () => this.appEditor.loadResolveContext(), tabs: this.appEditor.views.tabs });
+	private readonly session = new InspectorViewSession({ loadResolveContext: () => this.appEditor.loadResolveContext(), tabs: this.appEditor.views.tabs, timeZone: () => this.appEditor.timeZone });
 
 	override dispose(): void {
 		this.session.dispose();
