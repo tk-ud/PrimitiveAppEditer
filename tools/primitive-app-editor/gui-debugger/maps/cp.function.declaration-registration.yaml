@@ -1,0 +1,164 @@
+# Checkpoint: the Function Scan registers a Function Definition Declaration into the Function Registry, the registered
+# Function is a Binding Section candidate, and a Program that is not a Declaration is not registered
+# (App Editer.md §30 Function Definition Declaration, Editor UI.md §5 / §11; GUI Debug Tool.md §17 designed
+# cp.function.declaration-registration).
+# Fixture declared-function-project (gui-fixtures/fixtures.ts seedDeclaredFunction): table 'item' (label 'Item', text column
+# 'name', 1 Raw Data row 'Potion'), files functions/linear.function.json (Declaration name 'linear', label 'Linear', executor
+# Linear) and functions/notes.ts (a Program that is not a Declaration). function_registry is empty in the fixture: the
+# Workbench Function Scan of Project Open registers the Declaration.
+# Identities: the registered Function gets its UUID from the Registry Service at registration time (not in the manifest),
+# so the Function Registry node / Binding candidate are identified by item.text. The displayed text is the Registry
+# display text (label when set), i.e. 'Linear' for the Declaration 'linear'. Table / row UUIDs are transcribed from the
+# manifest. The Functions view lists Function Registry entries and the 'Dependency Graph' node as `sidebar.node`; the
+# Function Binding / Input groups are empty `sidebar.group`s (no Binding in this fixture).
+# Scope: read / select only. Design step 2 opens Binding Add and chooses the candidate but never saves it (no writes).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.function.declaration-registration"
+    title: "Function Scan registers the Declaration as a Function Registry entry and Binding candidate"
+    bundles:
+      - "function.declaration-scan-registration"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "function.declaration-scan-registration", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:declared-function-project (no function_registry rows; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    group.functions: { kind: "marker", value: "sidebar.group", within: "view.functions" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+    view.explorer: { kind: "view", value: "workbench.view.primitiveAppEditor.explorer", within: "sidebar" }
+    node.explorer: { kind: "marker", value: "sidebar.node", within: "view.explorer" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    binding: { kind: "marker", value: "inspector.binding", within: "inspector" }
+    binding.add: { kind: "marker", value: "inspector.binding.add", within: "inspector" }
+    binding.candidate: { kind: "marker", value: "inspector.binding.candidate", within: "inspector" }
+    binding.save: { kind: "marker", value: "inspector.binding.save", within: "inspector" }
+    # Initial Binding Definition select of a Function candidate (its <label for>), resolved by ARIA role + accessible name.
+    initial.target: { kind: "role", value: "combobox:Target", within: "inspector" }
+
+  inputs:
+    # fixture.manifest.json of declared-function-project (tools/primitive-app-editor/gui-fixtures/fixtures.ts seedDeclaredFunction)
+    item_table: "00000000-0000-4000-8000-000000000c00"
+    item_label: "Item"
+    row_potion: "00000000-0000-4000-8000-000000000c10"
+    function_label: "Linear"
+
+  steps:
+    # --- Designed step 1: Functions -> Function Registry has the one Declaration (registered by the Function Scan) ---
+    - id: "s01"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+        - { assert: "count", target: "group.functions", item: { text: "Function Registry" }, op: "eq", value: 1 }
+    # The Function Registry group button and its entries are siblings in the tree DOM (no Function Registry scope), so
+    # the entry is counted in the Functions view: 'Linear' once, and no other node besides 'Dependency Graph'.
+    - id: "s02"
+      title: "The Function Registry lists the registered Declaration 'Linear' once"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "node.functions", item: { text: "{{ inputs.function_label }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.functions", item: { text: "Dependency Graph" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.functions", op: "eq", value: 2 }
+      report:
+        summary: "Function Scan does not register the Function Definition Declaration in the Function Registry"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-scan-registration"]
+
+    # --- Designed step 3: functions/notes.ts (not a Declaration) is not a Function Registry entry ---
+    - id: "s03"
+      title: "functions/notes.ts is not in the Function Registry"
+      action: "wait"
+      expect:
+        - { assert: "absent", target: "node.functions", item: { text: "notes" } }
+        - { assert: "absent", target: "node.functions", item: { text: "notes.ts" } }
+      report:
+        summary: "A Program that is not a Function Definition Declaration is registered as a Function"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-scan-registration"]
+    - id: "s04"
+      title: "notes.ts is still a Program of the Working Directory (App Explorer)"
+      action: "command"
+      value: "View: Show App Explorer"
+      expect:
+        - { assert: "visible", target: "view.explorer" }
+        - { assert: "count", target: "node.explorer", item: { text: "notes.ts" }, op: "eq", value: 1 }
+
+    # --- Designed step 2: Raw Data 'item' row -> Binding Add -> candidate Function 'Linear' (observed, never saved) ---
+    - id: "s05"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s06"
+      title: "Raw Data 'Item' opens the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.item_table }}", text: "{{ inputs.item_label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+    - id: "s07"
+      title: "Row 'Potion' has no Binding; Add is offered"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_potion }}" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+        - { assert: "visible", target: "binding.add" }
+    - id: "s08"
+      title: "Binding Add lists the registered Function as a candidate"
+      action: "click"
+      target: "binding.add"
+      expect:
+        - { assert: "visible", target: "binding.candidate" }
+        - { assert: "text_contains", target: "binding.candidate", value: "{{ inputs.function_label }}" }
+        - { assert: "disabled", target: "binding.save" }
+      report:
+        summary: "The registered Declaration is not a Function candidate of the Binding Section"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-scan-registration", "editor.inspector-surface"]
+    # Choosing the candidate (select by its label) proves it is a selectable Function candidate; Save Binding is not clicked.
+    - id: "s09"
+      title: "Choosing 'Linear' opens its Initial Binding Definition (not saved)"
+      action: "select"
+      target: "binding.candidate"
+      value: "{{ inputs.function_label }}"
+      expect:
+        - { assert: "visible", target: "initial.target" }
+        - { assert: "enabled", target: "binding.save" }
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+      report:
+        summary: "The registered Declaration cannot be chosen as a Function Binding candidate"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-scan-registration", "editor.inspector-surface"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Function Definition Declaration registration check failed"
+    category: "function-declaration"
+    suspected_bundles: ["function.declaration-scan-registration", "editor.inspector-surface"]

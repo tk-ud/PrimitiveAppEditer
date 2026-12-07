@@ -1,0 +1,210 @@
+# Checkpoint: Kind Dispatch of `uuid` columns in the Registry Driven Inspector: a uuid column without a Relation is a
+# uuid_field (UUID text input) with Inline Validation, a uuid column that is the main_column of a Row Identity join is a
+# relation/select of the related rows' labels, and the row's own Row Identity has no input Control
+# (App Editer.md §7 / §25 Kind Dispatch / Relation Value Resolve, Editor UI.md §6 Component Dispatch / Inline Validation;
+# GUI Debug Tool.md §17 designed cp.data.uuid-column-input).
+# Writes the Working Directory (project.sqlite Raw Data verification.target): a fixture directory generated for this run only.
+# Fixture uuid-relation-project: account (Name / Code; rows Alice / Bob), member (uuid User, row 1 -> account Alice via
+# Relation account_ref = account Row Identity), verification (uuid Target, 1 row, empty, no Relation).
+# UUIDs are transcribed from gui-fixtures/fixtures.ts `U` (fixture.manifest.json tables.*; tables.account.rows are the
+# Row Identities of the account rows).
+# Notes on the implemented UI (browser/primitiveAppEditorInspectorProperties.ts createControl):
+#   - uuid_field = <input type="text"> with the placeholder 00000000-0000-0000-0000-000000000000;
+#     relation/select = <select> (no type attribute) whose options are the related rows' labels (first text column).
+#   - The Inline Message of an invalid UUID is "Not a valid UUID (8-4-4-4-12 hex)." (editorControls.ts validateEditorValue).
+#   - Property rows / Controls / Inline Messages carry the column UUID as Item Identity; the Row Identity is not a
+#     Registry column, so no property carries the row UUID.
+#   - Text inputs are cleared with ControlOrMeta+A + Backspace; Tab commits the `change` event the Component listens to.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.data.uuid-column-input"
+    title: "uuid columns are a UUID text field or a relation select by Kind Dispatch, with Inline Validation"
+    bundles:
+      - "editor.uuid-column-input"
+      - "editor.relation-identity-ui"
+      - "editor.inspector-inline-validation"
+    condition:
+      require:
+        - { bundle: "editor.uuid-column-input", status: ["implemented"] }
+        - { bundle: "editor.relation-identity-ui", status: ["implemented"] }
+        - { bundle: "editor.inspector-inline-validation", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:uuid-relation-project (disposable Per-Checkpoint copy; verification.target empty, member.user -> account Alice; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+
+  inputs:
+    verification: "00000000-0000-4000-8000-000000000d40"         # manifest tables.verification.uuid
+    col_target: "00000000-0000-4000-8000-000000000d41"           # verification.target (uuid, no Relation)
+    row_verification: "00000000-0000-4000-8000-000000000d50"     # verification rows[0]
+    member: "00000000-0000-4000-8000-000000000d20"               # manifest tables.member.uuid
+    col_user: "00000000-0000-4000-8000-000000000d21"             # member.user (main_column of account_ref, Row Identity join)
+    row_member: "00000000-0000-4000-8000-000000000d30"           # member rows[0] (user = account Alice)
+    account_row_1: "00000000-0000-4000-8000-000000000d10"        # manifest tables.account.rows[0]: Row Identity of Alice
+    invalid_uuid: "not-a-uuid"
+    uuid_placeholder: "00000000-0000-0000-0000-000000000000"
+
+  steps:
+    # --- Designed step 1: Raw Data 'verification' row -> 'target' is a uuid_field (text input) ---
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "Raw Data 'Verification' opens the Data Grid with its one row"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.verification }}", text: "Verification" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+        - { assert: "count", target: "grid.row", item: { identity: "{{ inputs.row_verification }}" }, op: "eq", value: 1 }
+    - id: "s03"
+      title: "Selecting the row shows 'Target' as a UUID text field and no Control for the row's own Row Identity"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_verification }}" }
+      expect:
+        - { assert: "count", target: "property", op: "eq", value: 1 }
+        - { assert: "count", target: "property.control", op: "eq", value: 1 }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, name: "type", op: "equals", value: "text" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, name: "placeholder", op: "equals", value: "{{ inputs.uuid_placeholder }}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, source: "input_value", value: "" }
+        - { assert: "absent", target: "property", item: { identity: "{{ inputs.row_verification }}" } }
+        - { assert: "absent", target: "property.control", item: { identity: "{{ inputs.row_verification }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "A uuid column without a Relation is not dispatched to the UUID text field, or the Row Identity has a Control"
+        category: "inspector-property"
+        suspected_bundles: ["editor.uuid-column-input"]
+
+    # --- Designed step 2: 'not-a-uuid' -> Inline Message / Save disabled -> account Row 1 Row Identity -> Save -> Grid ---
+    - id: "s04"
+      title: "Enter a value that is not a UUID"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_target }}" }
+      value: "{{ inputs.invalid_uuid }}"
+    - id: "s05"
+      title: "Commit: an Inline Message is shown and Save is disabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "visible", target: "property.message", item: { identity: "{{ inputs.col_target }}" } }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.col_target }}" }, value: "Not a valid UUID (8-4-4-4-12 hex)." }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_target }}" }, name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, name: "aria-invalid", op: "equals", value: "true" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save (correct the invalid value first)" }
+      report:
+        summary: "An invalid UUID is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation", "editor.uuid-column-input"]
+    - id: "s06"
+      title: "Focus the Target Control again"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_target }}" }
+      expect:
+        - { assert: "focused", target: "property.control", item: { identity: "{{ inputs.col_target }}" } }
+    - id: "s07"
+      title: "Select the invalid text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s08"
+      title: "Delete the invalid text"
+      action: "press"
+      value: "Backspace"
+    - id: "s09"
+      title: "Enter the Row Identity of account row 'Alice' (fixture manifest value)"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_target }}" }
+      value: "{{ inputs.account_row_1 }}"
+    - id: "s10"
+      title: "Commit: the value is valid and Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, source: "input_value", value: "{{ inputs.account_row_1 }}" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_target }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_target }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+      report:
+        summary: "A valid UUID is still reported invalid or does not enable Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation", "editor.uuid-column-input"]
+    - id: "s11"
+      title: "Save: the Data Grid shows the UUID value (uuid_field display)"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_verification }}" }, value: "{{ inputs.account_row_1 }}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_target }}" }, source: "input_value", value: "{{ inputs.account_row_1 }}" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Saving a UUID text value does not update the Data Grid"
+        category: "inspector-save"
+        suspected_bundles: ["editor.uuid-column-input"]
+
+    # --- Designed step 3 / 4: Raw Data 'member' row -> 'user' (Row Identity join) is a select of account row labels ---
+    - id: "s12"
+      title: "Raw Data 'Member' opens the Data Grid; the related row label is shown"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.member }}", text: "Member" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_member }}" }, value: "Alice" }
+    - id: "s13"
+      title: "Selecting the row shows 'User' as a select of the account rows' labels and no Row Identity Control"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_member }}" }
+      expect:
+        - { assert: "count", target: "property", op: "eq", value: 1 }
+        - { assert: "count", target: "property.control", op: "eq", value: 1 }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_user }}" }, name: "type", op: "absent" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_user }}" }, name: "placeholder", op: "absent" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_user }}" }, source: "input_value", value: "{{ inputs.account_row_1 }}" }
+        - { assert: "text_contains", target: "property.control", item: { identity: "{{ inputs.col_user }}" }, value: "Alice" }
+        - { assert: "text_contains", target: "property.control", item: { identity: "{{ inputs.col_user }}" }, value: "Bob" }
+        - { assert: "absent", target: "property", item: { identity: "{{ inputs.row_member }}" } }
+        - { assert: "absent", target: "property.control", item: { identity: "{{ inputs.row_member }}" } }
+      report:
+        summary: "A uuid column joined to a Row Identity is not a relation select of the related rows' labels"
+        category: "inspector-property"
+        suspected_bundles: ["editor.relation-identity-ui", "editor.uuid-column-input"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "uuid column Kind Dispatch / input check failed"
+    category: "inspector-property"
+    suspected_bundles: ["editor.uuid-column-input", "editor.relation-identity-ui"]

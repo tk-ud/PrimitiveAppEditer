@@ -1,0 +1,198 @@
+# Checkpoint: the Data Grid shows a json cell as its JSON text summary, a timestamp in the display time zone with the zone,
+# and a date as entered (App Editer.md §8 Date / Timestamp, Editor UI.md §6 Date / Timestamp Input / Structural / Property
+# Responsibility; GUI Debug Tool.md §17 designed cp.data.value-display).
+# Fixture seeded-project + profile timezone-tokyo: the profile User/settings.json sets
+# "primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo" (gui-fixtures/fixtures.ts writeProfile), so the Workbench must be
+# started with --user-data-dir <fixtures>/seeded-project+timezone-tokyo.user-data. Table 'Player': birthday (date),
+# joined_at (timestamp, stored 2026-11-01T00:00:00.000Z for every row), profile (json {rank: i+1, tags: ['fixture']}).
+# UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `S`).
+# Display formats as implemented (common/timestampTimeZone.ts, common/editorControls.ts summarizeJsonValue):
+#   Data Grid timestamp cell   'YYYY-MM-DD HH:mm:ss (Asia/Tokyo UTC+09:00)'   (formatTimestampDisplay)
+#   Inspector timestamp input  'YYYY-MM-DDTHH:mm:ss' + `inspector.property.timezone` 'Asia/Tokyo UTC+09:00'
+#   Data Grid json cell        single-line JSON.stringify text, e.g. {"rank":1,"tags":["fixture"]}
+# Grid cells are joined by whitespace in the row text (normalized), so each json / timestamp / date cell is asserted
+# together with its neighbouring cells: a cell bounded by known neighbours cannot also contain '[object Object]'.
+# Write Checkpoint: Save updates player.joined_at / player.birthday of row Alice in the Per-Checkpoint copy. The stored UTC
+# value (2026-12-01T01:00:00Z) and SQLite / API / PostgreSQL consistency are contract-test responsibilities; the GUI only
+# observes the display.
+# Date / time input: the `datetime-local` (step 1) and `date` Controls are Chromium segmented inputs. Under the fixed
+# locale "en" the segments are mm / dd / yyyy [, hh : mm : ss AM|PM]; `focus` puts the caret on the first segment (month)
+# and each completed segment advances to the next, so the value is entered one key per `press` step (`type` would click
+# a segment at the pointer position first). The final Tab leaves the input and commits the `change` Edit Value.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.data.value-display"
+    title: "Data Grid shows json as JSON text, timestamp in the display time zone and date as entered"
+    writes: "working-directory"
+    bundles:
+      - "editor.data-grid-json-display"
+      - "editor.timestamp-timezone"
+    condition:
+      require:
+        - { bundle: "editor.data-grid-json-display", status: ["implemented"] }
+        - { bundle: "editor.timestamp-timezone", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (generated with --profile-kind timezone-tokyo; disposable Per-Checkpoint copy opened by the Tool with --fixtures, wait for Project: Ready before the run)"
+    profile: "timezone-tokyo"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+    property.timezone: { kind: "marker", value: "inspector.property.timezone", within: "inspector" }
+
+  inputs:
+    player_table: "00000000-0000-4000-8000-000000000200"
+    col_birthday: "00000000-0000-4000-8000-000000000205"
+    col_joined_at: "00000000-0000-4000-8000-000000000206"
+    row_alice: "00000000-0000-4000-8000-000000000210"
+    row_bob: "00000000-0000-4000-8000-000000000211"
+    row_carol: "00000000-0000-4000-8000-000000000212"
+    zone: "Asia/Tokyo UTC+09:00"
+
+  steps:
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+
+    # --- Designed step 1: json cells are the JSON text summary (no '[object Object]') ---
+    - id: "s02"
+      title: "Raw Data 'Player': json cells show the JSON text, timestamp cells the Asia/Tokyo time with the zone"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 3 }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "2000-01-01 2026-11-01 09:00:00 (Asia/Tokyo UTC+09:00) {\"rank\":1,\"tags\":[\"fixture\"]} Warrior" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_bob }}" }, value: "2001-02-02 2026-11-01 09:00:00 (Asia/Tokyo UTC+09:00) {\"rank\":2,\"tags\":[\"fixture\"]} Mage" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_carol }}" }, value: "2002-03-03 2026-11-01 09:00:00 (Asia/Tokyo UTC+09:00) {\"rank\":3,\"tags\":[\"fixture\"]} Warrior" }
+      report:
+        summary: "Data Grid json / timestamp cells are not the JSON text summary / display time zone text"
+        category: "data-grid-display"
+        suspected_bundles: ["editor.data-grid-json-display", "editor.timestamp-timezone"]
+
+    # --- Designed step 2: timestamp 2026-12-01 10:00 entered in Asia/Tokyo -> Save -> shown as 2026-12-01 10:00 (Asia/Tokyo) ---
+    - id: "s03"
+      title: "Select row Alice: the timestamp Control shows the Asia/Tokyo local time and the zone"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_alice }}" }
+      expect:
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, name: "type", op: "equals", value: "datetime-local" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-11-01T09:00:00" }
+        - { assert: "text_equals", target: "property.timezone", item: { identity: "{{ inputs.col_joined_at }}" }, value: "{{ inputs.zone }}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_birthday }}" }, source: "input_value", value: "2000-01-01" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Inspector timestamp Control is not presented in the display time zone with its zone"
+        category: "timestamp-timezone"
+        suspected_bundles: ["editor.timestamp-timezone"]
+    - id: "s04"
+      title: "Focus the Joined At Control (month segment)"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_joined_at }}" }
+    - { id: "s05a", title: "Month 1", action: "press", value: "1" }
+    - { id: "s05b", title: "Month 12 (advances to day)", action: "press", value: "2" }
+    - { id: "s05c", title: "Day 0", action: "press", value: "0" }
+    - { id: "s05d", title: "Day 01 (advances to year)", action: "press", value: "1" }
+    - { id: "s05e", title: "Year 2", action: "press", value: "2" }
+    - { id: "s05f", title: "Year 20", action: "press", value: "0" }
+    - { id: "s05g", title: "Year 202", action: "press", value: "2" }
+    - { id: "s05h", title: "Year 2026 (advances to hour)", action: "press", value: "6" }
+    - { id: "s05i", title: "Hour 1", action: "press", value: "1" }
+    - { id: "s05j", title: "Hour 10 (advances to minute)", action: "press", value: "0" }
+    - { id: "s05k", title: "Minute 0", action: "press", value: "0" }
+    - { id: "s05l", title: "Minute 00 (advances to second)", action: "press", value: "0" }
+    - { id: "s05m", title: "Second 0", action: "press", value: "0" }
+    - { id: "s05n", title: "Second 00 (advances to AM/PM)", action: "press", value: "0" }
+    - { id: "s05o", title: "AM", action: "press", value: "A" }
+    - id: "s06"
+      title: "Leave the Control: the Edit Value 2026-12-01 10:00:00 (Asia/Tokyo) is valid and Save is enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00:00" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_joined_at }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_joined_at }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s07"
+      title: "Save: Grid and Inspector show 2026-12-01 10:00 in Asia/Tokyo"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "2000-01-01 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00) {\"rank\":1,\"tags\":[\"fixture\"]}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00:00" }
+        - { assert: "text_equals", target: "property.timezone", item: { identity: "{{ inputs.col_joined_at }}" }, value: "{{ inputs.zone }}" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_joined_at }}" }, name: "data-pae-draft", op: "absent" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "A timestamp entered in the display time zone is not shown back as the same local time with its zone"
+        category: "timestamp-timezone"
+        suspected_bundles: ["editor.timestamp-timezone"]
+
+    # --- Designed step 3: a date is shown as the entered YYYY-MM-DD (never converted) ---
+    - id: "s08"
+      title: "Focus the Birthday Control (month segment)"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_birthday }}" }
+    - { id: "s09a", title: "Month 1", action: "press", value: "1" }
+    - { id: "s09b", title: "Month 12 (advances to day)", action: "press", value: "2" }
+    - { id: "s09c", title: "Day 3", action: "press", value: "3" }
+    - { id: "s09d", title: "Day 31 (advances to year)", action: "press", value: "1" }
+    - { id: "s09e", title: "Year 1", action: "press", value: "1" }
+    - { id: "s09f", title: "Year 19", action: "press", value: "9" }
+    - { id: "s09g", title: "Year 199", action: "press", value: "9" }
+    - { id: "s09h", title: "Year 1999", action: "press", value: "9" }
+    - id: "s10"
+      title: "Leave the Control: the Edit Value 1999-12-31 is valid and Save is enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_birthday }}" }, source: "input_value", value: "1999-12-31" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_birthday }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s11"
+      title: "Save: the date is shown as entered, next to the unchanged Asia/Tokyo timestamp"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "1999-12-31 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00)" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_birthday }}" }, source: "input_value", value: "1999-12-31" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_birthday }}" }, name: "data-pae-draft", op: "absent" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "A date is not shown as the entered YYYY-MM-DD"
+        category: "timestamp-timezone"
+        suspected_bundles: ["editor.timestamp-timezone"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Data Grid value display check failed"
+    category: "data-grid-display"
+    suspected_bundles: ["editor.data-grid-json-display", "editor.timestamp-timezone"]

@@ -1,0 +1,445 @@
+# Checkpoint: an array column (element kind text) and a unique column are defined from the GUI, the array is edited with
+# the Inspector array editor, a duplicate unique value is an Inline Message, and the Enum group_tags List is saved
+# (App Editer.md §8 Array / Unique / §11 Usage, Editor UI.md §6 Component Dispatch / Inline Validation / §9 Registry
+# Definition Creation / §19; GUI Debug Tool.md §17 cp.registry.column-unique-array).
+# Writes the Working Directory (project.sqlite Registry / physical tables / Raw Data): a fixture directory generated for
+# this run only.
+# Fixture uuid-relation-project: table 'account' (label Account; text name 'Name' / text code 'Code'; rows Alice A-001 /
+# Bob B-002), 'member', 'verification', enum 'role' (label Role; admin / normal; no group_tags), Relation 'account_ref'.
+# UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `U`).
+# Identities: the new array column gets a Registry-generated UUID, captured with new_item. A new column gets the smallest
+# unused snake case name (column_1) and is renamed to 'tags' in the Inspector (no label: its display text is the name).
+# Notes on the implemented UI (designed markers_to_add inspector.array / inspector.array.add / inspector.array.element):
+#   - The array editor is implemented with the Markers inspector.property.control (the editor group, +item column UUID /
+#     property key), inspector.property.array.add (+item) and inspector.property.array.element (+item)
+#     (browser/primitiveAppEditorInspectorProperties.ts INSPECTOR_ARRAY_MARKERS); these values are used here.
+#   - Every element row / element Control of one array carries the same Item Identity (the column UUID or the property
+#     key), so a single element is addressed by its ARIA role + accessible name "<property label> element <n>" (the
+#     element position is its accessible name, not a DOM index); element counts use the element Marker + item.
+#   - Registry definition properties carry the fixed Registry field key as Item Identity (registryDefinitionProperty.ts):
+#     name / unique / group_tags.
+#   - Column kind / element kind are chosen in the Workbench Quick Pick (no <select>); its input is resolved by ARIA role
+#     + accessible name "<placeHolder> - <title>" (both are the pick title, PrimitiveAppEditorService.pickRegistryEditorChoice).
+#   - Text inputs are cleared with End + Backspace (one Backspace per stored character) so `type` replaces the value;
+#     Tab commits the `change` event the Component listens to.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.column-unique-array"
+    title: "Array and unique columns are defined, edited and validated from the GUI; Enum group tags are saved"
+    bundles:
+      - "registry.column-unique-array"
+      - "editor.column-unique-array-ui"
+      - "editor.inspector-inline-validation"
+    condition:
+      require:
+        - { bundle: "registry.column-unique-array", status: ["implemented"] }
+        - { bundle: "editor.column-unique-array-ui", status: ["implemented"] }
+        - { bundle: "editor.inspector-inline-validation", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:uuid-relation-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Registry Editor Tab (primitiveAppEditorRegistryEditor.ts; surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.columns: { kind: "marker", value: "editor.registry.columns", within: "surface.registry" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "registry.columns" }
+    registry.add-column: { kind: "marker", value: "editor.registry.add-column", within: "surface.registry" }
+
+    # Data Editor tab (Raw Data Grid).
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+    array.add: { kind: "marker", value: "inspector.property.array.add", within: "inspector" }
+    array.element: { kind: "marker", value: "inspector.property.array.element", within: "inspector" }
+    # Element Controls of the array editors (accessible name "<property label> element <n>").
+    tags.element-1: { kind: "role", value: "textbox:tags element 1", within: "inspector" }
+    tags.element-2: { kind: "role", value: "textbox:tags element 2", within: "inspector" }
+    group-tags.element-1: { kind: "role", value: "textbox:Group tags element 1", within: "inspector" }
+
+    # Code OSS Workbench Quick Picks of Add Column (no DOM id / UI Marker).
+    quickpick.kind: { kind: "role", value: "textbox:Add Column: select the kind - Add Column: select the kind" }
+    quickpick.element-kind: { kind: "role", value: "textbox:Add Column: select the kind of the array elements - Add Column: select the kind of the array elements" }
+
+  inputs:
+    account_table: "00000000-0000-4000-8000-000000000d00"
+    col_code: "00000000-0000-4000-8000-000000000d02"
+    account_row_1: "00000000-0000-4000-8000-000000000d10"  # Alice, code A-001
+    account_row_2: "00000000-0000-4000-8000-000000000d11"  # Bob, code B-002
+    role_enum: "00000000-0000-4000-8000-000000000d60"
+    # Item Identity of the definition property Controls: the fixed Registry field keys (registryDefinitionProperty.ts).
+    prop_name: "name"
+    prop_unique: "unique"
+    prop_group_tags: "group_tags"
+    array_kind: "array"
+    element_kind: "text"
+    new_column_name: "column_1"
+    tags_name: "tags"
+    tag_1: "red"
+    tag_2: "blue"
+    existing_code: "A-001"
+    group_tag: "core"
+
+  steps:
+    # --- Designed step 1: Registry Editor 'account' -> Add Column kind array -> element kind text -> column 'tags' ---
+    - id: "s01"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    - id: "s02"
+      title: "Open the Registry Editor tab of Table 'account'"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.account_table }}", text: "Account" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 2 }
+    - id: "s03"
+      title: "Add Column asks for the column kind"
+      action: "click"
+      target: "registry.add-column"
+      expect:
+        - { assert: "visible", target: "quickpick.kind" }
+    - id: "s04"
+      title: "Filter the kind Quick Pick to 'array'"
+      action: "type"
+      target: "quickpick.kind"
+      value: "{{ inputs.array_kind }}"
+    - id: "s05"
+      title: "Pick 'array': the element kind is asked next"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "visible", target: "quickpick.element-kind" }
+      report:
+        summary: "Add Column with kind array does not ask for the element kind"
+        category: "registry-structure"
+        suspected_bundles: ["editor.column-unique-array-ui"]
+    - id: "s06"
+      title: "Filter the element kind Quick Pick to 'text'"
+      action: "type"
+      target: "quickpick.element-kind"
+      value: "{{ inputs.element_kind }}"
+    - id: "s07"
+      title: "Pick 'text': column_1 (array of text) is added and selected"
+      action: "press"
+      value: "Enter"
+      capture: { name: "tags_column", mode: "new_item", target: "registry.column" }
+      expect:
+        - { assert: "count", target: "registry.column", op: "eq", value: 3 }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_column_name }}" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.new_column_name }}" }
+      report:
+        summary: "Add Column of an array of text does not add / select the column"
+        category: "registry-structure"
+        suspected_bundles: ["registry.column-unique-array", "editor.column-unique-array-ui"]
+    - id: "s07b"
+      title: "The new column is an array of text"
+      action: "wait"
+      expect:
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.tags_column }}" }, value: "array of text" }
+        - { assert: "attribute", target: "registry.column", item: { identity: "{{ captures.tags_column }}" }, name: "aria-selected", op: "equals", value: "true" }
+    - id: "s08"
+      title: "Focus the Name Control of the new column"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+    - id: "s09"
+      title: "Move to the end of 'column_1'"
+      action: "press"
+      value: "End"
+    - { id: "s09a", title: "Clear 'column_1' (1/8)", action: "press", value: "Backspace" }
+    - { id: "s09b", title: "Clear 'column_1' (2/8)", action: "press", value: "Backspace" }
+    - { id: "s09c", title: "Clear 'column_1' (3/8)", action: "press", value: "Backspace" }
+    - { id: "s09d", title: "Clear 'column_1' (4/8)", action: "press", value: "Backspace" }
+    - { id: "s09e", title: "Clear 'column_1' (5/8)", action: "press", value: "Backspace" }
+    - { id: "s09f", title: "Clear 'column_1' (6/8)", action: "press", value: "Backspace" }
+    - { id: "s09g", title: "Clear 'column_1' (7/8)", action: "press", value: "Backspace" }
+    - { id: "s09h", title: "Clear 'column_1' (8/8)", action: "press", value: "Backspace" }
+    - id: "s10"
+      title: "Enter the name 'tags'"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_name }}" }
+      value: "{{ inputs.tags_name }}"
+    - id: "s11"
+      title: "Commit the name; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.prop_name }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s12"
+      title: "Save the name: the Registry Editor Tab lists column 'tags' (array of text)"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.tags_name }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.tags_column }}" }, value: "{{ inputs.tags_name }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ captures.tags_column }}" }, value: "array of text" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "The array column cannot be renamed / saved from the Inspector"
+        category: "registry-property"
+        suspected_bundles: ["editor.column-unique-array-ui"]
+
+    # --- Designed step 2: column 'code' (text) -> Inspector unique ON -> Save ---
+    - id: "s13"
+      title: "Select column 'code'"
+      action: "click"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_code }}" }
+      expect:
+        - { assert: "attribute", target: "registry.column", item: { identity: "{{ inputs.col_code }}" }, name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "text_equals", target: "inspector.header", value: "Code" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.prop_unique }}" }, name: "type", op: "equals", value: "checkbox" }
+    - id: "s14"
+      title: "Turn Unique on"
+      action: "click"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_unique }}" }
+      expect:
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_unique }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s15"
+      title: "Save: column 'code' is unique"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_code }}" }, value: "unique" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Unique cannot be turned on / saved for a text column"
+        category: "registry-property"
+        suspected_bundles: ["registry.column-unique-array", "editor.column-unique-array-ui"]
+
+    # --- Designed step 3: Raw Data 'account' row -> 'tags' array editor with 2 elements -> Save -> Grid List summary ---
+    - id: "s16"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s17"
+      title: "Raw Data 'Account' opens the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.account_table }}", text: "Account" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 2 }
+    - id: "s18"
+      title: "Select row Alice: 'tags' is an empty array editor"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.account_row_1 }}" }
+      expect:
+        - { assert: "count", target: "property", op: "eq", value: 3 }
+        - { assert: "visible", target: "property.control", item: { identity: "{{ captures.tags_column }}" } }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ captures.tags_column }}" }, name: "role", op: "equals", value: "group" }
+        - { assert: "count", target: "array.element", item: { identity: "{{ captures.tags_column }}" }, op: "eq", value: 0 }
+        - { assert: "enabled", target: "array.add", item: { identity: "{{ captures.tags_column }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "An array column is not presented with the array editor"
+        category: "inspector-property"
+        suspected_bundles: ["editor.column-unique-array-ui"]
+    - id: "s19"
+      title: "Add the first element"
+      action: "click"
+      target: "array.add"
+      item: { identity: "{{ captures.tags_column }}" }
+      expect:
+        - { assert: "count", target: "array.element", item: { identity: "{{ captures.tags_column }}" }, op: "eq", value: 1 }
+        - { assert: "visible", target: "tags.element-1" }
+    - id: "s20"
+      title: "Enter the first element"
+      action: "type"
+      target: "tags.element-1"
+      value: "{{ inputs.tag_1 }}"
+    - id: "s21"
+      title: "Commit the first element"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "tags.element-1", source: "input_value", value: "{{ inputs.tag_1 }}" }
+    - id: "s22"
+      title: "Add the second element"
+      action: "click"
+      target: "array.add"
+      item: { identity: "{{ captures.tags_column }}" }
+      expect:
+        - { assert: "count", target: "array.element", item: { identity: "{{ captures.tags_column }}" }, op: "eq", value: 2 }
+        - { assert: "visible", target: "tags.element-2" }
+        - { assert: "text_equals", target: "tags.element-1", source: "input_value", value: "{{ inputs.tag_1 }}" }
+    - id: "s23"
+      title: "Enter the second element"
+      action: "type"
+      target: "tags.element-2"
+      value: "{{ inputs.tag_2 }}"
+    - id: "s24"
+      title: "Commit the second element: the array is valid and Save is enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "attribute", target: "property", item: { identity: "{{ captures.tags_column }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ captures.tags_column }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s25"
+      title: "Save: the Grid shows the element List summary"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.account_row_1 }}" }, value: "[red, blue]" }
+        - { assert: "count", target: "array.element", item: { identity: "{{ captures.tags_column }}" }, op: "eq", value: 2 }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "The array value is not saved or not summarized as a List in the Data Grid"
+        category: "inspector-save"
+        suspected_bundles: ["registry.column-unique-array", "editor.column-unique-array-ui"]
+
+    # --- Designed step 4: another row's 'code' takes an existing value -> Inline Message, Save disabled ---
+    - id: "s26"
+      title: "Select row Bob"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.account_row_2 }}" }
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_code }}" }, source: "input_value", value: "B-002" }
+    - id: "s27"
+      title: "Focus the Code Control"
+      action: "focus"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_code }}" }
+    - id: "s28"
+      title: "Move to the end of 'B-002'"
+      action: "press"
+      value: "End"
+    - { id: "s28a", title: "Clear 'B-002' (1/5)", action: "press", value: "Backspace" }
+    - { id: "s28b", title: "Clear 'B-002' (2/5)", action: "press", value: "Backspace" }
+    - { id: "s28c", title: "Clear 'B-002' (3/5)", action: "press", value: "Backspace" }
+    - { id: "s28d", title: "Clear 'B-002' (4/5)", action: "press", value: "Backspace" }
+    - { id: "s28e", title: "Clear 'B-002' (5/5)", action: "press", value: "Backspace" }
+    - id: "s29"
+      title: "Enter the code Alice already holds"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_code }}" }
+      value: "{{ inputs.existing_code }}"
+    - id: "s30"
+      title: "The duplicate is an Inline Message, Save is disabled and the Grid keeps the stored code"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "visible", target: "property.message", item: { identity: "{{ inputs.col_code }}" } }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.col_code }}" }, value: "Another row already has this value (unique)." }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_code }}" }, name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_code }}" }, name: "aria-invalid", op: "equals", value: "true" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "attribute", target: "inspector.save", name: "title", op: "equals", value: "Save (correct the invalid value first)" }
+        - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.account_row_2 }}" }, value: "B-002" }
+      report:
+        summary: "A duplicated value of a unique column is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.inspector-inline-validation", "editor.column-unique-array-ui"]
+
+    # --- Designed step 5: Enum 'role' Inspector group_tags -> add a tag -> Save -> kept on reselection ---
+    - id: "s31"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    - id: "s32"
+      title: "Select Enum 'role': Group tags is an empty array editor"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.role_enum }}", text: "Role" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "Role" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.prop_group_tags }}" }, name: "role", op: "equals", value: "group" }
+        - { assert: "count", target: "array.element", item: { identity: "{{ inputs.prop_group_tags }}" }, op: "eq", value: 0 }
+    - id: "s33"
+      title: "Add a group tag element"
+      action: "click"
+      target: "array.add"
+      item: { identity: "{{ inputs.prop_group_tags }}" }
+      expect:
+        - { assert: "count", target: "array.element", item: { identity: "{{ inputs.prop_group_tags }}" }, op: "eq", value: 1 }
+        - { assert: "visible", target: "group-tags.element-1" }
+    - id: "s34"
+      title: "Enter the tag"
+      action: "type"
+      target: "group-tags.element-1"
+      value: "{{ inputs.group_tag }}"
+    - id: "s35"
+      title: "Commit the tag; Save becomes enabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_group_tags }}" }, name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s36"
+      title: "Save the group tags"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_equals", target: "group-tags.element-1", source: "input_value", value: "{{ inputs.group_tag }}" }
+      report:
+        summary: "Enum group_tags cannot be saved from the Inspector array editor"
+        category: "registry-property"
+        suspected_bundles: ["editor.column-unique-array-ui"]
+    - id: "s37"
+      title: "Select another definition (Table 'account')"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.account_table }}", text: "Account" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "Account" }
+        - { assert: "absent", target: "array.element", item: { identity: "{{ inputs.prop_group_tags }}" } }
+    - id: "s38"
+      title: "Reselect Enum 'role': the saved group tag is kept"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.role_enum }}", text: "Role" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "Role" }
+        - { assert: "count", target: "array.element", item: { identity: "{{ inputs.prop_group_tags }}" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "group-tags.element-1", source: "input_value", value: "{{ inputs.group_tag }}" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Saved Enum group_tags are not kept on reselection"
+        category: "registry-property"
+        suspected_bundles: ["editor.column-unique-array-ui"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Array / unique column definition, edit or validation check failed"
+    category: "registry"
+    suspected_bundles: ["registry.column-unique-array", "editor.column-unique-array-ui", "editor.inspector-inline-validation"]

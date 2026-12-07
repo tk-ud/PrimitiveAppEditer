@@ -1,0 +1,227 @@
+# Checkpoint: the Table Logical Namespace (items | logs) is chosen in the Registry Driven Inspector and a schema change
+# moves the Table to the other namespace, reflected in the Registry Editor Tab and the Physical Table definition
+# (App Editer.md §4 Logical Namespace / §6 Table, Editor UI.md §9 Registry Definition Creation;
+# GUI Debug Tool.md §17 designed cp.registry.table-namespace).
+# Writes the Working Directory (project.sqlite Registry / physical table rename items__table_1 <-> logs__table_1): a
+# fixture directory generated for this run only. The schema is changed back to items in the last steps.
+# Fixture empty-project: no Registry definition, so New Table creates table_1 (registryEditor.ts create: nextRegistryName,
+# schema LogicalNamespace.Items) and its display text is the name (no label).
+# Identities: the new Table gets a Registry-generated UUID, captured with new_item. The Inspector property Controls carry the
+# fixed Registry field key as Item Identity (registryDefinitionProperty.ts): name / schema.
+# Notes on the implemented UI:
+#   - sidebar.registry.new is shown only while its Group row is hovered / focus-within (Editor UI.md §9), so the Table Group
+#     row is hovered before New Table (role + accessible name "New Table") is observed / operated (s01b).
+#   - The Table schema is an Inspector Select (options items / logs, required: no empty option). Its `change` event commits
+#     the Edit Value, so `select` needs no Tab.
+#   - The Registry Editor Tab shows the namespace as the description "Schema: <schema>" (no Marker of its own: observed as
+#     text of the surface). The Physical Table definition (editor.definition, a <dl>) lists "Schema" / "<schema>" and one
+#     row per column; the new Table has no column, so its whole text is "Schema <schema>".
+#   - The Side Bar Physical Table / Raw Data node label is the Table display text only (no namespace), so the namespace is
+#     observed in the Physical Table definition. That definition is opened from the Raw Data node selection through
+#     Inspector Open: in the Data view the Physical Table and the Raw Data node of one Table share its Item Identity and
+#     only the Raw Data node text is exactly the label (the Physical Table node adds "0 columns").
+#   - In the Registry view an empty Table is listed twice with the same identity / text (Table group and Column group), and
+#     its Registry Editor / Data Grid / Physical Table tabs share the accessible name "table_1"; the Registry Editor Tab is
+#     therefore made active again by closing the two Data Editor tabs ("View: Close Editor"; the most recently used
+#     editor becomes active).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.table-namespace"
+    title: "Table schema items -> logs -> items through the Inspector is reflected in Registry and Data"
+    bundles:
+      - "registry.table-namespace-change"
+      - "editor.registry-editor"
+    condition:
+      require:
+        - { bundle: "registry.table-namespace-change", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    inspector: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    registry.new: { kind: "marker", value: "sidebar.registry.new", within: "view.registry" }
+    new.table: { kind: "role", value: "button:New Table", within: "view.registry" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Registry Editor Tab (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.add-column: { kind: "marker", value: "editor.registry.add-column", within: "surface.registry" }
+    # Data Editor tab (Physical Table definition).
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    definition: { kind: "marker", value: "editor.definition", within: "surface.data" }
+
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    inspector.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    inspector.open: { kind: "marker", value: "inspector.open", within: "inspector" }
+
+  inputs:
+    new_table_name: "table_1"
+    schema_items: "items"
+    schema_logs: "logs"
+    # Item Identity of the definition property Controls: the fixed Registry field keys (registryDefinitionProperty.ts).
+    prop_name: "name"
+    prop_schema: "schema"
+
+  steps:
+    # --- Designed step 1: Table Group New -> Inspector schema control defaults to items ---
+    - id: "s01"
+      title: "Open the Registry view; Table / Relation / Enum / Renderer offer New"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "registry.new", op: "eq", value: 4 }
+    - id: "s01b"
+      title: "Hover the Table group row; its New Table action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Table" }
+      expect:
+        - { assert: "visible", target: "new.table" }
+    - id: "s02"
+      title: "New Table creates table_1, selects it and opens its Registry Editor tab"
+      action: "click"
+      target: "new.table"
+      capture: { name: "new_table", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "visible", target: "registry.add-column" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_table_name }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.new_table_name }}" }
+      report:
+        summary: "Side Bar New Table does not create / select / open the new Table"
+        category: "registry-create"
+        suspected_bundles: ["editor.registry-editor"]
+    - id: "s03"
+      title: "The Inspector schema Select defaults to items; the Registry Editor Tab shows Schema: items"
+      action: "wait"
+      expect:
+        - { assert: "visible", target: "inspector.control", item: { identity: "{{ inputs.prop_schema }}" } }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_schema }}" }, source: "input_value", value: "{{ inputs.schema_items }}" }
+        - { assert: "text_contains", target: "surface.registry", value: "Schema: {{ inputs.schema_items }}" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ captures.new_table }}", text: "{{ inputs.new_table_name }}" }, op: "ge", value: 1 }
+      report:
+        summary: "New Table does not default to the items namespace or the Inspector has no schema Select"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change"]
+
+    # --- Designed step 2: schema -> logs -> Save -> Registry / Data reflect logs ---
+    - id: "s04"
+      title: "Choose schema logs in the Inspector; Save becomes enabled"
+      action: "select"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_schema }}" }
+      value: "{{ inputs.schema_logs }}"
+      expect:
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_schema }}" }, source: "input_value", value: "{{ inputs.schema_logs }}" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s05"
+      title: "Save moves the Table to logs; the Registry Editor Tab shows Schema: logs"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_schema }}" }, source: "input_value", value: "{{ inputs.schema_logs }}" }
+        - { assert: "text_contains", target: "surface.registry", value: "Schema: {{ inputs.schema_logs }}" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.new_table_name }}" }
+      report:
+        summary: "Inspector schema Save items -> logs is not applied to the Table"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change", "editor.registry-editor"]
+    - id: "s06"
+      title: "Open the Data view; the Table keeps its identity (Physical Table and Raw Data nodes)"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+        - { assert: "count", target: "node.data", item: { identity: "{{ captures.new_table }}" }, op: "eq", value: 2 }
+      report:
+        summary: "The Table moved to logs is not listed in the Data view with the same UUID"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change"]
+    - id: "s07"
+      title: "Select the Raw Data of table_1 (opens its Data Grid tab)"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ captures.new_table }}", text: "{{ inputs.new_table_name }}" }
+      expect:
+        - { assert: "visible", target: "surface.data" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_table_name }}" }
+    - id: "s08"
+      title: "Inspector Open shows the Physical Table definition in the logs namespace"
+      action: "click"
+      target: "inspector.open"
+      expect:
+        - { assert: "visible", target: "definition" }
+        - { assert: "text_equals", target: "definition", value: "Schema {{ inputs.schema_logs }}" }
+      report:
+        summary: "The Physical Table definition does not follow the schema change to logs"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change"]
+
+    # --- Designed step 3: schema back to items -> Save -> reflected ---
+    - id: "s09"
+      title: "Choose schema items again in the Inspector"
+      action: "select"
+      target: "inspector.control"
+      item: { identity: "{{ inputs.prop_schema }}" }
+      value: "{{ inputs.schema_items }}"
+      expect:
+        - { assert: "enabled", target: "inspector.save" }
+    # The active Physical Table tab is re-rendered on the Authoring Data change of the Save (primitiveAppEditorEditor.ts).
+    - id: "s10"
+      title: "Save moves the Table back to items; the Physical Table definition follows"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_schema }}" }, source: "input_value", value: "{{ inputs.schema_items }}" }
+        - { assert: "text_equals", target: "definition", value: "Schema {{ inputs.schema_items }}" }
+      report:
+        summary: "Inspector schema Save logs -> items is not applied to the Table / Physical Table definition"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change", "editor.registry-editor"]
+    - id: "s11"
+      title: "Close the Physical Table tab"
+      action: "command"
+      value: "View: Close Editor"
+    - id: "s12"
+      title: "Close the Data Grid tab; the Registry Editor Tab of table_1 is active again"
+      action: "command"
+      value: "View: Close Editor"
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+    - id: "s13"
+      title: "The Registry Editor Tab shows Schema: items"
+      action: "wait"
+      expect:
+        - { assert: "text_contains", target: "surface.registry", value: "Schema: {{ inputs.schema_items }}" }
+        - { assert: "text_contains", target: "surface.registry", value: "{{ inputs.new_table_name }}" }
+      report:
+        summary: "The Registry Editor Tab does not follow the schema change back to items"
+        category: "registry-namespace"
+        suspected_bundles: ["registry.table-namespace-change", "editor.registry-editor"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Table Logical Namespace change check failed"
+    category: "registry-namespace"
+    suspected_bundles: ["registry.table-namespace-change"]
