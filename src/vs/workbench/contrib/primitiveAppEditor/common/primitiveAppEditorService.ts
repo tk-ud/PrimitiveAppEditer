@@ -56,6 +56,15 @@ export interface IPrimitiveAppEditorService {
 	readonly onDidChangeAuthoringData: Event<void>;
 
 	/**
+	 * Display time zone (IANA name) of `timestamp` values (Editor UI 6 Date / Timestamp Input): the Workbench setting
+	 * `primitiveAppEditor.timestamp.timeZone`, else the OS local time zone. Inspector / Data Grid convert with it.
+	 */
+	readonly timeZone: string;
+
+	/** Fires when {@link timeZone} changed: the Inspector / Data Grid present `timestamp` values again. */
+	readonly onDidChangeTimeZone: Event<void>;
+
+	/**
 	 * Reports an Editor Mutation of the open Project's Authoring Data (e.g. an Inspector Save / INSERT / DELETE, a
 	 * Registry Editor structural edit): the Registry snapshot and the Side Bar Function Bindings are re-read and
 	 * {@link onDidChangeAuthoringData} fires. Nothing is written.

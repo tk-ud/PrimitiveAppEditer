@@ -10,6 +10,7 @@ import { Disposable, DisposableStore, MutableDisposable } from '../../../../base
 import { basename, joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
+import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
@@ -48,6 +49,7 @@ import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
 import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, EditorTabKind, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
 import { DeployTemplateFileStore } from '../common/deployTemplateFileStore.js';
+import { resolveDisplayTimeZone, TIMESTAMP_TIME_ZONE_SETTING } from '../common/timestampTimeZone.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 
 export class PrimitiveAppEditorService extends Disposable implements IPrimitiveAppEditorService {
@@ -64,6 +66,13 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 
 	private readonly _onDidChangeAuthoringData = this._register(new Emitter<void>());
 	readonly onDidChangeAuthoringData: Event<void> = this._onDidChangeAuthoringData.event;
+
+	private readonly _onDidChangeTimeZone = this._register(new Emitter<void>());
+	readonly onDidChangeTimeZone: Event<void> = this._onDidChangeTimeZone.event;
+
+	get timeZone(): string {
+		return resolveDisplayTimeZone(this.configurationService.getValue(TIMESTAMP_TIME_ZONE_SETTING));
+	}
 
 	/** The Editor-wide Deploy Template Registry: user Templates live in the Editor's global storage, not in the Project. */
 	readonly deployTemplates: DeployTemplateService;
@@ -88,8 +97,14 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		@IEditorService private readonly editorService: IEditorService,
 		@IViewsService private readonly viewsService: IViewsService,
 		@IEditorGroupsService private readonly editorGroupsService: IEditorGroupsService,
+		@IConfigurationService private readonly configurationService: IConfigurationService,
 	) {
 		super();
+		this._register(configurationService.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration(TIMESTAMP_TIME_ZONE_SETTING)) {
+				this._onDidChangeTimeZone.fire();
+			}
+		}));
 		const store = new DeployTemplateFileStore(fileService, joinPath(userDataProfilesService.defaultProfile.globalStorageHome, 'primitive-app-editor', 'deploy-templates'));
 		this.deployTemplates = new DeployTemplateService(store, id => this.buildDeploySelection.isReferenced(id));
 		this._register({ dispose: this.deployTemplates.onDidChange(() => { this._onDidChangeDeployTemplates.fire(); this._onDidChangeProject.fire(); }) });

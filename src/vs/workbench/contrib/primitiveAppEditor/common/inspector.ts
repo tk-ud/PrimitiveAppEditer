@@ -4,6 +4,7 @@
  *  Boundary: Editor UI.md (4, 5, 7, 8, 11, 12 implementation; 6, 15 boundary)
  *--------------------------------------------------------------------------------------------*/
 
+import { getLocalTimeZone } from './timestampTimeZone.js';
 import { hasKey } from '../../../../base/common/types.js';
 import { functionGraphTabUuid } from './functionGraph.js';
 import { assertBoundaryFlow, BoundaryNode, compositions, isComposition } from './authority.js';
@@ -413,6 +414,11 @@ export class RegistryDrivenInspector {
 	/** Unsaved Edit Values of the Selected Function Binding component. UI state only; never persisted. */
 	private functionBindingDraft: IFunctionBindingComponentPatch | undefined;
 	private readonly unsubscribe: () => void;
+	/**
+	 * Display time zone (IANA name) of the `timestamp` Components (Editor UI 6 Date / Timestamp Input): a datetime
+	 * picker input is read in it and saved as UTC. Set by the Workbench from its setting; default the OS local time zone.
+	 */
+	timeZone: string = getLocalTimeZone();
 
 	constructor(
 		private readonly api: InspectorApi,
@@ -701,7 +707,7 @@ export class RegistryDrivenInspector {
 		if (control.readOnly) {
 			throw new InspectorError(`property '${control.label}' is not writable`);
 		}
-		const parsed = parseInspectorPropertyInput(control, input);
+		const parsed = parseInspectorPropertyInput(control, input, this.timeZone);
 		let draft: IInspectorPropertyDraft;
 		if (hasKey(parsed, { message: true })) {
 			draft = Object.freeze({ value: input, message: parsed.message });

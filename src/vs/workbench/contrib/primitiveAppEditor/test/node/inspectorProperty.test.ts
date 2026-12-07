@@ -32,7 +32,9 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.JsonEditor), '{"a":[1]}'), { value: { a: [1] } });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.JsonEditor), '{'), { message: 'Not valid JSON.' });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DatePicker), '2026-11-29'), { value: '2026-11-29' });
-		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30'), { value: '2026-11-29T10:20:30Z' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30', 'UTC'), { value: '2026-11-29T10:20:30Z' });
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30', 'Asia/Tokyo'), { value: '2026-11-29T01:20:30Z' }, 'read in the display time zone, saved as UTC (editor.timestamp-timezone)');
+		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-13-01T10:00', 'UTC'), { message: 'Not a valid timestamp value.' });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.Select), ''), { value: null });
 		assert.deepStrictEqual(parseInspectorPropertyInput(of(EditorControlType.RelationSelect), '00000000-0000-4000-8000-0000000000b1'), { value: '00000000-0000-4000-8000-0000000000b1' });
 		// uuid_field (uuid column without a Relation): Empty Value per not_null, a valid UUID stored lower-case, invalid text kept for the Inline Message
@@ -47,7 +49,9 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.NumberField), 1.5), '1.5');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.NumberField), null), '');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.JsonEditor), { a: 1 }), '{\n  "a": 1\n}');
-		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30+09:00'), '2026-11-29T01:20:30');
+		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T10:20:30+09:00', 'UTC'), '2026-11-29T01:20:30');
+		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DateTimePicker), '2026-11-29T01:20:30Z', 'Asia/Tokyo'), '2026-11-29T10:20:30', 'stored UTC presented in the display time zone');
+		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.DatePicker), '2026-12-01', 'Asia/Tokyo'), '2026-12-01', 'date: never converted');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), '00000000-0000-4000-8000-0000000000b1'), '00000000-0000-4000-8000-0000000000b1');
 		assert.strictEqual(formatInspectorPropertyInput(of(EditorControlType.UuidField), null), '');
 	});
@@ -69,7 +73,9 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 		assert.deepStrictEqual(formatInspectorPropertyInput(ints, [3, 1]), ['3', '1']);
 		assert.deepStrictEqual(formatInspectorPropertyInput(flags, [true]), [true]);
 		assert.deepStrictEqual(formatInspectorPropertyInput(ints, null), []);
-		assert.deepStrictEqual(formatInspectorPropertyInput(timestamps, ['2026-11-29T10:20:30+09:00']), ['2026-11-29T01:20:30']);
+		assert.deepStrictEqual(formatInspectorPropertyInput(timestamps, ['2026-11-29T10:20:30+09:00'], 'UTC'), ['2026-11-29T01:20:30']);
+		assert.deepStrictEqual(formatInspectorPropertyInput(timestamps, ['2026-11-29T01:20:30Z'], 'Asia/Tokyo'), ['2026-11-29T10:20:30']);
+		assert.deepStrictEqual(parseInspectorPropertyInput(timestamps, ['2026-11-29T10:20:30'], 'Asia/Tokyo'), { value: ['2026-11-29T01:20:30Z'] });
 	});
 
 	test('edit state and the aggregate save state exposed to the Save action', () => {

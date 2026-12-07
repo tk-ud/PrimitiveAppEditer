@@ -5,6 +5,7 @@
  *  Boundary: Editor UI.md (1, 2, 4, 15), Resolver.md (11. update, 17. Boundary)
  *--------------------------------------------------------------------------------------------*/
 
+import { formatTimestampDisplay, getLocalTimeZone } from './timestampTimeZone.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { EnumRegistryIndex, getEnumSelectOptions, getEnumValueLabel, isEnumColumnValue } from './enumRegistry.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
@@ -255,10 +256,13 @@ export function validateUniqueValue(column: Pick<ITableRegistryColumn, 'kind' | 
 	return held.some(other => other !== null && other !== undefined && uniqueKey(column.kind, other) === key) ? UNIQUE_DUPLICATE_MESSAGE : undefined;
 }
 
-/** Display label of one element of an `array` value: the enum label of an enum element, else its text. */
-function arrayElementLabel(elementKind: TableColumnElementKind | null, value: unknown, entry: ReturnType<EnumRegistryIndex['resolveColumn']> | undefined): string {
+/** Display label of one element of an `array` value: the enum label of an enum element, a timestamp in the display time zone, else its text. */
+function arrayElementLabel(elementKind: TableColumnElementKind | null, value: unknown, entry: ReturnType<EnumRegistryIndex['resolveColumn']> | undefined, timeZone: string): string {
 	if (elementKind === TableColumnKind.Enum && entry && typeof value === 'string') {
 		return getEnumValueLabel(entry, value) ?? value;
+	}
+	if (elementKind === TableColumnKind.Timestamp && typeof value === 'string') {
+		return formatTimestampDisplay(value, timeZone);
 	}
 	return typeof value === 'string' ? value : JSON.stringify(value) ?? String(value);
 }
@@ -267,7 +271,7 @@ function arrayElementLabel(elementKind: TableColumnElementKind | null, value: un
  * Data Grid summary of an `array` value (Editor UI 6 Structural / Property Responsibility): the display labels of
  * its elements as a List (`[a, b]`; an empty List is `[]`). The value is edited in the Inspector array editor.
  */
-export function summarizeArrayValue(column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'enum' | 'element_kind'>, value: readonly unknown[], enums: EnumRegistryIndex): string {
+export function summarizeArrayValue(column: Pick<ITableRegistryColumn, 'name' | 'kind' | 'enum' | 'element_kind'>, value: readonly unknown[], enums: EnumRegistryIndex, timeZone: string = getLocalTimeZone()): string {
 	let entry: ReturnType<EnumRegistryIndex['resolveColumn']> | undefined;
 	if (column.element_kind === TableColumnKind.Enum) {
 		try {
@@ -276,7 +280,7 @@ export function summarizeArrayValue(column: Pick<ITableRegistryColumn, 'name' | 
 			entry = undefined;
 		}
 	}
-	return `[${value.map(element => arrayElementLabel(column.element_kind, element, entry)).join(', ')}]`;
+	return `[${value.map(element => arrayElementLabel(column.element_kind, element, entry, timeZone)).join(', ')}]`;
 }
 
 /** Kind Dispatch of one column against its current Raw Data value. */
