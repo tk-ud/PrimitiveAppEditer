@@ -137,6 +137,54 @@ describe('gui-fixtures: fixtures', () => {
 		assert.ok(![3, 2].includes(table.rows.length));
 	});
 
+	test('declared-function-project: item (1 row) + Declaration functions/linear.function.json + non-Declaration functions/notes.ts, function_registry empty', async () => {
+		const { directory, inspection } = await generate('declared-function-project');
+		assert.deepEqual(inspection.tables.map((t: { name: string; columns: { name: string; kind: string }[]; rows: unknown[] }) => [t.name, t.columns.map(c => `${c.name}:${c.kind}`), t.rows.length]), [['item', ['name:text'], 1]]);
+		assert.deepEqual(inspection.manifest.tables.item.rows, [inspection.tables[0].rows[0].uuid]);
+		// The generator never registers a Function; the (non-registering) re-open keeps function_registry empty.
+		assert.deepEqual([inspection.functions, inspection.bindings, inspection.relations, inspection.enums], [[], [], [], []]);
+		assert.deepEqual(inspection.manifest.functions, {});
+		assert.deepEqual(inspection.programs, ['linear.function.json', 'notes.ts']);
+		// The Function Scan (Declaration Parse + Executor Resolve) accepts exactly the Declaration, not notes.ts.
+		assert.deepEqual(inspection.declarations, ['functions/linear.function.json:linear:Linear']);
+		assert.deepEqual(inspection.manifest.files, ['functions/linear.function.json', 'functions/notes.ts']);
+		assert.equal(readFileSync(join(directory, 'functions', 'linear.function.json'), 'utf8'), generator.linearDeclarationDocument());
+		assert.ok(!existsSync(join(directory, 'functions', 'linear.ts')));
+
+		// Opened as the Workbench does (Function Scan registration), the Declaration is registered; notes.ts is not.
+		const registered = await generator.inspectFixture(directory, undefined, { registerDeclarations: true });
+		assert.deepEqual(registered.functions, ['Linear:linear:functions/linear.function.json']);
+	});
+
+	test('uuid-relation-project: account / member / verification, enum role, Relation account_ref on the account Row Identity', async () => {
+		const { inspection } = await generate('uuid-relation-project');
+		const table = (name: string) => inspection.tables.find((t: { name: string }) => t.name === name);
+		const kinds = (name: string) => table(name).columns.map((c: { name: string; kind: string }) => `${c.name}:${c.kind}`);
+		assert.deepEqual(inspection.tables.map((t: { name: string }) => t.name).sort(), ['account', 'member', 'verification']);
+		assert.deepEqual(kinds('account'), ['name:text', 'code:text']);
+		assert.deepEqual(kinds('member'), ['user:uuid']);
+		assert.deepEqual(kinds('verification'), ['target:uuid']);
+		assert.deepEqual([table('account').rows.length, table('member').rows.length, table('verification').rows.length], [2, 1, 1]);
+		assert.deepEqual(inspection.enums.map((e: { name: string; values: string[] }) => [e.name, e.values]), [['role', ['admin', 'normal']]]);
+
+		// manifest: the Row Identity of every account row (GUI Map inputs are transcribed from it).
+		const accountRows = inspection.manifest.tables.account.rows;
+		assert.deepEqual([...accountRows].sort(), table('account').rows.map((r: { uuid: string }) => r.uuid));
+		assert.equal(accountRows.length, 2);
+		// member.user references account Row 1 by its Row Identity; verification.target is empty (no Relation).
+		const member = inspection.manifest.tables.member;
+		assert.equal(table('member').rows[0].values[member.columns.user], accountRows[0]);
+		const verification = inspection.manifest.tables.verification;
+		assert.equal(table('verification').rows[0].values[verification.columns.target] ?? null, null);
+
+		// Relation account_ref (label 'Account Ref'): main member.user = account Row Identity; nothing on verification.
+		assert.deepEqual(inspection.relations, [inspection.manifest.relations.account_ref]);
+		assert.deepEqual(inspection.relationDetails, [{
+			uuid: inspection.manifest.relations.account_ref, name: 'account_ref', label: 'Account Ref', main_table: inspection.manifest.tables.member.uuid,
+			relations: [{ join_table: inspection.manifest.tables.account.uuid, main_column: { column_uuid: member.columns.user }, join_column: { row_identity: true } }],
+		}]);
+	});
+
 	test('the same input yields the same fixture (fixed UUID / timestamp)', async () => {
 		for (const fixture of generator.fixtureNames) {
 			const first = await generate(fixture);
@@ -165,6 +213,24 @@ describe('gui-fixtures: profiles', () => {
 		const store = join(profile!, 'User', 'globalStorage', 'primitive-app-editor', 'deploy-templates');
 		assert.deepEqual(readdirSync(store), ['fixture-invalid-template.yml']);
 		assert.equal(readFileSync(join(store, 'fixture-invalid-template.yml'), 'utf8'), generator.invalidTemplateDocument());
+	});
+
+	test('timezone-tokyo: clean + display time zone Asia/Tokyo in User/settings.json, read back by the Editor time zone resolution', async () => {
+		const { profile, inspection } = await generate('seeded-project', { profile: 'tokyo', profileKind: 'timezone-tokyo' });
+		assert.deepEqual(readdirSync(profile!), ['User']);
+		assert.deepEqual(readdirSync(join(profile!, 'User')), ['settings.json']);
+		const settings = JSON.parse(readFileSync(join(profile!, 'User', 'settings.json'), 'utf8'));
+		assert.deepEqual(settings, { 'primitiveAppEditor.timestamp.timeZone': 'Asia/Tokyo' });
+		const timeZone = await import(pathToFileURL(join(repositoryRoot, '.build/gui-fixtures/src/vs/workbench/contrib/primitiveAppEditor/common/timestampTimeZone.js')).href);
+		assert.equal(timeZone.resolveDisplayTimeZone(settings[timeZone.TIMESTAMP_TIME_ZONE_SETTING]), 'Asia/Tokyo');
+		// clean otherwise: only the built-in Template.
+		assert.deepEqual(inspection.profileTemplates, [{ id: 'docker-compose-default', origin: 'builtin', valid: true }]);
+		assert.deepEqual(inspection.manifest.profile, {
+			name: 'timezone-tokyo', deploy_template_store: 'User/globalStorage/primitive-app-editor/deploy-templates', templates: {},
+			settings: { 'primitiveAppEditor.timestamp.timeZone': 'Asia/Tokyo' },
+		});
+		// The Working Directory is the unchanged seeded-project (still the Build normal case).
+		assert.equal(inspection.buildValidation.valid, true);
 	});
 
 	test('the invalid Template document violates only the port rule', async () => {
@@ -283,6 +349,26 @@ describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
 		const b = JSON.parse(readFileSync(join(root, 'cp.workbench.project-switch/seeded-project/fixture.manifest.json'), 'utf8'));
 		assert.deepEqual({ ...a, checkpoint: undefined }, { ...b, checkpoint: undefined });
 		assert.notEqual(a.checkpoint, b.checkpoint);
+	});
+
+	test('the step 7 Checkpoint fixtures (declared-function-project / uuid-relation-project / seeded-project+timezone-tokyo) build from a plan', async () => {
+		const root = fresh('plan-step7');
+		const step7 = {
+			version: 1,
+			generator: 'tooling.gui-fixtures',
+			fixtures: [
+				{ checkpoint: 'cp.function.declaration-registration', fixture: 'declared-function-project', path: 'cp.function.declaration-registration/declared-function-project' },
+				{ checkpoint: 'cp.registry.relation-identity', fixture: 'uuid-relation-project', path: 'cp.registry.relation-identity/uuid-relation-project' },
+				{ checkpoint: 'cp.data.value-display', fixture: 'seeded-project', path: 'cp.data.value-display/seeded-project+timezone-tokyo', profile: { name: 'timezone-tokyo', path: 'seeded-project+timezone-tokyo.user-data' } },
+			],
+			profiles: [{ fixture: 'seeded-project', name: 'timezone-tokyo', path: 'seeded-project+timezone-tokyo.user-data' }],
+		};
+		assert.equal(await generator.main(['--plan', writePlan(step7), root], silent.log, silent.error), 0);
+		for (const entry of step7.fixtures) {
+			const manifest = JSON.parse(readFileSync(join(root, ...entry.path.split('/'), 'fixture.manifest.json'), 'utf8'));
+			assert.deepEqual([manifest.fixture, manifest.checkpoint], [entry.fixture, entry.checkpoint]);
+		}
+		assert.deepEqual(JSON.parse(readFileSync(join(root, 'seeded-project+timezone-tokyo.user-data', 'User', 'settings.json'), 'utf8')), { 'primitiveAppEditor.timestamp.timeZone': 'Asia/Tokyo' });
 	});
 
 	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {
