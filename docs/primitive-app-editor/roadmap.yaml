@@ -3690,8 +3690,17 @@ section:
           - "function.declaration-scan-registration"
           - "registry.relation-identity"
           - "editor.timestamp-timezone"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit dd27809d: tools/primitive-app-editor/gui-fixtures/fixtures.ts adds fixtures 'declared-function-project' and 'uuid-relation-project' and profile 'timezone-tokyo'; existing fixtures / profiles unchanged (their tests unchanged and passing)"
+          - "declared-function-project: openProjectDirectory + RegistryService table 'item' (text name) + RawDataService 1 row; files functions/linear.function.json (linearDeclarationDocument(): name 'linear', label 'Linear', executor 'Linear', input / constructor / parameters / output of the Function Primitive Catalog linearDefinition, validated at generation by parseFunctionDeclaration + validateFunctionDeclarations) and functions/notes.ts (verified not to parse as a Declaration); the generator never registers a Function, function_registry stays empty"
+          - "uuid-relation-project: RegistryService enum 'role' (admin / normal), tables account (text name / text code, 2 rows), member (uuid user, 1 row = account Row 1 Row Identity), verification (uuid target, 1 row, target empty, no Relation); RegistryService.createRelation 'account_ref' (label 'Account Ref', main member.user = { row_identity: true } of account, left); manifest tables.account.rows = account Row Identities"
+          - "profile timezone-tokyo: clean + User/settings.json { 'primitiveAppEditor.timestamp.timeZone': 'Asia/Tokyo' } (TIMESTAMP_TIME_ZONE_SETTING, value checked with normalizeTimeZone); recorded as manifest profile.settings; usable with any fixture (e.g. seeded-project+timezone-tokyo)"
+          - "All UUIDs fixed (0xc00.. / 0xd00..), timestamps FIXTURE_TIMESTAMP; no hand-written SQL on project.sqlite"
+          - "inspectFixture: new relationDetails and declarations fields; option registerDeclarations re-opens with the Workbench ProjectOpenSession Function Scan registrar (RegistryService.registerFunctionDeclarations) to prove the Declaration is registrable"
+          - "Integration fix (gui-debugger, tooling.gui-fixtures consumer side): gui_debugger/workspace.py FIXTURE_NAMES / PROFILE_NAMES extended with the new names so GUI Map preconditions / {{ fixtures.* }} / Fixture Plans accept them; tests/test_workspace.py guard test asserts they equal the FixtureName / ProfileName enums of fixtures.ts"
+          - "Tests test/generate.test.ts: declared-function-project (item 1 row, functions [], programs linear.function.json + notes.ts, declarations ['functions/linear.function.json:linear:Linear'], registration re-open yields 'Linear:linear:functions/linear.function.json'); uuid-relation-project (columns / rows / enum, member.user = account Row 1, verification.target empty, relationDetails row_identity join with label 'Account Ref'); timezone-tokyo (settings.json content, resolveDisplayTimeZone -> Asia/Tokyo, only built-in Template, seeded-project still Build valid); Fixture Plan for the step 7 Checkpoints; determinism test covers the new fixtures"
+          - "Verification: node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 24 pass, 0 fail; python -m pytest tools/primitive-app-editor/gui-debugger/tests: 126 passed, 22 skipped; eslint on changed TS files clean. Mutation check: account_ref join_column changed to a column and timezone value changed to UTC both made the new tests fail (restored)"
         remaining: []
 
       - id: "tooling.gui-maps-production-fixes"
