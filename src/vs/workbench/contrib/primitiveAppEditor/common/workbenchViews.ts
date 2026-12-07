@@ -285,7 +285,10 @@ export interface ISideBarContext {
 	readonly registry: IRegistrySnapshot | undefined;
 	readonly functionBindings: readonly IFunctionBindingEntry[];
 	readonly assets: readonly IAsset[];
+	/** Programs under `functions/` (path relative to `functions/`). */
 	readonly programs: readonly IFunctionProgram[];
+	/** Programs under `scripts/` (path relative to `scripts/`); absent = none. */
+	readonly scripts?: readonly IFunctionProgram[];
 	/** Name of the Working Directory (the opened folder). */
 	readonly rootName: string;
 	/** The Editor-wide Deploy Template Registry as listed in the Build view (builtin / user / Invalid). */
@@ -359,7 +362,7 @@ function pathTree<T>(items: readonly T[], pathOf: (item: T) => string, leaf: (it
  * Registry order; without a Ready Project every tree is empty.
  *
  * ```text
- * Explorer   Working Directory (Program / Script files -> Code Editor)
+ * Explorer   Working Directory / functions / scripts (Program files -> Code Editor)
  * Registry   Table / Column / Relation / Enum / Function / Renderer (-> Registry Editor)
  * Data       Physical Table / Raw Data (+ Relation / Binding Discovery) (-> Data Editor)
  * Assets     Asset Tree (-> Asset Editor)
@@ -378,8 +381,11 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 	const tables = [...registry.tables].sort(compareTableRegistryOrder);
 	switch (item) {
 		case ActivityBarItem.Explorer:
+			// Working Directory -> Program directories (3. Program = functions/ / scripts/). Files open in the Code Editor;
+			// the App Explorer has no create action of its own (creation / editing stays with the Code OSS Explorer).
 			return Object.freeze([node('explorer:working-directory', context.rootName, {}, [
-				...pathTree(context.programs, program => program.path, (program, name, id) => node(id, name, { open: Object.freeze({ kind: 'file', path: `functions/${program.path}` }) }), 'program'),
+				group('explorer:functions', 'functions', pathTree(context.programs, program => program.path, (program, name, id) => node(id, name, { open: Object.freeze({ kind: 'file', path: `functions/${program.path}` }) }), 'program')),
+				group('explorer:scripts', 'scripts', pathTree(context.scripts ?? [], program => program.path, (program, name, id) => node(id, name, { open: Object.freeze({ kind: 'file', path: `scripts/${program.path}` }) }), 'script')),
 			])]);
 		case ActivityBarItem.Registry:
 			return Object.freeze([

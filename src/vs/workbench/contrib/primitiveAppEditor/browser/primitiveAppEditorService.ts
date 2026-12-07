@@ -33,6 +33,7 @@ import { FunctionDependencyService, readFunctionDependencies } from '../common/f
 import { createFunctionPrimitiveExecutorCatalog } from '../common/functionPrimitive.js';
 import { IFunctionExecutorCatalog } from '../common/functionRegistry.js';
 import { IFunctionScanResult } from '../common/functionProgramScan.js';
+import { WorkingDirectoryPrograms } from '../common/workingDirectoryPrograms.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { IProjectOpenSessionState, loadRegistrySnapshot, ProjectOpenSession, ProjectOpenState } from '../common/projectOpenSession.js';
 import { IProjectSqliteDatabaseFactoryService } from '../common/projectSqliteService.js';
@@ -87,6 +88,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private generation = 0;
 	/** Watches `functions/` of the Ready Project: a Declaration change re-runs the Function Scan (30). */
 	private readonly functionWatcher = this._register(new MutableDisposable<DisposableStore>());
+	/** App Explorer Program listing of the Ready Project (functions/ / scripts/), refreshed on file create / delete / rename. */
+	private readonly programs = this._register(new MutableDisposable<WorkingDirectoryPrograms>());
 
 	constructor(
 		@IFileService private readonly fileService: IFileService,
@@ -142,6 +145,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.output.clear();
 		this.functionBindings = [];
 		this.functionWatcher.clear();
+		this.programs.clear();
 		switch (state.state) {
 			case ProjectOpenState.Opening:
 				this.output.append(BottomPanelView.Console, localize('primitiveAppEditor.console.opening', "Opening project: {0}", state.root ? basename(state.root) : ''));
@@ -150,6 +154,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this.output.append(BottomPanelView.Console, localize('primitiveAppEditor.console.ready', "Project ready: {0}", state.root ? basename(state.root) : ''));
 				this.reportFunctionScan(state.functionScan);
 				this.watchFunctionDeclarations(state, generation);
+				this.watchPrograms(state, generation);
 				void this.loadFunctionBindings(generation);
 				break;
 			case ProjectOpenState.Incomplete:
@@ -194,6 +199,27 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			}
 		}));
 		this.functionWatcher.value = store;
+	}
+
+	/** App Explorer (39. Side Bar): lists functions/ and scripts/ and follows their file create / delete / rename. */
+	private watchPrograms(state: IProjectOpenSessionState, generation: number): void {
+		const paths = state.result?.paths;
+		if (!paths) {
+			return;
+		}
+		const programs = new WorkingDirectoryPrograms(this.fileService, { functions: paths.functions, scripts: paths.scripts }, { functions: state.functionScan?.programs });
+		programs.onDidChange(() => {
+			if (generation === this.generation) {
+				this._onDidChangeProject.fire();
+			}
+		});
+		programs.onDidFail(error => {
+			if (generation === this.generation) {
+				this.output.append(BottomPanelView.Diagnostics, error.message, BottomPanelSeverity.Error);
+			}
+		});
+		this.programs.value = programs;
+		void programs.refresh();
 	}
 
 	private async rescanFunctions(generation: number): Promise<void> {
@@ -284,7 +310,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			registry: ready ? state.registry : undefined,
 			functionBindings: ready ? this.functionBindings : [],
 			assets: ready ? state.assets ?? [] : [],
-			programs: ready ? state.functionScan?.programs ?? [] : [],
+			programs: ready ? this.programs.value?.listing.functions ?? state.functionScan?.programs ?? [] : [],
+			scripts: ready ? this.programs.value?.listing.scripts ?? [] : [],
 			rootName: state.root ? basename(state.root) : '',
 			deployTemplates: ready ? listDeployTemplates(this.deployTemplates.registry) : [],
 		};
