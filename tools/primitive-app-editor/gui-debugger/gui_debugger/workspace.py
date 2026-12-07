@@ -28,8 +28,9 @@ from typing import Any, Callable, Iterable, Protocol
 FIXTURE_GENERATOR = "tooling.gui-fixtures"  # fixture.manifest.json `generator` (gui-fixtures/fixtures.ts FIXTURE_GENERATOR)
 FIXTURE_MANIFEST_FILE = "fixture.manifest.json"
 FIXTURE_NAMES = ("empty-project", "project-open", "registry-duplicate-name", "seeded-project",
-				 "seeded-project-pending-dependency", "seeded-project-b")
-PROFILE_NAMES = ("clean", "invalid-template")
+				 "seeded-project-pending-dependency", "seeded-project-b",
+				 "declared-function-project", "uuid-relation-project")
+PROFILE_NAMES = ("clean", "invalid-template", "timezone-tokyo")
 WRITES = ("working-directory", "profile")
 
 PROJECT_STATUS_CHAIN = [{"kind": "status", "value": "status.primitiveAppEditor.project"}]

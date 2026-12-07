@@ -8,6 +8,7 @@
  *  the function_registry / renderer_registry statements of the Function / Renderer Primitive Catalog
  *  modules, FunctionBindingService, FunctionDependencyService and RendererBindingService. A profile's
  *  Editor-wide Template Registry is read through DeployTemplateService + DeployTemplateFileStore.
+ *  Profile timezone-tokyo also writes the display time zone Workbench setting to User/settings.json.
  *  seeded-project is the 'Load / Build / Preview' normal case: inspectFixture runs the existing Build
  *  Validation (Build Export Surface model) with the built-in Deploy Template on it.
  *  No hand-written SQL touches project.sqlite. UUIDs and timestamps are fixed: the same input yields
@@ -34,7 +35,7 @@ import { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveA
 import { FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
 import { FunctionDependencyService, loadFunctionExecutionPlan, readFunctionDependencies } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
-import { createFunctionScanStep, IFunctionScanResult } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionProgramScan.js';
+import { createFunctionScanStep, FUNCTION_DECLARATION_SUFFIX, IFunctionScanResult, isFunctionDeclarationDiagnostic, parseFunctionDeclaration, validateFunctionDeclarations } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionProgramScan.js';
 import { createFunctionRegistryEntry, getFunctionRegistryInsert } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
 import { IProjectOpenResult, openProjectDirectory, ProjectOpenStatus } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectDirectory.js';
 import { IRegistrySnapshot, loadRegistrySnapshot } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectOpenSession.js';
@@ -45,6 +46,7 @@ import { RelationType } from '../../../src/vs/workbench/contrib/primitiveAppEdit
 import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, toRendererRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererPrimitive.js';
 import { createRendererRegistryEntry, getRendererRegistryInsert, RendererBindingService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
 import { ITableRegistryColumnInput, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
+import { normalizeTimeZone, TIMESTAMP_TIME_ZONE_SETTING } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/timestampTimeZone.js';
 import { ProjectSqliteDatabaseFactory } from '../../../src/vs/workbench/contrib/primitiveAppEditor/node/projectSqliteDatabase.js';
 
 // #region Fixed identity
@@ -74,6 +76,8 @@ export const enum FixtureName {
 	SeededProject = 'seeded-project',
 	SeededProjectPendingDependency = 'seeded-project-pending-dependency',
 	SeededProjectB = 'seeded-project-b',
+	DeclaredFunctionProject = 'declared-function-project',
+	UuidRelationProject = 'uuid-relation-project',
 }
 
 export const fixtureNames: readonly FixtureName[] = Object.freeze([
@@ -83,14 +87,23 @@ export const fixtureNames: readonly FixtureName[] = Object.freeze([
 	FixtureName.SeededProject,
 	FixtureName.SeededProjectPendingDependency,
 	FixtureName.SeededProjectB,
+	FixtureName.DeclaredFunctionProject,
+	FixtureName.UuidRelationProject,
 ]);
 
 export const enum ProfileName {
 	Clean = 'clean',
 	InvalidTemplate = 'invalid-template',
+	TimezoneTokyo = 'timezone-tokyo',
 }
 
-export const profileNames: readonly ProfileName[] = Object.freeze([ProfileName.Clean, ProfileName.InvalidTemplate]);
+export const profileNames: readonly ProfileName[] = Object.freeze([ProfileName.Clean, ProfileName.InvalidTemplate, ProfileName.TimezoneTokyo]);
+
+/** The Workbench user settings file of a user-data-dir (default profile). */
+export const USER_SETTINGS_PATH = ['User', 'settings.json'] as const;
+
+/** The display time zone of profile `timezone-tokyo` (Editor UI.md §6 Date / Timestamp Input). */
+export const TIMEZONE_TOKYO = 'Asia/Tokyo';
 
 /** Where the Workbench keeps the Editor-wide Template Registry inside a user-data-dir (default profile globalStorageHome). */
 export const DEPLOY_TEMPLATE_STORE_PATH = ['User', 'globalStorage', 'primitive-app-editor', 'deploy-templates'] as const;
@@ -118,7 +131,13 @@ export interface IFixtureManifest {
 	/** The Checkpoint this Working Directory belongs to (Fixture Plan output; GUI Debug Tool.md §17 Per-Checkpoint Workspace). */
 	readonly checkpoint?: string;
 	readonly timestamp: string;
-	readonly profile?: { readonly name: ProfileName; readonly deploy_template_store: string; readonly templates: Readonly<Record<string, string>> };
+	readonly profile?: {
+		readonly name: ProfileName;
+		readonly deploy_template_store: string;
+		readonly templates: Readonly<Record<string, string>>;
+		/** Workbench user settings written to `User/settings.json` (only profiles that set any, e.g. `timezone-tokyo`). */
+		readonly settings?: Readonly<Record<string, unknown>>;
+	};
 	readonly tables: Readonly<Record<string, IFixtureTableManifest>>;
 	readonly enums: Readonly<Record<string, { readonly uuid: string; readonly values: readonly string[] }>>;
 	readonly relations: Readonly<Record<string, string>>;
@@ -189,7 +208,7 @@ function createFileService(): FileService {
  * `Open` of App Editer.md §3 through `openProjectDirectory` with the same steps as the Workbench
  * ProjectOpenSession; only the Editor DDL migration timestamp is fixed. Rejects unless Editor Ready.
  */
-async function openFixtureProject(fileService: FileService, root: URI): Promise<IFixtureProject> {
+async function openFixtureProject(fileService: FileService, root: URI, registerDeclarations = false): Promise<IFixtureProject> {
 	const storage = new ProjectSqliteStorage(new ProjectSqliteDatabaseFactory());
 	const migrator = new EditorDdlMigrator(storage, editorDdlResources, now);
 	let registry: IRegistrySnapshot | undefined;
@@ -203,11 +222,22 @@ async function openFixtureProject(fileService: FileService, root: URI): Promise<
 			schemaVersionResolve: context => migrator.schemaVersionResolve(context),
 			migrationApply: context => migrator.migrationApply(context),
 			registryLoad: async () => { registry = await loadRegistrySnapshot(storage, executorCatalog); },
-			functionScan: createFunctionScanStep(fileService, executorCatalog, async () => registry!.functions, scanned => { functionScan = scanned; }),
+			functionScan: createFunctionScanStep(
+				fileService, executorCatalog,
+				// Registered Declarations are read back after registration (as the Workbench Registry Load sees them).
+				async () => registerDeclarations ? (await loadRegistrySnapshot(storage, executorCatalog)).functions : registry!.functions,
+				scanned => { functionScan = scanned; },
+				// The generator itself never registers a Function; only an inspection that asks for the Workbench
+				// Function Scan registration (ProjectOpenSession) passes the Registry Service registrar.
+				registerDeclarations ? () => declarations => new RegistryService(storage.database).registerFunctionDeclarations(declarations, executorCatalog) : undefined,
+			),
 			assetScan: createAssetScanStep(fileService, async () => [], found => { assets = found; }),
 		});
 		if (result.status !== ProjectOpenStatus.Ready) {
 			throw new Error(`gui-fixtures: project open is ${result.status}`);
+		}
+		if (registerDeclarations) {
+			registry = await loadRegistrySnapshot(storage, executorCatalog); // includes the registered Declarations
 		}
 		return { storage, result, registry, functionScan, assets };
 	} catch (error) {
@@ -438,9 +468,110 @@ async function seedProjectB(writer: IFixtureWriter): Promise<void> {
 	writer.manifest.tables.monster = { uuid: monster, name: 'monster', columns: { name, hp }, rows };
 }
 
+/** Working Directory path of the Function Definition Declaration of declared-function-project (App Editer.md §30). */
+export const LINEAR_DECLARATION_PATH = `functions/linear${FUNCTION_DECLARATION_SUFFIX}`;
+
+/** Working Directory path of the Program of declared-function-project that is not a Declaration. */
+export const NOTES_PROGRAM_PATH = 'functions/notes.ts';
+
+/**
+ * The Function Definition Declaration of executor Linear: the Function Primitive Catalog `linearDefinition`
+ * contract (name / executor / input / constructor / parameters / output) without Machine Identity.
+ */
+export function linearDeclarationDocument(): string {
+	const { name, executor, input, constructor, parameters, output } = toFunctionRegistryEntryInput(linearDefinition, 0);
+	return `${JSON.stringify({ name, label: 'Linear', executor, input, constructor, parameters, output }, undefined, '\t')}\n`;
+}
+
+/**
+ * empty-project + table 'item' (text name, 1 row) + files `functions/linear.function.json` (Declaration of executor
+ * Linear) and `functions/notes.ts` (a Program that is not a Declaration). function_registry stays empty: the
+ * generator never registers a Function, registration is the Function Scan's (App Editer.md §30).
+ */
+async function seedDeclaredFunction(writer: IFixtureWriter): Promise<void> {
+	const database = writer.storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+	const item = fixed(0xc00), name = fixed(0xc01), row = fixed(0xc10);
+	await registry.create({
+		uuid: item, index: 0, schema: LogicalNamespace.Items, name: 'item', label: 'Item', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(name, 0, 'name', 'Name', TableColumnKind.Text)],
+	});
+	await rawData.insert(item, { uuid: row, [name]: 'Potion' });
+	writer.manifest.tables.item = { uuid: item, name: 'item', columns: { name }, rows: [row] };
+
+	// The Declaration must pass the existing Declaration Parse + Executor Resolve, so the Function Scan can register it.
+	const declaration = linearDeclarationDocument();
+	const validation = validateFunctionDeclarations([parseFunctionDeclaration(LINEAR_DECLARATION_PATH, declaration)], executorCatalog);
+	if (validation.declarations.length !== 1 || validation.diagnostics.length !== 0) {
+		throw new Error(`gui-fixtures: ${LINEAR_DECLARATION_PATH} is not a valid Function Definition Declaration: ${JSON.stringify(validation.diagnostics)}`);
+	}
+	await writeFile(writer, LINEAR_DECLARATION_PATH, VSBuffer.fromString(declaration));
+	const notes = '// Fixture program (tooling.gui-fixtures): a Program that is not a Function Definition Declaration.\nexport const notes: readonly string[] = [];\n';
+	if (!isFunctionDeclarationDiagnostic(parseFunctionDeclaration(NOTES_PROGRAM_PATH, notes))) {
+		throw new Error(`gui-fixtures: ${NOTES_PROGRAM_PATH} must not parse as a Declaration`);
+	}
+	await writeFile(writer, NOTES_PROGRAM_PATH, VSBuffer.fromString(notes));
+}
+
+/** uuid-relation-project identities. */
+const U = Object.freeze({
+	account: fixed(0xd00), accountName: fixed(0xd01), accountCode: fixed(0xd02),
+	accountRows: [fixed(0xd10), fixed(0xd11)],
+	member: fixed(0xd20), memberUser: fixed(0xd21), memberRows: [fixed(0xd30)],
+	verification: fixed(0xd40), verificationTarget: fixed(0xd41), verificationRows: [fixed(0xd50)],
+	role: fixed(0xd60),
+	accountRef: fixed(0xd70),
+});
+
+/**
+ * Tables 'account' (text name / text code, 2 rows), 'member' (uuid user, 1 row referencing account Row 1),
+ * 'verification' (uuid target, 1 row, no Relation, target empty), enum 'role' (admin / normal) and Relation
+ * 'account_ref' (label 'Account Ref'): main member.user = the Row Identity of account (App Editer.md §10).
+ * The manifest `tables.account.rows` are the Row Identities of the account rows.
+ */
+async function seedUuidRelation(writer: IFixtureWriter): Promise<void> {
+	const { storage, manifest } = writer;
+	const database = storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+
+	await registry.createEnum({ uuid: U.role, index: 0, name: 'role', label: 'Role', values: [{ value: 'admin', label: 'Admin' }, { value: 'normal', label: 'Normal' }], created_at: FIXTURE_TIMESTAMP });
+	manifest.enums.role = { uuid: U.role, values: ['admin', 'normal'] };
+
+	await registry.create({
+		uuid: U.account, index: 0, schema: LogicalNamespace.Items, name: 'account', label: 'Account', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(U.accountName, 0, 'name', 'Name', TableColumnKind.Text), column(U.accountCode, 1, 'code', 'Code', TableColumnKind.Text)],
+	});
+	await registry.create({
+		uuid: U.member, index: 1, schema: LogicalNamespace.Items, name: 'member', label: 'Member', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(U.memberUser, 0, 'user', 'User', TableColumnKind.Uuid)],
+	});
+	await registry.create({
+		uuid: U.verification, index: 2, schema: LogicalNamespace.Items, name: 'verification', label: 'Verification', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(U.verificationTarget, 0, 'target', 'Target', TableColumnKind.Uuid)],
+	});
+	// Relation account_ref: member.user joins the Row Identity of account (not a Registry Column).
+	await registry.createRelation({
+		uuid: U.accountRef, index: 0, name: 'account_ref', label: 'Account Ref', main_table: U.member, created_at: FIXTURE_TIMESTAMP,
+		relations: [{ join_table: U.account, main_column: { column_uuid: U.memberUser }, join_column: { row_identity: true }, relation_type: RelationType.Left }],
+	});
+	manifest.relations.account_ref = U.accountRef;
+
+	for (const [i, account] of [{ name: 'Alice', code: 'A-001' }, { name: 'Bob', code: 'B-002' }].entries()) {
+		await rawData.insert(U.account, { uuid: U.accountRows[i], [U.accountName]: account.name, [U.accountCode]: account.code });
+	}
+	await rawData.insert(U.member, { uuid: U.memberRows[0], [U.memberUser]: U.accountRows[0] });
+	await rawData.insert(U.verification, { uuid: U.verificationRows[0] });
+
+	manifest.tables.account = { uuid: U.account, name: 'account', columns: { name: U.accountName, code: U.accountCode }, rows: [...U.accountRows] };
+	manifest.tables.member = { uuid: U.member, name: 'member', columns: { user: U.memberUser }, rows: [...U.memberRows] };
+	manifest.tables.verification = { uuid: U.verification, name: 'verification', columns: { target: U.verificationTarget }, rows: [...U.verificationRows] };
+}
+
 // #endregion
 
-// #region Profile (Editor-wide Template Registry)
+// #region Profile (Editor-wide Template Registry, Workbench user settings)
 
 function deployTemplateStore(fileService: FileService, userDataDir: URI): DeployTemplateFileStore {
 	return new DeployTemplateFileStore(fileService, joinPath(userDataDir, ...DEPLOY_TEMPLATE_STORE_PATH));
@@ -474,6 +605,16 @@ async function writeProfile(fileService: FileService, userDataDir: URI, profile:
 		await deployTemplateStore(fileService, userDataDir).write(INVALID_TEMPLATE_ID, invalidTemplateDocument());
 		templates[INVALID_TEMPLATE_ID] = `${INVALID_TEMPLATE_ID}.yml`;
 	}
+	let settings: Record<string, unknown> | undefined;
+	if (profile === ProfileName.TimezoneTokyo) {
+		// clean + the Workbench display time zone setting (Editor UI.md §6 Date / Timestamp Input). The value must be
+		// an IANA name the Editor resolves as is (normalizeTimeZone), never a fallback to the OS local time zone.
+		if (normalizeTimeZone(TIMEZONE_TOKYO) !== TIMEZONE_TOKYO) {
+			throw new Error(`gui-fixtures: '${TIMEZONE_TOKYO}' is not resolved as a display time zone by this runtime`);
+		}
+		settings = { [TIMESTAMP_TIME_ZONE_SETTING]: TIMEZONE_TOKYO };
+		await fileService.writeFile(joinPath(userDataDir, ...USER_SETTINGS_PATH), VSBuffer.fromString(`${JSON.stringify(settings, undefined, '\t')}\n`));
+	}
 	// Read back through the Service: clean has no user Template, invalid-template exactly one Invalid one.
 	const service = new DeployTemplateService(deployTemplateStore(fileService, userDataDir));
 	await service.load();
@@ -482,7 +623,7 @@ async function writeProfile(fileService: FileService, userDataDir: URI, profile:
 	if (JSON.stringify(user.map(entry => ({ id: entry.id, valid: entry.valid }))) !== JSON.stringify(expected)) {
 		throw new Error(`gui-fixtures: profile '${profile}' Template Registry is ${JSON.stringify(user)}`);
 	}
-	return { name: profile, deploy_template_store: DEPLOY_TEMPLATE_STORE_PATH.join('/'), templates };
+	return { name: profile, deploy_template_store: DEPLOY_TEMPLATE_STORE_PATH.join('/'), templates, ...(settings ? { settings } : {}) };
 }
 
 // #endregion
@@ -564,6 +705,12 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 				case FixtureName.SeededProjectB:
 					await seedProjectB(writer);
 					break;
+				case FixtureName.DeclaredFunctionProject:
+					await seedDeclaredFunction(writer);
+					break;
+				case FixtureName.UuidRelationProject:
+					await seedUuidRelation(writer);
+					break;
 			}
 		} finally {
 			await project.storage.close();
@@ -594,6 +741,8 @@ export interface IFixtureInspection {
 	readonly tables: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly columns: readonly { readonly name: string; readonly kind: string; readonly writable: boolean }[]; readonly rows: readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[] }[];
 	readonly enums: readonly { readonly uuid: string; readonly name: string; readonly values: readonly string[] }[];
 	readonly relations: readonly string[];
+	/** Each Relation as registered: identity and its joins (`{ column_uuid }` or `{ row_identity: true }` per side). */
+	readonly relationDetails: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly main_table: string; readonly relations: readonly { readonly join_table: string; readonly main_column: unknown; readonly join_column: unknown }[] }[];
 	readonly functions: readonly string[];
 	readonly bindings: readonly string[];
 	readonly dependencies: readonly string[];
@@ -603,6 +752,8 @@ export interface IFixtureInspection {
 	readonly rendererBindings: readonly string[];
 	readonly assets: readonly string[];
 	readonly programs: readonly string[];
+	/** Valid Function Definition Declarations found by the Function Scan (`source:name:executor`; not registered here). */
+	readonly declarations: readonly string[];
 	readonly profileTemplates?: readonly { readonly id: string; readonly origin: string; readonly valid: boolean }[];
 	/**
 	 * The existing Build Validation (Build Export Surface model, every item of the Working Directory selected as the
@@ -680,13 +831,21 @@ async function validateBuildWithBuiltinTemplate(authoring: IBuildAuthoringData):
 	return { valid: report.valid, ...(report.stage !== undefined ? { stage: report.stage } : {}), diagnostics: [...report.diagnostics] };
 }
 
+export interface IInspectOptions {
+	/**
+	 * Re-open with the Function Scan registration of the Workbench ProjectOpenSession (`RegistryService.registerFunctionDeclarations`):
+	 * the Declarations of the Working Directory are registered into function_registry. This changes the fixture (tests only).
+	 */
+	readonly registerDeclarations?: boolean;
+}
+
 /** Re-opens a generated fixture (Open mode) and reads it back through the existing Services. */
-export async function inspectFixture(directory: string, profileDirectory?: string): Promise<IFixtureInspection> {
+export async function inspectFixture(directory: string, profileDirectory?: string, options: IInspectOptions = {}): Promise<IFixtureInspection> {
 	const fileService = createFileService();
 	try {
 		const root = URI.file(resolve(directory));
 		const manifest = JSON.parse((await fileService.readFile(joinPath(root, FIXTURE_MANIFEST_FILE))).value.toString()) as IFixtureManifest;
-		const project = await openFixtureProject(fileService, root);
+		const project = await openFixtureProject(fileService, root, options.registerDeclarations === true);
 		try {
 			const database = project.storage.database;
 			const registry = project.registry!;
@@ -720,7 +879,11 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				tables,
 				enums: registry.enums.map(entry => ({ uuid: entry.uuid, name: entry.name, values: entry.values.map(value => value.value) })),
 				relations: registry.relations.map(entry => entry.uuid),
-				functions: registry.functions.map(entry => `${entry.executor}:${entry.uuid}`),
+				relationDetails: registry.relations.map(entry => ({
+					uuid: entry.uuid, name: entry.name, label: entry.label, main_table: entry.main_table,
+					relations: entry.relations.map(join => ({ join_table: join.join_table, main_column: join.main_column, join_column: join.join_column })),
+				})),
+				functions: registry.functions.map(entry => options.registerDeclarations ? `${entry.executor}:${entry.name}:${entry.source}` : `${entry.executor}:${entry.uuid}`),
 				bindings: bindings.map(row => row.binding.uuid),
 				dependencies: (await readFunctionDependencies(database)).map(entry => `${entry.source_binding.uuid}->${entry.target_binding.uuid}.${entry.target_input.name}`),
 				executionPlan,
@@ -728,6 +891,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				rendererBindings: registry.rendererBindings.map(entry => entry.uuid),
 				assets: (project.assets ?? []).map(asset => `${asset.kind}:${asset.source}`),
 				programs: (project.functionScan?.programs ?? []).map(program => program.path),
+				declarations: (project.functionScan?.declarations ?? []).map(declaration => `${declaration.source}:${declaration.name}:${declaration.executor}`),
 				...(profileTemplates ? { profileTemplates } : {}),
 				buildValidation,
 			};
@@ -879,11 +1043,12 @@ export async function generateFixturePlan(plan: IFixturePlan, root: string): Pro
 // #region CLI
 
 export const USAGE = [
-	'usage: generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]',
+	'usage: generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo]',
 	'       generate.ts --plan <fixture-plan.json> <new-empty-root>',
 	`  fixtures: ${fixtureNames.join(' | ')}`,
 	'  --profile       also create a new user-data-dir profile (default kind: clean)',
-	'  --profile-kind  profile kind (clean = empty Editor-wide Template Registry, invalid-template = one schema-violating user Template)',
+	'  --profile-kind  profile kind (clean = empty Editor-wide Template Registry, invalid-template = one schema-violating user Template,',
+	'                  timezone-tokyo = clean + display time zone Asia/Tokyo in User/settings.json)',
 	'  --plan          generate every Fixture / profile of a Fixture Plan (GUI Debug Tool --fixture-plan) into a new root:',
 	'                  <root>/<checkpoint id>/<fixture>[+<profile>] (manifest records the checkpoint), <root>/<fixture>+<profile>.user-data',
 	'  The output directories must not exist yet; nothing is ever overwritten.',

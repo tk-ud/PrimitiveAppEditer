@@ -6,7 +6,7 @@ It is a separate CLI from the GUI Debug Tool: the GUI Debug Tool never creates o
 ```
 npm ci --ignore-scripts
 npm rebuild @vscode/sqlite3          # Node.js build of the native SQLite binding
-node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template]
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo]
 node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts --plan <fixture-plan.json> <new-empty-root>
 ```
 
@@ -45,6 +45,8 @@ The repository TypeScript compiler is started as `<node> node_modules/typescript
 | `seeded-project` | `player` (text / int / double / bool / date / timestamp / json / enum `job` / uuid `team`, `serial` writable=false, 3 rows), `team` (text `name` + uuid `id` join column, 2 rows), enum `job` (warrior / mage), relation player -> team, Function `Linear`, B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved), renderer `Gauge` + renderer_binding (value <- player.fatigue), files `assets/image/goblin.png`, `functions/linear.ts` (the Program of executor `Linear`), `functions/player.ts`, `scripts/setup.ts`, `config/app.json`. The Load / Build / Preview normal case: passes the existing Build Validation with the built-in Deploy Template |
 | `seeded-project-pending-dependency` | `seeded-project` + B3 (function_output of B1 without function_dependency): Load / Build reject; only for `cp.function-graph.edge-edit` |
 | `seeded-project-b` | one table `monster` (4 rows) |
+| `declared-function-project` | `empty-project` + table `item` (text `name`, 1 row) + files `functions/linear.function.json` (Function Definition Declaration of executor `Linear`, App Editer.md §30; checked by the existing Declaration Parse / Executor Resolve) and `functions/notes.ts` (a Program that is not a Declaration). `function_registry` stays empty: the generator never registers it, the Function Scan does |
+| `uuid-relation-project` | `account` (text `name` / text `code`, 2 rows), `member` (uuid `user`, 1 row = account Row 1), `verification` (uuid `target`, 1 row with `target` empty, no Relation), enum `role` (admin / normal), Relation `account_ref` (label `Account Ref`): main `member.user` = the Row Identity of `account` (`{ row_identity: true }`). `tables.account.rows` of the manifest are the account Row Identities |
 
 The goblin image is written to `assets/image/` because that is the image category directory of the Working Directory layout (App Editer.md §3 Project Working Directory) that the Asset Scan discovers.
 
@@ -54,6 +56,7 @@ The goblin image is written to `assets/image/` because that is the image categor
 | --- | --- |
 | `clean` (default) | an empty user-data-dir: the Editor-wide Template Registry has only the built-in Template |
 | `invalid-template` | one schema-violating user Template (`fixture-invalid-template`: `ui.host_port` = `api.host_port`) written directly to the DeployTemplateFileStore location `User/globalStorage/primitive-app-editor/deploy-templates/` (§17 negative fixture exception; DeployTemplateService would never save it). DeployTemplateService lists it `Invalid` |
+| `timezone-tokyo` | `clean` + `User/settings.json` with the display time zone `"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo"` (Editor UI.md §6 Date / Timestamp Input); recorded as `profile.settings` in the manifest. Add the Workbench launch settings of §17 (`files.simpleDialog.enable`, `window.dialogStyle`) to this same file when the run needs them |
 
 Start the Workbench with `--user-data-dir <user-data-dir>` to use a profile.
 

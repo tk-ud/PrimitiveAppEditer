@@ -359,3 +359,22 @@ class RegressionAcrossFixtures(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class FixtureNamesMirrorGenerator(unittest.TestCase):
+	"""FIXTURE_NAMES / PROFILE_NAMES are the Fixture Generator's (gui-fixtures/fixtures.ts) names: a GUI Map / Fixture Plan
+	can only name a fixture / profile the generator builds (GUI Debug Tool.md §17 Verification Fixture)."""
+
+	def _enum_values(self, source: str, enum: str) -> tuple[str, ...]:
+		import re
+		body = re.search(r"export const enum " + enum + r" \{(.*?)\}", source, re.S)
+		self.assertIsNotNone(body, enum)
+		return tuple(re.findall(r"=\s*'([a-z0-9-]+)'", body.group(1)))
+
+	def test_names_match_fixtures_ts(self):
+		source = (Path(__file__).resolve().parents[2] / "gui-fixtures" / "fixtures.ts").read_text(encoding="utf-8")
+		self.assertEqual(workspace.FIXTURE_NAMES, self._enum_values(source, "FixtureName"))
+		self.assertEqual(workspace.PROFILE_NAMES, self._enum_values(source, "ProfileName"))
+		for name in ("declared-function-project", "uuid-relation-project"):
+			self.assertIn(name, workspace.FIXTURE_NAMES)
+		self.assertIn("timezone-tokyo", workspace.PROFILE_NAMES)
