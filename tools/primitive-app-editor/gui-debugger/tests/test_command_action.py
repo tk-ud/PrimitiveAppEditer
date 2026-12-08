@@ -89,6 +89,7 @@ class CommandRunner(unittest.TestCase):
 # label) and re-rendered asynchronously after each input, like Code OSS. Recently used entries come first, the others
 # by label, so for 'View: Close Editor' the focused (first) entry is 'View: Close All Editor Groups'. Enter runs the
 # focused entry, a click runs the clicked entry, Escape closes. The run label is written to [data-pae-marker=stand.ran].
+# window.standInOnFirstHover (set by a test) changes the list once, after the label match and before the click.
 PAGE = """<!doctype html><html><head><title>stand-in</title><style>.quick-input-widget{display:none}</style></head><body>
 <div id="workbench.parts.statusbar"></div>
 <div data-pae-marker="stand.ran" data-runs="0"></div>
@@ -132,6 +133,11 @@ PAGE = """<!doctype html><html><head><title>stand-in</title><style>.quick-input-
    });
  };
  input.addEventListener('input', () => setTimeout(render, 150));
+ // Test hook: the first pointer move over the list (Playwright moves the pointer before pressing) mutates COMMANDS and
+ // re-renders the list, i.e. the list changes after the Driver matched the label and before the click lands.
+ window.standInCommands = COMMANDS;
+ window.standInOnFirstHover = null;
+ list.addEventListener('mousemove', () => { const f = window.standInOnFirstHover; if (f) { window.standInOnFirstHover = null; f(COMMANDS); render(); } });
  document.addEventListener('keydown', e => {
    if (e.key === 'F1') { e.preventDefault(); w.style.display = 'block'; input.value = '>'; input.focus(); render(); }
    else if (e.key === 'Escape') { close(); }
@@ -184,7 +190,7 @@ class StandInCommand(unittest.TestCase):
 		self.proc.wait()
 		time.sleep(0.3)
 
-	def run_map(self, data):
+	def run_map(self, data, on_first_hover: str | None = None):
 		from gui_debugger.driver import PlaywrightDriver
 		from gui_debugger.session import Config, Session
 		(self.maps / "cp.stand.command.yaml").write_text(yaml.safe_dump(data))
@@ -192,6 +198,8 @@ class StandInCommand(unittest.TestCase):
 		driver = PlaywrightDriver("127.0.0.1", self.port)
 		driver.connect(self.WINDOW)
 		self.addCleanup(driver.disconnect)
+		if on_first_hover:
+			driver.page.evaluate(f"() => {{ window.standInOnFirstHover = {on_first_hover}; }}")
 		s = Session(cfg, driver)
 		s.reload()
 		run = s.prepare("cp.stand.command")
@@ -219,6 +227,22 @@ class StandInCommand(unittest.TestCase):
 		self.assertEqual(result.result, "failed")
 		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
 		self.assertIn("0 Command Palette entries", result.steps[0].error)
+
+	def test_list_reordered_after_the_match_still_runs_the_entry_with_the_label(self):
+		# After the match 'View: Close Editor' is 4th; the re-render moves it to 2nd and 'View: Close All Editors in Group'
+		# to 4th. The click target is the entry with the label, never the matched position (§8 Prohibited).
+		run, result, page = self.run_map(command_map("View: Close Editor", expect=[
+			{"assert": "text_equals", "target": "ran", "value": "View: Close Editor"}]),
+			on_first_hover="cs => { cs.find(c => c.label === 'View: Close Editor').recent = true; }")
+		self.assertEqual(result.result, "passed", [(x.id, x.error, x.actual) for x in result.steps])
+		self.assertEqual(page, {"ran": "View: Close Editor", "runs": "1", "palette": "none"})
+
+	def test_duplicate_label_appearing_after_the_match_is_operation_error_and_nothing_runs(self):
+		run, result, page = self.run_map(command_map("View: Close Editor", timeout_ms=1500),
+			on_first_hover="cs => { cs.unshift({ label: 'View: Close Editor' }); }")
+		self.assertEqual(result.result, "failed")
+		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
+		self.assertIn("2 Command Palette entries", result.steps[0].error)
 
 	def test_duplicate_labels_are_operation_error_and_nothing_runs(self):
 		run, result, page = self.run_map(command_map("Dup: Same Label", timeout_ms=1000))
