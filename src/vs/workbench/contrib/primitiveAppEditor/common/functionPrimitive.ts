@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
+ *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
@@ -102,6 +103,208 @@ export function evaluateLinear(values: { readonly subtract_b?: boolean; readonly
 		throw new FunctionPrimitiveError('linear: subtract_b must be a bool');
 	}
 	return new Linear(subtractB).evaluate(values.a ?? 1, values.x, values.b ?? 0);
+}
+
+// #endregion
+
+// #region Math Primitive (Sin / Exp / Logistic / Noise)
+
+/**
+ * Math Primitives (17. Math Primitive): `double` input `x` -> `double`. Catalog Primitive Rules (17): Evaluate is a
+ * pure function (no Function Instance state across frames, no Storage / Resolver / Renderer / Runtime Host access);
+ * a `double` input / parameter must be a finite number and a non-finite result fails Evaluate, which rejects the
+ * frame (22. Execute) instead of being completed with a default, 0 or null.
+ */
+
+/** `double` input / parameter value: a finite number. */
+function requireFiniteDouble(value: unknown, where: string): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new FunctionPrimitiveError(`${where} must be a finite double (got ${typeof value === 'number' ? String(value) : typeof value})`);
+	}
+	return value;
+}
+
+/** An absent (`undefined`) `parameters` / `constructor` value takes the Code Primitive default (15. Registry Conformance). */
+function doubleOrDefault(value: unknown, fallback: number, where: string): number {
+	return value === undefined ? fallback : requireFiniteDouble(value, where);
+}
+
+/** Non-finite result (overflow / NaN) -> Evaluate fails. */
+function requireFiniteResult(y: number, where: string): number {
+	if (!Number.isFinite(y)) {
+		throw new FunctionPrimitiveError(`${where}: result ${String(y)} is not a finite double`);
+	}
+	return y;
+}
+
+/** Sin: `y = amplitude * sin(frequency * x + phase) + offset` (radian). `Sin()`, `Evaluate(x, amplitude, frequency, phase, offset) -> double`. */
+export class Sin {
+
+	evaluate(x: number, amplitude: number, frequency: number, phase: number, offset: number): number {
+		return requireFiniteResult(amplitude * Math.sin(frequency * x + phase) + offset, 'sin');
+	}
+}
+
+/** Exp: `y = a * e^(k * x) + b`. `Exp()`, `Evaluate(a, k, x, b) -> double`; overflow -> Evaluate fails. */
+export class Exp {
+
+	evaluate(a: number, k: number, x: number, b: number): number {
+		return requireFiniteResult(a * Math.exp(k * x) + b, 'exp');
+	}
+}
+
+/** Logistic: `y = limit / (1 + e^(-steepness * (x - midpoint)))`. `Logistic()`, `Evaluate(x, limit, steepness, midpoint) -> double`. */
+export class Logistic {
+
+	evaluate(x: number, limit: number, steepness: number, midpoint: number): number {
+		return requireFiniteResult(limit / (1 + Math.exp(-steepness * (x - midpoint))), 'logistic');
+	}
+}
+
+/** Noise `seed` range: integer, `-2^31 <= seed < 2^31`. */
+export const NOISE_SEED_MIN = -2147483648;
+export const NOISE_SEED_MAX_EXCLUSIVE = 2147483648;
+/** Noise lattice limit: `|frequency * x| >= 2^31 - 1` fails Evaluate. */
+export const NOISE_LATTICE_LIMIT = 2147483647;
+
+/**
+ * Noise hash (32bit unsigned, multiplication wraps at 2^32; `i` / `seed` as 32bit two's complement):
+ * ```text
+ * h = (i * 374761393 + seed * 668265263) mod 2^32
+ * h = ((h xor (h >>> 13)) * 1274126177) mod 2^32
+ * h = h xor (h >>> 16)
+ * ```
+ */
+export function noiseHash(i: number, seed: number): number {
+	let h = (Math.imul(i | 0, 374761393) + Math.imul(seed | 0, 668265263)) >>> 0;
+	h = Math.imul((h ^ (h >>> 13)) >>> 0, 1274126177) >>> 0;
+	return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Noise: deterministic 1D value noise; the same seed / x returns the same value in Runtime and Build.
+ * `Noise(seed)`, `Evaluate(x, amplitude, frequency) -> double`.
+ * ```text
+ * s = frequency * x; i0 = floor(s), i1 = i0 + 1, t = s - i0
+ * r(i) = hash(i, seed) / 4294967295 * 2 - 1
+ * u = t * t * (3 - 2 * t)
+ * y = amplitude * (r(i0) + (r(i1) - r(i0)) * u)
+ * ```
+ */
+export class Noise {
+
+	private readonly _seed: number;
+
+	constructor(seed: number) {
+		if (!Number.isInteger(seed) || seed < NOISE_SEED_MIN || seed >= NOISE_SEED_MAX_EXCLUSIVE) {
+			throw new FunctionPrimitiveError(`noise: seed ${String(seed)} must be an integer with -2^31 <= seed < 2^31`);
+		}
+		this._seed = seed;
+	}
+
+	evaluate(x: number, amplitude: number, frequency: number): number {
+		const s = frequency * x;
+		if (!(Math.abs(s) < NOISE_LATTICE_LIMIT)) {
+			throw new FunctionPrimitiveError(`noise: |frequency * x| = ${String(Math.abs(s))} must be less than 2^31 - 1`);
+		}
+		const i0 = Math.floor(s);
+		const i1 = i0 + 1;
+		const t = s - i0;
+		const r0 = noiseHash(i0, this._seed) / 4294967295 * 2 - 1;
+		const r1 = noiseHash(i1, this._seed) / 4294967295 * 2 - 1;
+		const u = t * t * (3 - 2 * t);
+		return requireFiniteResult(amplitude * (r0 + (r1 - r0) * u), 'noise');
+	}
+}
+
+const doubleOf = (name: string, value: number) => Object.freeze({ name, kind: 'double', default: value });
+const xInput = Object.freeze([Object.freeze({ name: 'x', kind: 'double' })]);
+const doubleOutput = Object.freeze({ kind: 'double' });
+
+export const sinDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'sin',
+	executor: 'Sin',
+	formula: 'y = amplitude * sin(frequency * x + phase) + offset (radian)',
+	signature: 'Sin(); Evaluate(x, amplitude, frequency, phase, offset) -> double',
+	input: xInput,
+	constructor: Object.freeze([]),
+	parameters: Object.freeze([doubleOf('amplitude', 1), doubleOf('frequency', 1), doubleOf('phase', 0), doubleOf('offset', 0)]),
+	output: doubleOutput,
+});
+
+export const expDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'exp',
+	executor: 'Exp',
+	formula: 'y = a * e^(k * x) + b',
+	signature: 'Exp(); Evaluate(a, k, x, b) -> double',
+	input: xInput,
+	constructor: Object.freeze([]),
+	parameters: Object.freeze([doubleOf('a', 1), doubleOf('k', 1), doubleOf('b', 0)]),
+	output: doubleOutput,
+});
+
+export const logisticDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'logistic',
+	executor: 'Logistic',
+	formula: 'y = limit / (1 + e^(-steepness * (x - midpoint)))',
+	signature: 'Logistic(); Evaluate(x, limit, steepness, midpoint) -> double',
+	input: xInput,
+	constructor: Object.freeze([]),
+	parameters: Object.freeze([doubleOf('limit', 1), doubleOf('steepness', 1), doubleOf('midpoint', 0)]),
+	output: doubleOutput,
+});
+
+export const noiseDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'noise',
+	executor: 'Noise',
+	formula: 's = frequency * x; i0 = floor(s), i1 = i0 + 1, t = s - i0; r(i) = hash(i, seed) / 4294967295 * 2 - 1; u = t * t * (3 - 2 * t); y = amplitude * (r(i0) + (r(i1) - r(i0)) * u)',
+	signature: 'Noise(seed); Evaluate(x, amplitude, frequency) -> double',
+	input: xInput,
+	constructor: Object.freeze([doubleOf('seed', 0)]),
+	parameters: Object.freeze([doubleOf('amplitude', 1), doubleOf('frequency', 1)]),
+	output: doubleOutput,
+});
+
+type MathArguments = Readonly<Record<string, unknown>>;
+
+/** Evaluates a Sin with the Registry-shaped arguments; absent parameters take the Code Primitive defaults. */
+export function evaluateSin(values: MathArguments): number {
+	return new Sin().evaluate(
+		requireFiniteDouble(values.x, 'sin: x'),
+		doubleOrDefault(values.amplitude, 1, 'sin: amplitude'),
+		doubleOrDefault(values.frequency, 1, 'sin: frequency'),
+		doubleOrDefault(values.phase, 0, 'sin: phase'),
+		doubleOrDefault(values.offset, 0, 'sin: offset'),
+	);
+}
+
+/** Evaluates an Exp with the Registry-shaped arguments; absent parameters take the Code Primitive defaults. */
+export function evaluateExp(values: MathArguments): number {
+	return new Exp().evaluate(
+		doubleOrDefault(values.a, 1, 'exp: a'),
+		doubleOrDefault(values.k, 1, 'exp: k'),
+		requireFiniteDouble(values.x, 'exp: x'),
+		doubleOrDefault(values.b, 0, 'exp: b'),
+	);
+}
+
+/** Evaluates a Logistic with the Registry-shaped arguments; absent parameters take the Code Primitive defaults. */
+export function evaluateLogistic(values: MathArguments): number {
+	return new Logistic().evaluate(
+		requireFiniteDouble(values.x, 'logistic: x'),
+		doubleOrDefault(values.limit, 1, 'logistic: limit'),
+		doubleOrDefault(values.steepness, 1, 'logistic: steepness'),
+		doubleOrDefault(values.midpoint, 0, 'logistic: midpoint'),
+	);
+}
+
+/** Evaluates a Noise with the Registry-shaped arguments; an absent seed / parameter takes the Code Primitive default. */
+export function evaluateNoise(values: MathArguments): number {
+	return new Noise(doubleOrDefault(values.seed, 0, 'noise: seed')).evaluate(
+		requireFiniteDouble(values.x, 'noise: x'),
+		doubleOrDefault(values.amplitude, 1, 'noise: amplitude'),
+		doubleOrDefault(values.frequency, 1, 'noise: frequency'),
+	);
 }
 
 // #endregion
@@ -248,7 +451,10 @@ export const functionCatalog: Readonly<Record<string, readonly string[]>> = Obje
  * Primitives whose Function Definition Contract is specified and implemented in Code. Catalog
  * names without an entry here have no definition yet and are not completed.
  */
-export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([linearDefinition, saveDefinition, loadDefinition]);
+export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([
+	linearDefinition, sinDefinition, expDefinition, logisticDefinition, noiseDefinition,
+	saveDefinition, loadDefinition,
+]);
 
 const implementedByExecutor: ReadonlyMap<string, IFunctionPrimitiveDefinition> = new Map(implementedFunctionPrimitives.map(definition => [definition.executor, definition]));
 

@@ -3,7 +3,10 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (18. Function Dispatcher)
  *--------------------------------------------------------------------------------------------*/
 
-import { evaluateLinear, evaluateLoad, evaluateSave, linearDefinition, loadDefinition, saveDefinition } from './functionPrimitive.js';
+import {
+	evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSin,
+	expDefinition, linearDefinition, loadDefinition, logisticDefinition, noiseDefinition, saveDefinition, sinDefinition,
+} from './functionPrimitive.js';
 
 /**
  * Dispatcher = Function Name Resolve -> Primitive Select -> Argument Dispatch -> Output Return.
@@ -33,11 +36,16 @@ type FunctionExecutor = (args: FunctionArguments) => unknown;
 
 /**
  * Primitive Select table: executor (Code Primitive Identity) -> Code Primitive. Only primitives
- * implemented in Code (`implementedFunctionPrimitives`) are listed; `Sin` / `Exp` have no definition
- * yet and resolve to UnknownFunctionException instead of being completed.
+ * implemented in Code (`implementedFunctionPrimitives`) are listed; Catalog names without a definition
+ * resolve to UnknownFunctionException instead of being completed.
  */
 const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, FunctionExecutor>([
 	[linearDefinition.executor, executeLinear],
+	// Math Primitives (17. Math Primitive): pure Evaluate; an invalid value / non-finite result throws (frame reject).
+	[sinDefinition.executor, evaluateSin],
+	[expDefinition.executor, evaluateExp],
+	[logisticDefinition.executor, evaluateLogistic],
+	[noiseDefinition.executor, evaluateNoise],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],

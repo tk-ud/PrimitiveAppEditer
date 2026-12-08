@@ -30,7 +30,7 @@ suite('Primitive App Editor - function dispatcher', () => {
 
 	test('unknown executors, not-yet-implemented primitives and Registry names throw UnknownFunctionException', () => {
 		// The Registry name (Human Identifier) is never a Primitive selection key (18. Executor Dispatch).
-		for (const name of ['Sin', 'Exp', 'linear', 'save', 'load', 'player_speed', 'constructor', '']) {
+		for (const name of ['Clamp', 'Set', 'sin', 'noise', 'linear', 'save', 'load', 'player_speed', 'constructor', '']) {
 			let thrown: unknown;
 			try {
 				dispatch(name, { x: 1 });
