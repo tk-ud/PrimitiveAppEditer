@@ -5036,7 +5036,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261208T123201Z-cp.data.value-display-s03"
         "fingerprint": "cp.data.value-display|s03|expectation_failed|property.control"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-step4-conformance"
@@ -5073,7 +5073,7 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261208T141505Z-cp.data.value-display-s06"
         "fingerprint": "cp.data.value-display|s06|expectation_failed|property.control"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-value-display-segment"
