@@ -1,0 +1,8 @@
+{"ts": "2026-12-08T12:41:24.023476+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.value-display", "writes": "working-directory", "workspace": "fixture:seeded-project (generated with --profile-kind timezone-tokyo; disposable Per-Checkpoint copy opened by the Tool with --fixtures, wait for Project: Ready before the run)", "profile": "timezone-tokyo", "problem": null}
+{"ts": "2026-12-08T12:41:24.038477+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s01"}
+{"ts": "2026-12-08T12:41:24.739976+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-08T12:41:24.739976+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s02"}
+{"ts": "2026-12-08T12:41:25.154977+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-08T12:41:25.155476+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s03"}
+{"ts": "2026-12-08T12:41:30.412260+00:00", "event": "step_failed", "step": "s03", "kind": "expectation_failed", "marker": "property.control", "expected": "input_value == '2026-11-01T09:00:00'", "actual": "'2026-11-01T09:00'", "error": "expectation text_equals on 'property.control' failed"}
+{"ts": "2026-12-08T12:41:32.447485+00:00", "event": "stopped", "checkpoint": "cp.data.value-display"}

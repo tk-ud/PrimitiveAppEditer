@@ -1,0 +1,41 @@
+{"ts": "2026-12-08T12:42:46.119180+00:00", "event": "workspace_open", "checkpoint": "cp.registry.table-namespace", "folder": "C:\\Users\\takum\\AppData\\Local\\Temp\\claude\\s\\840537407710\\scratchpad\\probe\\root2\\cp.registry.table-namespace\\empty-project", "previous": "C:/Users/takum/AppData/Local/Temp/claude/s/840537407710/scratchpad/probe/root/cp.registry.table-namespace/empty-project"}
+{"ts": "2026-12-08T12:42:51.808256+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.table-namespace", "folder": "C:\\Users\\takum\\AppData\\Local\\Temp\\claude\\s\\840537407710\\scratchpad\\probe\\root2\\cp.registry.table-namespace\\empty-project"}
+{"ts": "2026-12-08T12:42:56.675257+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.table-namespace", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-08T12:42:56.696257+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s01"}
+{"ts": "2026-12-08T12:42:57.446256+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-08T12:42:57.446758+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s01b"}
+{"ts": "2026-12-08T12:42:57.615257+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-08T12:42:57.615757+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s02"}
+{"ts": "2026-12-08T12:42:57.965756+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-08T12:42:57.966256+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps02"}
+{"ts": "2026-12-08T12:42:58.031256+00:00", "event": "step_passed", "step": "ps02"}
+{"ts": "2026-12-08T12:42:58.031756+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s03"}
+{"ts": "2026-12-08T12:42:58.145756+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-08T12:42:58.146256+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s04"}
+{"ts": "2026-12-08T12:42:58.239256+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-08T12:42:58.239256+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s05"}
+{"ts": "2026-12-08T12:42:58.436256+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-08T12:42:58.436755+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps05"}
+{"ts": "2026-12-08T12:42:58.493756+00:00", "event": "step_passed", "step": "ps05"}
+{"ts": "2026-12-08T12:42:58.494258+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s06"}
+{"ts": "2026-12-08T12:42:59.048756+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-08T12:42:59.049257+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps06"}
+{"ts": "2026-12-08T12:42:59.113756+00:00", "event": "step_passed", "step": "ps06"}
+{"ts": "2026-12-08T12:42:59.114257+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s07"}
+{"ts": "2026-12-08T12:42:59.261256+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-08T12:42:59.261757+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps07"}
+{"ts": "2026-12-08T12:42:59.318259+00:00", "event": "step_passed", "step": "ps07"}
+{"ts": "2026-12-08T12:42:59.318259+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s08"}
+{"ts": "2026-12-08T12:42:59.569320+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-08T12:42:59.569320+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps08"}
+{"ts": "2026-12-08T12:42:59.626320+00:00", "event": "step_passed", "step": "ps08"}
+{"ts": "2026-12-08T12:42:59.626320+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s09"}
+{"ts": "2026-12-08T12:42:59.677321+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-08T12:42:59.677820+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s10"}
+{"ts": "2026-12-08T12:42:59.824820+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-08T12:42:59.825320+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps10"}
+{"ts": "2026-12-08T12:42:59.881821+00:00", "event": "step_passed", "step": "ps10"}
+{"ts": "2026-12-08T12:42:59.881821+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s11"}
+{"ts": "2026-12-08T12:43:00.453321+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-08T12:43:00.453822+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "ps11"}
+{"ts": "2026-12-08T12:43:00.533819+00:00", "event": "step_passed", "step": "ps11"}

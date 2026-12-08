@@ -1,0 +1,19 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9231
+status connection: connected
+detail report: {'summary': 'Inspector timestamp Control is not presented in the display time zone with its zone', 'category': 'timestamp-timezone', 'suspected_bundles': ['editor.timestamp-timezone']}
+[expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-11-01T09:00:00'
+actual: '2026-11-01T09:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T123155324222Z\screenshots\cp.data.value-display\s03.png
+detail report: {'summary': 'Inspector timestamp Control is not presented in the display time zone with its zone', 'category': 'timestamp-timezone', 'suspected_bundles': ['editor.timestamp-timezone']}
+[expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-11-01T09:00:00'
+actual: '2026-11-01T09:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T123155324222Z\screenshots\cp.data.value-display\s03.png
+log cp.data.value-display: Stopped -> failed
+status diagnostics: written 1 record(s)
+detail [expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-11-01T09:00:00'
+actual: '2026-11-01T09:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T123155324222Z\screenshots\cp.data.value-display\s03.png

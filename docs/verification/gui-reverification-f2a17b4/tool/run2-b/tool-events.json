@@ -1,0 +1,61 @@
+[
+ {
+  "t": "21:41:22",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "21:41:23",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9233"
+  ]
+ },
+ {
+  "t": "21:41:23",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "21:41:30",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Inspector timestamp Control is not presented in the display time zone with its zone', 'category': 'timestamp-timezone', 'suspected_bundles': ['editor.timestamp-timezone']}\n[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-11-01T09:00:00'\nactual: '2026-11-01T09:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T124123934476Z\\screenshots\\cp.data.value-display\\s03.png"
+  ]
+ },
+ {
+  "t": "21:41:32",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Inspector timestamp Control is not presented in the display time zone with its zone', 'category': 'timestamp-timezone', 'suspected_bundles': ['editor.timestamp-timezone']}\n[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-11-01T09:00:00'\nactual: '2026-11-01T09:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T124123934476Z\\screenshots\\cp.data.value-display\\s03.png"
+  ]
+ },
+ {
+  "t": "21:41:32",
+  "kind": "log",
+  "v": [
+   "cp.data.value-display: Stopped -> failed"
+  ]
+ },
+ {
+  "t": "21:41:34",
+  "kind": "status",
+  "v": [
+   "diagnostics: written 1 record(s)"
+  ]
+ },
+ {
+  "t": "21:41:34",
+  "kind": "detail",
+  "v": [
+   "[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-11-01T09:00:00'\nactual: '2026-11-01T09:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T124123934476Z\\screenshots\\cp.data.value-display\\s03.png"
+  ]
+ }
+]
