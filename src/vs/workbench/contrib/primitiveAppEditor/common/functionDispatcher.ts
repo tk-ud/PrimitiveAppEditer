@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition,
+	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition, distanceDefinition,
+	evaluateDistance, evaluateMove, evaluateRotate, evaluateScale, moveDefinition, rotateDefinition, scaleDefinition,
 	evaluateAction, evaluateAdd, evaluateAxis, evaluateKey, evaluatePointer, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
 	expDefinition, FunctionKindBindings, linearDefinition, loadDefinition, logisticDefinition, keyDefinition, noiseDefinition, pointerDefinition, saveDefinition, setDefinition, sinDefinition, toggleDefinition,
 } from './functionPrimitive.js';
@@ -62,6 +63,11 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[axisDefinition.executor, evaluateAxis],
 	[pointerDefinition.executor, evaluatePointer],
 	[actionDefinition.executor, evaluateAction],
+	// Spatial Primitives (17. Spatial Primitive): vector / quaternion ([x, y, z, w]) values.
+	[moveDefinition.executor, evaluateMove],
+	[rotateDefinition.executor, evaluateRotate],
+	[scaleDefinition.executor, evaluateScale],
+	[distanceDefinition.executor, evaluateDistance],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],

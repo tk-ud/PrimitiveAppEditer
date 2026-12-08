@@ -2,7 +2,8 @@
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
  *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare),
- *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Catalog Primitive Rules,
+ *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Spatial Primitive (Move / Rotate / Scale / Distance),
+ *  17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
@@ -748,6 +749,160 @@ export function evaluateAction(values: MathArguments): boolean {
 
 // #endregion
 
+// #region Spatial Primitive (Move / Rotate / Scale / Distance)
+
+/**
+ * Spatial Primitives (17. Spatial Primitive) work on `vector` / `quaternion` values; a quaternion is `[x, y, z, w]`
+ * as in 21. Catalog Primitive Rules (17) apply: pure Evaluate (no Function Instance state across frames), a vector
+ * is a non-empty finite number array (21. Normalize), a double is a finite number, and a dimension mismatch, an
+ * invalid axis or a non-finite result fails Evaluate (frame reject) instead of being completed.
+ */
+
+/** `vector` input / parameter value: a non-empty array of finite numbers (detached, frozen). */
+function requireVector(value: unknown, where: string): readonly number[] {
+	return requireValueOfKind('vector', value, where) as readonly number[];
+}
+
+function requireSameDimension(a: readonly number[], b: readonly number[], where: string): void {
+	if (a.length !== b.length) {
+		throw new FunctionPrimitiveError(`${where}: element count mismatch (${a.length} and ${b.length})`);
+	}
+}
+
+function requireFiniteVector(components: readonly number[], where: string): readonly number[] {
+	for (const component of components) {
+		requireFiniteResult(component, where);
+	}
+	return Object.freeze(components);
+}
+
+/** Move: `output = position + velocity * dt` (element-wise). `Move()`, `Evaluate(position, velocity, dt) -> vector`. */
+export class Move {
+
+	evaluate(position: readonly number[], velocity: readonly number[], dt: number): readonly number[] {
+		requireSameDimension(position, velocity, 'move: position / velocity');
+		return requireFiniteVector(position.map((p, i) => p + velocity[i] * dt), 'move');
+	}
+}
+
+/**
+ * Rotate: `n = axis / |axis|`, `output = [n.x * sin(angle / 2), n.y * sin(angle / 2), n.z * sin(angle / 2), cos(angle / 2)]`
+ * (angle in radian). `Rotate()`, `Evaluate(axis, angle) -> quaternion`; an axis that is not 3 elements or has length 0
+ * fails Evaluate.
+ */
+export class Rotate {
+
+	evaluate(axis: readonly number[], angle: number): readonly number[] {
+		if (axis.length !== 3) {
+			throw new FunctionPrimitiveError(`rotate: axis must have 3 elements (got ${axis.length})`);
+		}
+		const length = Math.hypot(axis[0], axis[1], axis[2]);
+		if (length === 0) {
+			throw new FunctionPrimitiveError('rotate: axis must not have length 0');
+		}
+		if (!Number.isFinite(length)) {
+			throw new FunctionPrimitiveError(`rotate: axis length ${String(length)} is not a finite double`);
+		}
+		const s = Math.sin(angle / 2);
+		return requireFiniteVector([axis[0] / length * s, axis[1] / length * s, axis[2] / length * s, Math.cos(angle / 2)], 'rotate');
+	}
+}
+
+/** Scale: `output = value * factor` (element-wise). `Scale()`, `Evaluate(value, factor) -> vector`. */
+export class Scale {
+
+	evaluate(value: readonly number[], factor: number): readonly number[] {
+		return requireFiniteVector(value.map(component => component * factor), 'scale');
+	}
+}
+
+/** Distance: `output = sqrt(Σ (a_i - b_i)^2)`. `Distance()`, `Evaluate(a, b) -> double`; element count mismatch fails Evaluate. */
+export class Distance {
+
+	evaluate(a: readonly number[], b: readonly number[]): number {
+		requireSameDimension(a, b, 'distance: a / b');
+		return requireFiniteResult(Math.hypot(...a.map((component, i) => component - b[i])), 'distance');
+	}
+}
+
+const vectorOf = (name: string) => Object.freeze({ name, kind: 'vector' });
+const vectorOutput = Object.freeze({ kind: 'vector' });
+/** Rotate `axis` default: the z axis. */
+export const ROTATE_DEFAULT_AXIS: readonly number[] = Object.freeze([0, 0, 1]);
+
+export const moveDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'move',
+	executor: 'Move',
+	formula: 'output = position + velocity * dt (element-wise)',
+	signature: 'Move(); Evaluate(position, velocity, dt) -> vector',
+	input: Object.freeze([vectorOf('position'), vectorOf('velocity')]),
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('dt', 1)]),
+	output: vectorOutput,
+});
+
+export const rotateDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'rotate',
+	executor: 'Rotate',
+	formula: 'n = axis / |axis|; output = [n.x * sin(angle / 2), n.y * sin(angle / 2), n.z * sin(angle / 2), cos(angle / 2)] (radian)',
+	signature: 'Rotate(); Evaluate(axis, angle) -> quaternion',
+	input: Object.freeze([Object.freeze({ name: 'angle', kind: 'double' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([Object.freeze({ name: 'axis', kind: 'vector', default: ROTATE_DEFAULT_AXIS })]),
+	output: Object.freeze({ kind: 'quaternion' }),
+});
+
+export const scaleDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'scale',
+	executor: 'Scale',
+	formula: 'output = value * factor (element-wise)',
+	signature: 'Scale(); Evaluate(value, factor) -> vector',
+	input: Object.freeze([vectorOf('value')]),
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('factor', 1)]),
+	output: vectorOutput,
+});
+
+export const distanceDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'distance',
+	executor: 'Distance',
+	formula: 'output = sqrt(Σ (a_i - b_i)^2)',
+	signature: 'Distance(); Evaluate(a, b) -> double',
+	input: Object.freeze([vectorOf('a'), vectorOf('b')]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: doubleOutput,
+});
+
+/** Evaluates a Move with the Registry-shaped arguments; an absent dt takes the Code Primitive default. */
+export function evaluateMove(values: MathArguments): readonly number[] {
+	return new Move().evaluate(
+		requireVector(values.position, 'move: position'),
+		requireVector(values.velocity, 'move: velocity'),
+		doubleOrDefault(values.dt, 1, 'move: dt'),
+	);
+}
+
+/** Evaluates a Rotate with the Registry-shaped arguments; an absent axis takes the Code Primitive default. */
+export function evaluateRotate(values: MathArguments): readonly number[] {
+	return new Rotate().evaluate(
+		values.axis === undefined ? ROTATE_DEFAULT_AXIS : requireVector(values.axis, 'rotate: axis'),
+		requireFiniteDouble(values.angle, 'rotate: angle'),
+	);
+}
+
+/** Evaluates a Scale with the Registry-shaped arguments; an absent factor takes the Code Primitive default. */
+export function evaluateScale(values: MathArguments): readonly number[] {
+	return new Scale().evaluate(requireVector(values.value, 'scale: value'), doubleOrDefault(values.factor, 1, 'scale: factor'));
+}
+
+/** Evaluates a Distance with the Registry-shaped arguments. */
+export function evaluateDistance(values: MathArguments): number {
+	return new Distance().evaluate(requireVector(values.a, 'distance: a'), requireVector(values.b, 'distance: b'));
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -894,6 +1049,7 @@ export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinitio
 	linearDefinition, sinDefinition, expDefinition, logisticDefinition, noiseDefinition,
 	setDefinition, addDefinition, clampDefinition, toggleDefinition, compareDefinition,
 	keyDefinition, axisDefinition, pointerDefinition, actionDefinition,
+	moveDefinition, rotateDefinition, scaleDefinition, distanceDefinition,
 	saveDefinition, loadDefinition,
 ]);
 
