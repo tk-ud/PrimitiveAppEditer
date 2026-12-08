@@ -4111,8 +4111,17 @@ section:
         depends_on:
           - "tooling.gui-debugger-command-exact"
           - "tooling.gui-maps-production-fixes"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit b3fc3edf6cc (GUI Debug Tool.md §17 GUI Re-verification (f2a17b46d2b) の期待値の仕様整合); comparisons stay exact, no step removed, no assert weakened."
+          - "maps/cp.registry.relation-identity.yaml s21: command View: Show Registry, expect visible view.registry + text_contains node.registry item.identity captures.new_relation / inputs.account_ref with each Relation label (App Editer.md §39 Side Bar). Unused aliases view.data / node.data removed; no marker added. Target alias changed, so the diagnostics fingerprint changes (resolution of the old record is checked on the same step id s21)."
+          - "maps/cp.workbench.views.yaml s01: inputs.working_directory 'empty-project' (fixture directory name); group.explorer item.text Working Directory / functions / scripts each eq 1 and group.explorer eq 3 (same structure as cp.workbench.app-explorer-programs s02)."
+          - "maps/cp.data.value-display.yaml s03 / s06 / s07: joined_at input_value text_equals 2026-11-01T09:00 / 2026-12-01T10:00 (HTML datetime-local normalization); header comment describes the normalized form; Grid display / zone expectations unchanged."
+          - "maps/cp.inspector.save-pointer.yaml: header comment states Editor UI.md §6 Edit Value Commit; steps / expects unchanged; checkpoint bundles / condition add editor.inspector-input-commit as the §17 designed entry lists (planned:editor.inspector-input-commit)."
+          - "Command values: every command value of the 31 shipped maps is one of 10 labels (File: Open Folder..., View: Close Editor, View: Show App Debug / App Explorer / Assets / Build / Data / Functions / Registry / Renderer); on a scratch Code OSS Workbench (en, not a Regression Run) each label had exactly 1 exact-label Command Palette entry. View: Close Editor in cp.registry.table-namespace s11 / s12 and cp.build.export-checklists s13 unchanged; with tooling.gui-debugger-command-exact it runs workbench.action.closeActiveEditor."
+          - "tests/test_designed_maps.py: test_command_values_are_exact_command_palette_labels, test_relation_identity_s21_matches_relations_in_the_registry_view, test_views_s01_expects_the_working_directory_and_its_program_groups, test_value_display_compares_the_normalized_datetime_local_value, test_save_pointer_states_the_edit_value_commit_contract."
+          - "Verification: python -m unittest tests.test_designed_maps tests.test_gui_map -> 23 tests OK (all maps load under the GUI Map loader, §9 Validation). Full suite on Windows: 160 tests, no new failure versus the pre-change baseline; the previous test_designed_maps cp.inspector.save-pointer failure is fixed; the remaining 45 are Windows-only environment failures (os.killpg, cp932 decoding, temp paths) also present before the change. The Linux CI workflow gui-debugger.yml runs the full suite."
+          - "Records targeted: gd-20261208T122802Z-cp.registry.table-namespace-s12 (with tooling.gui-debugger-command-exact), gd-20261208T122740Z-cp.registry.relation-identity-s21, gd-20261208T122949Z-cp.workbench.views-s01, gd-20261208T123201Z-cp.data.value-display-s03; resolution is confirmed by the post-fix GUI Regression Runs."
         remaining: []
 
 future:
