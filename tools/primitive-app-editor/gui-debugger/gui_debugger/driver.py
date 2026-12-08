@@ -317,7 +317,7 @@ class PlaywrightDriver:
 				if len(matches) == 1:
 					break
 			if time.monotonic() >= deadline:
-				kb.press("Escape")
+				self._close_palette()
 				if state is None:
 					raise DriverError(f"command '{value}': the Command Palette did not open within {timeout_ms}ms")
 				raise DriverError(f"command '{value}': {len(matches)} Command Palette entries have this label within {timeout_ms}ms "
@@ -328,9 +328,16 @@ class PlaywrightDriver:
 		label = row.evaluate("""r => { const n = r.querySelector('.quick-input-list-row > .monaco-icon-label .monaco-icon-name-container');
 			return n ? (n.innerText || n.textContent || '') : ''; }""")
 		if normalize_text(label) != want:
-			kb.press("Escape")
+			self._close_palette()
 			raise DriverError(f"command '{value}': the Command Palette list changed before the entry was run (nothing was run)")
 		row.click(timeout=timeout_ms)
+
+	def _close_palette(self) -> None:
+		"""Escape, then wait (bounded) until the Quick Input widget is hidden, so the failed step leaves it closed."""
+		self.page.keyboard.press("Escape")
+		deadline = time.monotonic() + 2.0
+		while self.page.evaluate(_QUICK_INPUT_JS) is not None and time.monotonic() < deadline:
+			self.page.wait_for_timeout(_COMMAND_POLL_MS)
 
 	def screenshot(self, path: str) -> None:
 		if self.page is None:
