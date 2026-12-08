@@ -1,0 +1,24 @@
+1A run-20261208T140616569323Z {'passed': 30, 'precondition_failed': 1} {'passed': 423, 'pending': 32}
+   run: run-20261208T140616569323Z
+    cp.build.export-checklists passed s13 passed
+    cp.data.value-display precondition_failed s03 pending
+    cp.inspector.save-pointer passed s07 passed
+    cp.registry.relation-identity passed s21 passed
+    cp.registry.table-namespace passed s12 passed
+    cp.workbench.views passed s01 passed
+1B run-20261208T141459013085Z {'failed': 1} {'passed': 19, 'failed': 1, 'pending': 12}
+   run: run-20261208T141459013085Z
+    cp.data.value-display failed s03 passed
+    FAIL cp.data.value-display s06 expectation_failed input_value == '2026-12-01T10:00' '202610-12-01T00:00'
+2A run-20261208T141721715232Z {'passed': 30, 'precondition_failed': 1} {'passed': 423, 'pending': 32}
+   run: run-20261208T141721715232Z
+    cp.build.export-checklists passed s13 passed
+    cp.data.value-display precondition_failed s03 pending
+    cp.inspector.save-pointer passed s07 passed
+    cp.registry.relation-identity passed s21 passed
+    cp.registry.table-namespace passed s12 passed
+    cp.workbench.views passed s01 passed
+2B run-20261208T142541893175Z {'failed': 1} {'passed': 19, 'failed': 1, 'pending': 12}
+   run: run-20261208T142541893175Z
+    cp.data.value-display failed s03 passed
+    FAIL cp.data.value-display s06 expectation_failed input_value == '2026-12-01T10:00' '202610-12-01T00:00'

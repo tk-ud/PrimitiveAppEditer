@@ -1,0 +1,61 @@
+[
+ {
+  "t": "23:14:57",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "23:14:58",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9251"
+  ]
+ },
+ {
+  "t": "23:14:58",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "23:15:05",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Data Grid value display check failed', 'category': 'data-grid-display', 'suspected_bundles': ['editor.data-grid-json-display', 'editor.timestamp-timezone']}\n[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-12-01T10:00'\nactual: '202610-12-01T00:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T141459013085Z\\screenshots\\cp.data.value-display\\s06.png"
+  ]
+ },
+ {
+  "t": "23:15:07",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Data Grid value display check failed', 'category': 'data-grid-display', 'suspected_bundles': ['editor.data-grid-json-display', 'editor.timestamp-timezone']}\n[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-12-01T10:00'\nactual: '202610-12-01T00:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T141459013085Z\\screenshots\\cp.data.value-display\\s06.png"
+  ]
+ },
+ {
+  "t": "23:15:07",
+  "kind": "log",
+  "v": [
+   "cp.data.value-display: Stopped -> failed"
+  ]
+ },
+ {
+  "t": "23:15:09",
+  "kind": "status",
+  "v": [
+   "diagnostics: written 1 record(s)"
+  ]
+ },
+ {
+  "t": "23:15:09",
+  "kind": "detail",
+  "v": [
+   "[expectation_failed] expectation text_equals on 'property.control' failed\nexpected: input_value == '2026-12-01T10:00'\nactual: '202610-12-01T00:00'\nmarker: property.control (marker:inspector.property.control)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261208T141459013085Z\\screenshots\\cp.data.value-display\\s06.png"
+  ]
+ }
+]

@@ -1,0 +1,52 @@
+{
+ "File: Open Folder...": {
+  "input": ">File: Open Folder...",
+  "exact": 1,
+  "rows": 5
+ },
+ "View: Close Editor": {
+  "input": ">View: Close Editor",
+  "exact": 1,
+  "rows": 12
+ },
+ "View: Show App Debug": {
+  "input": ">View: Show App Debug",
+  "exact": 1,
+  "rows": 3
+ },
+ "View: Show App Explorer": {
+  "input": ">View: Show App Explorer",
+  "exact": 1,
+  "rows": 3
+ },
+ "View: Show Assets": {
+  "input": ">View: Show Assets",
+  "exact": 1,
+  "rows": 2
+ },
+ "View: Show Build": {
+  "input": ">View: Show Build",
+  "exact": 1,
+  "rows": 3
+ },
+ "View: Show Data": {
+  "input": ">View: Show Data",
+  "exact": 1,
+  "rows": 2
+ },
+ "View: Show Functions": {
+  "input": ">View: Show Functions",
+  "exact": 1,
+  "rows": 2
+ },
+ "View: Show Registry": {
+  "input": ">View: Show Registry",
+  "exact": 1,
+  "rows": 2
+ },
+ "View: Show Renderer": {
+  "input": ">View: Show Renderer",
+  "exact": 1,
+  "rows": 2
+ }
+}

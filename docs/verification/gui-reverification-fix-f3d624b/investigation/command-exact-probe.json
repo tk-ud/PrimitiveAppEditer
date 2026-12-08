@@ -1,0 +1,36 @@
+{
+ "tabs0": [
+  "a.txt",
+  "b.txt"
+ ],
+ "after_close_all": [],
+ "tabs1": [
+  "a.txt",
+  "b.txt"
+ ],
+ "palette_read": {
+  "input": ">View: Close Editor",
+  "labels": [
+   "View: Close All Editor Groups",
+   "View: Close Editor",
+   "View: Close All Editors",
+   "View: Close All Editors in Group",
+   "View: Close Editor in All Groups",
+   "View: Close Editors in Other Groups",
+   "View: Close Editors to the Left in Group",
+   "View: Close Other Editors in Group",
+   "View: Close Pinned Editor",
+   "View: Close Saved Editors in Group",
+   "View: Reopen Closed Editor",
+   "View: Revert and Close Editor"
+  ]
+ },
+ "after_close_editor": [
+  "a.txt"
+ ],
+ "nomatch": "command 'View: Close': 0 Command Palette entries have this label within 2000ms (exactly 1 required; nothing was run)",
+ "nomatch_tabs": [
+  "a.txt"
+ ],
+ "palette_after": null
+}

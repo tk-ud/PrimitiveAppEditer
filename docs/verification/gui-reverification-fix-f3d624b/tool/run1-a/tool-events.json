@@ -1,0 +1,247 @@
+[
+ {
+  "t": "23:06:15",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "23:06:16",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9250"
+  ]
+ },
+ {
+  "t": "23:06:16",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "23:06:21",
+  "kind": "log",
+  "v": [
+   "regression cp.build.deploy-template-registrar: passed"
+  ]
+ },
+ {
+  "t": "23:06:37",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-checklists: passed"
+  ]
+ },
+ {
+  "t": "23:06:51",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-configuration: passed"
+  ]
+ },
+ {
+  "t": "23:07:06",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-scaffold: passed"
+  ]
+ },
+ {
+  "t": "23:07:24",
+  "kind": "log",
+  "v": [
+   "regression cp.completion.authoring-flow: passed"
+  ]
+ },
+ {
+  "t": "23:07:38",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-selection: passed"
+  ]
+ },
+ {
+  "t": "23:07:52",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-structural-edit: passed"
+  ]
+ },
+ {
+  "t": "23:08:07",
+  "kind": "log",
+  "v": [
+   "regression cp.data.uuid-column-input: passed"
+  ]
+ },
+ {
+  "t": "23:08:07",
+  "kind": "log",
+  "v": [
+   "regression cp.data.value-display: precondition_failed"
+  ]
+ },
+ {
+  "t": "23:08:23",
+  "kind": "log",
+  "v": [
+   "regression cp.debug-viewer.canvas-preview: passed"
+  ]
+ },
+ {
+  "t": "23:08:39",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces-content: passed"
+  ]
+ },
+ {
+  "t": "23:08:53",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces: passed"
+  ]
+ },
+ {
+  "t": "23:09:07",
+  "kind": "log",
+  "v": [
+   "regression cp.function-graph.edge-edit: passed"
+  ]
+ },
+ {
+  "t": "23:09:21",
+  "kind": "log",
+  "v": [
+   "regression cp.function.declaration-registration: passed"
+  ]
+ },
+ {
+  "t": "23:09:38",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.binding-section: passed"
+  ]
+ },
+ {
+  "t": "23:09:53",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.function-binding-component: passed"
+  ]
+ },
+ {
+  "t": "23:10:09",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.property-edit: passed"
+  ]
+ },
+ {
+  "t": "23:10:23",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.registry-name-validation: passed"
+  ]
+ },
+ {
+  "t": "23:10:36",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.save-pointer: passed"
+  ]
+ },
+ {
+  "t": "23:10:55",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.column-unique-array: passed"
+  ]
+ },
+ {
+  "t": "23:11:15",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.definition-edit: passed"
+  ]
+ },
+ {
+  "t": "23:11:29",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.duplicate-name-selection: passed"
+  ]
+ },
+ {
+  "t": "23:11:46",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.relation-identity: passed"
+  ]
+ },
+ {
+  "t": "23:12:03",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.table-namespace: passed"
+  ]
+ },
+ {
+  "t": "23:12:17",
+  "kind": "log",
+  "v": [
+   "regression cp.renderer.asset-navigation: passed"
+  ]
+ },
+ {
+  "t": "23:12:29",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.app-explorer-programs: passed"
+  ]
+ },
+ {
+  "t": "23:12:41",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-open: passed"
+  ]
+ },
+ {
+  "t": "23:13:08",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-switch: passed"
+  ]
+ },
+ {
+  "t": "23:13:23",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.status-bar: passed"
+  ]
+ },
+ {
+  "t": "23:13:38",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.tab-title-rename: passed"
+  ]
+ },
+ {
+  "t": "23:13:52",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.views: passed"
+  ]
+ },
+ {
+  "t": "23:13:53",
+  "kind": "status",
+  "v": [
+   "diagnostics: nothing to write"
+  ]
+ }
+]
