@@ -21,7 +21,7 @@ import { DebugViewer } from '../../common/debugViewer.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
 import { EnumRegistryIndex, readEnumRegistry } from '../../common/enumRegistry.js';
 import { FunctionBindingService, IFunctionBindingArgument, readFunctionBindings } from '../../common/functionBinding.js';
-import { FunctionDependencyService, readFunctionDependencies } from '../../common/functionDependency.js';
+import { readFunctionDependencies } from '../../common/functionDependency.js';
 import { dispatch, UnknownFunctionException } from '../../common/functionDispatcher.js';
 import { createFunctionPrimitiveExecutorCatalog, functionCatalog, implementedFunctionPrimitives } from '../../common/functionPrimitive.js';
 import { IFunctionRegistryEntry, readFunctionRegistry } from '../../common/functionRegistry.js';
