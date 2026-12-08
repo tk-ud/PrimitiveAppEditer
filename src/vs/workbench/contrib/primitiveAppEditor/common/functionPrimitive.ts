@@ -1,7 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
- *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. Catalog Primitive Rules,
+ *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare), 17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
@@ -309,6 +309,258 @@ export function evaluateNoise(values: MathArguments): number {
 
 // #endregion
 
+// #region State Primitive (Set / Add / Clamp / Toggle / Compare)
+
+/**
+ * State Primitives (17. State Primitive) produce the value written to a Runtime State Target. The current value is read
+ * through `source: state` and the write is done by the Function Binding `target` / `merge` (21); no State-specific
+ * Runtime State field or Function Binding field exists. Catalog Primitive Rules (17) apply: pure Evaluate, finite
+ * `double` values, an invalid value fails Evaluate (frame reject) instead of being completed.
+ */
+
+/** Kind Variable `T` of Set (15. Kind Variable): the allowed concrete kinds. */
+export const SET_KIND_VARIABLE = 'T';
+export const setKinds: readonly string[] = Object.freeze(['double', 'vector', 'quaternion', 'bool', 'text', 'json']);
+
+function freezeDetachedJson(value: unknown): unknown {
+	if (Array.isArray(value)) {
+		return Object.freeze(value.map(freezeDetachedJson));
+	}
+	if (value !== null && typeof value === 'object') {
+		return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, member]) => [key, freezeDetachedJson(member)])));
+	}
+	return value;
+}
+
+function isFiniteNumberArray(value: unknown): value is readonly number[] {
+	return Array.isArray(value) && value.every(component => typeof component === 'number' && Number.isFinite(component));
+}
+
+/**
+ * A `value` of the concrete kind `kind` (Catalog Primitive Rules value validation), detached from the caller:
+ * double = finite number, vector = non-empty finite number array, quaternion = [x, y, z, w] finite numbers,
+ * bool, text, json = JSON value (a detached copy, never aliasing Runtime Memory).
+ */
+export function requireValueOfKind(kind: string, value: unknown, where: string): unknown {
+	switch (kind) {
+		case 'double':
+			return requireFiniteDouble(value, where);
+		case 'vector':
+			if (!isFiniteNumberArray(value) || value.length === 0) {
+				throw new FunctionPrimitiveError(`${where} must be a vector (non-empty array of finite numbers)`);
+			}
+			return Object.freeze([...value]);
+		case 'quaternion':
+			if (!isFiniteNumberArray(value) || value.length !== 4) {
+				throw new FunctionPrimitiveError(`${where} must be a quaternion ([x, y, z, w] of finite numbers)`);
+			}
+			return Object.freeze([...value]);
+		case 'bool':
+			if (typeof value !== 'boolean') {
+				throw new FunctionPrimitiveError(`${where} must be a bool`);
+			}
+			return value;
+		case 'text':
+			if (typeof value !== 'string') {
+				throw new FunctionPrimitiveError(`${where} must be text`);
+			}
+			return value;
+		case 'json':
+			if (value === undefined || !isJsonValue(value)) {
+				throw new FunctionPrimitiveError(`${where} must be a JSON value`);
+			}
+			return freezeDetachedJson(JSON.parse(JSON.stringify(value)));
+		default:
+			throw new FunctionPrimitiveError(`${where}: kind '${String(kind)}' is not a supported value kind`);
+	}
+}
+
+/**
+ * Set: `output = value` (assignment; a json value is detached). `Set()`, `Evaluate(value) -> T`.
+ * `T` is resolved to one concrete kind at registration (15. Kind Variable); the Function Instance carries it.
+ * (Named `SetPrimitive` in Code so the module does not shadow the global `Set`; its executor is `Set`.)
+ */
+export class SetPrimitive {
+
+	private readonly _kind: string;
+
+	constructor(kind: string) {
+		if (!setKinds.includes(kind)) {
+			throw new FunctionPrimitiveError(`set: Kind Variable T resolved to '${String(kind)}' is not one of ${setKinds.join(' | ')}`);
+		}
+		this._kind = kind;
+	}
+
+	evaluate(value: unknown): unknown {
+		return requireValueOfKind(this._kind, value, 'set: value');
+	}
+}
+
+/** Add: `output = value + amount`. `Add()`, `Evaluate(value, amount) -> double`. */
+export class Add {
+
+	evaluate(value: number, amount: number): number {
+		return requireFiniteResult(value + amount, 'add');
+	}
+}
+
+/** Clamp: `output = min(max(x, min), max)`. `Clamp()`, `Evaluate(x, min, max) -> double`; min > max -> Evaluate fails. */
+export class Clamp {
+
+	evaluate(x: number, min: number, max: number): number {
+		if (min > max) {
+			throw new FunctionPrimitiveError(`clamp: min ${String(min)} must not be greater than max ${String(max)}`);
+		}
+		return Math.min(Math.max(x, min), max);
+	}
+}
+
+/** Toggle: `output = not value`. `Toggle()`, `Evaluate(value) -> bool`. */
+export class Toggle {
+
+	evaluate(value: boolean): boolean {
+		return !value;
+	}
+}
+
+export const enum CompareOperator {
+	Eq = 'eq',
+	Ne = 'ne',
+	Lt = 'lt',
+	Le = 'le',
+	Gt = 'gt',
+	Ge = 'ge',
+}
+
+export const compareOperators: readonly string[] = Object.freeze([CompareOperator.Eq, CompareOperator.Ne, CompareOperator.Lt, CompareOperator.Le, CompareOperator.Gt, CompareOperator.Ge]);
+
+/**
+ * Compare: `eq = |a - b| <= epsilon`, `ne = not eq`, `lt / le / gt / ge` = `a < b` / `a <= b` / `a > b` / `a >= b`
+ * (epsilon acts on eq / ne only). `Compare(op)`, `Evaluate(a, b, epsilon) -> bool`; an op outside the enumeration or
+ * `epsilon < 0` fails Evaluate.
+ */
+export class Compare {
+
+	private readonly _op: CompareOperator;
+
+	constructor(op: unknown) {
+		if (typeof op !== 'string' || !compareOperators.includes(op)) {
+			throw new FunctionPrimitiveError(`compare: op ${JSON.stringify(op) ?? String(op)} must be one of ${compareOperators.join(' | ')}`);
+		}
+		this._op = op as CompareOperator;
+	}
+
+	evaluate(a: number, b: number, epsilon: number): boolean {
+		if (epsilon < 0) {
+			throw new FunctionPrimitiveError(`compare: epsilon ${String(epsilon)} must not be negative`);
+		}
+		switch (this._op) {
+			case CompareOperator.Eq: return Math.abs(a - b) <= epsilon;
+			case CompareOperator.Ne: return !(Math.abs(a - b) <= epsilon);
+			case CompareOperator.Lt: return a < b;
+			case CompareOperator.Le: return a <= b;
+			case CompareOperator.Gt: return a > b;
+			case CompareOperator.Ge: return a >= b;
+		}
+	}
+}
+
+const noArguments = Object.freeze([]);
+
+export const setDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'set',
+	executor: 'Set',
+	formula: 'output = value (assignment; json output is a detached value)',
+	signature: 'Set(); Evaluate(value) -> T',
+	input: Object.freeze([Object.freeze({ name: 'value', kind: SET_KIND_VARIABLE })]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: Object.freeze({ kind: SET_KIND_VARIABLE }),
+	kindVariables: Object.freeze({ [SET_KIND_VARIABLE]: setKinds }),
+});
+
+export const addDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'add',
+	executor: 'Add',
+	formula: 'output = value + amount',
+	signature: 'Add(); Evaluate(value, amount) -> double',
+	input: Object.freeze([Object.freeze({ name: 'value', kind: 'double' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('amount', 1)]),
+	output: doubleOutput,
+});
+
+export const clampDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'clamp',
+	executor: 'Clamp',
+	formula: 'output = min(max(x, min), max)',
+	signature: 'Clamp(); Evaluate(x, min, max) -> double',
+	input: xInput,
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('min', 0), doubleOf('max', 1)]),
+	output: doubleOutput,
+});
+
+export const toggleDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'toggle',
+	executor: 'Toggle',
+	formula: 'output = not value',
+	signature: 'Toggle(); Evaluate(value) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'value', kind: 'bool' })]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: Object.freeze({ kind: 'bool' }),
+});
+
+export const compareDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'compare',
+	executor: 'Compare',
+	formula: 'eq = |a - b| <= epsilon, ne = not eq, lt = a < b, le = a <= b, gt = a > b, ge = a >= b (epsilon acts on eq / ne only)',
+	signature: 'Compare(op); Evaluate(a, b, epsilon) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'a', kind: 'double' })]),
+	constructor: Object.freeze([Object.freeze({ name: 'op', kind: 'text', default: CompareOperator.Eq })]),
+	parameters: Object.freeze([doubleOf('b', 0), doubleOf('epsilon', 0)]),
+	output: Object.freeze({ kind: 'bool' }),
+});
+
+/** Resolved Kind Variables of a Function Instance (Kind Variable name -> concrete kind, 15. Kind Variable). */
+export type FunctionKindBindings = Readonly<Record<string, string>>;
+
+/** Evaluates a Set: `kinds.T` is the concrete kind resolved at registration (absent -> Evaluate fails, no completion). */
+export function evaluateSet(values: MathArguments, kinds: FunctionKindBindings = {}): unknown {
+	return new SetPrimitive(kinds[SET_KIND_VARIABLE]).evaluate(values.value);
+}
+
+/** Evaluates an Add with the Registry-shaped arguments; an absent amount takes the Code Primitive default. */
+export function evaluateAdd(values: MathArguments): number {
+	return new Add().evaluate(requireFiniteDouble(values.value, 'add: value'), doubleOrDefault(values.amount, 1, 'add: amount'));
+}
+
+/** Evaluates a Clamp with the Registry-shaped arguments; absent min / max take the Code Primitive defaults. */
+export function evaluateClamp(values: MathArguments): number {
+	return new Clamp().evaluate(
+		requireFiniteDouble(values.x, 'clamp: x'),
+		doubleOrDefault(values.min, 0, 'clamp: min'),
+		doubleOrDefault(values.max, 1, 'clamp: max'),
+	);
+}
+
+/** Evaluates a Toggle with the Registry-shaped arguments. */
+export function evaluateToggle(values: MathArguments): boolean {
+	return new Toggle().evaluate(requireValueOfKind('bool', values.value, 'toggle: value') as boolean);
+}
+
+/** Evaluates a Compare with the Registry-shaped arguments; an absent op / b / epsilon takes the Code Primitive default. */
+export function evaluateCompare(values: MathArguments): boolean {
+	return new Compare(values.op === undefined ? CompareOperator.Eq : values.op).evaluate(
+		requireFiniteDouble(values.a, 'compare: a'),
+		doubleOrDefault(values.b, 0, 'compare: b'),
+		doubleOrDefault(values.epsilon, 0, 'compare: epsilon'),
+	);
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -453,6 +705,7 @@ export const functionCatalog: Readonly<Record<string, readonly string[]>> = Obje
  */
 export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([
 	linearDefinition, sinDefinition, expDefinition, logisticDefinition, noiseDefinition,
+	setDefinition, addDefinition, clampDefinition, toggleDefinition, compareDefinition,
 	saveDefinition, loadDefinition,
 ]);
 

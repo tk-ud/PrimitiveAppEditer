@@ -359,6 +359,33 @@ export function checkFunctionRegistryConformance(
 }
 
 /**
+ * The concrete kind each Kind Variable of `contract` is resolved to by a conforming `entry` (15. Kind Variable: the
+ * Registry stores the concrete kind only). Call after {@link checkFunctionRegistryConformance} accepted the entry.
+ */
+export function resolveFunctionKindVariables(
+	entry: Pick<IFunctionRegistryEntry, 'input' | 'constructor' | 'parameters' | 'output'>,
+	contract: Pick<IFunctionPrimitiveContract, 'input' | 'constructor' | 'parameters' | 'output' | 'kindVariables'>,
+): Readonly<Record<string, string>> {
+	const variables = contract.kindVariables ?? {};
+	const resolved: Record<string, string> = {};
+	const resolve = (expected: string, actual: string) => {
+		if (Object.prototype.hasOwnProperty.call(variables, expected) && resolved[expected] === undefined) {
+			resolved[expected] = actual;
+		}
+	};
+	for (const field of ['input', 'constructor', 'parameters'] as const) {
+		for (const item of entry[field] as readonly IFunctionRegistryInput[]) {
+			const contractItem = (contract[field] as readonly IFunctionRegistryInput[]).find(candidate => candidate.name === item.name);
+			if (contractItem) {
+				resolve(contractItem.kind, item.kind);
+			}
+		}
+	}
+	resolve(contract.output.kind, entry.output.kind);
+	return Object.freeze(resolved);
+}
+
+/**
  * Registry Conformance of `entries` against `catalog`: every entry whose executor has a Code Primitive contract must
  * conform to it; an executor missing from Code is {@link validateFunctionRegistryExecutors}.
  */
