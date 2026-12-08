@@ -816,7 +816,7 @@ export class Scale {
 	}
 }
 
-/** Distance: `output = sqrt(Σ (a_i - b_i)^2)`. `Distance()`, `Evaluate(a, b) -> double`; element count mismatch fails Evaluate. */
+/** Distance: `output = sqrt(sum_i (a_i - b_i)^2)`. `Distance()`, `Evaluate(a, b) -> double`; element count mismatch fails Evaluate. */
 export class Distance {
 
 	evaluate(a: readonly number[], b: readonly number[]): number {
@@ -866,6 +866,7 @@ export const scaleDefinition: IFunctionPrimitiveDefinition = Object.freeze({
 export const distanceDefinition: IFunctionPrimitiveDefinition = Object.freeze({
 	name: 'distance',
 	executor: 'Distance',
+	// allow-any-unicode-next-line
 	formula: 'output = sqrt(Σ (a_i - b_i)^2)',
 	signature: 'Distance(); Evaluate(a, b) -> double',
 	input: Object.freeze([vectorOf('a'), vectorOf('b')]),
