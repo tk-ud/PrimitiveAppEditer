@@ -1,0 +1,32 @@
+s01 | Open the Data view | passed
+s02 | Raw Data 'Player': json cells show the JSON text, timestamp cells the Asia/Tokyo time with the zone | passed
+s03 | Select row Alice: the timestamp Control shows the Asia/Tokyo local time and the zone | passed
+s04 | Focus the Joined At Control (month segment) | passed
+s05a | Month 1 | passed
+s05b | Month 12 (advances to day) | passed
+s05c | Day 0 | passed
+s05d | Day 01 (advances to year) | passed
+s05e | Year 2 | passed
+s05f | Year 20 | passed
+s05g | Year 202 | passed
+s05h | Year 2026 (advances to hour) | passed
+s05i | Hour 1 | passed
+s05j | Hour 10 (advances to minute) | passed
+s05k | Minute 0 | passed
+s05l | Minute 00 (advances to second) | passed
+s05m | Second 0 | passed
+s05n | Second 00 (advances to AM/PM) | passed
+s05o | AM | passed
+s06 | Leave the Control: the Edit Value 2026-12-01 10:00:00 (Asia/Tokyo) is valid and Save is enabled | failed
+s07 | Save: Grid and Inspector show 2026-12-01 10:00 in Asia/Tokyo | pending
+s08 | Focus the Birthday Control (month segment) | pending
+s09a | Month 1 | pending
+s09b | Month 12 (advances to day) | pending
+s09c | Day 3 | pending
+s09d | Day 31 (advances to year) | pending
+s09e | Year 1 | pending
+s09f | Year 19 | pending
+s09g | Year 199 | pending
+s09h | Year 1999 | pending
+s10 | Leave the Control: the Edit Value 1999-12-31 is valid and Save is enabled | pending
+s11 | Save: the date is shown as entered, next to the unchanged Asia/Tokyo timestamp | pending
