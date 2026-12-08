@@ -3929,8 +3929,15 @@ section:
               - "§21 Merge Dispatch"
         depends_on:
           - "function.executor-dispatch-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.ts: dialogueDefinition / choiceDefinition / branchDefinition / flagDefinition match the App Editer.md 17. Story Primitive Registry examples (Dialogue input lines: json, parameters index: double default 0 -> text; Choice input options: json, selection: double -> json; Branch input condition: bool, parameters when_true / when_false: text default '' -> text; Flag input flags: json, parameters name: text -> bool); Code Primitives Dialogue / Choice / Branch / Flag and evaluateDialogue / evaluateChoice / evaluateBranch / evaluateFlag (no Function Instance state; Dialogue out of range -> '', Choice out of range -> null, selected option detached and frozen; non-text-array lines, non-array / non-JSON options, non-integer / non-finite index or selection, non-bool condition, non-text when_true / when_false, non-object flags, non-text or empty trimmed name fail Evaluate; Flag checks own key with value === true); added to implementedFunctionPrimitives"
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionDispatcher.ts: Dialogue / Choice / Branch / Flag selected by executor"
+          - "No earlier producer required an integration fix (existing source: state / constant / function_output Resolve Input, function_dependency, json overwrite Merge and text Registry default check used as is); existing tests that used Dialogue as the not-yet-implemented example now use Query, and implemented-executor list assertions include the Story Primitives"
+          - "test/common/storyPrimitive.test.ts: contracts / signatures / defaults, Registry Conformance with and without defaults (wrong output / input / default rejected), normal / boundary / error per primitive (index = length / negative / empty lines, non-text line, non-integer and non-finite index / selection, null option, detached json option, non-array / non-JSON options, Branch defaults and non-bool / non-text values, Flag trimmed name, absent / non-true / inherited keys, own __proto__ key, non-object flags, empty and non-text name), dispatch by executor and purity"
+          - "test/node/storyPrimitiveRuntime.test.ts: Declaration Scan -> Function Binding -> RuntimeLoop on project.sqlite: Dialogue reading lines (json Target) and progression index (double Target advanced by an Application Add binding) writing a text Target across frames until '' past the end; Dialogue default index; Choice writing the detached selected option and null out of range to a json Target; Flag (json flags Target, trimmed name) feeding Branch via function_output + function_dependency into a text Target, Branch default when_false ''; non-integer index, non-text line, non-array options, non-integer selection, non-object flags and empty name rejecting the frame atomically (Runtime State unchanged)"
+          - "esbuild bundle of all primitiveAppEditor test/common + test/node tests with mocha (tdd) and @vscode/sqlite3 on Node 22: 637 passing, 0 failing; tsc 5.9 strict: 0 errors in changed files"
+          - "commit bf092fe2"
         remaining: []
 
       - id: "function.primitive-data"
