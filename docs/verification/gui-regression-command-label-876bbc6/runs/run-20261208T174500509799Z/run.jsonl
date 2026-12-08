@@ -1,0 +1,42 @@
+{"ts": "2026-12-08T17:45:00.595799+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.value-display", "writes": "working-directory", "workspace": "fixture:seeded-project (generated with --profile-kind timezone-tokyo; disposable Per-Checkpoint copy opened by the Tool with --fixtures, wait for Project: Ready before the run)", "profile": "timezone-tokyo", "problem": null}
+{"ts": "2026-12-08T17:45:00.610299+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s01"}
+{"ts": "2026-12-08T17:45:01.373945+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-08T17:45:01.374445+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s02"}
+{"ts": "2026-12-08T17:45:01.768445+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-08T17:45:01.768445+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s03"}
+{"ts": "2026-12-08T17:45:02.104540+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-08T17:45:02.104540+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s04"}
+{"ts": "2026-12-08T17:45:02.125540+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-08T17:45:02.125540+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05a"}
+{"ts": "2026-12-08T17:45:02.133040+00:00", "event": "step_passed", "step": "s05a"}
+{"ts": "2026-12-08T17:45:02.133040+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05b"}
+{"ts": "2026-12-08T17:45:02.140540+00:00", "event": "step_passed", "step": "s05b"}
+{"ts": "2026-12-08T17:45:02.141040+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05c"}
+{"ts": "2026-12-08T17:45:02.147041+00:00", "event": "step_passed", "step": "s05c"}
+{"ts": "2026-12-08T17:45:02.147540+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05d"}
+{"ts": "2026-12-08T17:45:02.154040+00:00", "event": "step_passed", "step": "s05d"}
+{"ts": "2026-12-08T17:45:02.154040+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05e"}
+{"ts": "2026-12-08T17:45:02.161041+00:00", "event": "step_passed", "step": "s05e"}
+{"ts": "2026-12-08T17:45:02.161041+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05f"}
+{"ts": "2026-12-08T17:45:02.168042+00:00", "event": "step_passed", "step": "s05f"}
+{"ts": "2026-12-08T17:45:02.168542+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05g"}
+{"ts": "2026-12-08T17:45:02.176540+00:00", "event": "step_passed", "step": "s05g"}
+{"ts": "2026-12-08T17:45:02.177042+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05h"}
+{"ts": "2026-12-08T17:45:02.183038+00:00", "event": "step_passed", "step": "s05h"}
+{"ts": "2026-12-08T17:45:02.183540+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05i"}
+{"ts": "2026-12-08T17:45:02.190040+00:00", "event": "step_passed", "step": "s05i"}
+{"ts": "2026-12-08T17:45:02.190538+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05j"}
+{"ts": "2026-12-08T17:45:02.197539+00:00", "event": "step_passed", "step": "s05j"}
+{"ts": "2026-12-08T17:45:02.197539+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05k"}
+{"ts": "2026-12-08T17:45:02.204540+00:00", "event": "step_passed", "step": "s05k"}
+{"ts": "2026-12-08T17:45:02.205040+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05l"}
+{"ts": "2026-12-08T17:45:02.212041+00:00", "event": "step_passed", "step": "s05l"}
+{"ts": "2026-12-08T17:45:02.212542+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05m"}
+{"ts": "2026-12-08T17:45:02.219041+00:00", "event": "step_passed", "step": "s05m"}
+{"ts": "2026-12-08T17:45:02.219041+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05n"}
+{"ts": "2026-12-08T17:45:02.225541+00:00", "event": "step_passed", "step": "s05n"}
+{"ts": "2026-12-08T17:45:02.225541+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s05o"}
+{"ts": "2026-12-08T17:45:02.231540+00:00", "event": "step_passed", "step": "s05o"}
+{"ts": "2026-12-08T17:45:02.231540+00:00", "event": "step_start", "checkpoint": "cp.data.value-display", "step": "s06"}
+{"ts": "2026-12-08T17:45:07.449843+00:00", "event": "step_failed", "step": "s06", "kind": "expectation_failed", "marker": "property.control", "expected": "input_value == '2026-12-01T10:00'", "actual": "'202610-12-01T00:00'", "error": "expectation text_equals on 'property.control' failed"}
+{"ts": "2026-12-08T17:45:09.474224+00:00", "event": "stopped", "checkpoint": "cp.data.value-display"}
