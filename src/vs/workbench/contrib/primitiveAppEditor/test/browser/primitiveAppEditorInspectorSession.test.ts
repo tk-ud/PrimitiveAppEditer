@@ -303,4 +303,48 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		assert.strictEqual(save().disabled, false);
 		session.dispose();
 	});
+
+	test('Edit Value Commit (editor.inspector-input-commit): input while the Control keeps focus enables Save, one click on Save saves the typed value, an invalid intermediate value is an Inline Message with Save disabled', async () => {
+		const view = createView();
+		await view.render(ALICE);
+		document.body.appendChild(view.container);
+		const save = () => view.container.querySelector<HTMLButtonElement>(`[data-pae-marker="${INSPECTOR_ACTION_SAVE_MARKER}"]`)!;
+		const message = () => view.container.querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_MESSAGE_MARKER}"][data-pae-item="${HP}"]`);
+		const hp = view.control(HP);
+		hp.focus();
+		const type = (value: string) => {
+			hp.value = value;
+			hp.dispatchEvent(new Event('input'));
+		};
+		assert.strictEqual(save().disabled, true, 'nothing to save before the input');
+
+		// an intermediate empty / invalid value is validated by the existing rules (not_null int)
+		type('');
+		assert.deepStrictEqual([view.state(HP).invalid, message()?.textContent, save().disabled], [true, 'A value is required.', true]);
+
+		// no change / blur event: the input alone is the Edit Value and Save is enabled at once
+		type('42');
+		assert.deepStrictEqual({
+			state: [view.state(HP).value, view.state(HP).dirty, view.state(HP).invalid],
+			message: message(),
+			save: save().disabled,
+			sameControl: view.control(HP) === hp,
+			focused: document.activeElement === hp,
+			draft: hp.parentElement!.getAttribute('data-pae-draft'),
+			updates: view.raw.updates,
+		}, { state: [42, true, false], message: null, save: false, sameControl: true, focused: true, draft: 'unsaved', updates: [] });
+
+		// the change that follows the input with the same value is not a second Edit Value
+		hp.dispatchEvent(new Event('change'));
+		assert.deepStrictEqual([view.state(HP).value, view.state(HP).dirty], [42, true]);
+
+		// one pointer click on Save while the Control still has focus saves the typed value
+		save().click();
+		for (let i = 0; i < 5; i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
+		assert.deepStrictEqual([view.raw.updates, view.raw.rows.get(ALICE)![HP]], [[{ [HP]: 42 }], 42]);
+		view.container.remove();
+		view.session.dispose();
+	});
 });
