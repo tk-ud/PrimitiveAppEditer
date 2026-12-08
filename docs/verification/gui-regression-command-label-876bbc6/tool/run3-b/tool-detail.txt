@@ -1,0 +1,4 @@
+[expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-12-01T10:00'
+actual: '202610-12-01T00:00'
+marker: property.control (marker:inspector.property.control)

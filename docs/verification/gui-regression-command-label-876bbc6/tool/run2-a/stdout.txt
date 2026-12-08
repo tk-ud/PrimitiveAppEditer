@@ -1,0 +1,35 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9282
+status connection: connected
+log regression cp.build.deploy-template-registrar: passed
+log regression cp.build.export-checklists: passed
+log regression cp.build.export-configuration: passed
+log regression cp.build.export-scaffold: passed
+log regression cp.completion.authoring-flow: passed
+log regression cp.data.grid-selection: passed
+log regression cp.data.grid-structural-edit: passed
+log regression cp.data.uuid-column-input: passed
+log regression cp.data.value-display: precondition_failed
+log regression cp.debug-viewer.canvas-preview: passed
+log regression cp.editor.surfaces-content: passed
+log regression cp.editor.surfaces: passed
+log regression cp.function-graph.edge-edit: passed
+log regression cp.function.declaration-registration: passed
+log regression cp.inspector.binding-section: passed
+log regression cp.inspector.function-binding-component: passed
+log regression cp.inspector.property-edit: passed
+log regression cp.inspector.registry-name-validation: passed
+log regression cp.inspector.save-pointer: passed
+log regression cp.registry.column-unique-array: passed
+log regression cp.registry.definition-edit: passed
+log regression cp.registry.duplicate-name-selection: passed
+log regression cp.registry.relation-identity: passed
+log regression cp.registry.table-namespace: passed
+log regression cp.renderer.asset-navigation: passed
+log regression cp.workbench.app-explorer-programs: passed
+log regression cp.workbench.project-open: passed
+log regression cp.workbench.project-switch: passed
+log regression cp.workbench.status-bar: passed
+log regression cp.workbench.tab-title-rename: passed
+log regression cp.workbench.views: passed
+status diagnostics: nothing to write
