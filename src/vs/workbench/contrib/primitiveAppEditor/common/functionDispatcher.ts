@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-	evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSin,
-	expDefinition, linearDefinition, loadDefinition, logisticDefinition, noiseDefinition, saveDefinition, sinDefinition,
+	addDefinition, clampDefinition, compareDefinition,
+	evaluateAdd, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
+	expDefinition, FunctionKindBindings, linearDefinition, loadDefinition, logisticDefinition, noiseDefinition, saveDefinition, setDefinition, sinDefinition, toggleDefinition,
 } from './functionPrimitive.js';
 
 /**
@@ -32,7 +33,11 @@ export class UnknownFunctionException extends Error {
 	}
 }
 
-type FunctionExecutor = (args: FunctionArguments) => unknown;
+/**
+ * A Code Primitive call: the Registry-shaped arguments and, for a primitive with a Kind Variable (15. Kind Variable),
+ * the concrete kinds resolved at registration (the Registry entry stores the concrete kind only).
+ */
+type FunctionExecutor = (args: FunctionArguments, kinds: FunctionKindBindings) => unknown;
 
 /**
  * Primitive Select table: executor (Code Primitive Identity) -> Code Primitive. Only primitives
@@ -46,6 +51,12 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[expDefinition.executor, evaluateExp],
 	[logisticDefinition.executor, evaluateLogistic],
 	[noiseDefinition.executor, evaluateNoise],
+	// State Primitives (17. State Primitive): Set uses the Kind Variable T resolved at registration.
+	[setDefinition.executor, evaluateSet],
+	[addDefinition.executor, evaluateAdd],
+	[clampDefinition.executor, evaluateClamp],
+	[toggleDefinition.executor, evaluateToggle],
+	[compareDefinition.executor, evaluateCompare],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],
@@ -56,11 +67,14 @@ function executeLinear(args: FunctionArguments): number {
 	return evaluateLinear(args as Parameters<typeof evaluateLinear>[0]);
 }
 
-/** Runs the Code Primitive selected by `executor` (function_registry `executor`, not `name`). */
-export function dispatch(executor: string, args: FunctionArguments): unknown {
+/**
+ * Runs the Code Primitive selected by `executor` (function_registry `executor`, not `name`). `kinds` carries the
+ * Kind Variables resolved at registration (e.g. Set `T`); a primitive without Kind Variables ignores it.
+ */
+export function dispatch(executor: string, args: FunctionArguments, kinds: FunctionKindBindings = {}): unknown {
 	const primitive = executors.get(executor);
 	if (!primitive) {
 		throw new UnknownFunctionException(executor);
 	}
-	return primitive(args);
+	return primitive(args, kinds);
 }
