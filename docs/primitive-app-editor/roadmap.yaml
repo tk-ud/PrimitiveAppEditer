@@ -4154,8 +4154,14 @@ section:
               - "GUI Verification Cycle"
         depends_on:
           - "tooling.gui-maps-step4-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "maps/cp.data.value-display.yaml: s05h1 press ArrowRight after the year digits 2 0 2 6 (s05h) moves to the hour segment before 1 0 0 0 0 0 A; s05h title no longer claims the year advances; header comment states the year segment exception (Chromium accepts up to 6 year digits) and the explicit move (commit b506479459b)"
+          - "Expectations unchanged: s06 / s07 input_value text_equals 2026-12-01T10:00, s07 Grid text_contains 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00); no step removed, no assert weakened; s09 (date, year is the last segment) unchanged"
+          - "tests/test_designed_maps.py: test_value_display_moves_past_the_year_segment_explicitly asserts the s04..s06 key sequence (with ArrowRight) and the s08..s10 sequence; it fails on the map before this change"
+          - "Verification: python -m unittest tests.test_designed_maps tests.test_gui_map tests.test_roadmap_io -> 33 tests OK (Windows, Python 3.12)"
+          - "Key sequence probe (scratch Code OSS Workbench, Chromium 150.0.7871.250, plain <input type=datetime-local step=1> value 2026-11-01T09:00): the previous sequence gives 202610-12-01T00:00; with ArrowRight after the year it gives 2026-12-01T10:00; date 1 2 3 1 1 9 9 9 gives 1999-12-31"
+          - "Record targeted: gd-20261208T141505Z-cp.data.value-display-s06 (resolution confirmed by the GUI re-verification, not by this Bundle)"
         remaining: []
 
 future:
