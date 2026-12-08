@@ -6,6 +6,7 @@
 
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
 import { dispatch as dispatchFunction, FunctionArguments } from './functionDispatcher.js';
+import { functionPrimitiveDefaultOf } from './functionPrimitive.js';
 import {
 	IFunctionBindingEntry,
 	readFunctionBindings,
@@ -17,7 +18,7 @@ import {
 	IFunctionDependencyEntry,
 	readFunctionDependencies,
 } from './functionDependency.js';
-import { IFunctionExecutorCatalog, IFunctionRegistryEntry, readFunctionRegistry } from './functionRegistry.js';
+import { IFunctionExecutorCatalog, IFunctionRegistryEntry, readFunctionRegistry, validateFunctionRegistryConformance } from './functionRegistry.js';
 import { resolveFunctionExecutors } from './functionProgramScan.js';
 import { IProjectSqliteDatabase } from './projectSqlite.js';
 import {
@@ -46,9 +47,9 @@ export interface IRuntimeFunctionInstance {
 	readonly function_uuid: string;
 	readonly name: string;
 	readonly executor: string;
-	/** Constructor Bind: Registry `constructor[].default` overridden by the binding's `constructor` values. */
+	/** Constructor Bind: Registry (else Code Primitive) `constructor[].default` overridden by the binding's `constructor` values. */
 	readonly constructor_values: Readonly<Record<string, unknown>>;
-	/** Registry `parameters[].default` values; the binding's resolved parameter values override them per call. */
+	/** Registry (else Code Primitive) `parameters[].default` values; the binding's resolved parameter values override them per call. */
 	readonly parameter_defaults: Readonly<Record<string, unknown>>;
 	/** Runs the primitive once through the Function Dispatcher with the bound constructor values. */
 	invoke(args: FunctionArguments): unknown;
@@ -72,15 +73,17 @@ export interface IRuntimeExecutionPlanSources {
 }
 
 export interface IRuntimeExecutionPlanOptions {
-	/** Function Dispatcher used by the instances; defaults to the Code dispatcher. */
-	readonly dispatch?: (functionName: string, args: FunctionArguments) => unknown;
+	/** Function Dispatcher used by the instances (selected by `executor`); defaults to the Code dispatcher. */
+	readonly dispatch?: (executor: string, args: FunctionArguments) => unknown;
 }
 
-function defaultsOf(items: IFunctionRegistryEntry['constructor']): Record<string, unknown> {
+/** Registry `default`s of `field`; an absent Registry default takes the Code Primitive default (15. Registry Conformance). */
+function defaultsOf(definition: IFunctionRegistryEntry, field: 'constructor' | 'parameters'): Record<string, unknown> {
 	const values: Record<string, unknown> = {};
-	for (const item of items) {
-		if (item.default !== undefined) {
-			values[item.name] = item.default;
+	for (const item of definition[field]) {
+		const value = item.default ?? functionPrimitiveDefaultOf(definition.executor, field, item.name);
+		if (value !== undefined) {
+			values[item.name] = value;
 		}
 	}
 	return values;
@@ -88,15 +91,16 @@ function defaultsOf(items: IFunctionRegistryEntry['constructor']): Record<string
 
 /** Constructor Bind: registers the instance of one binding with its constructor values fixed. */
 function bindConstructor(binding: IFunctionBindingEntry, definition: IFunctionRegistryEntry, dispatch: NonNullable<IRuntimeExecutionPlanOptions['dispatch']>): IRuntimeFunctionInstance {
-	const constructorValues = Object.freeze({ ...defaultsOf(definition.constructor), ...binding.constructor });
-	const parameterDefaults = Object.freeze(defaultsOf(definition.parameters));
+	const constructorValues = Object.freeze({ ...defaultsOf(definition, 'constructor'), ...binding.constructor });
+	const parameterDefaults = Object.freeze(defaultsOf(definition, 'parameters'));
 	return Object.freeze({
 		function_uuid: definition.uuid,
 		name: definition.name,
 		executor: definition.executor,
 		constructor_values: constructorValues,
 		parameter_defaults: parameterDefaults,
-		invoke: (args: FunctionArguments) => dispatch(definition.name, { ...constructorValues, ...parameterDefaults, ...args }),
+		// Executor Dispatch (18): the Primitive is selected by the Registry `executor`, never by the Human Identifier `name`.
+		invoke: (args: FunctionArguments) => dispatch(definition.executor, { ...constructorValues, ...parameterDefaults, ...args }),
 	});
 }
 
@@ -119,6 +123,8 @@ export function buildRuntimeExecutionPlan(
 		definitions.set(binding.uuid, validateFunctionBindingAgainstRegistry(binding, sources.functions, sources.tables, sources.bindings));
 	}
 	resolveFunctionExecutors(sources.functions, sources.catalog);
+	// Registry Conformance (15): an entry referenced by a binding must conform to its Code Primitive contract.
+	validateFunctionRegistryConformance([...new Set(definitions.values())], sources.catalog);
 
 	// Dependency Graph -> Validate (edges, cycle) -> Order (dependency, then index).
 	const ordered = buildFunctionExecutionPlan(sources.bindings, sources.dependencies);

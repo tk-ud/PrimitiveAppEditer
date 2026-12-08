@@ -28,10 +28,10 @@ const linearDeclaration = {
 	name: 'speed',
 	label: 'Speed',
 	executor: 'Linear',
-	input: [{ name: 'x', kind: 'float' }],
-	constructor: [],
-	parameters: [{ name: 'a', kind: 'float', default: 1 }, { name: 'b', kind: 'float', default: 0 }],
-	output: { kind: 'float' },
+	input: [{ name: 'x', kind: 'double' }],
+	constructor: [{ name: 'subtract_b', kind: 'bool' }],
+	parameters: [{ name: 'a', kind: 'double', default: 1 }, { name: 'b', kind: 'double', default: 0 }],
+	output: { kind: 'double' },
 };
 
 suite('Primitive App Editor - Function Definition Declaration registration (30. Function Definition Declaration)', () => {
@@ -116,14 +116,14 @@ suite('Primitive App Editor - Function Definition Declaration registration (30. 
 		assert.deepStrictEqual(reopened.functionScan?.registration?.updated, []);
 		await session.close();
 
-		await writeProgram('speed.function.json', { ...linearDeclaration, label: 'Velocity', parameters: [{ name: 'a', kind: 'float', default: 2 }] });
+		await writeProgram('speed.function.json', { ...linearDeclaration, label: 'Velocity', parameters: [{ name: 'a', kind: 'double', default: 2 }, { name: 'b', kind: 'double' }] });
 		const updated = await session.open(root);
 		const [entry] = await readFunctionRegistry(session.database!, catalog);
 		assert.strictEqual(entry.uuid, registered.uuid, 'UUID kept on match (7. Rename)');
 		assert.strictEqual(entry.created_at, registered.created_at);
 		assert.strictEqual(entry.index, registered.index);
 		assert.strictEqual(entry.label, 'Velocity');
-		assert.deepStrictEqual(entry.parameters, [{ name: 'a', kind: 'float', default: 2 }]);
+		assert.deepStrictEqual(entry.parameters, [{ name: 'a', kind: 'double', default: 2 }, { name: 'b', kind: 'double' }]);
 		assert.deepStrictEqual(updated.functionScan?.registration?.updated.map(candidate => candidate.uuid), [registered.uuid]);
 		await session.close();
 

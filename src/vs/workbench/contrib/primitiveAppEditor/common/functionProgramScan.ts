@@ -7,6 +7,7 @@ import { basename, joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
 import {
+	checkFunctionRegistryConformance,
 	createFunctionRegistryEntry,
 	IFunctionExecutorCatalog,
 	IFunctionRegistryArgument,
@@ -114,6 +115,8 @@ export const enum FunctionDeclarationRejectReason {
 	Invalid = 'invalid',
 	/** `executor` does not exist in Code (`Missing executor`). */
 	MissingExecutor = 'missingExecutor',
+	/** `input` / `constructor` / `parameters` / `output` do not conform to the Code Primitive contract (15. Registry Conformance). */
+	ContractMismatch = 'contractMismatch',
 	/** The same `path + name` is declared more than once (or matches more than one existing entry). */
 	Duplicate = 'duplicate',
 }
@@ -207,7 +210,9 @@ export interface IFunctionDeclarationValidation {
 
 /**
  * Executor Resolve + Declaration validate: a Declaration whose `executor` is not a Code Primitive of `catalog`
- * (`Missing executor`) or whose `path + name` is declared more than once is rejected; the rest are registrable.
+ * (`Missing executor`), that does not conform to its Code Primitive's Function Definition Contract (`contract
+ * mismatch`, 15. Registry Conformance) or whose `path + name` is declared more than once is rejected; the rest are
+ * registrable.
  */
 export function validateFunctionDeclarations(parsed: readonly (IFunctionDeclaration | IFunctionDeclarationDiagnostic)[], catalog: IFunctionExecutorCatalog): IFunctionDeclarationValidation {
 	const diagnostics: IFunctionDeclarationDiagnostic[] = [];
@@ -218,7 +223,13 @@ export function validateFunctionDeclarations(parsed: readonly (IFunctionDeclarat
 		} else if (!catalog.has(item.executor)) {
 			diagnostics.push(rejectDeclaration(item.source, FunctionDeclarationRejectReason.MissingExecutor, `${item.source}: executor '${item.executor}' of function '${item.name}' does not exist in Code`, item.name));
 		} else {
-			candidates.push(item);
+			const contract = catalog.contractOf?.(item.executor);
+			const violations = contract ? checkFunctionRegistryConformance(item, contract) : [];
+			if (violations.length) {
+				diagnostics.push(rejectDeclaration(item.source, FunctionDeclarationRejectReason.ContractMismatch, `${item.source}: function '${item.name}' does not conform to Code Primitive '${item.executor}' (contract mismatch: ${violations.join('; ')})`, item.name));
+			} else {
+				candidates.push(item);
+			}
 		}
 	}
 	const counts = new Map<string, number>();

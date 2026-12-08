@@ -21,7 +21,7 @@ import {
 	ProjectSqliteValue,
 	quoteIdentifier,
 } from './projectSqlite.js';
-import { normalizePersistenceKey, persistenceOperationOf, persistenceTargetKind } from './functionPrimitive.js';
+import { functionPrimitiveDefaultOf, normalizePersistenceKey, persistenceOperationOf, persistenceTargetKind } from './functionPrimitive.js';
 import { getRegistryDisplayText, isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { compareTableRegistryOrder, isTimestampValue, ITableRegistryEntry, readTableRegistry } from './tableRegistry.js';
 
@@ -419,7 +419,7 @@ function* addressesOf(entry: IFunctionBindingEntry): Iterable<[string, IFunction
 /**
  * `Registry Resolve` of one binding: the Function Definition exists in `function_registry`, every
  * `inputs` / `constructor` / `parameters` member is a name of that Definition, every Definition
- * input and every Definition argument without a `default` is bound, and every Persistent Address
+ * input and every Definition argument without a `default` (Registry, else Code Primitive) is bound, and every Persistent Address
  * names a table of `table_registry` and a column of that table. Nothing is guessed or completed.
  *
  * Merge Dispatch: a `json` output accepts `merge.kind: overwrite` only. Persistence Primitive (Save / Load):
@@ -462,7 +462,8 @@ export function validateFunctionBindingAgainstRegistry(
 			}
 		}
 		for (const item of declared) {
-			if (item.default === undefined && !Object.prototype.hasOwnProperty.call(given, item.name)) {
+			// Absent Registry default -> Code Primitive default (15. Registry Conformance).
+			if (item.default === undefined && functionPrimitiveDefaultOf(definition.executor, field, item.name) === undefined && !Object.prototype.hasOwnProperty.call(given, item.name)) {
 				throw new FunctionBindingError(`${where}: ${field} '${item.name}' of function '${definition.name}' has no default and is not bound`);
 			}
 		}

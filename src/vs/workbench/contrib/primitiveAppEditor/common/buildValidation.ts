@@ -8,7 +8,7 @@ import { IAsset, validateAssetRegistry } from './assetRegistry.js';
 import { IEnumRegistryEntry, validateEnumRegistry, validateTableEnumReferences } from './enumRegistry.js';
 import { IFunctionBindingEntry, validateFunctionBindingAgainstRegistry, validateFunctionBindings } from './functionBinding.js';
 import { buildFunctionExecutionPlan, IFunctionDependencyEntry, validateFunctionDependencies } from './functionDependency.js';
-import { IFunctionExecutorCatalog, IFunctionRegistryEntry } from './functionRegistry.js';
+import { IFunctionExecutorCatalog, IFunctionRegistryEntry, validateFunctionRegistryConformance } from './functionRegistry.js';
 import { resolveFunctionExecutors } from './functionProgramScan.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
@@ -450,6 +450,8 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 			if (!definition) {
 				throw new BuildValidationError(BuildValidationStage.FunctionExecutor, `binding '${binding.uuid}': function_registry has no function '${binding.function.uuid}' (Missing Definition)`);
 			}
+			// Registry Conformance (15): a referenced entry must conform to its Code Primitive contract.
+			validateFunctionRegistryConformance([definition], authoring.executorCatalog);
 			required.add(definition.executor);
 		}
 		for (const executor of [...required].sort()) {

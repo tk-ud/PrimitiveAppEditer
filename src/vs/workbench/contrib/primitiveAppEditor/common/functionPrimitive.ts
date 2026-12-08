@@ -33,6 +33,8 @@ export interface IFunctionPrimitiveDefinition {
 	readonly constructor: readonly IFunctionRegistryArgument[];
 	readonly parameters: readonly IFunctionRegistryArgument[];
 	readonly output: IFunctionRegistryOutput;
+	/** Kind Variables (15. Kind Variable): placeholder kind -> allowed concrete kinds. */
+	readonly kindVariables?: Readonly<Record<string, readonly string[]>>;
 }
 
 export class FunctionPrimitiveError extends Error {
@@ -248,9 +250,27 @@ export const functionCatalog: Readonly<Record<string, readonly string[]>> = Obje
  */
 export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([linearDefinition, saveDefinition, loadDefinition]);
 
-/** The `executor` names that exist in Code, for `function_registry` validation. */
+const implementedByExecutor: ReadonlyMap<string, IFunctionPrimitiveDefinition> = new Map(implementedFunctionPrimitives.map(definition => [definition.executor, definition]));
+
+/** The Code Primitive selected by `executor` (Code Primitive Identity, 18. Executor Dispatch), if implemented. */
+export function functionPrimitiveDefinitionOf(executor: string): IFunctionPrimitiveDefinition | undefined {
+	return implementedByExecutor.get(executor);
+}
+
+/**
+ * The Code Primitive `default` of a `constructor` / `parameters` element: used when the Registry entry gives no
+ * default (15. Registry Conformance: absent default -> Code Primitive default).
+ */
+export function functionPrimitiveDefaultOf(executor: string, field: 'constructor' | 'parameters', name: string): unknown {
+	return functionPrimitiveDefinitionOf(executor)?.[field].find(item => item.name === name)?.default;
+}
+
+/**
+ * The `executor` names that exist in Code, with each Code Primitive's Function Definition Contract, for
+ * `function_registry` validation and Registry Conformance (15. Registry Conformance).
+ */
 export function createFunctionPrimitiveExecutorCatalog(): IFunctionExecutorCatalog {
-	return createFunctionExecutorCatalog(implementedFunctionPrimitives.map(definition => definition.executor));
+	return createFunctionExecutorCatalog(implementedFunctionPrimitives);
 }
 
 // #endregion
