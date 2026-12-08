@@ -289,6 +289,18 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		header = (MAPS / "cp.data.value-display.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
 		self.assertNotIn("'YYYY-MM-DDTHH:mm:ss'", header)
 
+	def test_value_display_moves_past_the_year_segment_explicitly(self):
+		"""The datetime-local year segment does not advance after 4 digits (tooling.gui-maps-value-display-segment): s05 presses
+		ArrowRight after the year to reach the hour segment; the date Control (year last) needs no move."""
+		gm = self.load("cp.data.value-display")
+		ids = [s["id"] for s in gm.steps]
+		def presses(first, last):
+			return [s["value"] for s in gm.steps[ids.index(first) + 1:ids.index(last)] if s["action"] == "press"]
+		self.assertEqual((gm.steps[ids.index("s04")]["action"], presses("s04", "s06")), (
+			"focus", ["1", "2", "0", "1", "2", "0", "2", "6", "ArrowRight", "1", "0", "0", "0", "0", "0", "A"]))
+		self.assertEqual((gm.steps[ids.index("s08")]["action"], presses("s08", "s10")), ("focus", ["1", "2", "3", "1", "1", "9", "9", "9"]))
+		self.assertEqual([gm.steps[ids.index(i)]["value"] for i in ("s06", "s10")], ["Tab", "Tab"])
+
 	def test_save_pointer_states_the_edit_value_commit_contract(self):
 		"""Editor UI.md §6 Edit Value Commit (editor.inspector-input-commit): header comment only; steps are unchanged."""
 		gm = self.load("cp.inspector.save-pointer")
