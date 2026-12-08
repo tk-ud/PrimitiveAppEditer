@@ -4124,6 +4124,40 @@ section:
           - "Records targeted: gd-20261208T122802Z-cp.registry.table-namespace-s12 (with tooling.gui-debugger-command-exact), gd-20261208T122740Z-cp.registry.relation-identity-s21, gd-20261208T122949Z-cp.workbench.views-s01, gd-20261208T123201Z-cp.data.value-display-s03; resolution is confirmed by the post-fix GUI Regression Runs."
         remaining: []
 
+  - name: "GUI Re-verification Fixes (f3d624b9613)"
+    # GUI Verification Cycle step 5 after the GUI re-verification on f3d624b9613 (docs/verification/gui-reverification-fix-f3d624b,
+    # PR #259; Owner policy: GUI Map-side defects are fixed on the AI's decision). Added by design_change.
+    bundle:
+      - id: "tooling.gui-maps-value-display-segment"
+        title: "GUI Map key sequence for the segmented datetime-local input (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance, GUI Re-verification (f3d624b9613) の操作手順の補正): cp.data.value-display s05 presses ArrowRight after the year digits 2 0 2 6 to move explicitly to the hour segment (the Chromium year segment does not advance after 4 digits and accepts up to 6), then 1 0 0 0 0 0 A; s06 / s07 expectations (input_value 2026-12-01T10:00, Grid 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00)) and their comparison precision are unchanged; no step removed, no assert weakened; s09 (date, year is the last segment) unchanged; the map header comment states the year segment exception; map valid under the GUI Map loader (§9 Validation); tests/test_designed_maps.py covers the key sequence - fix of tooling.gui-maps-step4-conformance (GUI Verification Cycle step 5: record gd-20261208T141505Z-cp.data.value-display-s06)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Designed Checkpoint Operation Conformance"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§17 設計済み (designed)"
+              - "§9 GUI Map YAML"
+              - "§9 Action"
+              - "§9 Validation"
+              - "§14 Boundary"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Date / Timestamp Input"
+              - "§6 Edit Value Commit"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-maps-step4-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -5033,7 +5067,10 @@ diagnostics:
         "occurrences": 2
       - "id": "gd-20261208T141505Z-cp.data.value-display-s06"
         "fingerprint": "cp.data.value-display|s06|expectation_failed|property.control"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-value-display-segment"
         "checkpoint": "cp.data.value-display"
         "bundles":
           - "editor.data-grid-json-display"
