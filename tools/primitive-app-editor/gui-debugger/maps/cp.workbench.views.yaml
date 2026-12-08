@@ -65,6 +65,11 @@ gui_map:
     panel.function-output: { kind: "marker", value: "panel.function_output", within: "view.panel" }
     panel.diagnostics: { kind: "marker", value: "panel.diagnostics", within: "view.panel" }
 
+  inputs:
+    # The App Explorer Working Directory group is named after the opened folder (the Per-Checkpoint copy keeps the
+    # fixture directory name 'empty-project').
+    working_directory: "empty-project"
+
   steps:
     # Clicking the active Activity Bar item collapses the Primary Side Bar (Code OSS toggle convention). s00 opens
     # Registry through its View Container command (never toggles), so App Explorer is inactive whatever the previous
@@ -75,14 +80,19 @@ gui_map:
       value: "View: Show Registry"
       expect:
         - { assert: "visible", target: "view.registry" }
+    # App Editer.md 39 Side Bar (workbench.app-explorer-programs): the App Explorer shows the functions / scripts Groups
+    # under the Working Directory node even when they are empty, as cp.workbench.app-explorer-programs s02 expects.
     - id: "s01"
-      title: "Explorer shows the Working Directory"
+      title: "Explorer shows the Working Directory with its functions / scripts Groups"
       action: "click"
       target: "activity.explorer"
       expect:
         - { assert: "visible", target: "view.explorer" }
         - { assert: "visible", target: "tree.explorer" }
-        - { assert: "count", target: "group.explorer", op: "eq", value: 1 }
+        - { assert: "count", target: "group.explorer", item: { text: "{{ inputs.working_directory }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "group.explorer", item: { text: "functions" }, op: "eq", value: 1 }
+        - { assert: "count", target: "group.explorer", item: { text: "scripts" }, op: "eq", value: 1 }
+        - { assert: "count", target: "group.explorer", op: "eq", value: 3 }
     - id: "s02"
       title: "Registry shows Table / Column / Relation / Enum / Function / Renderer"
       action: "click"
