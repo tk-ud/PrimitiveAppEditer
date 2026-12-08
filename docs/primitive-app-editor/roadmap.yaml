@@ -4067,8 +4067,14 @@ section:
         depends_on:
           - "tooling.gui-debugger"
           - "tooling.gui-debugger-insert-action"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commits 9023167adfe, c0cc4eb3a01: tools/primitive-app-editor/gui-debugger/gui_debugger/driver.py PlaywrightDriver._run_command (GUI Debug Tool.md §9 Action command の候補選択): F1, value entered, then within the step timeout the Code OSS Quick Input DOM is read (input value and, per list row, the first-line IconLabel name; not description / keybinding / separator / detail); exactly one row whose whitespace-normalized label equals value is clicked (its label re-checked at the click). 0 matches (timeout) / 2+ matches / list changed -> Escape, wait until the widget is hidden, DriverError (nothing run). The first / focused entry is never run by position (§8 Prohibited)."
+          - "gui_debugger/runner.py: Driver.perform takes timeout_ms; CheckpointRun passes the step timeout (timeout_ms / default) in normal and reloads: true steps; DriverError stays the step's operation_error (§10 Step Error). Test fakes (tests/test_runner.py, tests/test_step_reload.py) accept timeout_ms."
+          - "Stand-in contract tests tests/test_command_action.py (6): exact 'View: Close Editor' run while a recently used / label-sorted 'View: Close All Editor Groups' is first and the list re-renders 150 ms after input; whitespace-normalized match; 'View: Close' (words match 4 entries, label none) -> operation_error, nothing run, palette closed; duplicate labels -> operation_error, nothing run; step timeout reaches the driver; DriverError -> operation_error."
+          - "Verification: python -m unittest tests.test_command_action tests.test_runner tests.test_step_reload -> 38 tests OK (Windows 10, Python 3.12.0, Playwright 1.49.1, Chromium 1228). Mutation: restoring the old F1 / type / Enter behaviour made 4 stand-in tests fail. Full suite on Windows: the same 46 failures / errors with and without this change (Windows-only os.killpg, cp932 decoding, temp paths, plus test_designed_maps cp.inspector.save-pointer bundles which tooling.gui-maps-step4-conformance updates); the Linux CI workflow gui-debugger.yml runs the full suite."
+          - "Real Code OSS Quick Input DOM check (scratch Workbench and profile, not a Regression Run): after running View: Close All Editor Groups from the palette (recently used, listed first for the query), command 'View: Close Editor' with 2 editors open closed exactly one (tabs [a.txt, b.txt] -> [a.txt]); the labels read matched the palette entries; 'View: Close' -> operation_error, tabs unchanged, palette hidden."
+          - "No earlier producer bundle needed a fix beyond tooling.gui-debugger's command action, which this bundle targets (record gd-20261208T122802Z-cp.registry.table-namespace-s12, F2)."
         remaining: []
 
       - id: "tooling.gui-maps-step4-conformance"
