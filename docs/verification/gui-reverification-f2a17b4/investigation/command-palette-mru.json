@@ -1,0 +1,108 @@
+{
+ "storage_key": "commandPalette.mru.cache (StorageScope.PROFILE, read only)",
+ "profiles": {
+  "run1 (empty-project+invalid-template.user-data)": {
+   "usesLRU": true,
+   "entries": [
+    {
+     "key": "workbench.view.primitiveAppEditor.functions",
+     "value": 44
+    },
+    {
+     "key": "workbench.action.closeAllGroups",
+     "value": 74
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.renderer",
+     "value": 76
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.assets",
+     "value": 77
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.explorer",
+     "value": 79
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.data",
+     "value": 83
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.debug",
+     "value": 88
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.build",
+     "value": 89
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.registry",
+     "value": 91
+    },
+    {
+     "key": "workbench.action.files.openFolder",
+     "value": 92
+    }
+   ]
+  },
+  "run2 (empty-project+invalid-template.user-data)": {
+   "usesLRU": true,
+   "entries": [
+    {
+     "key": "workbench.view.primitiveAppEditor.functions",
+     "value": 44
+    },
+    {
+     "key": "workbench.action.closeAllGroups",
+     "value": 74
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.renderer",
+     "value": 76
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.assets",
+     "value": 77
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.explorer",
+     "value": 79
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.data",
+     "value": 83
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.debug",
+     "value": 88
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.build",
+     "value": 89
+    },
+    {
+     "key": "workbench.view.primitiveAppEditor.registry",
+     "value": 91
+    },
+    {
+     "key": "workbench.action.files.openFolder",
+     "value": 92
+    }
+   ]
+  },
+  "table-namespace probe profile (after shutdown)": {
+   "usesLRU": true,
+   "entries": [
+    {
+     "key": "workbench.view.primitiveAppEditor.registry",
+     "value": 1
+    },
+    {
+     "key": "workbench.action.files.openFolder",
+     "value": 2
+    }
+   ]
+  }
+ }
+}

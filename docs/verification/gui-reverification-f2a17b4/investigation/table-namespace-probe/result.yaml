@@ -1,0 +1,158 @@
+run: run-20261208T124245283681Z
+checkpoints:
+- checkpoint: cp.registry.table-namespace
+  result: passed
+  message: ''
+  steps:
+  - id: s01
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s01b
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s02
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps02
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s03
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s04
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s05
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps05
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s06
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps06
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s07
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps07
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s08
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps08
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s09
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s10
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps10
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s11
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: ps11
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
