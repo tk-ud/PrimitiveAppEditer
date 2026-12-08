@@ -3,7 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
  *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare),
  *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Spatial Primitive (Move / Rotate / Scale / Distance),
- *  17. Event Primitive (Trigger / Gate / Delay / Repeat),
+ *  17. Event Primitive (Trigger / Gate / Delay / Repeat), 17. Story Primitive (Dialogue / Choice / Branch / Flag),
  *  17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
@@ -1046,6 +1046,158 @@ export function evaluateRepeat(values: MathArguments): number {
 
 // #endregion
 
+// #region Story Primitive (Dialogue / Choice / Branch / Flag)
+
+/**
+ * Story Primitives (17. Story Primitive) select a display / branch value from Application-defined Story Data (json /
+ * text). The story content, progression rules and the meaning of flags are Application Responsibility and are not
+ * interpreted. Catalog Primitive Rules (17) apply: pure Evaluate (no Function Instance state across frames); the
+ * progression position (index) and the flags are kept in Targets and read through `source: state`; an index /
+ * selection must be an integer-valued finite number; a json output is detached from its input; an invalid value fails
+ * Evaluate (frame reject) instead of being completed. Out of range index / selection is a Formula value, not an error.
+ */
+
+/** index (Story): an integer-valued finite number. */
+function requireStoryIndex(value: unknown, where: string): number {
+	const index = requireFiniteDouble(value, where);
+	if (!Number.isInteger(index)) {
+		throw new FunctionPrimitiveError(`${where} ${String(index)} must be an integer`);
+	}
+	return index;
+}
+
+/** Dialogue: `0 <= index < length(lines) -> lines[index]`, otherwise `""` (end of dialogue). `Dialogue()`, `Evaluate(lines, index) -> text`. */
+export class Dialogue {
+
+	evaluate(lines: unknown, index: number): string {
+		if (!Array.isArray(lines) || !lines.every(line => typeof line === 'string')) {
+			throw new FunctionPrimitiveError('dialogue: lines must be an array of text');
+		}
+		const position = requireStoryIndex(index, 'dialogue: index');
+		return position >= 0 && position < lines.length ? lines[position] : '';
+	}
+}
+
+/**
+ * Choice: `0 <= selection < length(options) -> options[selection]`, otherwise `null` (not selected).
+ * `Choice()`, `Evaluate(options, selection) -> json`; the selected option is detached from options.
+ */
+export class Choice {
+
+	evaluate(options: unknown, selection: number): unknown {
+		if (!Array.isArray(options)) {
+			throw new FunctionPrimitiveError(`choice: options must be an array (got ${options === null ? 'null' : typeof options})`);
+		}
+		if (!isJsonValue(options)) {
+			throw new FunctionPrimitiveError('choice: options must be a JSON value');
+		}
+		const position = requireStoryIndex(selection, 'choice: selection');
+		return position >= 0 && position < options.length ? requireValueOfKind('json', options[position], 'choice: option') : null;
+	}
+}
+
+/** Branch: `output = condition ? when_true : when_false`. `Branch()`, `Evaluate(condition, when_true, when_false) -> text`. */
+export class Branch {
+
+	evaluate(condition: boolean, whenTrue: string, whenFalse: string): string {
+		return condition ? whenTrue : whenFalse;
+	}
+}
+
+/**
+ * Flag: `output = (flags has name as its own key and that value is true)`. `Flag()`, `Evaluate(flags, name) -> bool`;
+ * flags must be a JSON object (null / array / others fail Evaluate); name is trimmed and an empty name fails Evaluate.
+ */
+export class Flag {
+
+	evaluate(flags: unknown, name: unknown): boolean {
+		if (flags === null || typeof flags !== 'object' || Array.isArray(flags) || !isJsonValue(flags)) {
+			throw new FunctionPrimitiveError(`flag: flags must be a JSON object (got ${flags === null ? 'null' : Array.isArray(flags) ? 'array' : typeof flags})`);
+		}
+		if (typeof name !== 'string') {
+			throw new FunctionPrimitiveError('flag: name must be text');
+		}
+		const key = name.trim();
+		if (key === '') {
+			throw new FunctionPrimitiveError('flag: name must not be empty');
+		}
+		return Object.prototype.hasOwnProperty.call(flags, key) && (flags as Record<string, unknown>)[key] === true;
+	}
+}
+
+const textOutput = Object.freeze({ kind: 'text' });
+const textOf = (name: string, value: string) => Object.freeze({ name, kind: 'text', default: value });
+
+export const dialogueDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'dialogue',
+	executor: 'Dialogue',
+	formula: '0 <= index < length(lines) -> output = lines[index]; otherwise -> output = "" (end of dialogue)',
+	signature: 'Dialogue(); Evaluate(lines, index) -> text',
+	input: Object.freeze([Object.freeze({ name: 'lines', kind: 'json' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('index', 0)]),
+	output: textOutput,
+});
+
+export const choiceDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'choice',
+	executor: 'Choice',
+	formula: '0 <= selection < length(options) -> output = options[selection]; otherwise -> output = null (not selected)',
+	signature: 'Choice(); Evaluate(options, selection) -> json',
+	input: Object.freeze([Object.freeze({ name: 'options', kind: 'json' }), Object.freeze({ name: 'selection', kind: 'double' })]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: Object.freeze({ kind: 'json' }),
+});
+
+export const branchDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'branch',
+	executor: 'Branch',
+	formula: 'output = condition ? when_true : when_false',
+	signature: 'Branch(); Evaluate(condition, when_true, when_false) -> text',
+	input: Object.freeze([Object.freeze({ name: 'condition', kind: 'bool' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([textOf('when_true', ''), textOf('when_false', '')]),
+	output: textOutput,
+});
+
+export const flagDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'flag',
+	executor: 'Flag',
+	formula: 'output = (flags has name as its own key and that value is true)',
+	signature: 'Flag(); Evaluate(flags, name) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'flags', kind: 'json' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([Object.freeze({ name: 'name', kind: 'text' })]),
+	output: boolOutput,
+});
+
+/** Evaluates a Dialogue with the Registry-shaped arguments; an absent index takes the Code Primitive default. */
+export function evaluateDialogue(values: MathArguments): string {
+	return new Dialogue().evaluate(values.lines, values.index === undefined ? 0 : requireStoryIndex(values.index, 'dialogue: index'));
+}
+
+/** Evaluates a Choice with the Registry-shaped arguments. */
+export function evaluateChoice(values: MathArguments): unknown {
+	return new Choice().evaluate(values.options, requireStoryIndex(values.selection, 'choice: selection'));
+}
+
+/** Evaluates a Branch with the Registry-shaped arguments; absent when_true / when_false take the Code Primitive default "". */
+export function evaluateBranch(values: MathArguments): string {
+	return new Branch().evaluate(
+		requireValueOfKind('bool', values.condition, 'branch: condition') as boolean,
+		values.when_true === undefined ? '' : requireValueOfKind('text', values.when_true, 'branch: when_true') as string,
+		values.when_false === undefined ? '' : requireValueOfKind('text', values.when_false, 'branch: when_false') as string,
+	);
+}
+
+/** Evaluates a Flag with the Registry-shaped arguments (name has no default: an absent name fails Evaluate). */
+export function evaluateFlag(values: MathArguments): boolean {
+	return new Flag().evaluate(values.flags, values.name);
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -1194,6 +1346,7 @@ export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinitio
 	keyDefinition, axisDefinition, pointerDefinition, actionDefinition,
 	moveDefinition, rotateDefinition, scaleDefinition, distanceDefinition,
 	triggerDefinition, gateDefinition, delayDefinition, repeatDefinition,
+	dialogueDefinition, choiceDefinition, branchDefinition, flagDefinition,
 	saveDefinition, loadDefinition,
 ]);
 

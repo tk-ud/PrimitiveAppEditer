@@ -179,7 +179,7 @@ suite('Primitive App Editor - Event Primitive (Trigger / Gate / Delay / Repeat)'
 		assert.strictEqual(dispatch('Gate', { signal: true, open: false }), false);
 		assert.strictEqual(dispatch('Delay', { time: 2, start: 1, duration: 1 }), true);
 		assert.strictEqual(dispatch('Repeat', { time: 5, start: 1, interval: 2 }), 2);
-		for (const name of ['trigger', 'gate', 'delay', 'repeat', 'Dialogue']) {
+		for (const name of ['trigger', 'gate', 'delay', 'repeat', 'Query']) {
 			assert.throws(() => dispatch(name, { time: 1 }), UnknownFunctionException, name);
 		}
 		const args = Object.freeze({ time: 3, start: 0, interval: 1 });
