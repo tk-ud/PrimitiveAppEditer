@@ -5031,3 +5031,38 @@ diagnostics:
         "first_seen": "2026-12-08T12:32:01Z"
         "last_seen": "2026-12-08T12:41:30Z"
         "occurrences": 2
+      - "id": "gd-20261208T141505Z-cp.data.value-display-s06"
+        "fingerprint": "cp.data.value-display|s06|expectation_failed|property.control"
+        "state": "open"
+        "checkpoint": "cp.data.value-display"
+        "bundles":
+          - "editor.data-grid-json-display"
+          - "editor.timestamp-timezone"
+        "roadmap_status":
+          "editor.data-grid-json-display": "implemented"
+          "editor.timestamp-timezone": "implemented"
+        "step": "s06"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Data Grid value display check failed"
+          "category": "data-grid-display"
+          "suspected_bundles":
+            - "editor.data-grid-json-display"
+            - "editor.timestamp-timezone"
+        "measured":
+          "marker": "property.control"
+          "locator": "marker:inspector.property.control"
+          "expected": "input_value == '2026-12-01T10:00'"
+          "actual": "'202610-12-01T00:00'"
+          "error": "expectation text_equals on 'property.control' failed"
+          "target":
+            "repository_commit": "f3d624b961371ecb2f80d40d25766a726eeff921"
+            "gui_map_digest": "e609daefe6dfb9c4a88c3f2b0b9bdf000d8ee0ce"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T142541893175Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.data.value-display/s06.png"
+        "first_seen": "2026-12-08T14:15:05Z"
+        "last_seen": "2026-12-08T14:25:48Z"
+        "occurrences": 2
