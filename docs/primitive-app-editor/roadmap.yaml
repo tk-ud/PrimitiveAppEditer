@@ -3878,8 +3878,15 @@ section:
               - "§21 Merge Dispatch"
         depends_on:
           - "function.executor-dispatch-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.ts: moveDefinition / rotateDefinition / scaleDefinition / distanceDefinition match the App Editer.md 17. Spatial Primitive Registry examples (Rotate parameters axis: vector default [0, 0, 1], output quaternion); Code Primitives Move / Rotate / Scale / Distance and evaluateMove / evaluateRotate / evaluateScale / evaluateDistance; added to implementedFunctionPrimitives"
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionDispatcher.ts: Move / Rotate / Scale / Distance selected by executor"
+          - "Required integration fix: common/functionRegistry.ts Registry Conformance default value check had no vector / quaternion kind, so a Declaration with the 17. Rotate Registry example default axis [0, 0, 1] was rejected as contract mismatch; vector / quaternion checks added. Verified: reverting the fix makes the Registry Conformance unit test and the Declaration Scan -> Runtime suite fail (3 failing)"
+          - "test/common/spatialPrimitive.test.ts: contracts / signatures, Registry Conformance with and without defaults, normal / boundary / error per primitive (element count mismatch, axis not 3 elements, axis length 0, invalid vector / double, non-finite result), unit quaternion output, Merge Dispatch (vector additive, quaternion compose), dispatch by executor and purity"
+          - "test/node/spatialPrimitiveRuntime.test.ts: Declaration Scan -> Function Binding -> RuntimeLoop on project.sqlite: Move overwrite from state, Scale and Move vector targets with additive overlay, Distance double target, Rotate quaternion target composing under overlay (Registry default axis and constant axes, x then y = [0.5, 0.5, 0.5, 0.5]), dimension mismatch / invalid axis rejecting the frame atomically"
+          - "esbuild bundle of all primitiveAppEditor test/common + test/node tests with mocha (tdd) and @vscode/sqlite3 on Node 22: 594 passing, 0 failing; tsc 5.9 strict: 0 errors in changed files"
+          - "commit 8e8216dd"
         remaining: []
 
       - id: "function.primitive-event"
