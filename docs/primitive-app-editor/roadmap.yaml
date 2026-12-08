@@ -4034,8 +4034,14 @@ section:
           - "editor.inspector-surface"
           - "editor.column-unique-array-ui"
           - "editor.inspector-inline-validation"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit 964067bb50a: src/vs/workbench/contrib/primitiveAppEditor/browser/primitiveAppEditorInspectorProperties.ts onEditValueInput (Editor UI 6 Edit Value Commit): scalar Properties Section Controls and array editor element Controls commit the Edit Value on DOM input as well as change; a change repeating the committed value is not committed twice; the row is updated in place (no re-render), so focus and caret stay. Function Binding component (Editor UI 11) / Binding Section (Editor UI 5) unchanged (change commit)."
+          - "Test test/browser/primitiveAppEditorInspectorSession.test.ts 'Edit Value Commit (editor.inspector-input-commit) ...': focused int Control, input '' -> Inline Message 'A value is required.' with Save disabled; input '42' -> Save enabled, same Control element still focused, draft unsaved, no update before Save; following change with same value not committed twice; one click on Save saves HP 42."
+          - "Test test/browser/primitiveAppEditorInspectorProperties.test.ts 'an array element commits its Edit Value on input without re-rendering the element ...': text element input -> Edit Value ['a','bc'] then ['a',''], same element instance kept, change after input not committed twice."
+          - "Verification: npm run transpile-client exit 0; scripts\\test.bat --grep PrimitiveAppEditor (Electron renderer) 61 passing, 0 failing; npm run typecheck-client exit 0; eslint on the 3 changed files clean."
+          - "Mutation check: removing the input listener in the transpiled output made both new tests fail (59 passing / 2 failing); restored."
+          - "Targets GUI diagnostics record gd-20261208T122627Z-cp.inspector.save-pointer-s07 (F1); resolution is confirmed by the post-fix GUI Regression Runs."
         remaining: []
 
       - id: "tooling.gui-debugger-command-exact"
