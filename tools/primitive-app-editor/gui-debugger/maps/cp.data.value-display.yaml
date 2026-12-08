@@ -18,8 +18,12 @@
 # observes the display.
 # Date / time input: the `datetime-local` (step 1) and `date` Controls are Chromium segmented inputs. Under the fixed
 # locale "en" the segments are mm / dd / yyyy [, hh : mm : ss AM|PM]; `focus` puts the caret on the first segment (month)
-# and each completed segment advances to the next, so the value is entered one key per `press` step (`type` would click
-# a segment at the pointer position first). The final Tab leaves the input and commits the `change` Edit Value.
+# and a completed month / day / hour / minute / second segment advances to the next, so the value is entered one key per
+# `press` step (`type` would click a segment at the pointer position first). The year segment does NOT advance after 4
+# digits (Chromium accepts up to 6 year digits), so in the datetime-local Control s05h1 presses ArrowRight after the year to
+# move to the hour segment explicitly (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance, GUI Re-verification
+# f3d624b9613: without it the hour digits 1 0 went into the year, 202610-12-01T00:00). In the date Control the year is the
+# last segment. The Control commits its Edit Value on input (Editor UI.md §6 Edit Value Commit); the final Tab leaves it.
 gui_map:
   version: 1
   checkpoint:
@@ -124,7 +128,8 @@ gui_map:
     - { id: "s05e", title: "Year 2", action: "press", value: "2" }
     - { id: "s05f", title: "Year 20", action: "press", value: "0" }
     - { id: "s05g", title: "Year 202", action: "press", value: "2" }
-    - { id: "s05h", title: "Year 2026 (advances to hour)", action: "press", value: "6" }
+    - { id: "s05h", title: "Year 2026 (the year segment does not advance by itself)", action: "press", value: "6" }
+    - { id: "s05h1", title: "Move to the hour segment", action: "press", value: "ArrowRight" }
     - { id: "s05i", title: "Hour 1", action: "press", value: "1" }
     - { id: "s05j", title: "Hour 10 (advances to minute)", action: "press", value: "0" }
     - { id: "s05k", title: "Minute 0", action: "press", value: "0" }
