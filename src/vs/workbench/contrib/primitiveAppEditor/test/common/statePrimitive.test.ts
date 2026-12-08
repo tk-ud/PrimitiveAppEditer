@@ -250,7 +250,7 @@ suite('Primitive App Editor - State Primitive (Set / Add / Clamp / Toggle / Comp
 		assert.strictEqual(dispatch('Add', { value: 4, amount: 2 }), 6);
 		assert.strictEqual(dispatch('Clamp', { x: 4, min: 0, max: 3 }), 3);
 		assert.strictEqual(dispatch('Compare', { op: 'gt', a: 4, b: 3, epsilon: 0 }), true);
-		for (const name of ['set', 'add', 'clamp', 'toggle', 'compare', 'Dialogue']) {
+		for (const name of ['set', 'add', 'clamp', 'toggle', 'compare', 'Query']) {
 			assert.throws(() => dispatch(name, { x: 1 }), UnknownFunctionException, name);
 		}
 		const args = Object.freeze({ op: 'eq', a: 1, b: 1, epsilon: 0 });
@@ -263,6 +263,6 @@ suite('Primitive App Editor - State Primitive (Set / Add / Clamp / Toggle / Comp
 		assert.strictEqual(dispatch('Linear', { x: 2, a: 3, b: 1, subtract_b: true }), 5);
 		assert.strictEqual(evaluateSin({ x: 0 }), 0);
 		assert.deepStrictEqual(dispatch('Load', { key: 'slot' }), { operation: 'load', key: 'slot' });
-		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Trigger', 'Gate', 'Delay', 'Repeat', 'Save', 'Load']);
+		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Trigger', 'Gate', 'Delay', 'Repeat', 'Dialogue', 'Choice', 'Branch', 'Flag', 'Save', 'Load']);
 	});
 });

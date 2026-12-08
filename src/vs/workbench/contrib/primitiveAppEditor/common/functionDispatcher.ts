@@ -5,6 +5,7 @@
 
 import {
 	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition, distanceDefinition,
+	branchDefinition, choiceDefinition, dialogueDefinition, evaluateBranch, evaluateChoice, evaluateDialogue, evaluateFlag, flagDefinition,
 	delayDefinition, evaluateDelay, evaluateGate, evaluateRepeat, evaluateTrigger, gateDefinition, repeatDefinition, triggerDefinition,
 	evaluateDistance, evaluateMove, evaluateRotate, evaluateScale, moveDefinition, rotateDefinition, scaleDefinition,
 	evaluateAction, evaluateAdd, evaluateAxis, evaluateKey, evaluatePointer, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
@@ -74,6 +75,11 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[gateDefinition.executor, evaluateGate],
 	[delayDefinition.executor, evaluateDelay],
 	[repeatDefinition.executor, evaluateRepeat],
+	// Story Primitives (17. Story Primitive): select values from Application-defined Story Data (json / text).
+	[dialogueDefinition.executor, evaluateDialogue],
+	[choiceDefinition.executor, evaluateChoice],
+	[branchDefinition.executor, evaluateBranch],
+	[flagDefinition.executor, evaluateFlag],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],
