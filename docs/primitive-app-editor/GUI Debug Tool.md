@@ -1780,6 +1780,7 @@ designed:
     markers_to_add: []
     note: "保存値がUTC (2026-12-01T01:00:00Z) であること、SQLite / API / PostgreSQL の一貫性は契約テストの責務とし、GUIでは表示のみ観測する"
     input_value_note: "Inspector datetime-local Control の値 (input_value) は HTML の正規化形式 (valid normalized local date and time string。秒が0なら秒を省略) で照合する: 09:00:00 -> 'YYYY-MM-DDT09:00'。表示上の秒の有無 (step 1) とは独立 (GUI Re-verification f2a17b46d2b、§16)"
+    input_key_note: "Joined At (datetime-local) の year segment は4桁入力後も次の segment へ自動で進まない (最大6桁を受け付ける) ため、year 入力後に ArrowRight で hour segment へ明示的に移動する (GUI Re-verification f3d624b9613、§16)"
 
   - id: "cp.workbench.tab-title-rename"
     writes: "working-directory"
@@ -2135,6 +2136,20 @@ cp.inspector.save-pointer (Editor UI.md §6 Edit Value Commit、editor.inspector
   = step / expect は変更しない。Map冒頭コメントの「修正Bundleを前提としない」観察メモを、Edit Value Commit の契約記述に改める
 ```
 
+GUI Re-verification (f3d624b9613) の操作手順の補正 (GUI Verification Cycle step 5、Owner委任による GUI Map 修正方針):
+
+本項は期待値の是正ではなく、Chromium の segmented date / time input に対する key 操作手順の補正である。期待値・比較精度は変更しない。
+
+```text
+cp.data.value-display s05 (Joined At datetime-local、step 1、locale en: mm / dd / yyyy, hh : mm : ss AM|PM)
+  = month / day / hour / minute / second segment は桁数が満ちると次の segment へ進むが、year segment は4桁入力後も進まず
+    最大6桁を受け付ける (素の <input type="datetime-local"> で再現。製品の listener に依存しない)
+  = year 入力 (2 0 2 6) の後に press ArrowRight を1 step 追加し、hour segment へ明示的に移動してから 1 0 0 0 0 0 A を入力する
+  = s06 / s07 の期待値 (input_value 2026-12-01T10:00、Grid 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00)) と比較精度は変更しない
+  = Map冒頭コメントの「each completed segment advances to the next」を、year segment の例外と明示的な移動の記述に改める
+  = s09 (Birthday date) は year が最後の segment のため移動 step を追加しない (1999 入力後に Tab)
+```
+
 ### completion.end-to-endとの責務境界
 
 ```text
@@ -2336,4 +2351,25 @@ diagnostics.gui_debug: 上記5件の record を open -> planned (resolution.bund
 検証条件: 比較の厳密さ (完全一致 / 件数eq) は維持し、期待値を仕様の値に合わせる。stepの削除・assertの緩和をしない
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 Code OSS本体 = 改変しない (Command Paletteの候補順序はCode OSS既存動作)
+```
+
+### 解決済み: GUI Re-verification (f3d624b9613) 不具合の設計反映 (設計変更, GUI Verification Cycle step 5 / Owner委任)
+
+```text
+修正Bundle実装後の GUI再検証 (docs/verification/gui-reverification-fix-f3d624b、PR #259) で新たに失敗した1件を、
+Owner方針 (GUI Map側の不具合は修正方針をAI判断で確定してよい。製品側の不具合・仕様変更はOwner判断) に従い次のとおり扱う。
+修正Bundleは roadmap.yaml section "GUI Re-verification Fixes (f3d624b9613)" に追加した (status not started)
+
+cp.data.value-display s06 (GUI Map 操作手順)
+  = s05 の key 列で year segment が4桁で進まず、hour の 1 0 が year に入り input_value が 202610-12-01T00:00 になった
+    (素の datetime-local でも同じ値になり、製品コードに依存しない)
+  -> year 入力後に ArrowRight で hour segment へ移動する (§17 Designed Checkpoint Operation Conformance)。
+     修正Bundle tooling.gui-maps-value-display-segment
+
+diagnostics.gui_debug: record gd-20261208T141505Z-cp.data.value-display-s06 を open -> planned (resolution.bundle_ids)。
+  修正後の再検証で解消確認後に planned -> resolved。F5 record (gd-20261208T123201Z-cp.data.value-display-s03) は planned のまま、
+  同じ再検証で s06 / s07 の正規化形式の期待値を確認した後に resolved とする
+検証条件: 期待値・比較精度は維持する。stepを削除せず、assertを緩和しない
+製品コード / 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない (segmented input の year 桁数は Chromium 既存動作)
 ```
