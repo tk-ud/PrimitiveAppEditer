@@ -22,9 +22,11 @@ gui_map:
     writes: "working-directory"
     bundles:
       - "editor.inspector-surface"
+      - "editor.inspector-input-commit"
     condition:
       require:
         - { bundle: "editor.inspector-surface", status: ["implemented"] }
+        - { bundle: "editor.inspector-input-commit", status: ["implemented"] }
     regression: true
 
   preconditions:
