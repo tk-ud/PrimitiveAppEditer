@@ -322,6 +322,24 @@ Editor Area
 
 Registry-driven dispatchで表現可能な値をTable固有Hardcoded Formとして重複実装しない。
 
+### Edit Value Commit
+
+InspectorのProperties Section (Raw Data行 / Registry定義のproperty Component、array editorの要素Componentを含む) は、Controlへの入力ごとにEdit Valueを確定する。Controlからfocusを外す操作 (blur / Tab) をSaveの前提にしない。
+
+```text
+Control input (DOM input event)  -> Edit Value -> Validation (§6 Inline Validation) -> Save enabled / disabled
+Control change (DOM change event) -> Edit Value (同じ処理。入力ごとに確定済みの値と同一)
+
+focus中のControlに入力
+  -> 入力直後にSaveの有効 / 無効が確定する
+  -> Controlへfocusを保持したまま、Save Icon Button (§8) を1回pointer clickすると、その時点の入力値を保存する
+  != Save disabledのままclickを受け付けない (Step 6 F-15)
+```
+
+- 入力途中の値 (int列の `-` 等) も既存Validationで判定し、invalidならInline MessageとSave disabledで示す。Validation規則は追加しない。
+- 入力ごとの確定はProperties Sectionを再描画しない (Controlのfocus・caret位置を維持する)。
+- Function Binding component (§11) / Binding Section (§5) は編集ごとにInspectorを再描画するため対象外とし、Control changeでEdit Valueを確定する (既存)。
+
 ### Empty Value
 
 Edit Valueの空入力の意味はRegistry Columnの `not_null` で決める。Componentごとに独自に決めない。
@@ -340,7 +358,7 @@ not_null = true
 - nullable text列の値を空にする操作は、値の削除 (absent) である。Inspectorから `''` は保存しない。help Icon Buttonの説明 "The value may be cleared (absent)." はこの規則と一致させる。
 - 保存済みRaw Dataに `''` があってもRegistry Validationでは有効な値とし、表示だけでは変更しない。
 - この規則は、部品単位だけでなく、Inspector viewの配線を通しても検証する。対象は次のとおり。
-  - Control change -> Edit Value
+  - Control input / change -> Edit Value (§6 Edit Value Commit)
   - open project database単位でのInspector保持
   - 再描画後もdraftが維持されること
   - Selection変更でdraftが破棄され、再描画されること

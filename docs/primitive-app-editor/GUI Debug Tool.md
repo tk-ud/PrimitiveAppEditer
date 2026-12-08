@@ -683,7 +683,7 @@ type        (value。targetをclickし、1文字ずつkey eventとして入力�
 insert      (value。targetをclickし、valueを1回の入力イベントで挿入する。key eventを発生させない)
 press       (key chord)
 select      (option)
-command     (Command Palette経由のCommand実行)
+command     (Command Palette経由のCommand実行。labelがvalueと完全一致する候補1件を実行する)
 wait        (expectが成立するまで待機)
 screenshot  (明示的証跡取得)
 ```
@@ -697,6 +697,19 @@ type / insert の使い分け
   = insert後に対象Controlの非同期処理の完了を前提とするstepは、その完了を観測するexpectを持つstep (wait等) で同期する。
     固定待機時間で同期しない
 ```
+
+```text
+command の候補選択
+  = Command Paletteを開き、valueを入力し、候補一覧のうち label (whitespace正規化) が value と完全一致する候補を実行する
+  = 候補一覧の順序 (Code OSSの最近使用 / label順) に依存しない。先頭候補・focus中候補をそのまま実行しない
+  = 一致候補は入力後の候補一覧の更新を待って探す (--workspace-timeout-msではなくstep timeout内)。固定待機時間で同期しない
+  = 一致候補 0件 (timeout) / 2件以上 -> operation_error (Command Paletteを閉じ、何も実行しない)
+  = 一致候補 1件 -> その候補を選択して実行する
+  = 候補のlabelはCode OSS所有のQuick Input DOMから読む (PAE Markerではない)。labelはlocale固定 (preconditions.locale) のtextとして照合し、
+    §8 Prohibited の「位置 / 順序による選択」「DOM位置index依存」「画像認識」を行わない
+```
+
+GUI Re-verification (f2a17b46d2b) で、value `View: Close Editor` に対しlabel順で先に並ぶ `View: Close All Editor Groups` が先頭候補として実行されていたことを確認した (§16)。
 
 ### Expectation
 
@@ -1726,6 +1739,7 @@ designed:
     markers_to_add: ["editor.registry.join-column.candidate (option +item。Row IdentityはItem Identityを持たないため item.text 'Row Identity' で特定)"]
     markers_as_implemented: []
     marker_note: "editor.relation-identity-ui は join column の選択を Workbench Quick Pick (Code OSS所有、PAE Marker付与不可) で実装した。GUI Map は Quick Pick の role locator (option:Row Identity、候補内で一意) で特定する"
+    view_note: "両Relationの name / label による区別は Registry view の Relation Group (App Editer.md §39 Side Bar) で観測する。Data view は Physical Table / Raw Data のみで Relation を表示しない (GUI Re-verification f2a17b46d2b、§16)"
 
   - id: "cp.data.uuid-column-input"
     writes: "working-directory"
@@ -1765,6 +1779,7 @@ designed:
       - "date 列の表示は入力した YYYY-MM-DD のまま"
     markers_to_add: []
     note: "保存値がUTC (2026-12-01T01:00:00Z) であること、SQLite / API / PostgreSQL の一貫性は契約テストの責務とし、GUIでは表示のみ観測する"
+    input_value_note: "Inspector datetime-local Control の値 (input_value) は HTML の正規化形式 (valid normalized local date and time string。秒が0なら秒を省略) で照合する: 09:00:00 -> 'YYYY-MM-DDT09:00'。表示上の秒の有無 (step 1) とは独立 (GUI Re-verification f2a17b46d2b、§16)"
 
   - id: "cp.workbench.tab-title-rename"
     writes: "working-directory"
@@ -1790,15 +1805,17 @@ designed:
 
   - id: "cp.inspector.save-pointer"
     writes: "working-directory"
-    bundles: ["editor.inspector-surface"]
-    spec: "Editor UI.md §6 Component Dispatch / §8 (Save Icon Button)"
+    bundles: ["editor.inspector-surface", "planned:editor.inspector-input-commit"]
+    spec: "Editor UI.md §6 Component Dispatch / §6 Edit Value Commit / §8 (Save Icon Button)"
     fixture: "seeded-project"
     steps:
       - "Grid行選択 -> int列に値を type (focusを外さない) -> Save を pointer click 1回 -> Grid表示更新、Inspector dirtyなし"
     markers_to_add: []
     note: >-
       Step 6 F-15 の追加検証 (未確認事項の再現確認)。製品の修正Bundleを前提にしない。
-      Step 4 (gui_verification) で失敗した場合のみ、記録を Owner triage (step 5) で扱う
+      Step 4 (gui_verification) で失敗した場合のみ、記録を Owner triage (step 5) で扱う。
+      GUI Re-verification (f2a17b46d2b) で失敗 (s07 operation_error、Save disabled) し、Owner判断で修正Bundle
+      editor.inspector-input-commit (Editor UI.md §6 Edit Value Commit) を追加した (§16)
 
   - id: "cp.workbench.app-explorer-programs"
     bundles: ["planned:workbench.app-explorer-programs"]
@@ -2083,6 +2100,41 @@ GUI Map操作
   = Map冒頭コメントの「Tool の Per-Checkpoint Workspace 切替と同じkey操作」の記述を実際の操作に合わせる
 ```
 
+GUI Re-verification (f2a17b46d2b) の期待値の仕様整合 (GUI Verification Cycle step 5、Owner判断):
+
+本項は操作手順の補正 (上記共通規則) ではなく、Core仕様と一致しない期待値の是正である。比較の厳密さ (完全一致 / 件数eq) は維持し、
+期待値・観測場所だけを仕様 / 実装済み設計 / HTML仕様の値に合わせる。stepを削除せず、assertを弱い種別 (ge / text_contains等) に置き換えない。
+target aliasを変更したstepはdiagnostics fingerprintが変わる (旧recordの解消確認は同じstep idの再検証結果で行う)。
+
+```text
+command の候補選択 (§9 Action、tooling.gui-debugger-command-exact)
+  = 全GUI Mapの command value は Command Palette の候補labelと完全一致することを確認する
+    (View: Show Registry / Data / Assets / Functions / Renderer / App Debug / Build / App Explorer、File: Open Folder...、View: Close Editor)
+  = cp.registry.table-namespace s11 / s12、cp.build.export-checklists s13 の View: Close Editor は、完全一致選択により
+    Close Editor (workbench.action.closeActiveEditor) を実行する。step / expect は変更しない
+  = cp.registry.table-namespace s11 に、閉じた後もRegistry Editor Tabが残ることの観測は追加しない (s12 が観測する)
+
+cp.registry.relation-identity s21 (App Editer.md §39 Side Bar)
+  = Side Bar Data は Physical Table / Raw Data のみで Relation を表示しない。Relation は Registry view の Relation Group に表示する
+  = s21 は View: Show Registry とし、両Relationを Registry view の node (既存marker node.registry、item.identity: Relation UUID)
+    の text_contains (各label) で照合する。Registry view でRelation UUIDをItem IdentityとするnodeはRelation Groupの子のみ
+    (Table / Column GroupのnodeはTable / Column UUID) のため、identityでRelation Groupのnodeに限定される。新markerは追加しない
+  = Data view に Relation を表示しないことは期待しない (本Checkpointの設計対象外)
+
+cp.workbench.views s01 (App Editer.md §39 Side Bar、workbench.app-explorer-programs)
+  = App Explorer は Working Directory node の下に functions / scripts Group を空でも表示する
+  = s01 の group.explorer 件数を eq 3 とし、item.text: <Working Directory名> / functions / scripts を各 eq 1 で照合する
+    (cp.workbench.app-explorer-programs s02 と同じ構造の期待)
+
+cp.data.value-display s03 / s06 / s07 (HTML datetime-local の値正規化)
+  = Inspector timestamp Control の input_value を正規化形式で照合する: 2026-11-01T09:00 / 2026-12-01T10:00
+  = 表示 (Grid cell 'YYYY-MM-DD HH:mm:ss (Asia/Tokyo UTC+09:00)'、zone表示) の期待は変更しない
+  = Map冒頭コメントの「Inspector timestamp input 'YYYY-MM-DDTHH:mm:ss'」を正規化形式の記述に改める
+
+cp.inspector.save-pointer (Editor UI.md §6 Edit Value Commit、editor.inspector-input-commit)
+  = step / expect は変更しない。Map冒頭コメントの「修正Bundleを前提としない」観察メモを、Edit Value Commit の契約記述に改める
+```
+
 ### completion.end-to-endとの責務境界
 
 ```text
@@ -2254,4 +2306,34 @@ GUI検証対象外 (契約テスト / Deploy E2E の責務)
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 diagnostics.gui_debug = 変更しない (Step 6 の発見事項は GUI Debug Tool の record ではない)
 Code OSS本体 = 改変しない
+```
+
+### 解決済み: GUI Re-verification (f2a17b46d2b) 不具合の設計反映 (設計変更, GUI Verification Cycle step 5 / Owner判断)
+
+```text
+GUI再検証 Step 4 (docs/verification/gui-reverification-f2a17b4、PR #257) の失敗5件を Owner判断で次のとおり扱う。
+修正Bundleは roadmap.yaml section "GUI Re-verification Fixes" に追加した (status not started)
+
+F1 cp.inspector.save-pointer s07 (製品実装)
+  = Properties SectionのControlがDOM changeでのみEdit Valueを確定し、focus中の入力後はSaveがdisabledのまま
+  -> Editor UI.md §6 Edit Value Commit (入力ごとにEdit Valueを確定)。修正Bundle editor.inspector-input-commit
+F2 cp.registry.table-namespace s12 (GUI Debug Tool / GUI Map)
+  = command action が Command Palette の先頭候補を実行し、View: Close Editor で View: Close All Editor Groups を実行していた
+    (§8 Prohibited「同名候補からの位置 / 順序による選択」に相当)
+  -> §9 Action command の候補選択 (label完全一致の1件のみ実行)。修正Bundle tooling.gui-debugger-command-exact、
+     GUI Mapのcommand value確認は tooling.gui-maps-step4-conformance
+F3 cp.registry.relation-identity s21 (GUI Map)
+  = Data viewにRelationを期待 (App Editer.md §39 Side Bar の Data は Physical Table / Raw Data のみ)
+  -> Registry viewで照合 (§17 Designed Checkpoint Operation Conformance)。修正Bundle tooling.gui-maps-step4-conformance
+F4 cp.workbench.views s01 (GUI Map)
+  = App Explorer の Group 件数 1 を期待 (workbench.app-explorer-programs 後は functions / scripts を含む 3)
+  -> 件数 eq 3 と各Group text。修正Bundle tooling.gui-maps-step4-conformance
+F5 cp.data.value-display s03 (GUI Map)
+  = datetime-local の input_value を秒付き文字列で期待 (HTML値正規化では秒0を省略)
+  -> 正規化形式で照合 (s03 / s06 / s07)。修正Bundle tooling.gui-maps-step4-conformance
+
+diagnostics.gui_debug: 上記5件の record を open -> planned (resolution.bundle_ids)。修正後の再検証で解消確認後に planned -> resolved
+検証条件: 比較の厳密さ (完全一致 / 件数eq) は維持し、期待値を仕様の値に合わせる。stepの削除・assertの緩和をしない
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない (Command Paletteの候補順序はCode OSS既存動作)
 ```
