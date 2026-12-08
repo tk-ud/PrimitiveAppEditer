@@ -4,6 +4,7 @@
  *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare),
  *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Spatial Primitive (Move / Rotate / Scale / Distance),
  *  17. Event Primitive (Trigger / Gate / Delay / Repeat), 17. Story Primitive (Dialogue / Choice / Branch / Flag),
+ *  17. Data Primitive (Query / Filter / Aggregate / Snapshot),
  *  17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
@@ -1198,6 +1199,273 @@ export function evaluateFlag(values: MathArguments): boolean {
 
 // #endregion
 
+// #region Data Primitive (Query / Filter / Aggregate / Snapshot)
+
+/**
+ * Data Primitives (17. Data Primitive) operate on json values in Runtime Memory only (records = an array of JSON
+ * objects) passed through `source: state / input / function_output`. They never access SQLite / registry.current /
+ * Storage, never issue a Resolver Request / Dynamic Resolve and never read Storage per frame; Storage values reach them
+ * only through Load (17. Persistence Primitive) into Runtime State. Catalog Primitive Rules (17) apply: pure Evaluate,
+ * a json output is detached from its input, an invalid value fails Evaluate (frame reject).
+ *
+ * record comparison: scalar = text | finite number | bool | null; eq / ne = strict scalar match (same kind and value),
+ * a record without the field (own key) does not match; lt / le / gt / ge hold only when both are numbers or both are
+ * text (text in UTF-16 code unit order), otherwise they do not hold.
+ */
+
+type DataScalar = string | number | boolean | null;
+
+function isDataScalar(value: unknown): value is DataScalar {
+	return value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
+}
+
+/** records: a JSON array of JSON objects (anything else fails Evaluate). */
+function requireRecords(value: unknown, where: string): readonly Readonly<Record<string, unknown>>[] {
+	if (!Array.isArray(value)) {
+		throw new FunctionPrimitiveError(`${where}: records must be an array of objects (got ${value === null ? 'null' : typeof value})`);
+	}
+	for (const [index, record] of value.entries()) {
+		if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+			throw new FunctionPrimitiveError(`${where}: records[${index}] must be an object (got ${record === null ? 'null' : Array.isArray(record) ? 'array' : typeof record})`);
+		}
+	}
+	if (!isJsonValue(value)) {
+		throw new FunctionPrimitiveError(`${where}: records must be a JSON value`);
+	}
+	return value;
+}
+
+/** field: non-empty text (the record key, matched exactly). */
+function requireDataField(value: unknown, where: string): string {
+	if (typeof value !== 'string') {
+		throw new FunctionPrimitiveError(`${where}: field must be text`);
+	}
+	if (value === '') {
+		throw new FunctionPrimitiveError(`${where}: field must not be empty`);
+	}
+	return value;
+}
+
+/** value: a scalar (text | finite number | bool | null); an absent value takes the Code Primitive default null. */
+function requireDataScalar(value: unknown, where: string): DataScalar {
+	if (value === undefined) {
+		return null;
+	}
+	if (!isDataScalar(value)) {
+		throw new FunctionPrimitiveError(`${where}: value must be a scalar (text | finite number | bool | null)`);
+	}
+	return value;
+}
+
+function fieldOf(record: Readonly<Record<string, unknown>>, field: string): { readonly present: boolean; readonly value: unknown } {
+	return Object.prototype.hasOwnProperty.call(record, field) ? { present: true, value: record[field] } : { present: false, value: undefined };
+}
+
+function dataEquals(record: Readonly<Record<string, unknown>>, field: string, value: DataScalar): boolean {
+	const member = fieldOf(record, field);
+	return member.present && isDataScalar(member.value) && member.value === value;
+}
+
+function dataCompare(op: CompareOperator, record: Readonly<Record<string, unknown>>, field: string, value: DataScalar): boolean {
+	switch (op) {
+		case CompareOperator.Eq: return dataEquals(record, field, value);
+		case CompareOperator.Ne: return !dataEquals(record, field, value);
+	}
+	const member = fieldOf(record, field);
+	const left = member.value;
+	if (!member.present || !((typeof left === 'number' && typeof value === 'number' && Number.isFinite(left)) || (typeof left === 'string' && typeof value === 'string'))) {
+		return false;
+	}
+	switch (op) {
+		case CompareOperator.Lt: return left < value;
+		case CompareOperator.Le: return left <= value;
+		case CompareOperator.Gt: return left > value;
+		case CompareOperator.Ge: return left >= value;
+	}
+}
+
+/** Query: `output = the first record whose field eq value` (null when none). `Query()`, `Evaluate(records, field, value) -> json`. */
+export class Query {
+
+	evaluate(records: unknown, field: unknown, value: unknown): unknown {
+		const rows = requireRecords(records, 'query');
+		const key = requireDataField(field, 'query');
+		const scalar = requireDataScalar(value, 'query');
+		const found = rows.find(record => dataEquals(record, key, scalar));
+		return found === undefined ? null : requireValueOfKind('json', found, 'query: record');
+	}
+}
+
+/**
+ * Filter: `output = the records whose field satisfies op against value` (original order, detached).
+ * `Filter(op)`, `Evaluate(records, field, value) -> json`; op is one of eq | ne | lt | le | gt | ge.
+ */
+export class Filter {
+
+	private readonly _op: CompareOperator;
+
+	constructor(op: unknown) {
+		if (typeof op !== 'string' || !compareOperators.includes(op)) {
+			throw new FunctionPrimitiveError(`filter: op ${JSON.stringify(op) ?? String(op)} must be one of ${compareOperators.join(' | ')}`);
+		}
+		this._op = op as CompareOperator;
+	}
+
+	evaluate(records: unknown, field: unknown, value: unknown): unknown {
+		const rows = requireRecords(records, 'filter');
+		const key = requireDataField(field, 'filter');
+		const scalar = requireDataScalar(value, 'filter');
+		return requireValueOfKind('json', rows.filter(record => dataCompare(this._op, record, key, scalar)), 'filter: output');
+	}
+}
+
+export const enum AggregateOperator {
+	Count = 'count',
+	Sum = 'sum',
+	Min = 'min',
+	Max = 'max',
+	Average = 'average',
+}
+
+export const aggregateOperators: readonly string[] = Object.freeze([AggregateOperator.Count, AggregateOperator.Sum, AggregateOperator.Min, AggregateOperator.Max, AggregateOperator.Average]);
+
+/**
+ * Aggregate: count = number of records; sum = total of the field values (0 when empty); min / max / average of the
+ * field values (`empty` when empty). `Aggregate(op)`, `Evaluate(records, field, empty) -> double`. For every op
+ * except count the field is required and a record whose field value is not a finite number fails Evaluate.
+ */
+export class Aggregate {
+
+	private readonly _op: AggregateOperator;
+
+	constructor(op: unknown) {
+		if (typeof op !== 'string' || !aggregateOperators.includes(op)) {
+			throw new FunctionPrimitiveError(`aggregate: op ${JSON.stringify(op) ?? String(op)} must be one of ${aggregateOperators.join(' | ')}`);
+		}
+		this._op = op as AggregateOperator;
+	}
+
+	evaluate(records: unknown, field: unknown, empty: number): number {
+		const rows = requireRecords(records, 'aggregate');
+		if (typeof field !== 'string') {
+			throw new FunctionPrimitiveError('aggregate: field must be text');
+		}
+		const bound = requireFiniteDouble(empty, 'aggregate: empty');
+		if (this._op === AggregateOperator.Count) {
+			return rows.length;
+		}
+		const key = requireDataField(field, `aggregate (${this._op})`);
+		const values = rows.map((record, index) => {
+			const member = fieldOf(record, key);
+			if (!member.present || typeof member.value !== 'number' || !Number.isFinite(member.value)) {
+				throw new FunctionPrimitiveError(`aggregate (${this._op}): records[${index}].${key} must be a finite number`);
+			}
+			return member.value;
+		});
+		let result: number;
+		switch (this._op) {
+			case AggregateOperator.Sum:
+				result = values.reduce((total, value) => total + value, 0);
+				break;
+			case AggregateOperator.Min:
+				result = values.length === 0 ? bound : Math.min(...values);
+				break;
+			case AggregateOperator.Max:
+				result = values.length === 0 ? bound : Math.max(...values);
+				break;
+			case AggregateOperator.Average:
+				result = values.length === 0 ? bound : values.reduce((total, value) => total + value, 0) / values.length;
+				break;
+		}
+		if (!Number.isFinite(result)) {
+			throw new FunctionPrimitiveError(`aggregate (${this._op}): result ${String(result)} is not finite`);
+		}
+		return result;
+	}
+}
+
+/** Snapshot: `output = a detached copy of value` (fixes the value of the evaluated frame). `Snapshot()`, `Evaluate(value) -> json`. */
+export class Snapshot {
+
+	evaluate(value: unknown): unknown {
+		return requireValueOfKind('json', value, 'snapshot: value');
+	}
+}
+
+const jsonOutput = Object.freeze({ kind: 'json' });
+const recordsInput = Object.freeze([Object.freeze({ name: 'records', kind: 'json' })]);
+const dataMatchParameters = Object.freeze([Object.freeze({ name: 'field', kind: 'text' }), Object.freeze({ name: 'value', kind: 'json', default: null })]);
+
+export const queryDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'query',
+	executor: 'Query',
+	formula: 'output = the first record of records whose field eq value (null when none)',
+	signature: 'Query(); Evaluate(records, field, value) -> json',
+	input: recordsInput,
+	constructor: noArguments,
+	parameters: dataMatchParameters,
+	output: jsonOutput,
+});
+
+export const filterDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'filter',
+	executor: 'Filter',
+	formula: 'output = the records whose field satisfies op against value (original order)',
+	signature: 'Filter(op); Evaluate(records, field, value) -> json',
+	input: recordsInput,
+	constructor: Object.freeze([Object.freeze({ name: 'op', kind: 'text', default: CompareOperator.Eq })]),
+	parameters: dataMatchParameters,
+	output: jsonOutput,
+});
+
+export const aggregateDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'aggregate',
+	executor: 'Aggregate',
+	formula: 'count = length(records); sum = total of field (0 when empty); min / max / average of field (empty when empty)',
+	signature: 'Aggregate(op); Evaluate(records, field, empty) -> double',
+	input: recordsInput,
+	constructor: Object.freeze([Object.freeze({ name: 'op', kind: 'text', default: AggregateOperator.Count })]),
+	parameters: Object.freeze([Object.freeze({ name: 'field', kind: 'text', default: '' }), doubleOf('empty', 0)]),
+	output: doubleOutput,
+});
+
+export const snapshotDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'snapshot',
+	executor: 'Snapshot',
+	formula: 'output = a detached copy of value (fixes the value of the evaluated frame)',
+	signature: 'Snapshot(); Evaluate(value) -> json',
+	input: Object.freeze([Object.freeze({ name: 'value', kind: 'json' })]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: jsonOutput,
+});
+
+/** Evaluates a Query with the Registry-shaped arguments (field has no default; an absent value takes null). */
+export function evaluateQuery(values: MathArguments): unknown {
+	return new Query().evaluate(values.records, values.field, values.value);
+}
+
+/** Evaluates a Filter with the Registry-shaped arguments; an absent op takes "eq" and an absent value null. */
+export function evaluateFilter(values: MathArguments): unknown {
+	return new Filter(values.op === undefined ? CompareOperator.Eq : values.op).evaluate(values.records, values.field, values.value);
+}
+
+/** Evaluates an Aggregate with the Registry-shaped arguments; absent op / field / empty take "count" / "" / 0. */
+export function evaluateAggregate(values: MathArguments): number {
+	return new Aggregate(values.op === undefined ? AggregateOperator.Count : values.op).evaluate(
+		values.records,
+		values.field === undefined ? '' : values.field,
+		doubleOrDefault(values.empty, 0, 'aggregate: empty'),
+	);
+}
+
+/** Evaluates a Snapshot with the Registry-shaped arguments. */
+export function evaluateSnapshot(values: MathArguments): unknown {
+	return new Snapshot().evaluate(values.value);
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -1347,6 +1615,7 @@ export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinitio
 	moveDefinition, rotateDefinition, scaleDefinition, distanceDefinition,
 	triggerDefinition, gateDefinition, delayDefinition, repeatDefinition,
 	dialogueDefinition, choiceDefinition, branchDefinition, flagDefinition,
+	queryDefinition, filterDefinition, aggregateDefinition, snapshotDefinition,
 	saveDefinition, loadDefinition,
 ]);
 

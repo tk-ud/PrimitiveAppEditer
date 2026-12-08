@@ -63,10 +63,11 @@ suite('Primitive App Editor - function primitive', () => {
 		assert.ok(catalog.has('Move'));
 		assert.ok(catalog.has('Trigger'));
 		assert.ok(catalog.has('Dialogue'));
-		assert.ok(!catalog.has('Query'));
-		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Trigger', 'Gate', 'Delay', 'Repeat', 'Dialogue', 'Choice', 'Branch', 'Flag', 'Save', 'Load']);
-		const query = createFunctionRegistryEntry({ index: 1, name: 'query', executor: 'Query', constructor: [], output: { kind: 'json' } });
-		assert.throws(() => validateFunctionRegistryExecutors([query], catalog), /does not exist in Code/);
+		assert.ok(catalog.has('Query'));
+		assert.ok(!catalog.has('Sort'));
+		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Trigger', 'Gate', 'Delay', 'Repeat', 'Dialogue', 'Choice', 'Branch', 'Flag', 'Query', 'Filter', 'Aggregate', 'Snapshot', 'Save', 'Load']);
+		const sort = createFunctionRegistryEntry({ index: 1, name: 'sort', executor: 'Sort', constructor: [], output: { kind: 'json' } });
+		assert.throws(() => validateFunctionRegistryExecutors([sort], catalog), /does not exist in Code/);
 	});
 
 	test('Function Catalog lists the specified categories and primitives', () => {

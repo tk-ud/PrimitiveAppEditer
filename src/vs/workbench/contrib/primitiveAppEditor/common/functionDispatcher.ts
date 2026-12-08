@@ -6,6 +6,7 @@
 import {
 	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition, distanceDefinition,
 	branchDefinition, choiceDefinition, dialogueDefinition, evaluateBranch, evaluateChoice, evaluateDialogue, evaluateFlag, flagDefinition,
+	aggregateDefinition, evaluateAggregate, evaluateFilter, evaluateQuery, evaluateSnapshot, filterDefinition, queryDefinition, snapshotDefinition,
 	delayDefinition, evaluateDelay, evaluateGate, evaluateRepeat, evaluateTrigger, gateDefinition, repeatDefinition, triggerDefinition,
 	evaluateDistance, evaluateMove, evaluateRotate, evaluateScale, moveDefinition, rotateDefinition, scaleDefinition,
 	evaluateAction, evaluateAdd, evaluateAxis, evaluateKey, evaluatePointer, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
@@ -80,6 +81,11 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[choiceDefinition.executor, evaluateChoice],
 	[branchDefinition.executor, evaluateBranch],
 	[flagDefinition.executor, evaluateFlag],
+	// Data Primitives (17. Data Primitive): json records in Runtime Memory only (no Storage / Resolver access).
+	[queryDefinition.executor, evaluateQuery],
+	[filterDefinition.executor, evaluateFilter],
+	[aggregateDefinition.executor, evaluateAggregate],
+	[snapshotDefinition.executor, evaluateSnapshot],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],

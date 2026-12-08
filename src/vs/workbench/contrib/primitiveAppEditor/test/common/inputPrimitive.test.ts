@@ -199,7 +199,7 @@ suite('Primitive App Editor - Input Primitive (Key / Axis / Pointer / Action)', 
 		assert.strictEqual(dispatch('Axis', { value: 2, dead_zone: 0.1, scale: 3 }), 3);
 		assert.deepStrictEqual(dispatch('Pointer', { value: { x: 1, y: 2 } }), [1, 2]);
 		assert.strictEqual(dispatch('Action', { phase: 'held', value: true, previous: true }), true);
-		for (const name of ['key', 'axis', 'pointer', 'action', 'Query']) {
+		for (const name of ['key', 'axis', 'pointer', 'action', 'Unknown']) {
 			assert.throws(() => dispatch(name, { value: 1 }), UnknownFunctionException, name);
 		}
 		const args = Object.freeze({ phase: 'pressed', value: 1, previous: false });

@@ -208,7 +208,7 @@ suite('Primitive App Editor - Story Primitive (Dialogue / Choice / Branch / Flag
 		assert.strictEqual(dispatch('Choice', { options: ['a', 'b'], selection: 5 }), null);
 		assert.strictEqual(dispatch('Branch', { condition: false, when_true: 'a', when_false: 'b' }), 'b');
 		assert.strictEqual(dispatch('Flag', { flags: { a: true }, name: 'a' }), true);
-		for (const name of ['dialogue', 'choice', 'branch', 'flag', 'Query']) {
+		for (const name of ['dialogue', 'choice', 'branch', 'flag', 'Unknown']) {
 			assert.throws(() => dispatch(name, { lines: [] }), UnknownFunctionException, name);
 		}
 		const args = Object.freeze({ lines: Object.freeze(['a', 'b']), index: 1 });

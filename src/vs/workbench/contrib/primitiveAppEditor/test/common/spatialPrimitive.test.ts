@@ -202,7 +202,7 @@ suite('Primitive App Editor - Spatial Primitive (Move / Rotate / Scale / Distanc
 		assert.deepStrictEqual(dispatch('Rotate', { axis: [1, 0, 0], angle: 0 }), [0, 0, 0, 1]);
 		assert.deepStrictEqual(dispatch('Scale', { value: [1, 2], factor: 3 }), [3, 6]);
 		assert.strictEqual(dispatch('Distance', { a: [0, 0], b: [3, 4] }), 5);
-		for (const name of ['move', 'rotate', 'scale', 'distance', 'Query']) {
+		for (const name of ['move', 'rotate', 'scale', 'distance', 'Unknown']) {
 			assert.throws(() => dispatch(name, { value: [1] }), UnknownFunctionException, name);
 		}
 		const position = [1, 2];
