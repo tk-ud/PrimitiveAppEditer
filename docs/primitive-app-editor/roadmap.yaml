@@ -4730,3 +4730,169 @@ diagnostics:
         "first_seen": "2026-12-04T04:19:31Z"
         "last_seen": "2026-12-04T04:31:37Z"
         "occurrences": 2
+      - "id": "gd-20261208T122627Z-cp.inspector.save-pointer-s07"
+        "fingerprint": "cp.inspector.save-pointer|s07|operation_error|inspector.save"
+        "state": "open"
+        "checkpoint": "cp.inspector.save-pointer"
+        "bundles":
+          - "editor.inspector-surface"
+        "roadmap_status":
+          "editor.inspector-surface": "implemented"
+        "step": "s07"
+        "kind": "operation_error"
+        "report":
+          "summary": "A single pointer click on Inspector Save does not save the value typed into the focused int Control"
+          "category": "inspector-save"
+          "suspected_bundles":
+            - "editor.inspector-surface"
+        "measured":
+          "marker": "inspector.save"
+          "locator": "marker:inspector.action.save"
+          "expected": "action click"
+          "actual": "failed"
+          "error": "Locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for locator(\"[id=\\\"workbench.parts.auxiliarybar\\\"]\").locator(\"[data-pae-marker=\\\"inspector.root\\\"]\").locator(\"[data-pae-marker=\\\"inspector.action.save\\\"]\").first\n  -     - locator resolved to <button disabled title=\"Save\" type=\"button\" aria-label=\"Save\" data-pae-marker=\"inspector.action.save\" class=\"pae-icon-button codicon codicon-save\"></button>\n  -   - attempting click action\n  -     2 × waiting for element to be visible, enabled and stable\n  -       - element is not enabled\n  -     - retrying click action\n  -     - waiting 20ms\n  -     2 × waiting for element to be visible, enabled and stable\n  -       - element is not enabled\n  -     - retrying click action\n  -       - waiting 100ms\n  -     10 × waiting for element to be visible, enabled and stable\n  -        - element is not enabled\n  -      - retrying click action\n  -        - waiting 500ms\n"
+          "target":
+            "repository_commit": "f2a17b46d2bb1cfdcc94d12639762b421b47f380"
+            "gui_map_digest": "26202c18ebbe77b0409701083f27573638d05a5d"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T123317899444Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.inspector.save-pointer/s07.png"
+        "first_seen": "2026-12-08T12:26:27Z"
+        "last_seen": "2026-12-08T12:37:27Z"
+        "occurrences": 2
+      - "id": "gd-20261208T122740Z-cp.registry.relation-identity-s21"
+        "fingerprint": "cp.registry.relation-identity|s21|marker_not_found|node.data"
+        "state": "open"
+        "checkpoint": "cp.registry.relation-identity"
+        "bundles":
+          - "registry.relation-identity"
+          - "editor.relation-identity-ui"
+        "roadmap_status":
+          "registry.relation-identity": "implemented"
+          "editor.relation-identity-ui": "implemented"
+        "step": "s21"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Relations with the same main table are not shown by their own name / label in the Data view"
+          "category": "registry-identity"
+          "suspected_bundles":
+            - "editor.relation-identity-ui"
+        "measured":
+          "marker": "node.data"
+          "locator": "marker:sidebar.node"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'node.data' not found within 5000ms"
+          "target":
+            "repository_commit": "f2a17b46d2bb1cfdcc94d12639762b421b47f380"
+            "gui_map_digest": "1631c00941a77ff8bcfff0d63c3e01dda46778d3"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T123317899444Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.registry.relation-identity/s21.png"
+        "first_seen": "2026-12-08T12:27:40Z"
+        "last_seen": "2026-12-08T12:38:39Z"
+        "occurrences": 2
+      - "id": "gd-20261208T122802Z-cp.registry.table-namespace-s12"
+        "fingerprint": "cp.registry.table-namespace|s12|marker_not_found|surface.registry"
+        "state": "open"
+        "checkpoint": "cp.registry.table-namespace"
+        "bundles":
+          - "registry.table-namespace-change"
+          - "editor.registry-editor"
+        "roadmap_status":
+          "registry.table-namespace-change": "implemented"
+          "editor.registry-editor": "implemented"
+        "step": "s12"
+        "kind": "marker_not_found"
+        "report":
+          "summary": "Table Logical Namespace change check failed"
+          "category": "registry-namespace"
+          "suspected_bundles":
+            - "registry.table-namespace-change"
+        "measured":
+          "marker": "surface.registry"
+          "locator": "marker:editor.registry_editor"
+          "expected": "1 match"
+          "actual": "0 matches"
+          "error": "marker 'surface.registry' not found within 5000ms"
+          "target":
+            "repository_commit": "f2a17b46d2bb1cfdcc94d12639762b421b47f380"
+            "gui_map_digest": "e2fa6a0d71030894cc636d1d22b29a9ce26d2087"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T123317899444Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.registry.table-namespace/s12.png"
+        "first_seen": "2026-12-08T12:28:02Z"
+        "last_seen": "2026-12-08T12:39:01Z"
+        "occurrences": 2
+      - "id": "gd-20261208T122949Z-cp.workbench.views-s01"
+        "fingerprint": "cp.workbench.views|s01|expectation_failed|group.explorer"
+        "state": "open"
+        "checkpoint": "cp.workbench.views"
+        "bundles":
+          - "workbench.views"
+        "roadmap_status":
+          "workbench.views": "implemented"
+        "step": "s01"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Workbench view placement check failed"
+          "category": "placement"
+          "suspected_bundles":
+            - "workbench.views"
+        "measured":
+          "marker": "group.explorer"
+          "locator": "marker:sidebar.group"
+          "expected": "count eq 1"
+          "actual": "count == 3"
+          "error": "expectation count on 'group.explorer' failed"
+          "target":
+            "repository_commit": "f2a17b46d2bb1cfdcc94d12639762b421b47f380"
+            "gui_map_digest": "68fb55710b87bb5100f014dce51981724403eba1"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T123317899444Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.workbench.views/s01.png"
+        "first_seen": "2026-12-08T12:29:49Z"
+        "last_seen": "2026-12-08T12:40:49Z"
+        "occurrences": 2
+      - "id": "gd-20261208T123201Z-cp.data.value-display-s03"
+        "fingerprint": "cp.data.value-display|s03|expectation_failed|property.control"
+        "state": "open"
+        "checkpoint": "cp.data.value-display"
+        "bundles":
+          - "editor.data-grid-json-display"
+          - "editor.timestamp-timezone"
+        "roadmap_status":
+          "editor.data-grid-json-display": "implemented"
+          "editor.timestamp-timezone": "implemented"
+        "step": "s03"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Inspector timestamp Control is not presented in the display time zone with its zone"
+          "category": "timestamp-timezone"
+          "suspected_bundles":
+            - "editor.timestamp-timezone"
+        "measured":
+          "marker": "property.control"
+          "locator": "marker:inspector.property.control"
+          "expected": "input_value == '2026-11-01T09:00:00'"
+          "actual": "'2026-11-01T09:00'"
+          "error": "expectation text_equals on 'property.control' failed"
+          "target":
+            "repository_commit": "f2a17b46d2bb1cfdcc94d12639762b421b47f380"
+            "gui_map_digest": "920f14e1edc17ec402cd1c956349b56faf9f67b3"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T124123934476Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.data.value-display/s03.png"
+        "first_seen": "2026-12-08T12:32:01Z"
+        "last_seen": "2026-12-08T12:41:30Z"
+        "occurrences": 2
