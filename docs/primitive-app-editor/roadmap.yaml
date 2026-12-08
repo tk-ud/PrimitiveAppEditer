@@ -3904,8 +3904,15 @@ section:
               - "§22 Execute"
         depends_on:
           - "function.executor-dispatch-conformance"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.ts: triggerDefinition / gateDefinition / delayDefinition / repeatDefinition match the App Editer.md 17. Event Primitive Registry examples (Trigger input events: json -> bool; Gate parameters open: bool default true; Delay parameters start 0 / duration 0 -> bool; Repeat parameters start 0 / interval 1 -> double); Code Primitives Trigger / Gate / Delay / Repeat and evaluateTrigger / evaluateGate / evaluateDelay / evaluateRepeat (no Function Instance state; non-array events, duration < 0, interval <= 0, non-finite double / result fail Evaluate); added to implementedFunctionPrimitives"
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/functionDispatcher.ts: Trigger / Gate / Delay / Repeat selected by executor"
+          - "No earlier producer required an integration fix (existing source: event / source: time Resolve Input, function_dependency and bool Registry default check used as is); existing tests that used Trigger as the not-yet-implemented example now use Dialogue"
+          - "test/common/eventPrimitive.test.ts: contracts / signatures, Registry Conformance with and without defaults, normal / boundary / error per primitive (empty and non-array / non-JSON events, Gate truth table and non-bool values, duration < 0, interval <= 0, time < start, time = start, invalid doubles, non-finite result), dispatch by executor and purity"
+          - "test/node/eventPrimitiveRuntime.test.ts: Declaration Scan -> Function Binding -> RuntimeLoop on project.sqlite across multiple frames: Trigger with source: event (string / { key } events, other and whitespace keys not matched, no events -> false) feeding Gate via function_output + function_dependency with open from a Target (source: state), execution.kind event; Delay / Repeat with source: time and start from a Target via source: state (time < start, = start, interval boundaries, elapsed = duration), Code Primitive defaults; duration < 0 / interval = 0 / interval < 0 / non-array events rejecting the frame atomically"
+          - "esbuild bundle of all primitiveAppEditor test/common + test/node tests with mocha (tdd) and @vscode/sqlite3 on Node 22: 613 passing, 0 failing; tsc 5.9 strict: 0 errors in changed files"
+          - "commit c28a5dbb"
         remaining: []
 
       - id: "function.primitive-story"
