@@ -57,10 +57,11 @@ suite('Primitive App Editor - function primitive', () => {
 	test('executors outside the implemented primitives are rejected and the catalog is not completed', () => {
 		const catalog = createFunctionPrimitiveExecutorCatalog();
 		assert.ok(catalog.has('Linear'));
-		assert.ok(!catalog.has('Sin'));
-		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Save', 'Load']);
-		const sin = createFunctionRegistryEntry({ index: 1, name: 'sin', executor: 'Sin', constructor: [], output: { kind: 'double' } });
-		assert.throws(() => validateFunctionRegistryExecutors([sin], catalog), /does not exist in Code/);
+		assert.ok(catalog.has('Sin'));
+		assert.ok(!catalog.has('Clamp'));
+		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Save', 'Load']);
+		const clamp = createFunctionRegistryEntry({ index: 1, name: 'clamp', executor: 'Clamp', constructor: [], output: { kind: 'double' } });
+		assert.throws(() => validateFunctionRegistryExecutors([clamp], catalog), /does not exist in Code/);
 	});
 
 	test('Function Catalog lists the specified categories and primitives', () => {
