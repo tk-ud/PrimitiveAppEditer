@@ -5,6 +5,7 @@
 
 import {
 	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition, distanceDefinition,
+	delayDefinition, evaluateDelay, evaluateGate, evaluateRepeat, evaluateTrigger, gateDefinition, repeatDefinition, triggerDefinition,
 	evaluateDistance, evaluateMove, evaluateRotate, evaluateScale, moveDefinition, rotateDefinition, scaleDefinition,
 	evaluateAction, evaluateAdd, evaluateAxis, evaluateKey, evaluatePointer, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
 	expDefinition, FunctionKindBindings, linearDefinition, loadDefinition, logisticDefinition, keyDefinition, noiseDefinition, pointerDefinition, saveDefinition, setDefinition, sinDefinition, toggleDefinition,
@@ -68,6 +69,11 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[rotateDefinition.executor, evaluateRotate],
 	[scaleDefinition.executor, evaluateScale],
 	[distanceDefinition.executor, evaluateDistance],
+	// Event Primitives (17. Event Primitive): event list (source: event), bool signal, frame time (source: time).
+	[triggerDefinition.executor, evaluateTrigger],
+	[gateDefinition.executor, evaluateGate],
+	[delayDefinition.executor, evaluateDelay],
+	[repeatDefinition.executor, evaluateRepeat],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],

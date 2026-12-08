@@ -61,10 +61,11 @@ suite('Primitive App Editor - function primitive', () => {
 		assert.ok(catalog.has('Clamp'));
 		assert.ok(catalog.has('Key'));
 		assert.ok(catalog.has('Move'));
-		assert.ok(!catalog.has('Trigger'));
-		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Save', 'Load']);
-		const trigger = createFunctionRegistryEntry({ index: 1, name: 'trigger', executor: 'Trigger', constructor: [], output: { kind: 'bool' } });
-		assert.throws(() => validateFunctionRegistryExecutors([trigger], catalog), /does not exist in Code/);
+		assert.ok(catalog.has('Trigger'));
+		assert.ok(!catalog.has('Dialogue'));
+		assert.deepStrictEqual(implementedFunctionPrimitives.map(d => d.executor), ['Linear', 'Sin', 'Exp', 'Logistic', 'Noise', 'Set', 'Add', 'Clamp', 'Toggle', 'Compare', 'Key', 'Axis', 'Pointer', 'Action', 'Move', 'Rotate', 'Scale', 'Distance', 'Trigger', 'Gate', 'Delay', 'Repeat', 'Save', 'Load']);
+		const dialogue = createFunctionRegistryEntry({ index: 1, name: 'dialogue', executor: 'Dialogue', constructor: [], output: { kind: 'text' } });
+		assert.throws(() => validateFunctionRegistryExecutors([dialogue], catalog), /does not exist in Code/);
 	});
 
 	test('Function Catalog lists the specified categories and primitives', () => {

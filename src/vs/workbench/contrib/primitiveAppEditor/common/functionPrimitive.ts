@@ -3,6 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
  *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare),
  *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Spatial Primitive (Move / Rotate / Scale / Distance),
+ *  17. Event Primitive (Trigger / Gate / Delay / Repeat),
  *  17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
@@ -904,6 +905,147 @@ export function evaluateDistance(values: MathArguments): number {
 
 // #endregion
 
+// #region Event Primitive (Trigger / Gate / Delay / Repeat)
+
+/**
+ * Event Primitives (17. Event Primitive) output the signal that holds in the frame from an event list, a bool signal or
+ * the frame time. Catalog Primitive Rules (17) apply: pure Evaluate (no Function Instance state across frames); frame-to-
+ * frame state such as a start time is kept in a Target and read through `source: state` or given as a parameter; the
+ * frame time arrives through `source: time` in the Runtime Host unit (not interpreted); the event list arrives through
+ * `source: event` (the frame's events named `key`, in arrival order, empty when none). An invalid value fails Evaluate
+ * (frame reject) instead of being completed.
+ */
+
+/** Trigger: `output = (number of events > 0)`. `Trigger()`, `Evaluate(events) -> bool`; events that are not an array fail Evaluate. */
+export class Trigger {
+
+	evaluate(events: unknown): boolean {
+		if (!Array.isArray(events)) {
+			throw new FunctionPrimitiveError(`trigger: events must be an array (got ${events === null ? 'null' : typeof events})`);
+		}
+		if (!isJsonValue(events)) {
+			throw new FunctionPrimitiveError('trigger: events must be a JSON value');
+		}
+		return events.length > 0;
+	}
+}
+
+/** Gate: `output = signal and open`. `Gate()`, `Evaluate(signal, open) -> bool`. */
+export class Gate {
+
+	evaluate(signal: boolean, open: boolean): boolean {
+		return signal && open;
+	}
+}
+
+/** Delay: `output = (time - start >= duration)`. `Delay()`, `Evaluate(time, start, duration) -> bool`; duration < 0 fails Evaluate. */
+export class Delay {
+
+	evaluate(time: number, start: number, duration: number): boolean {
+		if (duration < 0) {
+			throw new FunctionPrimitiveError(`delay: duration ${String(duration)} must not be negative`);
+		}
+		return requireFiniteResult(time - start, 'delay') >= duration;
+	}
+}
+
+/**
+ * Repeat: `time < start -> 0`, `time >= start -> floor((time - start) / interval)` (completed intervals).
+ * `Repeat()`, `Evaluate(time, start, interval) -> double`; interval <= 0 fails Evaluate.
+ */
+export class Repeat {
+
+	evaluate(time: number, start: number, interval: number): number {
+		if (!(interval > 0)) {
+			throw new FunctionPrimitiveError(`repeat: interval ${String(interval)} must be greater than 0`);
+		}
+		if (time < start) {
+			return 0;
+		}
+		return requireFiniteResult(Math.floor((time - start) / interval), 'repeat');
+	}
+}
+
+const boolOutput = Object.freeze({ kind: 'bool' });
+const timeInput = Object.freeze([Object.freeze({ name: 'time', kind: 'double' })]);
+
+export const triggerDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'trigger',
+	executor: 'Trigger',
+	formula: 'output = (number of events > 0) (events = the frame events of key, source: event)',
+	signature: 'Trigger(); Evaluate(events) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'events', kind: 'json' })]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: boolOutput,
+});
+
+export const gateDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'gate',
+	executor: 'Gate',
+	formula: 'output = signal and open',
+	signature: 'Gate(); Evaluate(signal, open) -> bool',
+	input: Object.freeze([Object.freeze({ name: 'signal', kind: 'bool' })]),
+	constructor: noArguments,
+	parameters: Object.freeze([Object.freeze({ name: 'open', kind: 'bool', default: true })]),
+	output: boolOutput,
+});
+
+export const delayDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'delay',
+	executor: 'Delay',
+	formula: 'output = (time - start >= duration)',
+	signature: 'Delay(); Evaluate(time, start, duration) -> bool',
+	input: timeInput,
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('start', 0), doubleOf('duration', 0)]),
+	output: boolOutput,
+});
+
+export const repeatDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'repeat',
+	executor: 'Repeat',
+	formula: 'time < start -> output = 0; time >= start -> output = floor((time - start) / interval)',
+	signature: 'Repeat(); Evaluate(time, start, interval) -> double',
+	input: timeInput,
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('start', 0), doubleOf('interval', 1)]),
+	output: doubleOutput,
+});
+
+/** Evaluates a Trigger with the Registry-shaped arguments. */
+export function evaluateTrigger(values: MathArguments): boolean {
+	return new Trigger().evaluate(values.events);
+}
+
+/** Evaluates a Gate with the Registry-shaped arguments; an absent open takes the Code Primitive default. */
+export function evaluateGate(values: MathArguments): boolean {
+	return new Gate().evaluate(
+		requireValueOfKind('bool', values.signal, 'gate: signal') as boolean,
+		values.open === undefined ? true : requireValueOfKind('bool', values.open, 'gate: open') as boolean,
+	);
+}
+
+/** Evaluates a Delay with the Registry-shaped arguments; absent start / duration take the Code Primitive defaults. */
+export function evaluateDelay(values: MathArguments): boolean {
+	return new Delay().evaluate(
+		requireFiniteDouble(values.time, 'delay: time'),
+		doubleOrDefault(values.start, 0, 'delay: start'),
+		doubleOrDefault(values.duration, 0, 'delay: duration'),
+	);
+}
+
+/** Evaluates a Repeat with the Registry-shaped arguments; absent start / interval take the Code Primitive defaults. */
+export function evaluateRepeat(values: MathArguments): number {
+	return new Repeat().evaluate(
+		requireFiniteDouble(values.time, 'repeat: time'),
+		doubleOrDefault(values.start, 0, 'repeat: start'),
+		doubleOrDefault(values.interval, 1, 'repeat: interval'),
+	);
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -1051,6 +1193,7 @@ export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinitio
 	setDefinition, addDefinition, clampDefinition, toggleDefinition, compareDefinition,
 	keyDefinition, axisDefinition, pointerDefinition, actionDefinition,
 	moveDefinition, rotateDefinition, scaleDefinition, distanceDefinition,
+	triggerDefinition, gateDefinition, delayDefinition, repeatDefinition,
 	saveDefinition, loadDefinition,
 ]);
 
