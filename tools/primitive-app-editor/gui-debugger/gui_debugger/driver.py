@@ -8,6 +8,7 @@ css -> justified selector. No image recognition, no coordinates, no positional s
 from __future__ import annotations
 
 import os
+import re
 import time
 from typing import Any
 from urllib.parse import urlsplit
@@ -27,6 +28,24 @@ _CONTEXT_JS = """() => {
 # Navigation identity of the current document (Window Reload Step, §10). Read-only.
 _DOCUMENT_JS = "() => String(performance.timeOrigin)"
 OPEN_FOLDER_COMMAND = "File: Open Folder..."  # Code OSS workbench.action.files.openFolder (en)
+# Command Palette candidates (GUI Debug Tool.md §9 Action command の候補選択), read-only from the Code OSS-owned Quick Input
+# DOM: the open widget's input value and, per rendered list row, the label of its first line (the IconLabel name; not the
+# description, keybinding, separator or detail). null while the widget is hidden.
+_QUICK_INPUT_ROW = ".quick-input-widget .quick-input-list .monaco-list-row"
+# The entry label (IconLabel name of the entry's first row); description / detail / keybinding are not part of the label.
+_QUICK_INPUT_LABEL = ".quick-input-list-row > .monaco-icon-label .monaco-icon-name-container"
+_QUICK_INPUT_JS = """() => {
+	const w = document.querySelector('.quick-input-widget');
+	if (!w || getComputedStyle(w).display === 'none') { return null; }
+	const input = w.querySelector('.quick-input-box input');
+	const labels = Array.from(w.querySelectorAll('.quick-input-list .monaco-list-row')).map(r => {
+		const n = r.querySelector('.quick-input-list-row > .monaco-icon-label .monaco-icon-name-container');
+		return n ? (n.innerText || n.textContent || '') : '';
+	});
+	return { input: input ? input.value : null, labels };
+}"""
+_COMMAND_MIN_CLICK_MS = 500
+_COMMAND_POLL_MS = 50
 
 _CONNECTION_HINTS = ("Target closed", "Target page, context or browser has been closed", "Connection closed", "has been disconnected", "Browser has been closed")
 
@@ -35,6 +54,11 @@ def _is_workbench_url(url: str) -> bool:
 	# workbench.html (packaged) and workbench-dev.html (scripts/code.*), with or without query / fragment
 	path = urlsplit(url).path
 	return "workbench" in path and path.endswith(".html")
+
+
+def _label_pattern(label: str) -> "re.Pattern[str]":
+	"""Whole-text match of a whitespace-normalized label: each run of whitespace in the label matches any whitespace run."""
+	return re.compile(r"^\s*" + r"\s+".join(re.escape(w) for w in label.split(" ")) + r"\s*$")
 
 
 def _css_attr(value: str) -> str:
@@ -246,7 +270,7 @@ class PlaywrightDriver:
 			self._raise(e)
 
 	# ---- operation ----
-	def perform(self, action: str, chain: list[dict] | None, item: dict | None, value: Any) -> None:
+	def perform(self, action: str, chain: list[dict] | None, item: dict | None, value: Any, timeout_ms: int = 5000) -> None:
 		try:
 			if chain is not None:
 				loc, idx = self._matches(chain, item)
@@ -276,15 +300,62 @@ class PlaywrightDriver:
 			elif action == "press":
 				self.page.keyboard.press(str(value))
 			elif action == "command":
-				self.page.keyboard.press("F1")
-				self.page.keyboard.type(str(value))
-				self.page.keyboard.press("Enter")
+				self._run_command(str(value), timeout_ms)
 			else:
 				raise DriverError(f"unsupported action {action}")
 		except (ConnectionLost, DriverError):
 			raise
 		except Exception as e:
 			self._raise(e)
+
+	def _run_command(self, value: str, timeout_ms: int) -> None:
+		"""§9 Action command の候補選択: open the Command Palette, enter `value`, wait within the step timeout for the
+		candidate list to hold exactly one entry whose whitespace-normalized label equals `value`, and run that entry.
+		The first / focused entry is never run by position (§8 Prohibited). 0 matches (timeout) or 2+ matches close
+		the palette and run nothing (DriverError -> operation_error)."""
+		want = normalize_text(value)
+		kb = self.page.keyboard
+		kb.press("F1")
+		kb.type(value)
+		deadline = time.monotonic() + timeout_ms / 1000.0
+		matches: list[int] = []
+		while True:
+			state = self.page.evaluate(_QUICK_INPUT_JS)
+			if state is not None and normalize_text((state.get("input") or "").lstrip(">")) == want:
+				matches = [i for i, label in enumerate(state["labels"]) if normalize_text(label) == want]
+				if len(matches) == 1:
+					break
+			if time.monotonic() >= deadline:
+				self._close_palette()
+				if state is None:
+					raise DriverError(f"command '{value}': the Command Palette did not open within {timeout_ms}ms")
+				raise DriverError(f"command '{value}': {len(matches)} Command Palette entries have this label within {timeout_ms}ms "
+								  f"(exactly 1 required; nothing was run)")
+			self.page.wait_for_timeout(_COMMAND_POLL_MS)
+		# The click target is bound to the label, never to the matched position (§8 Prohibited): Playwright re-resolves the
+		# locator for every attempt, so a list re-rendered / re-sorted after the match still yields the entry with this label,
+		# and a list holding 2+ entries with this label at the click is a strict-mode error before anything is pressed.
+		row = self.page.locator(_QUICK_INPUT_ROW).filter(has=self.page.locator(_QUICK_INPUT_LABEL, has_text=_label_pattern(want)))
+		remaining_ms = max(int((deadline - time.monotonic()) * 1000), _COMMAND_MIN_CLICK_MS)
+		try:
+			row.click(timeout=remaining_ms)
+		except Exception as e:
+			if any(h in str(e) for h in _CONNECTION_HINTS):
+				raise ConnectionLost(str(e)) from e
+			try:
+				count = row.count()
+			except Exception:
+				count = -1
+			self._close_palette()
+			found = f"{count} Command Palette entries have this label" if count >= 0 else "the entry could not be resolved"
+			raise DriverError(f"command '{value}': {found} at the click within {remaining_ms}ms (exactly 1 required; nothing was run)") from e
+
+	def _close_palette(self) -> None:
+		"""Escape, then wait (bounded) until the Quick Input widget is hidden, so the failed step leaves it closed."""
+		self.page.keyboard.press("Escape")
+		deadline = time.monotonic() + 2.0
+		while self.page.evaluate(_QUICK_INPUT_JS) is not None and time.monotonic() < deadline:
+			self.page.wait_for_timeout(_COMMAND_POLL_MS)
 
 	def screenshot(self, path: str) -> None:
 		if self.page is None:

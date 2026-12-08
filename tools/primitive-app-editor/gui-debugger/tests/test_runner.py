@@ -43,7 +43,7 @@ class FakeDriver:
 	def item_ids(self, chain):
 		return {e["attributes"]["data-pae-item"] for e in self._els(chain, None) if "data-pae-item" in e.get("attributes", {})}
 
-	def perform(self, action, chain, item, value):
+	def perform(self, action, chain, item, value, timeout_ms=5000):
 		if self.perform_error:
 			raise DriverError(self.perform_error)
 		self.actions.append((action, chain[-1]["value"] if chain else None, value))

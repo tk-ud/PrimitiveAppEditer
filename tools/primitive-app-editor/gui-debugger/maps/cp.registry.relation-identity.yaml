@@ -56,8 +56,6 @@ gui_map:
     group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
     node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
     new.relation: { kind: "role", value: "button:New Relation", within: "view.registry" }
-    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
-    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
 
     # Registry Editor Tab of the Relation (surface Marker `editor.${tabKind}` = editor.registry_editor).
     surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
@@ -272,15 +270,18 @@ gui_map:
         - { assert: "text_equals", target: "inspector.control", item: { identity: "{{ inputs.prop_name }}" }, source: "input_value", value: "{{ inputs.relation_name }}" }
         - { assert: "count", target: "registry.join", item: { text: "{{ inputs.join_text }}" }, op: "eq", value: 1 }
     - id: "s21"
-      title: "The Data view lists both Relations by their own labels"
+      # App Editer.md 39 Side Bar: the Data view shows Physical Tables / Raw Data only; Relations are listed in the
+      # Registry view's Relation Group. A Relation UUID is the Item Identity of a Relation Group node only (Table /
+      # Column nodes carry Table / Column UUIDs), so node.registry + identity addresses the Relation node.
+      title: "The Registry view lists both Relations by their own labels"
       action: "command"
-      value: "View: Show Data"
+      value: "View: Show Registry"
       expect:
-        - { assert: "visible", target: "view.data" }
-        - { assert: "text_contains", target: "node.data", item: { identity: "{{ captures.new_relation }}" }, value: "{{ inputs.relation_label }}" }
-        - { assert: "text_contains", target: "node.data", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ captures.new_relation }}" }, value: "{{ inputs.relation_label }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
       report:
-        summary: "Relations with the same main table are not shown by their own name / label in the Data view"
+        summary: "Relations with the same main table are not shown by their own name / label in the Registry view"
         category: "registry-identity"
         suspected_bundles: ["editor.relation-identity-ui"]
 

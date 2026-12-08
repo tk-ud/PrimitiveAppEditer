@@ -28,7 +28,8 @@ class Driver(Protocol):
 	def count(self, chain: list[dict], item: dict | None) -> int: ...
 	def observe(self, chain: list[dict], item: dict | None) -> dict: ...
 	def item_ids(self, chain: list[dict]) -> set[str]: ...
-	def perform(self, action: str, chain: list[dict] | None, item: dict | None, value: Any) -> None: ...
+	# timeout_ms: the step timeout (§9 Action command waits for its Command Palette entry within it)
+	def perform(self, action: str, chain: list[dict] | None, item: dict | None, value: Any, timeout_ms: int = 5000) -> None: ...
 	def screenshot(self, path: str) -> None: ...
 	def check_window(self, window: str | None) -> str | None: ...
 	# Window Reload Step (§10): a `reloads: true` step records the document, waits for the navigation away from it and
@@ -323,7 +324,7 @@ class CheckpointRun:
 				self._perform_reloading(spec, action, alias, item, value)
 			else:
 				try:
-					self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value)
+					self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value, timeout_ms=timeout)
 				except DriverError as e:
 					raise StepFailure("operation_error", alias or "", self._locator_label(alias) if alias else "", f"action {action}", "failed", str(e))
 		if cap:
@@ -339,7 +340,8 @@ class CheckpointRun:
 		self.artifacts.log("step_reload_start", checkpoint=self.map.checkpoint_id, step=spec["id"])
 		action_error: str | None = None
 		try:
-			self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value)
+			self.driver.perform(action, self.chain(alias) if alias else None, self._item(item), value,
+								timeout_ms=int(spec.get("timeout_ms", self.default_timeout_ms)))
 		except (DriverError, ConnectionLost) as e:
 			action_error = str(e)  # the reload may tear the old document down while the action returns
 		if not self.driver.wait_navigation(token, self.reload_timeout_ms):

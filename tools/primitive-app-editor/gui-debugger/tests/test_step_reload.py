@@ -41,7 +41,7 @@ class ReloadingDriver(FakeDriver):
 		self.calls.append(("token", self.document))
 		return str(self.document)
 
-	def perform(self, action, chain, item, value):
+	def perform(self, action, chain, item, value, timeout_ms=5000):
 		super().perform(action, chain, item, value)
 		if (action, value) == self.reload_on and self.navigates:
 			self.document += 1

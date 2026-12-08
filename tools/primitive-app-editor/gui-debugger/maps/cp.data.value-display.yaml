@@ -8,7 +8,8 @@
 # UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `S`).
 # Display formats as implemented (common/timestampTimeZone.ts, common/editorControls.ts summarizeJsonValue):
 #   Data Grid timestamp cell   'YYYY-MM-DD HH:mm:ss (Asia/Tokyo UTC+09:00)'   (formatTimestampDisplay)
-#   Inspector timestamp input  'YYYY-MM-DDTHH:mm:ss' + `inspector.property.timezone` 'Asia/Tokyo UTC+09:00'
+#   Inspector timestamp input  datetime-local value in the HTML normalized form 'YYYY-MM-DDTHH:mm' (seconds omitted when
+#                              they are 0, e.g. 2026-11-01T09:00) + `inspector.property.timezone` 'Asia/Tokyo UTC+09:00'
 #   Data Grid json cell        single-line JSON.stringify text, e.g. {"rank":1,"tags":["fixture"]}
 # Grid cells are joined by whitespace in the row text (normalized), so each json / timestamp / date cell is asserted
 # together with its neighbouring cells: a cell bounded by known neighbours cannot also contain '[object Object]'.
@@ -103,7 +104,7 @@ gui_map:
       item: { identity: "{{ inputs.row_alice }}" }
       expect:
         - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, name: "type", op: "equals", value: "datetime-local" }
-        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-11-01T09:00:00" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-11-01T09:00" }
         - { assert: "text_equals", target: "property.timezone", item: { identity: "{{ inputs.col_joined_at }}" }, value: "{{ inputs.zone }}" }
         - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_birthday }}" }, source: "input_value", value: "2000-01-01" }
         - { assert: "disabled", target: "inspector.save" }
@@ -136,7 +137,7 @@ gui_map:
       action: "press"
       value: "Tab"
       expect:
-        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00:00" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00" }
         - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_joined_at }}" }, name: "data-pae-state", op: "equals", value: "valid" }
         - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_joined_at }}" } }
         - { assert: "enabled", target: "inspector.save" }
@@ -146,7 +147,7 @@ gui_map:
       target: "inspector.save"
       expect:
         - { assert: "text_contains", target: "grid.row", item: { identity: "{{ inputs.row_alice }}" }, value: "2000-01-01 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00) {\"rank\":1,\"tags\":[\"fixture\"]}" }
-        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00:00" }
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_joined_at }}" }, source: "input_value", value: "2026-12-01T10:00" }
         - { assert: "text_equals", target: "property.timezone", item: { identity: "{{ inputs.col_joined_at }}" }, value: "{{ inputs.zone }}" }
         - { assert: "attribute", target: "property", item: { identity: "{{ inputs.col_joined_at }}" }, name: "data-pae-draft", op: "absent" }
         - { assert: "disabled", target: "inspector.save" }

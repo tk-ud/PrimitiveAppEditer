@@ -1,0 +1,19 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9253
+status connection: connected
+detail report: {'summary': 'Data Grid value display check failed', 'category': 'data-grid-display', 'suspected_bundles': ['editor.data-grid-json-display', 'editor.timestamp-timezone']}
+[expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-12-01T10:00'
+actual: '202610-12-01T00:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T142541893175Z\screenshots\cp.data.value-display\s06.png
+detail report: {'summary': 'Data Grid value display check failed', 'category': 'data-grid-display', 'suspected_bundles': ['editor.data-grid-json-display', 'editor.timestamp-timezone']}
+[expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-12-01T10:00'
+actual: '202610-12-01T00:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T142541893175Z\screenshots\cp.data.value-display\s06.png
+log cp.data.value-display: Stopped -> failed
+status diagnostics: written 1 record(s)
+detail [expectation_failed] expectation text_equals on 'property.control' failed
+expected: input_value == '2026-12-01T10:00'
+actual: '202610-12-01T00:00'
+marker: property.control (marker:inspector.property.control) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261208T142541893175Z\screenshots\cp.data.value-display\s06.png

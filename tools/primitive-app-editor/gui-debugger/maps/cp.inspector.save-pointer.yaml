@@ -1,18 +1,18 @@
 # Checkpoint: a value typed into an Inspector int Control is saved by one pointer click on Save while the Control still
-# has focus (no Tab / blur before the click) (Editor UI.md §6 Component Dispatch / §8 Save Icon Button; GUI Debug Tool.md
-# §17 designed cp.inspector.save-pointer, Step 6 F-15 additional verification).
+# has focus (no Tab / blur before the click) (Editor UI.md §6 Component Dispatch / §6 Edit Value Commit / §8 Save Icon
+# Button; GUI Debug Tool.md §17 designed cp.inspector.save-pointer, Step 6 F-15 additional verification).
 # Fixture: seeded-project. Table 'Player', Raw Data rows Alice / Bob / Carol, Alice.level = 1. UUIDs are transcribed from
 # the fixture manifest (gui-fixtures/fixtures.ts `S`).
 # Write Checkpoint: Save updates player.level of row Alice in the Per-Checkpoint Working Directory copy.
 # Locators: Inspector = Secondary Side Bar part (`workbench.parts.auxiliarybar`) > `inspector.root`; property rows /
 # Controls carry the column UUID as Item Identity (browser/primitiveAppEditorInspectorProperties.ts). The property row
 # carries `data-pae-draft="unsaved"` while it holds an unsaved Edit Value (Inspector dirty) and no such attribute after Save.
-# Observation notes (not a product fix; the design presupposes no fix Bundle):
-# - The int Control commits its Edit Value on the DOM `change` event, and the header Save Icon Button is `disabled` until
-#   an Edit Value exists. A typed value without blur has not fired `change` yet, so at the moment of the pointer click
-#   Save may still be disabled. The `click` action (Playwright) waits for an enabled target and never blurs the Control,
-#   so on that behaviour s07 fails with a click timeout: that failure IS the F-15 reproduction record (step 4 -> Owner
-#   triage, step 5). s06 records the pre-click state without failing on it.
+# Edit Value Commit (Editor UI.md §6, editor.inspector-input-commit): a Properties Section Control commits its Edit Value
+# on every DOM `input` as well as on `change`, so the typed value is an Edit Value while the Control keeps focus, the
+# header Save Icon Button is enabled without a blur, and one pointer click on Save saves it. The `click` action
+# (Playwright) waits for an enabled target and never blurs the Control; if Save stayed disabled until a blur, s07 would
+# fail with a click timeout (the GUI Re-verification on f2a17b46d2b recorded that as F-15 / s07 operation_error before the
+# fix Bundle). s06 records the pre-click state without failing on it.
 # - The stored value '1' is cleared with End + Backspace before `type` so the result is exactly '42'.
 gui_map:
   version: 1

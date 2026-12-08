@@ -4034,8 +4034,14 @@ section:
           - "editor.inspector-surface"
           - "editor.column-unique-array-ui"
           - "editor.inspector-inline-validation"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit 964067bb50a: src/vs/workbench/contrib/primitiveAppEditor/browser/primitiveAppEditorInspectorProperties.ts onEditValueInput (Editor UI 6 Edit Value Commit): scalar Properties Section Controls and array editor element Controls commit the Edit Value on DOM input as well as change; a change repeating the committed value is not committed twice; the row is updated in place (no re-render), so focus and caret stay. Function Binding component (Editor UI 11) / Binding Section (Editor UI 5) unchanged (change commit)."
+          - "Test test/browser/primitiveAppEditorInspectorSession.test.ts 'Edit Value Commit (editor.inspector-input-commit) ...': focused int Control, input '' -> Inline Message 'A value is required.' with Save disabled; input '42' -> Save enabled, same Control element still focused, draft unsaved, no update before Save; following change with same value not committed twice; one click on Save saves HP 42."
+          - "Test test/browser/primitiveAppEditorInspectorProperties.test.ts 'an array element commits its Edit Value on input without re-rendering the element ...': text element input -> Edit Value ['a','bc'] then ['a',''], same element instance kept, change after input not committed twice."
+          - "Verification: npm run transpile-client exit 0; scripts\\test.bat --grep PrimitiveAppEditor (Electron renderer) 61 passing, 0 failing; npm run typecheck-client exit 0; eslint on the 3 changed files clean."
+          - "Mutation check: removing the input listener in the transpiled output made both new tests fail (59 passing / 2 failing); restored."
+          - "Targets GUI diagnostics record gd-20261208T122627Z-cp.inspector.save-pointer-s07 (F1); resolution is confirmed by the post-fix GUI Regression Runs."
         remaining: []
 
       - id: "tooling.gui-debugger-command-exact"
@@ -4061,8 +4067,14 @@ section:
         depends_on:
           - "tooling.gui-debugger"
           - "tooling.gui-debugger-insert-action"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commits 9023167adfe, c0cc4eb3a01: tools/primitive-app-editor/gui-debugger/gui_debugger/driver.py PlaywrightDriver._run_command (GUI Debug Tool.md §9 Action command の候補選択): F1, value entered, then within the step timeout the Code OSS Quick Input DOM is read (input value and, per list row, the first-line IconLabel name; not description / keybinding / separator / detail); exactly one row whose whitespace-normalized label equals value is clicked (its label re-checked at the click). 0 matches (timeout) / 2+ matches / list changed -> Escape, wait until the widget is hidden, DriverError (nothing run). The first / focused entry is never run by position (§8 Prohibited)."
+          - "gui_debugger/runner.py: Driver.perform takes timeout_ms; CheckpointRun passes the step timeout (timeout_ms / default) in normal and reloads: true steps; DriverError stays the step's operation_error (§10 Step Error). Test fakes (tests/test_runner.py, tests/test_step_reload.py) accept timeout_ms."
+          - "Stand-in contract tests tests/test_command_action.py (6): exact 'View: Close Editor' run while a recently used / label-sorted 'View: Close All Editor Groups' is first and the list re-renders 150 ms after input; whitespace-normalized match; 'View: Close' (words match 4 entries, label none) -> operation_error, nothing run, palette closed; duplicate labels -> operation_error, nothing run; step timeout reaches the driver; DriverError -> operation_error."
+          - "Verification: python -m unittest tests.test_command_action tests.test_runner tests.test_step_reload -> 38 tests OK (Windows 10, Python 3.12.0, Playwright 1.49.1, Chromium 1228). Mutation: restoring the old F1 / type / Enter behaviour made 4 stand-in tests fail. Full suite on Windows: the same 46 failures / errors with and without this change (Windows-only os.killpg, cp932 decoding, temp paths, plus test_designed_maps cp.inspector.save-pointer bundles which tooling.gui-maps-step4-conformance updates); the Linux CI workflow gui-debugger.yml runs the full suite."
+          - "Real Code OSS Quick Input DOM check (scratch Workbench and profile, not a Regression Run): after running View: Close All Editor Groups from the palette (recently used, listed first for the query), command 'View: Close Editor' with 2 editors open closed exactly one (tabs [a.txt, b.txt] -> [a.txt]); the labels read matched the palette entries; 'View: Close' -> operation_error, tabs unchanged, palette hidden."
+          - "No earlier producer bundle needed a fix beyond tooling.gui-debugger's command action, which this bundle targets (record gd-20261208T122802Z-cp.registry.table-namespace-s12, F2)."
         remaining: []
 
       - id: "tooling.gui-maps-step4-conformance"
@@ -4099,8 +4111,17 @@ section:
         depends_on:
           - "tooling.gui-debugger-command-exact"
           - "tooling.gui-maps-production-fixes"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit b3fc3edf6cc (GUI Debug Tool.md §17 GUI Re-verification (f2a17b46d2b) の期待値の仕様整合); comparisons stay exact, no step removed, no assert weakened."
+          - "maps/cp.registry.relation-identity.yaml s21: command View: Show Registry, expect visible view.registry + text_contains node.registry item.identity captures.new_relation / inputs.account_ref with each Relation label (App Editer.md §39 Side Bar). Unused aliases view.data / node.data removed; no marker added. Target alias changed, so the diagnostics fingerprint changes (resolution of the old record is checked on the same step id s21)."
+          - "maps/cp.workbench.views.yaml s01: inputs.working_directory 'empty-project' (fixture directory name); group.explorer item.text Working Directory / functions / scripts each eq 1 and group.explorer eq 3 (same structure as cp.workbench.app-explorer-programs s02)."
+          - "maps/cp.data.value-display.yaml s03 / s06 / s07: joined_at input_value text_equals 2026-11-01T09:00 / 2026-12-01T10:00 (HTML datetime-local normalization); header comment describes the normalized form; Grid display / zone expectations unchanged."
+          - "maps/cp.inspector.save-pointer.yaml: header comment states Editor UI.md §6 Edit Value Commit; steps / expects unchanged; checkpoint bundles / condition add editor.inspector-input-commit as the §17 designed entry lists (planned:editor.inspector-input-commit)."
+          - "Command values: every command value of the 31 shipped maps is one of 10 labels (File: Open Folder..., View: Close Editor, View: Show App Debug / App Explorer / Assets / Build / Data / Functions / Registry / Renderer); on a scratch Code OSS Workbench (en, not a Regression Run) each label had exactly 1 exact-label Command Palette entry. View: Close Editor in cp.registry.table-namespace s11 / s12 and cp.build.export-checklists s13 unchanged; with tooling.gui-debugger-command-exact it runs workbench.action.closeActiveEditor."
+          - "tests/test_designed_maps.py: test_command_values_are_exact_command_palette_labels, test_relation_identity_s21_matches_relations_in_the_registry_view, test_views_s01_expects_the_working_directory_and_its_program_groups, test_value_display_compares_the_normalized_datetime_local_value, test_save_pointer_states_the_edit_value_commit_contract."
+          - "Verification: python -m unittest tests.test_designed_maps tests.test_gui_map -> 23 tests OK (all maps load under the GUI Map loader, §9 Validation). Full suite on Windows: 160 tests, no new failure versus the pre-change baseline; the previous test_designed_maps cp.inspector.save-pointer failure is fixed; the remaining 45 are Windows-only environment failures (os.killpg, cp932 decoding, temp paths) also present before the change. The Linux CI workflow gui-debugger.yml runs the full suite."
+          - "Records targeted: gd-20261208T122802Z-cp.registry.table-namespace-s12 (with tooling.gui-debugger-command-exact), gd-20261208T122740Z-cp.registry.relation-identity-s21, gd-20261208T122949Z-cp.workbench.views-s01, gd-20261208T123201Z-cp.data.value-display-s03; resolution is confirmed by the post-fix GUI Regression Runs."
         remaining: []
 
 future:
@@ -5010,3 +5031,38 @@ diagnostics:
         "first_seen": "2026-12-08T12:32:01Z"
         "last_seen": "2026-12-08T12:41:30Z"
         "occurrences": 2
+      - "id": "gd-20261208T141505Z-cp.data.value-display-s06"
+        "fingerprint": "cp.data.value-display|s06|expectation_failed|property.control"
+        "state": "open"
+        "checkpoint": "cp.data.value-display"
+        "bundles":
+          - "editor.data-grid-json-display"
+          - "editor.timestamp-timezone"
+        "roadmap_status":
+          "editor.data-grid-json-display": "implemented"
+          "editor.timestamp-timezone": "implemented"
+        "step": "s06"
+        "kind": "expectation_failed"
+        "report":
+          "summary": "Data Grid value display check failed"
+          "category": "data-grid-display"
+          "suspected_bundles":
+            - "editor.data-grid-json-display"
+            - "editor.timestamp-timezone"
+        "measured":
+          "marker": "property.control"
+          "locator": "marker:inspector.property.control"
+          "expected": "input_value == '2026-12-01T10:00'"
+          "actual": "'202610-12-01T00:00'"
+          "error": "expectation text_equals on 'property.control' failed"
+          "target":
+            "repository_commit": "f3d624b961371ecb2f80d40d25766a726eeff921"
+            "gui_map_digest": "e609daefe6dfb9c4a88c3f2b0b9bdf000d8ee0ce"
+            "tool_version": "1.0.0"
+        "artifacts":
+          "run": "run-20261208T175602796753Z"
+          "log": "run.jsonl"
+          "screenshot": "screenshots/cp.data.value-display/s06.png"
+        "first_seen": "2026-12-08T14:15:05Z"
+        "last_seen": "2026-12-08T17:56:09Z"
+        "occurrences": 5

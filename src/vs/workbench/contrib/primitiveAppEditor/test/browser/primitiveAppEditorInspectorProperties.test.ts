@@ -142,6 +142,28 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		assert.ok(!parent.textContent!.includes('0000'), 'UUID is not displayed');
 	});
 
+	test('an array element commits its Edit Value on input without re-rendering the element (Editor UI 6 Edit Value Commit, editor.inspector-input-commit)', () => {
+		const NAMES = '00000000-0000-4000-8000-0000000000c8';
+		const names = control(NAMES, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Names', ['a', 'b'], { element: { kind: TableColumnKind.Text, control: EditorControlType.TextField } });
+		const edits: InspectorPropertyInput[] = [];
+		const parent = document.createElement('div');
+		appendInspectorProperties(parent, [component(names)], (_columnUuid, input) => {
+			edits.push(input);
+			const parsed = parseInspectorPropertyInput(names, input);
+			return component(names, hasKey(parsed, { message: true }) ? { value: input, message: parsed.message } : { value: parsed.value });
+		});
+		const elements = () => [...parent.querySelectorAll<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_ARRAY_MARKERS.elementControl}"][data-pae-item="${NAMES}"]`)];
+		const second = elements()[1];
+		second.value = 'bc';
+		second.dispatchEvent(new Event('input'));
+		second.dispatchEvent(new Event('change'));
+		second.value = '';
+		second.dispatchEvent(new Event('input'));
+		assert.deepStrictEqual({ edits, same: elements()[1] === second, value: second.value }, {
+			edits: [['a', 'bc'], ['a', '']], same: true, value: '',
+		});
+	});
+
 	test('a datetime picker presents the stored UTC instant in the display time zone, shows the zone and reports the local input (editor.timestamp-timezone)', () => {
 		const AT = '00000000-0000-4000-8000-0000000000c9';
 		const DAY = '00000000-0000-4000-8000-0000000000ca';

@@ -19,6 +19,12 @@ from gui_debugger.workspace import fixture_name
 from tests.helpers import HERE, REAL_ROADMAP, REPO
 
 MAPS = HERE / "maps"
+# Command Palette labels (en) of the GUI Map command values, each confirmed to be exactly one palette entry on the
+# Workbench (GUI Debug Tool.md §9 Action command の候補選択, §17 GUI Re-verification (f2a17b46d2b)).
+COMMAND_PALETTE_LABELS = {
+	"File: Open Folder...", "View: Close Editor", "View: Show App Debug", "View: Show App Explorer", "View: Show Assets",
+	"View: Show Build", "View: Show Data", "View: Show Functions", "View: Show Registry", "View: Show Renderer",
+}
 GUI_DEBUG_TOOL_MD = REPO / "docs/primitive-app-editor/GUI Debug Tool.md"
 UI_CODE = REPO / "src/vs/workbench/contrib/primitiveAppEditor"
 
@@ -232,6 +238,64 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		header = (HERE / "maps/cp.workbench.project-switch.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
 		self.assertNotIn("same keystrokes", header)
 
+
+	def test_command_values_are_exact_command_palette_labels(self):
+		"""§9 Action command runs the one Command Palette entry whose label equals value (tooling.gui-maps-step4-conformance):
+		every command value of every shipped GUI Map is one of the labels confirmed against the en Command Palette."""
+		values = set()
+		for entry in gui_map.load_directory(MAPS, set(bundle_statuses(REAL_ROADMAP.read_text(encoding="utf-8")))):
+			self.assertIsNotNone(entry.gui_map, entry.problems)
+			values |= {s["value"] for s in entry.gui_map.steps if s["action"] == "command"}
+		self.assertEqual(values, COMMAND_PALETTE_LABELS)
+		for checkpoint_id, step_ids in (("cp.registry.table-namespace", ["s11", "s12"]), ("cp.build.export-checklists", ["s13"])):
+			gm = self.load(checkpoint_id)
+			self.assertEqual([s["value"] for s in gm.steps if s["id"] in step_ids], ["View: Close Editor"] * len(step_ids))
+
+	def test_relation_identity_s21_matches_relations_in_the_registry_view(self):
+		"""App Editer.md §39 Side Bar: Relations are listed in the Registry view (the Data view shows Physical Table / Raw Data)."""
+		gm = self.load("cp.registry.relation-identity")
+		s21 = next(s for s in gm.steps if s["id"] == "s21")
+		self.assertEqual((s21["action"], s21["value"]), ("command", "View: Show Registry"))
+		self.assertEqual(s21["expect"], [
+			{"assert": "visible", "target": "view.registry"},
+			{"assert": "text_contains", "target": "node.registry", "item": {"identity": "{{ captures.new_relation }}"}, "value": "{{ inputs.relation_label }}"},
+			{"assert": "text_contains", "target": "node.registry", "item": {"identity": "{{ inputs.account_ref }}"}, "value": "{{ inputs.account_ref_label }}"},
+		])
+		self.assertEqual(gm.markers["node.registry"], {"kind": "marker", "value": "sidebar.node", "within": "view.registry"})
+		self.assertNotIn("node.data", gm.markers)
+
+	def test_views_s01_expects_the_working_directory_and_its_program_groups(self):
+		"""workbench.app-explorer-programs: functions / scripts Groups are shown under the Working Directory even when empty."""
+		gm = self.load("cp.workbench.views")
+		s01 = next(s for s in gm.steps if s["id"] == "s01")
+		self.assertEqual(gm.inputs["working_directory"], fixture_name(gm.preconditions.get("workspace")))
+		self.assertEqual(s01["expect"][2:], [
+			{"assert": "count", "target": "group.explorer", "item": {"text": "{{ inputs.working_directory }}"}, "op": "eq", "value": 1},
+			{"assert": "count", "target": "group.explorer", "item": {"text": "functions"}, "op": "eq", "value": 1},
+			{"assert": "count", "target": "group.explorer", "item": {"text": "scripts"}, "op": "eq", "value": 1},
+			{"assert": "count", "target": "group.explorer", "op": "eq", "value": 3},
+		])
+
+	def test_value_display_compares_the_normalized_datetime_local_value(self):
+		"""HTML datetime-local value normalization: zero seconds are omitted (2026-11-01T09:00); comparisons stay exact."""
+		gm = self.load("cp.data.value-display")
+		values = {s["id"]: [e["value"] for e in s.get("expect") or [] if e.get("source") == "input_value" and e["item"]["identity"] == "{{ inputs.col_joined_at }}"]
+				  for s in gm.steps}
+		self.assertEqual({k: v for k, v in values.items() if v}, {"s03": ["2026-11-01T09:00"], "s06": ["2026-12-01T10:00"], "s07": ["2026-12-01T10:00"]})
+		for step in gm.steps:
+			for e in step.get("expect") or []:
+				if e.get("source") == "input_value":
+					self.assertEqual(e["assert"], "text_equals", step["id"])
+		header = (MAPS / "cp.data.value-display.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
+		self.assertNotIn("'YYYY-MM-DDTHH:mm:ss'", header)
+
+	def test_save_pointer_states_the_edit_value_commit_contract(self):
+		"""Editor UI.md §6 Edit Value Commit (editor.inspector-input-commit): header comment only; steps are unchanged."""
+		gm = self.load("cp.inspector.save-pointer")
+		header = (MAPS / "cp.inspector.save-pointer.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
+		self.assertIn("Edit Value Commit", header)
+		self.assertNotIn("presupposes no fix Bundle", header)
+		self.assertEqual([s["id"] for s in gm.steps if s["action"] == "click"][-1], "s07")
 
 class MarkerValuesAsImplemented(unittest.TestCase):
 	"""Every Primitive App Editor locator of every shipped GUI Map is rendered by the UI code (Editor UI.md §19)."""

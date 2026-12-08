@@ -94,6 +94,26 @@ function readControl(element: HTMLInputElement | HTMLSelectElement | HTMLTextAre
 }
 
 /**
+ * Edit Value Commit (Editor UI 6): the Edit Value of a Properties Section Control is committed on every DOM `input`
+ * as well as on `change`, so a value typed into a focused Control enables Save at once and one pointer click on Save
+ * saves it (no blur / Tab first). The row is updated in place, never re-rendered, so focus and caret stay. A `change`
+ * that follows its `input` with the same value is not committed twice.
+ */
+function onEditValueInput(element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, commit: (value: InspectorPropertyElementInput) => void): void {
+	let committed = readControl(element);
+	const listener = (): void => {
+		const value = readControl(element);
+		if (value === committed) {
+			return;
+		}
+		committed = value;
+		commit(value);
+	};
+	element.addEventListener('input', listener);
+	element.addEventListener('change', listener);
+}
+
+/**
  * Appends one property row: label, the Component Kind Dispatch chose, a help Icon Button whose Tooltip /
  * Accessible Label give the short explanation and whose popover gives the details, and the Inline Message of
  * an invalid value. A `writable=false` column is a disabled control whose explanation stays reachable.
@@ -182,8 +202,8 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		array.onDidEdit = update;
 	} else if (!control.readOnly) {
 		const scalar = element as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-		scalar.addEventListener('change', () => {
-			const next = edit(item, readControl(scalar));
+		onEditValueInput(scalar, value => {
+			const next = edit(item, value);
 			if (next) {
 				update(next);
 			}
@@ -248,8 +268,8 @@ function createArrayEditor(component: IInspectorPropertyComponent, labelId: stri
 				element.disabled = true;
 				return;
 			}
-			element.addEventListener('change', () => {
-				inputs[position] = readControl(element);
+			onEditValueInput(element, value => {
+				inputs[position] = value;
 				commit();
 			});
 			button(row, 'arrow-up', localize('primitiveAppEditor.inspector.array.moveUp', "Move {0} up", elementLabel), INSPECTOR_ARRAY_MARKERS.moveUp, position === 0, () => {
