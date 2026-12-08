@@ -3992,8 +3992,16 @@ section:
           - "function.primitive-story"
           - "function.primitive-data"
           - "editor.debug-viewer"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/test/node/functionCatalogIntegration.test.ts (commit 4f0ff15a): integration / contract tests over the 32 explicitly listed Catalog primitives (17. Catalog Scope)"
+          - "Catalog Scope: functionCatalog lists exactly 32 primitives (trailing `...` adds none); implementedFunctionPrimitives executors, createFunctionPrimitiveExecutorCatalog (has + contractOf) and Dispatcher dispatch cover exactly those 32; names outside the list raise UnknownFunctionException"
+          - "Runtime path: one Function Definition Declaration per primitive transcribed from the 16. Linear / 17. Registry examples is registered by Function Scan on Project Open with no diagnostics (Registry Conformance), bound by a Function Binding (constant / input / event / time sources), planned by loadRuntimeExecutionPlan and executed through DebugViewer.preview (Runtime Loop -> Dispatcher by executor); every Target receives the 17. Formula value; Save / Load issue Persistence Requests in the Request frame and reflect Runtime Host Results in the next frame"
+          - "Build path: validateBuild Function Executor Validate accepts all 32 bindings when every executor Program is in include.functions and rejects at the Function Executor stage ('Program ... of executor ... is not in include.functions') when any one Program is absent"
+          - "Build does not generate primitive Programs: projectWebProgramApplicationOutput copies the executor Programs only as include.functions Application code; no generated file implements any primitive executor (no `Executor => \"<primitive>\"`)"
+          - "Linear / Save / Load regression: Linear formula with subtract_b, Save / Load Persistence Request shapes unchanged"
+          - "No earlier producer bundle required an integration fix (all earlier Catalog bundles worked together unchanged)"
+          - "Verification: esbuild bundle of all primitiveAppEditor test/common + test/node tests run with mocha (tdd) and @vscode/sqlite3 on Node 22: 665 passing, 0 failing; tsc 5.9 strict: 0 errors in the new test file"
         remaining: []
 
 future:
