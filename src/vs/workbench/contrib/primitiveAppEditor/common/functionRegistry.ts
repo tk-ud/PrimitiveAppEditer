@@ -220,15 +220,46 @@ export function validateFunctionRegistry(entries: readonly IFunctionRegistryEntr
 
 // #region Executor (Code)
 
+/**
+ * The Function Definition Contract of one Code Primitive as far as the Registry must conform to it (15. Registry
+ * Conformance): `input` / `constructor` / `parameters` / `output`. A kind that is a key of `kindVariables` is a
+ * Kind Variable (`T`) whose allowed concrete kinds the Code Primitive defines (15. Kind Variable).
+ */
+export interface IFunctionPrimitiveContract {
+	readonly executor: string;
+	readonly input: readonly IFunctionRegistryInput[];
+	readonly constructor: readonly IFunctionRegistryArgument[];
+	readonly parameters: readonly IFunctionRegistryArgument[];
+	readonly output: IFunctionRegistryOutput;
+	readonly kindVariables?: Readonly<Record<string, readonly string[]>>;
+}
+
 /** The `executor` names that exist in Code (`Function Primitive = Code`). The Registry never adds to it. */
 export interface IFunctionExecutorCatalog {
 	has(executor: string): boolean;
+	/**
+	 * The Function Definition Contract of `executor` (Code Primitive Identity), for Registry Conformance. A catalog
+	 * without contracts (executor names only) checks executor existence only.
+	 */
+	contractOf?(executor: string): IFunctionPrimitiveContract | undefined;
 }
 
-/** An {@link IFunctionExecutorCatalog} over a fixed list of executor names. */
-export function createFunctionExecutorCatalog(executors: Iterable<string>): IFunctionExecutorCatalog {
-	const known = new Set(executors);
-	return Object.freeze({ has: (executor: string) => known.has(executor) });
+/** An {@link IFunctionExecutorCatalog} over a fixed list of executor names, or of Code Primitive contracts. */
+export function createFunctionExecutorCatalog(executors: Iterable<string | IFunctionPrimitiveContract>): IFunctionExecutorCatalog {
+	const known = new Set<string>();
+	const contracts = new Map<string, IFunctionPrimitiveContract>();
+	for (const executor of executors) {
+		if (typeof executor === 'string') {
+			known.add(executor);
+		} else {
+			known.add(executor.executor);
+			contracts.set(executor.executor, executor);
+		}
+	}
+	return Object.freeze({
+		has: (executor: string) => known.has(executor),
+		contractOf: (executor: string) => contracts.get(executor),
+	});
 }
 
 /** `Registry -> an executor that does not exist in Code is not allowed`: every entry's `executor` must exist in Code. */
@@ -236,6 +267,110 @@ export function validateFunctionRegistryExecutors(entries: readonly Pick<IFuncti
 	for (const entry of entries) {
 		if (!catalog.has(entry.executor)) {
 			throw new FunctionRegistryError(`function '${entry.name}': executor '${entry.executor}' does not exist in Code`);
+		}
+	}
+}
+
+// #endregion
+
+// #region Registry Conformance
+
+const kindValueChecks: Readonly<Record<string, (value: unknown) => boolean>> = Object.freeze({
+	int: value => typeof value === 'number' && Number.isSafeInteger(value),
+	double: value => typeof value === 'number' && Number.isFinite(value),
+	float: value => typeof value === 'number' && Number.isFinite(value),
+	bool: value => typeof value === 'boolean',
+	text: value => typeof value === 'string',
+	json: value => value !== undefined && isJsonValue(value),
+});
+
+/** Whether `value` is a value of `kind`. A kind without a value check accepts no default. */
+export function isFunctionArgumentValueOfKind(kind: string, value: unknown): boolean {
+	const check = kindValueChecks[kind];
+	return check !== undefined && check(value);
+}
+
+/**
+ * Registry Conformance (15. Registry Conformance / Kind Variable) of one `function_registry` entry (or Declaration)
+ * against the Function Definition Contract of its Code Primitive. Returns the violations (empty = conforming):
+ *
+ * ```text
+ * input / constructor / parameters: same name set as the Code Primitive (order free), same kind per name
+ * output.kind: equal
+ * constructor / parameters default: optional in the Registry; when given, a value of the element kind
+ * Kind Variable T: resolved to a kind of the Code Primitive's allowed set, every T of the entry to the same kind
+ * ```
+ */
+export function checkFunctionRegistryConformance(
+	entry: Pick<IFunctionRegistryEntry, 'input' | 'constructor' | 'parameters' | 'output'>,
+	contract: IFunctionPrimitiveContract,
+): readonly string[] {
+	const violations: string[] = [];
+	const variables = contract.kindVariables ?? {};
+	const resolved = new Map<string, string>();
+	const conformKind = (expected: string, actual: string, at: string): boolean => {
+		if (!Object.prototype.hasOwnProperty.call(variables, expected)) {
+			if (actual !== expected) {
+				violations.push(`${at}: kind '${actual}' does not match the Code Primitive kind '${expected}'`);
+				return false;
+			}
+			return true;
+		}
+		if (!variables[expected].includes(actual)) {
+			violations.push(`${at}: kind '${actual}' is not an allowed kind of Kind Variable ${expected} (${variables[expected].join(' | ')})`);
+			return false;
+		}
+		const previous = resolved.get(expected);
+		if (previous === undefined) {
+			resolved.set(expected, actual);
+		} else if (previous !== actual) {
+			violations.push(`${at}: Kind Variable ${expected} is resolved to '${actual}' but already to '${previous}' in the same entry`);
+			return false;
+		}
+		return true;
+	};
+	const lists = [
+		['input', entry.input, contract.input],
+		['constructor', entry.constructor, contract.constructor],
+		['parameters', entry.parameters, contract.parameters],
+	] as const;
+	for (const [field, actualList, expectedList] of lists) {
+		const expected = new Map(expectedList.map(item => [item.name, item]));
+		const actual = new Map((actualList as readonly IFunctionRegistryArgument[]).map(item => [item.name, item]));
+		for (const name of expected.keys()) {
+			if (!actual.has(name)) {
+				violations.push(`${field} '${name}' of the Code Primitive is missing`);
+			}
+		}
+		for (const [name, item] of actual) {
+			const contractItem = expected.get(name);
+			if (!contractItem) {
+				violations.push(`${field} '${name}' is not part of the Code Primitive contract`);
+				continue;
+			}
+			const at = `${field} '${name}'`;
+			if (conformKind(contractItem.kind, item.kind, at) && item.default !== undefined && !isFunctionArgumentValueOfKind(item.kind, item.default)) {
+				violations.push(`${at}: default ${JSON.stringify(item.default)} is not a ${item.kind} value`);
+			}
+		}
+	}
+	conformKind(contract.output.kind, entry.output.kind, 'output');
+	return Object.freeze(violations);
+}
+
+/**
+ * Registry Conformance of `entries` against `catalog`: every entry whose executor has a Code Primitive contract must
+ * conform to it; an executor missing from Code is {@link validateFunctionRegistryExecutors}.
+ */
+export function validateFunctionRegistryConformance(entries: readonly Pick<IFunctionRegistryEntry, 'name' | 'executor' | 'input' | 'constructor' | 'parameters' | 'output'>[], catalog: IFunctionExecutorCatalog): void {
+	for (const entry of entries) {
+		const contract = catalog.contractOf?.(entry.executor);
+		if (!contract) {
+			continue;
+		}
+		const violations = checkFunctionRegistryConformance(entry, contract);
+		if (violations.length) {
+			throw new FunctionRegistryError(`function '${entry.name}': contract mismatch with Code Primitive '${entry.executor}' (${violations.join('; ')})`);
 		}
 	}
 }

@@ -12,24 +12,25 @@ suite('Primitive App Editor - function dispatcher', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('linear is resolved, its arguments dispatched and its output returned', () => {
-		assert.strictEqual(dispatch('linear', { x: 3, a: 2, b: 4 }), 10);
-		assert.strictEqual(dispatch('linear', { x: 3, a: 2, b: 4, subtract_b: true }), 2);
-		assert.strictEqual(dispatch('linear', { x: 5 }), 5);
+	test('Linear is resolved by executor, its arguments dispatched and its output returned', () => {
+		assert.strictEqual(dispatch('Linear', { x: 3, a: 2, b: 4 }), 10);
+		assert.strictEqual(dispatch('Linear', { x: 3, a: 2, b: 4, subtract_b: true }), 2);
+		assert.strictEqual(dispatch('Linear', { x: 5 }), 5);
 	});
 
 	test('primitive argument errors propagate unchanged', () => {
-		assert.throws(() => dispatch('linear', { x: 1, subtract_b: 1 }), FunctionPrimitiveError);
+		assert.throws(() => dispatch('Linear', { x: 1, subtract_b: 1 }), FunctionPrimitiveError);
 	});
 
-	test('save / load return their Persistence Request', () => {
-		assert.deepStrictEqual(dispatch('save', { data: { a: 1 }, key: 'slot1' }), { operation: 'save', key: 'slot1', data: { a: 1 } });
-		assert.deepStrictEqual(dispatch('load', { key: ' slot1' }), { operation: 'load', key: 'slot1' });
-		assert.throws(() => dispatch('load', { key: '' }), FunctionPrimitiveError);
+	test('Save / Load return their Persistence Request', () => {
+		assert.deepStrictEqual(dispatch('Save', { data: { a: 1 }, key: 'slot1' }), { operation: 'save', key: 'slot1', data: { a: 1 } });
+		assert.deepStrictEqual(dispatch('Load', { key: ' slot1' }), { operation: 'load', key: 'slot1' });
+		assert.throws(() => dispatch('Load', { key: '' }), FunctionPrimitiveError);
 	});
 
-	test('unknown and not-yet-implemented functions throw UnknownFunctionException', () => {
-		for (const name of ['sin', 'exp', 'Linear', 'constructor', '']) {
+	test('unknown executors, not-yet-implemented primitives and Registry names throw UnknownFunctionException', () => {
+		// The Registry name (Human Identifier) is never a Primitive selection key (18. Executor Dispatch).
+		for (const name of ['Sin', 'Exp', 'linear', 'save', 'load', 'player_speed', 'constructor', '']) {
 			let thrown: unknown;
 			try {
 				dispatch(name, { x: 1 });

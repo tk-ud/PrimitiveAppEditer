@@ -162,7 +162,7 @@ suite('Primitive App Editor - Function / Program Scan (30. Function / Program Sc
 	});
 
 	test('Declaration validate rejects Missing executor and duplicate path + name, keeping the other Declarations', () => {
-		const declaration = (source: string, name: string, executor = 'Linear'): IFunctionDeclaration => ({ source, name, executor, input: [], constructor: [], parameters: [], output: { kind: 'float' } });
+		const declaration = (source: string, name: string, executor = 'Linear'): IFunctionDeclaration => ({ source, name, executor, input: linearDefinition.input, constructor: linearDefinition.constructor, parameters: linearDefinition.parameters, output: linearDefinition.output });
 		const invalid: IFunctionDeclarationDiagnostic = { source: 'functions/bad.function.json', reason: FunctionDeclarationRejectReason.Invalid, message: 'bad' };
 		const validation = validateFunctionDeclarations([
 			declaration('functions/a.function.json', 'a'),
@@ -184,7 +184,7 @@ suite('Primitive App Editor - Function / Program Scan (30. Function / Program Sc
 	test('scanFunctions registers valid Declarations before function_registry Validate and never fails on a rejected Declaration', async () => {
 		const fileService = createFileService();
 		const functions = joinPath(root, 'functions');
-		await fileService.writeFile(joinPath(functions, 'speed.function.json'), VSBuffer.fromString(JSON.stringify({ name: 'linear', executor: 'Linear', input: [{ name: 'x', kind: 'float' }], parameters: [{ name: 'a', kind: 'float', default: 1 }, { name: 'b', kind: 'float', default: 0 }], output: { kind: 'float' } })));
+		await fileService.writeFile(joinPath(functions, 'speed.function.json'), VSBuffer.fromString(JSON.stringify({ name: 'linear', executor: 'Linear', input: [{ name: 'x', kind: 'double' }], constructor: [{ name: 'subtract_b', kind: 'bool' }], parameters: [{ name: 'a', kind: 'double', default: 1 }, { name: 'b', kind: 'double', default: 0 }], output: { kind: 'double' } })));
 		await fileService.writeFile(joinPath(functions, 'ghost.function.json'), VSBuffer.fromString(JSON.stringify({ name: 'ghost', executor: 'Ghost', output: { kind: 'float' } })));
 		await fileService.writeFile(joinPath(functions, 'app.cs'), VSBuffer.fromString('class App {}'));
 		const order: string[] = [];
