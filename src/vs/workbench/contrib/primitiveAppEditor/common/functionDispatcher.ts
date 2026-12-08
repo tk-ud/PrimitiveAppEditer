@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import {
-	addDefinition, clampDefinition, compareDefinition,
-	evaluateAdd, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
-	expDefinition, FunctionKindBindings, linearDefinition, loadDefinition, logisticDefinition, noiseDefinition, saveDefinition, setDefinition, sinDefinition, toggleDefinition,
+	actionDefinition, addDefinition, axisDefinition, clampDefinition, compareDefinition,
+	evaluateAction, evaluateAdd, evaluateAxis, evaluateKey, evaluatePointer, evaluateClamp, evaluateCompare, evaluateExp, evaluateLinear, evaluateLoad, evaluateLogistic, evaluateNoise, evaluateSave, evaluateSet, evaluateSin, evaluateToggle,
+	expDefinition, FunctionKindBindings, linearDefinition, loadDefinition, logisticDefinition, keyDefinition, noiseDefinition, pointerDefinition, saveDefinition, setDefinition, sinDefinition, toggleDefinition,
 } from './functionPrimitive.js';
 
 /**
@@ -57,6 +57,11 @@ const executors: ReadonlyMap<string, FunctionExecutor> = new Map<string, Functio
 	[clampDefinition.executor, evaluateClamp],
 	[toggleDefinition.executor, evaluateToggle],
 	[compareDefinition.executor, evaluateCompare],
+	// Input Primitives (17. Input Primitive): normalize the Application-defined frame input value (source: input).
+	[keyDefinition.executor, evaluateKey],
+	[axisDefinition.executor, evaluateAxis],
+	[pointerDefinition.executor, evaluatePointer],
+	[actionDefinition.executor, evaluateAction],
 	// Save / Load return their Persistence Request; the Runtime Host performs the Storage Operation.
 	[saveDefinition.executor, args => evaluateSave(args)],
 	[loadDefinition.executor, args => evaluateLoad(args)],

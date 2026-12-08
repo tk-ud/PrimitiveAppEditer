@@ -1,7 +1,8 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Function primitive contract and initial catalog (function.primitive)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (15. Function Definition Contract, 16. Linear, 17. Function Catalog,
- *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare), 17. Catalog Primitive Rules,
+ *  17. Math Primitive (Sin / Exp / Logistic / Noise), 17. State Primitive (Set / Add / Clamp / Toggle / Compare),
+ *  17. Input Primitive (Key / Axis / Pointer / Action), 17. Catalog Primitive Rules,
  *  17. Persistence Primitive / Function Definition Contract (Save / Load))
  *--------------------------------------------------------------------------------------------*/
 
@@ -561,6 +562,192 @@ export function evaluateCompare(values: MathArguments): boolean {
 
 // #endregion
 
+// #region Input Primitive (Key / Axis / Pointer / Action)
+
+/**
+ * Input Primitives (17. Input Primitive) normalize an Application-defined frame input value, received through
+ * `source: input` (key = Application-defined input name), into a Runtime value. The physical key / button / pointer
+ * device mapping is the Application's responsibility (19. Source) and an absent frame input key keeps the existing
+ * 22. Resolve Input contract; the primitives only accept the shapes below. Catalog Primitive Rules (17) apply: pure
+ * Evaluate, the previous pressed state of Action is read through `source: state` (no Function Instance state), and an
+ * invalid value fails Evaluate (frame reject) instead of being completed.
+ */
+
+/**
+ * Key normalization (Key / Action): bool -> as is, finite number -> `value != 0`, anything else fails Evaluate.
+ */
+export function normalizeKeyInput(value: unknown, where: string): boolean {
+	if (typeof value === 'boolean') {
+		return value;
+	}
+	if (typeof value === 'number' && Number.isFinite(value)) {
+		return value !== 0;
+	}
+	throw new FunctionPrimitiveError(`${where} must be a bool or a finite number (got ${typeof value === 'number' ? String(value) : value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value})`);
+}
+
+/** Key: `output = Key normalization(value)` (pressed or not). `Key()`, `Evaluate(value) -> bool`. */
+export class Key {
+
+	evaluate(value: unknown): boolean {
+		return normalizeKeyInput(value, 'key: value');
+	}
+}
+
+/**
+ * Axis: `v = clamp(value, -1, 1)`, `output = (|v| < dead_zone ? 0 : v) * scale`. `Axis()`,
+ * `Evaluate(value, dead_zone, scale) -> double`; value must be a finite number (bool / other fail),
+ * `0 <= dead_zone < 1`, scale finite.
+ */
+export class Axis {
+
+	evaluate(value: unknown, deadZone: number, scale: number): number {
+		const x = requireFiniteDouble(value, 'axis: value');
+		if (!(deadZone >= 0 && deadZone < 1)) {
+			throw new FunctionPrimitiveError(`axis: dead_zone ${String(deadZone)} must satisfy 0 <= dead_zone < 1`);
+		}
+		const v = Math.min(Math.max(x, -1), 1);
+		return requireFiniteResult((Math.abs(v) < deadZone ? 0 : v) * scale, 'axis');
+	}
+}
+
+/**
+ * Pointer: `output = [x, y]`. `Pointer()`, `Evaluate(value) -> vector` (2 elements); value is `[x, y]` or `{ x, y }`
+ * with finite numbers x / y. Any other shape (other length, extra members, non-finite) fails Evaluate.
+ */
+export class Pointer {
+
+	evaluate(value: unknown): readonly number[] {
+		let x: unknown;
+		let y: unknown;
+		if (Array.isArray(value)) {
+			if (value.length !== 2) {
+				throw new FunctionPrimitiveError(`pointer: value must be [x, y] (got an array of length ${value.length})`);
+			}
+			[x, y] = value;
+		} else if (value !== null && typeof value === 'object' && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+			const keys = Object.keys(value).sort();
+			if (keys.length !== 2 || keys[0] !== 'x' || keys[1] !== 'y') {
+				throw new FunctionPrimitiveError(`pointer: value must be { x, y } (got members ${JSON.stringify(keys)})`);
+			}
+			({ x, y } = value as { x: unknown; y: unknown });
+		} else {
+			throw new FunctionPrimitiveError('pointer: value must be [x, y] or { x, y }');
+		}
+		return Object.freeze([requireFiniteDouble(x, 'pointer: x'), requireFiniteDouble(y, 'pointer: y')]);
+	}
+}
+
+export const enum ActionPhase {
+	Pressed = 'pressed',
+	Released = 'released',
+	Held = 'held',
+}
+
+export const actionPhases: readonly string[] = Object.freeze([ActionPhase.Pressed, ActionPhase.Released, ActionPhase.Held]);
+
+/**
+ * Action: `current = Key normalization(value)`; `pressed = current and not previous`, `released = not current and
+ * previous`, `held = current`. `Action(phase)`, `Evaluate(value, previous) -> bool`; `previous` is the previous frame's
+ * pressed state (a Key output Target read through `source: state`, i.e. the frame-start Current State, 22). A phase
+ * outside the enumeration or a non-bool previous fails Evaluate.
+ */
+export class Action {
+
+	private readonly _phase: ActionPhase;
+
+	constructor(phase: unknown) {
+		if (typeof phase !== 'string' || !actionPhases.includes(phase)) {
+			throw new FunctionPrimitiveError(`action: phase ${JSON.stringify(phase) ?? String(phase)} must be one of ${actionPhases.join(' | ')}`);
+		}
+		this._phase = phase as ActionPhase;
+	}
+
+	evaluate(value: unknown, previous: unknown): boolean {
+		const current = normalizeKeyInput(value, 'action: value');
+		if (typeof previous !== 'boolean') {
+			throw new FunctionPrimitiveError('action: previous must be a bool');
+		}
+		switch (this._phase) {
+			case ActionPhase.Pressed: return current && !previous;
+			case ActionPhase.Released: return !current && previous;
+			case ActionPhase.Held: return current;
+		}
+	}
+}
+
+const jsonValueInput = Object.freeze({ name: 'value', kind: 'json' });
+
+export const keyDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'key',
+	executor: 'Key',
+	formula: 'output = Key normalization(value) (bool -> as is, finite number -> value != 0, other -> Evaluate fails)',
+	signature: 'Key(); Evaluate(value) -> bool',
+	input: Object.freeze([jsonValueInput]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: Object.freeze({ kind: 'bool' }),
+});
+
+export const axisDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'axis',
+	executor: 'Axis',
+	formula: 'v = clamp(value, -1, 1); output = (|v| < dead_zone ? 0 : v) * scale',
+	signature: 'Axis(); Evaluate(value, dead_zone, scale) -> double',
+	input: Object.freeze([jsonValueInput]),
+	constructor: noArguments,
+	parameters: Object.freeze([doubleOf('dead_zone', 0), doubleOf('scale', 1)]),
+	output: doubleOutput,
+});
+
+export const pointerDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'pointer',
+	executor: 'Pointer',
+	formula: 'output = [x, y] (value = [x, y] or { x, y }, finite numbers)',
+	signature: 'Pointer(); Evaluate(value) -> vector',
+	input: Object.freeze([jsonValueInput]),
+	constructor: noArguments,
+	parameters: noArguments,
+	output: Object.freeze({ kind: 'vector' }),
+});
+
+export const actionDefinition: IFunctionPrimitiveDefinition = Object.freeze({
+	name: 'action',
+	executor: 'Action',
+	formula: 'current = Key normalization(value); pressed = current and not previous, released = not current and previous, held = current',
+	signature: 'Action(phase); Evaluate(value, previous) -> bool',
+	input: Object.freeze([jsonValueInput, Object.freeze({ name: 'previous', kind: 'bool' })]),
+	constructor: Object.freeze([Object.freeze({ name: 'phase', kind: 'text', default: ActionPhase.Pressed })]),
+	parameters: noArguments,
+	output: Object.freeze({ kind: 'bool' }),
+});
+
+/** Evaluates a Key with the Registry-shaped arguments. */
+export function evaluateKey(values: MathArguments): boolean {
+	return new Key().evaluate(values.value);
+}
+
+/** Evaluates an Axis with the Registry-shaped arguments; absent dead_zone / scale take the Code Primitive defaults. */
+export function evaluateAxis(values: MathArguments): number {
+	return new Axis().evaluate(
+		values.value,
+		doubleOrDefault(values.dead_zone, 0, 'axis: dead_zone'),
+		doubleOrDefault(values.scale, 1, 'axis: scale'),
+	);
+}
+
+/** Evaluates a Pointer with the Registry-shaped arguments. */
+export function evaluatePointer(values: MathArguments): readonly number[] {
+	return new Pointer().evaluate(values.value);
+}
+
+/** Evaluates an Action with the Registry-shaped arguments; an absent phase takes the Code Primitive default. */
+export function evaluateAction(values: MathArguments): boolean {
+	return new Action(values.phase === undefined ? ActionPhase.Pressed : values.phase).evaluate(values.value, values.previous);
+}
+
+// #endregion
+
 // #region Persistence Primitive (Save / Load)
 
 /**
@@ -706,6 +893,7 @@ export const functionCatalog: Readonly<Record<string, readonly string[]>> = Obje
 export const implementedFunctionPrimitives: readonly IFunctionPrimitiveDefinition[] = Object.freeze([
 	linearDefinition, sinDefinition, expDefinition, logisticDefinition, noiseDefinition,
 	setDefinition, addDefinition, clampDefinition, toggleDefinition, compareDefinition,
+	keyDefinition, axisDefinition, pointerDefinition, actionDefinition,
 	saveDefinition, loadDefinition,
 ]);
 
