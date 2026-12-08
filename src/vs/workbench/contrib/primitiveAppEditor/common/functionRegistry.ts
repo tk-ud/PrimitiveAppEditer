@@ -282,7 +282,14 @@ const kindValueChecks: Readonly<Record<string, (value: unknown) => boolean>> = O
 	bool: value => typeof value === 'boolean',
 	text: value => typeof value === 'string',
 	json: value => value !== undefined && isJsonValue(value),
+	// vector = non-empty finite number array, quaternion = [x, y, z, w] finite numbers (17. Catalog Primitive Rules, 21. Normalize).
+	vector: value => isFiniteNumberArray(value) && value.length > 0,
+	quaternion: value => isFiniteNumberArray(value) && value.length === 4,
 });
+
+function isFiniteNumberArray(value: unknown): value is readonly number[] {
+	return Array.isArray(value) && value.every(component => typeof component === 'number' && Number.isFinite(component));
+}
 
 /** Whether `value` is a value of `kind`. A kind without a value check accepts no default. */
 export function isFunctionArgumentValueOfKind(kind: string, value: unknown): boolean {
