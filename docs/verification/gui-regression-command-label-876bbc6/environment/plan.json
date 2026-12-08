@@ -1,0 +1,186 @@
+{
+	"version": 1,
+	"generator": "tooling.gui-fixtures",
+	"fixtures": [
+		{
+			"checkpoint": "cp.build.deploy-template-registrar",
+			"fixture": "empty-project",
+			"path": "cp.build.deploy-template-registrar/empty-project+invalid-template",
+			"profile": {
+				"name": "invalid-template",
+				"path": "empty-project+invalid-template.user-data"
+			}
+		},
+		{
+			"checkpoint": "cp.build.export-checklists",
+			"fixture": "seeded-project",
+			"path": "cp.build.export-checklists/seeded-project"
+		},
+		{
+			"checkpoint": "cp.build.export-configuration",
+			"fixture": "empty-project",
+			"path": "cp.build.export-configuration/empty-project"
+		},
+		{
+			"checkpoint": "cp.build.export-scaffold",
+			"fixture": "empty-project",
+			"path": "cp.build.export-scaffold/empty-project"
+		},
+		{
+			"checkpoint": "cp.completion.authoring-flow",
+			"fixture": "empty-project",
+			"path": "cp.completion.authoring-flow/empty-project"
+		},
+		{
+			"checkpoint": "cp.data.grid-selection",
+			"fixture": "seeded-project",
+			"path": "cp.data.grid-selection/seeded-project"
+		},
+		{
+			"checkpoint": "cp.data.grid-structural-edit",
+			"fixture": "seeded-project",
+			"path": "cp.data.grid-structural-edit/seeded-project"
+		},
+		{
+			"checkpoint": "cp.data.uuid-column-input",
+			"fixture": "uuid-relation-project",
+			"path": "cp.data.uuid-column-input/uuid-relation-project"
+		},
+		{
+			"checkpoint": "cp.data.value-display",
+			"fixture": "seeded-project",
+			"path": "cp.data.value-display/seeded-project+timezone-tokyo",
+			"profile": {
+				"name": "timezone-tokyo",
+				"path": "seeded-project+timezone-tokyo.user-data"
+			}
+		},
+		{
+			"checkpoint": "cp.debug-viewer.canvas-preview",
+			"fixture": "seeded-project",
+			"path": "cp.debug-viewer.canvas-preview/seeded-project"
+		},
+		{
+			"checkpoint": "cp.editor.surfaces",
+			"fixture": "empty-project",
+			"path": "cp.editor.surfaces/empty-project"
+		},
+		{
+			"checkpoint": "cp.editor.surfaces-content",
+			"fixture": "seeded-project",
+			"path": "cp.editor.surfaces-content/seeded-project"
+		},
+		{
+			"checkpoint": "cp.function-graph.edge-edit",
+			"fixture": "seeded-project-pending-dependency",
+			"path": "cp.function-graph.edge-edit/seeded-project-pending-dependency"
+		},
+		{
+			"checkpoint": "cp.function.declaration-registration",
+			"fixture": "declared-function-project",
+			"path": "cp.function.declaration-registration/declared-function-project"
+		},
+		{
+			"checkpoint": "cp.inspector.binding-section",
+			"fixture": "seeded-project",
+			"path": "cp.inspector.binding-section/seeded-project"
+		},
+		{
+			"checkpoint": "cp.inspector.function-binding-component",
+			"fixture": "seeded-project",
+			"path": "cp.inspector.function-binding-component/seeded-project"
+		},
+		{
+			"checkpoint": "cp.inspector.property-edit",
+			"fixture": "seeded-project",
+			"path": "cp.inspector.property-edit/seeded-project"
+		},
+		{
+			"checkpoint": "cp.inspector.registry-name-validation",
+			"fixture": "registry-duplicate-name",
+			"path": "cp.inspector.registry-name-validation/registry-duplicate-name"
+		},
+		{
+			"checkpoint": "cp.inspector.save-pointer",
+			"fixture": "seeded-project",
+			"path": "cp.inspector.save-pointer/seeded-project"
+		},
+		{
+			"checkpoint": "cp.registry.column-unique-array",
+			"fixture": "uuid-relation-project",
+			"path": "cp.registry.column-unique-array/uuid-relation-project"
+		},
+		{
+			"checkpoint": "cp.registry.definition-edit",
+			"fixture": "registry-duplicate-name",
+			"path": "cp.registry.definition-edit/registry-duplicate-name"
+		},
+		{
+			"checkpoint": "cp.registry.duplicate-name-selection",
+			"fixture": "registry-duplicate-name",
+			"path": "cp.registry.duplicate-name-selection/registry-duplicate-name"
+		},
+		{
+			"checkpoint": "cp.registry.relation-identity",
+			"fixture": "uuid-relation-project",
+			"path": "cp.registry.relation-identity/uuid-relation-project"
+		},
+		{
+			"checkpoint": "cp.registry.table-namespace",
+			"fixture": "empty-project",
+			"path": "cp.registry.table-namespace/empty-project"
+		},
+		{
+			"checkpoint": "cp.renderer.asset-navigation",
+			"fixture": "seeded-project",
+			"path": "cp.renderer.asset-navigation/seeded-project"
+		},
+		{
+			"checkpoint": "cp.workbench.app-explorer-programs",
+			"fixture": "seeded-project",
+			"path": "cp.workbench.app-explorer-programs/seeded-project"
+		},
+		{
+			"checkpoint": "cp.workbench.project-open",
+			"fixture": "project-open",
+			"path": "cp.workbench.project-open/project-open"
+		},
+		{
+			"checkpoint": "cp.workbench.project-switch",
+			"fixture": "seeded-project",
+			"path": "cp.workbench.project-switch/seeded-project"
+		},
+		{
+			"checkpoint": "cp.workbench.project-switch",
+			"fixture": "seeded-project-b",
+			"path": "cp.workbench.project-switch/seeded-project-b"
+		},
+		{
+			"checkpoint": "cp.workbench.status-bar",
+			"fixture": "seeded-project",
+			"path": "cp.workbench.status-bar/seeded-project"
+		},
+		{
+			"checkpoint": "cp.workbench.tab-title-rename",
+			"fixture": "empty-project",
+			"path": "cp.workbench.tab-title-rename/empty-project"
+		},
+		{
+			"checkpoint": "cp.workbench.views",
+			"fixture": "empty-project",
+			"path": "cp.workbench.views/empty-project"
+		}
+	],
+	"profiles": [
+		{
+			"fixture": "empty-project",
+			"name": "invalid-template",
+			"path": "empty-project+invalid-template.user-data"
+		},
+		{
+			"fixture": "seeded-project",
+			"name": "timezone-tokyo",
+			"path": "seeded-project+timezone-tokyo.user-data"
+		}
+	]
+}

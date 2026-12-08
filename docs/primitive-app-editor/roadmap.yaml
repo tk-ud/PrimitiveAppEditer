@@ -5103,9 +5103,9 @@ diagnostics:
             "gui_map_digest": "e609daefe6dfb9c4a88c3f2b0b9bdf000d8ee0ce"
             "tool_version": "1.0.0"
         "artifacts":
-          "run": "run-20261208T142541893175Z"
+          "run": "run-20261208T175602796753Z"
           "log": "run.jsonl"
           "screenshot": "screenshots/cp.data.value-display/s06.png"
         "first_seen": "2026-12-08T14:15:05Z"
-        "last_seen": "2026-12-08T14:25:48Z"
-        "occurrences": 2
+        "last_seen": "2026-12-08T17:56:09Z"
+        "occurrences": 5

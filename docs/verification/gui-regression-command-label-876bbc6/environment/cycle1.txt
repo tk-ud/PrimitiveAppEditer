@@ -1,0 +1,11 @@
+== gen run1 2026-12-08T17:25:30Z
+gen 0
+E:\tmp\pae-gui-reverify-cmdlabel-run1\empty-project+invalid-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-gui-reverify-cmdlabel-run1\seeded-project+timezone-tokyo.user-data\User\settings.json {"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo", "files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+== phase A
+ready 9280
+driveA 0
+== phase B
+ready 9281
+driveB 0
+== done run1 2026-12-08T17:36:01Z
