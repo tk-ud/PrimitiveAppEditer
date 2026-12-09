@@ -4478,8 +4478,14 @@ section:
           - "editor.registry-editor-relation-inline-validation"
           - "build.application-dependency-declaration"
           - "editor.registry-editor-enum-value-display"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/: five GUI Map YAMLs cp.build.export-selection-persistence, cp.inspector.function-binding-constructor, cp.registry.relation-join-validation, cp.build.application-dependencies, cp.registry.enum-value-display, using the markers as implemented (build.export.raw-data/scripts/config.state + data-pae-default, inspector.function-binding.constructor(.reset), editor.registry.relation-joins.message, build.export.dependencies / build.export.dependency, editor.registry.enum-value.label / .value)"
+          - "GUI Debug Tool.md §17: designed_pending_step6_reverification entries moved into designed (32) with markers_as_implemented / marker_note / operation_note / fixture_note; designed_pending_step6_reverification: []"
+          - "tests/test_designed_maps.py: designed count 32, test_step6_reverification_checkpoints_moved_from_designed_pending (block empty, each map loads), test_enum_value_display_observes_label_and_value_as_separate_elements; python -m pytest -q tests (gui-debugger): 137 passed, 28 skipped, 577 subtests passed; every map loads with problems [] under gui_map.load_directory (§9 Validation)"
+          - "Required integration fix (producer tooling.gui-fixtures / seeded-project): Function Binding B1 stored constructor { subtract_b: false }, so the designed initial state of cp.inspector.function-binding-constructor (state default, not a stored value, Reset disabled) was unreachable; B1 now stores {} (effective Registry default false, runtime unchanged), B2 / B3 keep subtract_b false explicitly (gui-fixtures/fixtures.ts). node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 27 pass, 0 fail"
+          - "GUI execution is GUI Verification Cycle step 4 and not a completion condition (not executed)"
+          - "commits df88f1a5..196a6993 on claude/nice-sagan-udbu9n"
         remaining: []
 
   - name: "Sample Application Core Prerequisites (PR #264 G-1 / G-2)"
