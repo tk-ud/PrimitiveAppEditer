@@ -67,6 +67,30 @@
 			"expected": "reg.table_registry.app_metadata equals the file entries"
 		},
 		{
+			"id": "TC-BA-02-04",
+			"unit": "BA-02",
+			"stage": "runtime",
+			"title": "registry subtree is the input",
+			"input": "fixtures/application.definition.full-registry.json (top-level tables / relations kept unchanged and lacking writable / label / index / enum uuid)",
+			"expected": "reg entries equal registry.tables / enums / relations field by field: writable false of current_status, labels incl. empty, column / entry index, column enum uuid, enum value labels and group_tags, relation column_uuid / row_identity / relation_type"
+		},
+		{
+			"id": "TC-BA-02-05",
+			"unit": "BA-02",
+			"stage": "runtime",
+			"title": "missing registry key rejected",
+			"input": "fixtures/application.definition.legacy-only.json (no registry key), and variants of fixtures/application.definition.full-registry.json without registry.enums / without columns[].writable",
+			"expected": "Deploy fails with deploy_state failed and the missing key path in summary; no reg entry created from the top-level projection"
+		},
+		{
+			"id": "TC-BA-02-06",
+			"unit": "BA-02",
+			"stage": "implementation_consistency",
+			"title": "no top-level reg input",
+			"input": "static scan of the Deploy reader",
+			"expected": "reg projection reads only registry.*; top-level tables / relations are not read by the Deploy"
+		},
+		{
 			"id": "TC-BA-03-01",
 			"unit": "BA-03",
 			"stage": "runtime",
@@ -137,6 +161,30 @@
 			"title": "unchanged definition",
 			"input": "same definition_hash",
 			"expected": "no registry change, succeeded recorded"
+		},
+		{
+			"id": "TC-BA-04-06",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "bootstrap from the registry subtree",
+			"input": "first deploy with fixtures/application.definition.full-registry.json",
+			"expected": "reg equals the registry subtree (origin editor); definition stores { registry, metadata } and definition_hash is its SHA-256"
+		},
+		{
+			"id": "TC-BA-04-07",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "diff from the registry subtree",
+			"input": "redeploy after changing only a label and writable in registry (top-level projection byte-identical)",
+			"expected": "diff applies the label / writable change; a change only in the top-level projection yields no diff"
+		},
+		{
+			"id": "TC-BA-04-08",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "redeploy without registry",
+			"input": "redeploy with fixtures/application.definition.legacy-only.json",
+			"expected": "deploy fails, baseline unchanged, no fallback to the top-level projection"
 		},
 		{
 			"id": "TC-BA-05-01",

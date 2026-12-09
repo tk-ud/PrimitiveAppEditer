@@ -9,6 +9,8 @@
 | testcases.json | 各単位の Test Case (stage: json_contract / implementation_consistency / build_static / runtime / acceptance) |
 | decisions.json | Owner 決定 (OQ-02〜OQ-19、PR264-D1〜D5) と反映箇所 |
 | traceability.md | 決定・単位・要件・Test Case・Core 前提条件の対応 (JSON から生成) |
+| fixtures/application.definition.full-registry.json | G-2 の Definition 例: 既存 top-level key (生成API の projection) + `registry` (App Editer.md §8 / §10 / §11 の全 field)。BA-02 / BA-04 の Test 入力 |
+| fixtures/application.definition.legacy-only.json | `registry` の無い Definition (既存 top-level key のみ)。Deploy が top-level で代替せず失敗することの Test 入力 |
 | tests/contract_test.py | 構造・追跡性の Test |
 
 ## 状態の区別 (contract.json `status_model`)
@@ -45,6 +47,7 @@ python -I docs/primitive-app-editor/business-app-contract/tests/contract_test.py
 - 全単位が required_keys を持ち、status / implementability が status_model に従うこと (issued は open_decisions が空、blocked は blocked_by が有る)
 - `prerequisites` の Bundle が roadmap.yaml に有り、status が一致すること (implemented になった前提は単位を block しない)
 - 仕様書 §18 に Owner 判断の未確定事項が無く、draft の単位が無いこと
+- Definition fixtures: `registry` の各 entry が §8 / §10 / §11 の全 field を持ち参照が解決すること、既存 top-level key が両 fixture で同一で lossy な形のままであること、writable true / false・空の label・enum Column・group_tags・row_identity join を含むこと
 - 全要件・全決定・全 Test Case が単位に対応し、仕様書の Acceptance (AT-xx / INV-AT-xx) が Test Case に対応すること
 
 **PASS は構造の検査であり、仕様の意味の完全性や実装・実行時の動作を検証しない。** 動作は実装後の implementation_consistency / build_static / runtime / acceptance の各 stage でのみ検証する。ID の対応を機能検証の完了とみなさない。

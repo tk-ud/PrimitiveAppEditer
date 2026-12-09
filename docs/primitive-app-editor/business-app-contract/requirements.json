@@ -55,8 +55,8 @@
 			"id": "R-006",
 			"source": "app",
 			"lines": [
-				229,
-				229
+				235,
+				235
 			],
 			"quote": "`config/application.registry-metadata.json` はApplicationコード (Working Directory) であり、Applicationが正本を持つ。"
 		},
@@ -64,8 +64,8 @@
 			"id": "R-007",
 			"source": "app",
 			"lines": [
-				259,
-				259
+				265,
+				265
 			],
 			"quote": "metadata の検証 (Deploy / §7.4 で同じ規則)"
 		},
@@ -73,8 +73,8 @@
 			"id": "R-008",
 			"source": "app",
 			"lines": [
-				271,
-				271
+				277,
+				277
 			],
 			"quote": "Application Registryの変更に伴う物理Schema (items / logs のTable) の生成・変更は、PostgreSQLのfunction trigger"
 		},
@@ -82,8 +82,8 @@
 			"id": "R-009",
 			"source": "app",
 			"lines": [
-				281,
-				281
+				287,
+				287
 			],
 			"quote": "物理Tableが既に存在する場合 (初回Deployで Core の 001_init_postgresql.sql が作成済み) は作成せず、"
 		},
@@ -91,8 +91,8 @@
 			"id": "R-010",
 			"source": "app",
 			"lines": [
-				291,
-				291
+				297,
+				297
 			],
 			"quote": "= trigger の例外は reg の変更を含む transaction 全体を ROLLBACK する"
 		},
@@ -100,8 +100,8 @@
 			"id": "R-011",
 			"source": "app",
 			"lines": [
-				301,
-				301
+				307,
+				307
 			],
 			"quote": "= API process の起動時、Application Module が登録した hosted service が、HTTP要求の受付より前に実行する"
 		},
@@ -109,8 +109,8 @@
 			"id": "R-012",
 			"source": "app",
 			"lines": [
-				310,
-				310
+				317,
+				317
 			],
 			"quote": "初回Deploy (reg.deploy_state に succeeded が無い)"
 		},
@@ -118,8 +118,8 @@
 			"id": "R-013",
 			"source": "app",
 			"lines": [
-				318,
-				318
+				325,
+				325
 			],
 			"quote": "再Deploy (succeeded が有る)"
 		},
@@ -127,8 +127,8 @@
 			"id": "R-014",
 			"source": "app",
 			"lines": [
-				330,
-				330
+				337,
+				337
 			],
 			"quote": "= origin application の entity (稼働後に admin が追加した定義) は、Editor側に存在しないことを理由に削除しない"
 		},
@@ -136,8 +136,8 @@
 			"id": "R-015",
 			"source": "app",
 			"lines": [
-				335,
-				335
+				342,
+				342
 			],
 			"quote": "成功 -> deploy_state を succeeded (definition / definition_hash / summary) で記録する。比較基準 (base) が今回の definition になる"
 		},
@@ -145,8 +145,8 @@
 			"id": "R-016",
 			"source": "app",
 			"lines": [
-				337,
-				337
+				344,
+				344
 			],
 			"quote": "succeeded の記録・比較基準は更新しない"
 		},
@@ -154,8 +154,8 @@
 			"id": "R-017",
 			"source": "app",
 			"lines": [
-				348,
-				348
+				355,
+				355
 			],
 			"quote": "= admin が1人もいない状態から、固定パスワード・秘密情報のハードコードなしに最初の admin を登録する"
 		},
@@ -163,8 +163,8 @@
 			"id": "R-018",
 			"source": "app",
 			"lines": [
-				362,
-				362
+				369,
+				369
 			],
 			"quote": "= password / hash を log・deploy_state・registry_history・応答へ出力しない"
 		},
@@ -172,8 +172,8 @@
 			"id": "R-019",
 			"source": "app",
 			"lines": [
-				490,
-				490
+				497,
+				497
 			],
 			"quote": "`not_null` / `unique` / `writable` / `searchable` はApp Editer.md §8の意味に従う。"
 		},
@@ -181,8 +181,8 @@
 			"id": "R-020",
 			"source": "app",
 			"lines": [
-				539,
-				539
+				546,
+				546
 			],
 			"quote": "- 認証情報 (pass_hash / token_hash) は `exposure hidden` とし、検索・取得・履歴・応答のいずれにも含めない。"
 		},
@@ -190,8 +190,8 @@
 			"id": "R-021",
 			"source": "app",
 			"lines": [
-				550,
-				550
+				557,
+				557
 			],
 			"quote": "= 現在状態 (active | deleted)。INSERT で active、DELETE で deleted"
 		},
@@ -199,8 +199,8 @@
 			"id": "R-022",
 			"source": "app",
 			"lines": [
-				555,
-				555
+				562,
+				562
 			],
 			"quote": "= admin は include_deleted=true で削除済みも検索・取得できる (§10.2)"
 		},
@@ -208,8 +208,8 @@
 			"id": "R-023",
 			"source": "app",
 			"lines": [
-				564,
-				564
+				571,
+				571
 			],
 			"quote": "Enumの構造・参照・保存形式はApp Editer.md §11に従う。"
 		},
@@ -217,8 +217,8 @@
 			"id": "R-024",
 			"source": "app",
 			"lines": [
-				572,
-				572
+				579,
+				579
 			],
 			"quote": "| auth_role | admin, normal | auth, role | users.auth_role (システム管理権限) |"
 		},
@@ -226,8 +226,8 @@
 			"id": "R-025",
 			"source": "app",
 			"lines": [
-				573,
-				573
+				580,
+				580
 			],
 			"quote": "| business_role | manager, staff | business, role | users.business_role (業務権限) |"
 		},
@@ -235,8 +235,8 @@
 			"id": "R-026",
 			"source": "app",
 			"lines": [
-				585,
-				585
+				592,
+				592
 			],
 			"quote": "ログインID       = items.users.name (unique)"
 		},
@@ -244,8 +244,8 @@
 			"id": "R-027",
 			"source": "app",
 			"lines": [
-				586,
-				586
+				593,
+				593
 			],
 			"quote": "Password         = bcrypt (work factor 12)"
 		},
@@ -253,8 +253,8 @@
 			"id": "R-028",
 			"source": "app",
 			"lines": [
-				587,
-				587
+				594,
+				594
 			],
 			"quote": "Access Token     = JWT Bearer。有効期限 15分"
 		},
@@ -262,8 +262,8 @@
 			"id": "R-029",
 			"source": "app",
 			"lines": [
-				588,
-				588
+				595,
+				595
 			],
 			"quote": "Refresh Token    = 256 bit の乱数 (base64url)。有効期限 7日。Server側は SHA-256 hash を items.auth_sessions に保存する"
 		},
@@ -271,8 +271,8 @@
 			"id": "R-030",
 			"source": "app",
 			"lines": [
-				590,
-				590
+				597,
+				597
 			],
 			"quote": "= Refresh Token は HttpOnly Cookie にだけ置く (JavaScript から読めない)"
 		},
@@ -280,8 +280,8 @@
 			"id": "R-031",
 			"source": "app",
 			"lines": [
-				626,
-				626
+				633,
+				633
 			],
 			"quote": "-> 更新前の auth_sessions に revoked_at と replaced_by を設定する (更新前の token を無効化する、Rotation)"
 		},
@@ -289,8 +289,8 @@
 			"id": "R-032",
 			"source": "app",
 			"lines": [
-				637,
-				637
+				644,
+				644
 			],
 			"quote": "= 当該 auth_sessions を失効させ (revoked_at)、Cookie を削除する。Client は Access Token を破棄する"
 		},
@@ -298,8 +298,8 @@
 			"id": "R-033",
 			"source": "app",
 			"lines": [
-				675,
-				675
+				682,
+				682
 			],
 			"quote": "= users を auth_role normal / business_role staff / current_status active で登録する"
 		},
@@ -307,8 +307,8 @@
 			"id": "R-034",
 			"source": "app",
 			"lines": [
-				683,
-				683
+				690,
+				690
 			],
 			"quote": "= API が 401 token_expired を返した場合、refresh を1回だけ行い、成功すれば元の要求を1回だけ再送する"
 		},
@@ -316,8 +316,8 @@
 			"id": "R-035",
 			"source": "app",
 			"lines": [
-				608,
-				608
+				615,
+				615
 			],
 			"quote": "署名鍵     = Deploy環境の設定 Auth:SigningKey (base64、32 byte 以上)。repository / Build Output / log に置かない"
 		},
@@ -325,8 +325,8 @@
 			"id": "R-036",
 			"source": "app",
 			"lines": [
-				650,
-				650
+				657,
+				657
 			],
 			"quote": "= header X-CSRF-Protection: 1 が有ること (cross-origin の単純要求を不可にし、CORS preflight を必須にする)"
 		},
@@ -334,8 +334,8 @@
 			"id": "R-037",
 			"source": "app",
 			"lines": [
-				701,
-				701
+				708,
+				708
 			],
 			"quote": "= admin であることを理由に業務権限を付与しない。manager であることを理由にシステム管理権限を付与しない"
 		},
@@ -343,8 +343,8 @@
 			"id": "R-038",
 			"source": "app",
 			"lines": [
-				717,
-				717
+				724,
+				724
 			],
 			"quote": "= role の変更は §7.6 (Admin) だけが行い、自分自身の role は変更できない (403 self_role_change_forbidden)"
 		},
@@ -352,8 +352,8 @@
 			"id": "R-039",
 			"source": "app",
 			"lines": [
-				737,
-				737
+				744,
+				744
 			],
 			"quote": "= Application Module は Authorization FallbackPolicy に「全拒否」を登録する"
 		},
@@ -361,8 +361,8 @@
 			"id": "R-040",
 			"source": "app",
 			"lines": [
-				792,
-				792
+				799,
+				799
 			],
 			"quote": "= 指定したタグを全て含む Enum だけを返す (AND)。未指定は全Enum"
 		},
@@ -370,8 +370,8 @@
 			"id": "R-041",
 			"source": "app",
 			"lines": [
-				787,
-				787
+				794,
+				794
 			],
 			"quote": "= 利用者が crud.read できない Table は tables に含めない (admin は全Table)"
 		},
@@ -379,8 +379,8 @@
 			"id": "R-042",
 			"source": "app",
 			"lines": [
-				840,
-				840
+				847,
+				847
 			],
 			"quote": "= Registry変更 (reg の行) と物理Schema変更 (§2.4 trigger) と registry_history の記録を 1 transaction で行う"
 		},
@@ -388,8 +388,8 @@
 			"id": "R-043",
 			"source": "app",
 			"lines": [
-				822,
-				822
+				829,
+				829
 			],
 			"quote": "Registry Validation (Editor側と同じ規則、App Editer.md §6 / §8 / §10 / §11)"
 		},
@@ -397,8 +397,8 @@
 			"id": "R-044",
 			"source": "app",
 			"lines": [
-				843,
-				843
+				850,
+				850
 			],
 			"quote": "= Table削除で物理Tableに Row がある -> confirm_drop_data true が無い場合 409 confirmation_required"
 		},
@@ -406,8 +406,8 @@
 			"id": "R-045",
 			"source": "app",
 			"lines": [
-				889,
-				889
+				896,
+				896
 			],
 			"quote": "= items / logs は Registry から組み立てる動的SQL (identifier は Registry の値だけを quote して使い、値は parameter で渡す)。EF Core を使わない"
 		},
@@ -415,8 +415,8 @@
 			"id": "R-046",
 			"source": "app",
 			"lines": [
-				875,
-				875
+				882,
+				882
 			],
 			"quote": "= kind / enum / not_null / date / timestamp / array の規則は Core の生成API と同じ (App Editer.md §31 Request Validation)"
 		},
@@ -424,8 +424,8 @@
 			"id": "R-047",
 			"source": "app",
 			"lines": [
-				718,
-				718
+				725,
+				725
 			],
 			"quote": "= 最後の active な admin を admin でなくす / 削除する変更は 409 last_admin"
 		},
@@ -433,8 +433,8 @@
 			"id": "R-048",
 			"source": "app",
 			"lines": [
-				927,
-				927
+				934,
+				934
 			],
 			"quote": "     success・同じ request_hash             -> ROLLBACK、保存した response (HTTP status と body) を返す (業務データを変更しない)"
 		},
@@ -442,8 +442,8 @@
 			"id": "R-049",
 			"source": "app",
 			"lines": [
-				928,
-				928
+				935,
+				935
 			],
 			"quote": "     success / failure・異なる request_hash -> ROLLBACK、409 idempotency_key_conflict (業務データ・mutations 行を変更しない)"
 		},
@@ -451,8 +451,8 @@
 			"id": "R-050",
 			"source": "app",
 			"lines": [
-				924,
-				924
+				931,
+				931
 			],
 			"quote": "     = 5秒を超える -> ROLLBACK、409 idempotency_in_progress (業務データを変更しない)"
 		},
@@ -460,8 +460,8 @@
 			"id": "R-051",
 			"source": "app",
 			"lines": [
-				929,
-				929
+				936,
+				936
 			],
 			"quote": "     failure・同じ request_hash             -> 4 へ (失敗後の再実行)"
 		},
@@ -469,8 +469,8 @@
 			"id": "R-052",
 			"source": "app",
 			"lines": [
-				934,
-				934
+				941,
+				941
 			],
 			"quote": "6. COMMIT (業務データと success の記録が同時に確定する)"
 		},
@@ -478,8 +478,8 @@
 			"id": "R-053",
 			"source": "app",
 			"lines": [
-				973,
-				973
+				980,
+				980
 			],
 			"quote": "UPDATE -> 値が変わった Column だけを記録する"
 		},
@@ -487,8 +487,8 @@
 			"id": "R-054",
 			"source": "app",
 			"lines": [
-				978,
-				978
+				985,
+				985
 			],
 			"quote": "= { \"kind\": <kind>, \"element_kind\": <element_kind | null>, \"value\": <App Editer.md §31 Response Value の JSON表現 | null> }"
 		},
@@ -496,8 +496,8 @@
 			"id": "R-055",
 			"source": "app",
 			"lines": [
-				995,
-				995
+				1002,
+				1002
 			],
 			"quote": "= 既存の履歴 (items_data / items_status / mutations) を変更・削除しない"
 		},
@@ -505,8 +505,8 @@
 			"id": "R-056",
 			"source": "app",
 			"lines": [
-				1006,
-				1006
+				1013,
+				1013
 			],
 			"quote": "検索UI・検索APIは、対象Table (DTO指定時はmain_table と join_table) のRegistryから利用可能な条件を解決する。"
 		},
@@ -514,8 +514,8 @@
 			"id": "R-057",
 			"source": "app",
 			"lines": [
-				1046,
-				1046
+				1053,
+				1053
 			],
 			"quote": "= 複数Column間は OR"
 		},
@@ -523,8 +523,8 @@
 			"id": "R-058",
 			"source": "app",
 			"lines": [
-				1048,
-				1048
+				1055,
+				1055
 			],
 			"quote": "business = 期間重複: period_start <= end かつ (period_end >= start または period_end が null)。境界を含む"
 		},
@@ -532,8 +532,8 @@
 			"id": "R-059",
 			"source": "app",
 			"lines": [
-				1054,
-				1054
+				1061,
+				1061
 			],
 			"quote": "= text 条件と期間条件は AND"
 		},
@@ -541,8 +541,8 @@
 			"id": "R-060",
 			"source": "app",
 			"lines": [
-				1060,
-				1060
+				1067,
+				1067
 			],
 			"quote": "= values には exposure が利用者に見える Column だけを含める (DTOの結合結果にも適用)"
 		},
@@ -550,8 +550,8 @@
 			"id": "R-061",
 			"source": "app",
 			"lines": [
-				1084,
-				1084
+				1091,
+				1091
 			],
 			"quote": "= [{ table_id, column_uuid }] (Table・Column を一意に識別する参照)"
 		},
@@ -559,8 +559,8 @@
 			"id": "R-062",
 			"source": "app",
 			"lines": [
-				1204,
-				1204
+				1211,
+				1211
 			],
 			"quote": "component: \"radio_group\""
 		},
@@ -568,8 +568,8 @@
 			"id": "R-063",
 			"source": "app",
 			"lines": [
-				1361,
-				1361
+				1368,
+				1368
 			],
 			"quote": "= Column の役割は DTO の main_table の roles (§2.3) から解決する。Column名をハードコードしない"
 		},
@@ -577,8 +577,8 @@
 			"id": "R-064",
 			"source": "app",
 			"lines": [
-				1385,
-				1385
+				1392,
+				1392
 			],
 			"quote": "保存     = logs.dashboard (body_markdown、author、created_at)"
 		},
@@ -586,8 +586,8 @@
 			"id": "R-065",
 			"source": "app",
 			"lines": [
-				1396,
-				1396
+				1403,
+				1403
 			],
 			"quote": "取得     = polling。Client は 30秒ごとに GET /api/notifications/unread-count、通知画面で GET /api/notifications"
 		},
@@ -595,8 +595,8 @@
 			"id": "R-066",
 			"source": "app",
 			"lines": [
-				1408,
-				1408
+				1415,
+				1415
 			],
 			"quote": "= 通知の発生条件は各業務ロジックが決める。通知serviceは業務内容を解釈しない"
 		},
@@ -604,8 +604,8 @@
 			"id": "R-067",
 			"source": "app",
 			"lines": [
-				1423,
-				1423
+				1430,
+				1430
 			],
 			"quote": "集計Engine   = 両方式で共通。spec を検証し、Registry から parameter化した SQL を組み立てて実行する"
 		},
@@ -613,8 +613,8 @@
 			"id": "R-068",
 			"source": "app",
 			"lines": [
-				1435,
-				1435
+				1442,
+				1442
 			],
 			"quote": "function: \"count | sum | avg | min | max\""
 		},
@@ -622,8 +622,8 @@
 			"id": "R-069",
 			"source": "app",
 			"lines": [
-				1424,
-				1424
+				1431,
+				1431
 			],
 			"quote": "結果         = logs.aggregated に spec・期間・values・status を保存する (再集計できる)"
 		},
@@ -631,8 +631,8 @@
 			"id": "R-070",
 			"source": "app",
 			"lines": [
-				1486,
-				1486
+				1493,
+				1493
 			],
 			"quote": "apply    draft -> { state: applied, send: false, completed: false }"
 		},
@@ -640,8 +640,8 @@
 			"id": "R-071",
 			"source": "app",
 			"lines": [
-				1501,
-				1501
+				1508,
+				1508
 			],
 			"quote": "形式 = ProblemDetails (Content-Type application/problem+json)"
 		},
@@ -649,8 +649,8 @@
 			"id": "R-072",
 			"source": "app",
 			"lines": [
-				1538,
-				1538
+				1545,
+				1545
 			],
 			"quote": "= code で処理を分岐する (title / detail の文字列で分岐しない)"
 		},
@@ -658,8 +658,8 @@
 			"id": "R-073",
 			"source": "app",
 			"lines": [
-				1543,
-				1543
+				1550,
+				1550
 			],
 			"quote": "= 未処理例外は 500 internal_error に変換する (exception handler)。例外の内容を応答に含めない"
 		},
@@ -703,8 +703,8 @@
 			"id": "R-078",
 			"source": "app",
 			"lines": [
-				1092,
-				1092
+				1099,
+				1099
 			],
 			"quote": "- 基本的にDB registryを参照してmap関数でUIを作る"
 		},
@@ -712,8 +712,8 @@
 			"id": "R-079",
 			"source": "app",
 			"lines": [
-				1093,
-				1093
+				1100,
+				1100
 			],
 			"quote": "- table 専用のinterfaceは作らない"
 		},
@@ -721,8 +721,8 @@
 			"id": "R-080",
 			"source": "app",
 			"lines": [
-				1539,
-				1539
+				1546,
+				1546
 			],
 			"quote": "= validation_failed は errors の field (Column名) に対応する Control の近傍に Inline 表示する"
 		},
@@ -730,8 +730,8 @@
 			"id": "R-081",
 			"source": "app",
 			"lines": [
-				1577,
-				1577
+				1584,
+				1584
 			],
 			"quote": "  前提か   = Application の Deploy (§2.3 / §2.5) の前提。実装されるまで Deploy を実装しない"
 		},
@@ -739,8 +739,8 @@
 			"id": "R-082",
 			"source": "app",
 			"lines": [
-				1640,
-				1640
+				1647,
+				1647
 			],
 			"quote": "- AgentはJSONに存在しない仕様を独自補完しない。"
 		},
@@ -748,8 +748,8 @@
 			"id": "R-083",
 			"source": "app",
 			"lines": [
-				678,
-				678
+				685,
+				685
 			],
 			"quote": "= users の insert は logs.mutations / items_status / items_data を記録する (operation auth.sign_up、§8 / §9。pass_hash は記録しない)"
 		},
@@ -991,8 +991,8 @@
 			"id": "R-084",
 			"source": "app",
 			"lines": [
-				916,
-				916
+				923,
+				923
 			],
 			"quote": "同じ key の要求は、業務データを変更する前に key の排他を取得して直列化する。排他は業務 transaction の終了 (COMMIT / ROLLBACK) で解放される。"
 		},
@@ -1000,8 +1000,8 @@
 			"id": "R-085",
 			"source": "app",
 			"lines": [
-				922,
-				922
+				929,
+				929
 			],
 			"quote": "     SELECT pg_advisory_xact_lock(hashtextextended('mutation:' || idempotency_key, 0))"
 		},
@@ -1009,8 +1009,8 @@
 			"id": "R-086",
 			"source": "app",
 			"lines": [
-				946,
-				946
+				953,
+				953
 			],
 			"quote": "     success                      -> 何もしない (並行した再実行の success を failure に変えない)"
 		},
@@ -1018,8 +1018,8 @@
 			"id": "R-087",
 			"source": "app",
 			"lines": [
-				947,
-				947
+				954,
+				954
 			],
 			"quote": "     異なる request_hash          -> 何もしない (別の要求・別の user の記録を変更しない)"
 		},
@@ -1027,8 +1027,8 @@
 			"id": "R-088",
 			"source": "app",
 			"lines": [
-				1584,
-				1584
+				1591,
+				1591
 			],
 			"quote": "  = 前提が実装されるまで、それに依存する Application の機能は実装しない (business-app-contract/contract.json の implementability)"
 		},
@@ -1036,8 +1036,8 @@
 			"id": "R-089",
 			"source": "app",
 			"lines": [
-				1613,
-				1613
+				1620,
+				1620
 			],
 			"quote": "Owner 判断の未確定事項 = なし"
 		},
@@ -1148,6 +1148,60 @@
 				292
 			],
 			"quote": "  = reserved は使用可能のまま。販売・整備の FIFO と明示指定、棚卸しの lost の選択は buyed / reserved を対象にする (§5.3 / §6.2 を変更しない)"
+		},
+		{
+			"id": "R-090",
+			"source": "app",
+			"lines": [
+				224,
+				224
+			],
+			"quote": "      table_registry     <- application.definition.json の registry.tables + metadata.tables"
+		},
+		{
+			"id": "R-091",
+			"source": "app",
+			"lines": [
+				225,
+				225
+			],
+			"quote": "      enum_registry      <- application.definition.json の registry.enums"
+		},
+		{
+			"id": "R-092",
+			"source": "app",
+			"lines": [
+				226,
+				226
+			],
+			"quote": "      dto_registry       <- application.definition.json の registry.relations + metadata.dtos"
+		},
+		{
+			"id": "R-093",
+			"source": "app",
+			"lines": [
+				228,
+				228
+			],
+			"quote": "  = top-level の tables / relations / functions / renderers / bindings は生成API の projection であり、reg の入力にしない"
+		},
+		{
+			"id": "R-094",
+			"source": "app",
+			"lines": [
+				232,
+				232
+			],
+			"quote": "    -> Deploy 失敗 (deploy_state failed、summary に欠けた key の path)。top-level の tables / relations で代替・補完しない"
+		},
+		{
+			"id": "R-095",
+			"source": "app",
+			"lines": [
+				314,
+				314
+			],
+			"quote": "  -> definition = { registry: application.definition.json の registry, metadata: registry-metadata } を正規化 (key順・配列順を決定的に) し、"
 		}
 	]
 }

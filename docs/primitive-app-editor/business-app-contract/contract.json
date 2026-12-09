@@ -178,18 +178,23 @@
 		},
 		{
 			"id": "BA-02",
-			"title": "Application Registry Metadata",
+			"title": "Application Registry Metadata and Definition registry input",
 			"status": "issued",
 			"requirements": [
 				"R-006",
 				"R-007",
-				"R-081"
+				"R-081",
+				"R-090",
+				"R-091",
+				"R-092",
+				"R-093",
+				"R-094"
 			],
 			"authority": "app §2.3",
-			"target": "config/application.registry-metadata.json + validator",
+			"target": "config/application.registry-metadata.json + validator, reader of application.definition.json registry",
 			"inputs": [
 				"metadata file",
-				"Application Definition"
+				"application.definition.json registry.tables / registry.enums / registry.relations (App Editer.md §31 Application Definition Registry Projection)"
 			],
 			"outputs": [
 				"validated metadata merged into reg"
@@ -210,21 +215,30 @@
 			],
 			"conditions": [
 				"default crud none / exposure all",
-				"references resolve to Definition UUIDs"
+				"references resolve to registry subtree UUIDs",
+				"reg input only from the registry subtree"
 			],
 			"prohibitions": [
 				"unknown keys",
-				"hidden column searchable"
+				"hidden column searchable",
+				"reading top-level tables / relations as reg input",
+				"filling missing registry fields from the top-level projection"
 			],
 			"expected": [
 				"Deploy fails, deploy_state failed with a summary naming the key",
 				"Deploy fails (validation)",
-				"reg.table_registry.app_metadata equals the file entries"
+				"reg.table_registry.app_metadata equals the file entries",
+				"reg entries equal registry.tables / enums / relations field by field: writable false of current_status, labels incl. empty, column / entry index, column enum uuid, enum value labels and group_tags, relation column_uuid / row_identity / relation_type",
+				"Deploy fails with deploy_state failed and the missing key path in summary; no reg entry created from the top-level projection",
+				"reg projection reads only registry.*; top-level tables / relations are not read by the Deploy"
 			],
 			"test_cases": [
 				"TC-BA-02-01",
 				"TC-BA-02-02",
-				"TC-BA-02-03"
+				"TC-BA-02-03",
+				"TC-BA-02-04",
+				"TC-BA-02-05",
+				"TC-BA-02-06"
 			],
 			"depends_on": [
 				"BA-01"
@@ -313,12 +327,13 @@
 				"R-013",
 				"R-014",
 				"R-015",
-				"R-016"
+				"R-016",
+				"R-095"
 			],
 			"authority": "app §2.5",
 			"target": "Application hosted service (deploy apply)",
 			"inputs": [
-				"application.definition.json",
+				"application.definition.json registry subtree",
 				"config/application.registry-metadata.json",
 				"reg.deploy_state"
 			],
@@ -357,14 +372,20 @@
 				"only the column / table added; admin table kept; succeeded (AT-02)",
 				"rollback, deploy_state failed, baseline unchanged, process exits non-zero (AT-03)",
 				"deploy fails, summary names the field",
-				"no registry change, succeeded recorded"
+				"no registry change, succeeded recorded",
+				"reg equals the registry subtree (origin editor); definition stores { registry, metadata } and definition_hash is its SHA-256",
+				"diff applies the label / writable change; a change only in the top-level projection yields no diff",
+				"deploy fails, baseline unchanged, no fallback to the top-level projection"
 			],
 			"test_cases": [
 				"TC-BA-04-01",
 				"TC-BA-04-02",
 				"TC-BA-04-03",
 				"TC-BA-04-04",
-				"TC-BA-04-05"
+				"TC-BA-04-05",
+				"TC-BA-04-06",
+				"TC-BA-04-07",
+				"TC-BA-04-08"
 			],
 			"depends_on": [
 				"BA-02",

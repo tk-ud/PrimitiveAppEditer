@@ -131,6 +131,58 @@ for at in sorted(set(re.findall(r'\| (AT-\d\d) \|', app_text))):
 for at in sorted(set(re.findall(r'\| (INV-AT-\d\d) \|', inv_text))):
 	check(f'({at})' in tc_text, f'{at}: no test case')
 
+# 7. Definition fixtures (App Editer.md §31 Application Definition Registry Projection)
+fixture_refs = sorted(set(re.findall(r'fixtures/[A-Za-z0-9_.-]+\.json', tc_text)))
+for ref in fixture_refs:
+	check((BASE / ref).is_file(), f'test cases reference missing fixture {ref}')
+LEGACY_KEYS = ['tables', 'relations', 'functions', 'renderers', 'bindings']
+TABLE_KEYS = ['uuid', 'index', 'schema', 'name', 'label', 'created_at', 'columns']
+COLUMN_KEYS = ['uuid', 'index', 'name', 'label', 'kind', 'not_null', 'unique', 'writable', 'searchable', 'enum', 'element_kind']
+ENUM_KEYS = ['uuid', 'index', 'name', 'label', 'values', 'group_tags', 'created_at']
+RELATION_KEYS = ['uuid', 'index', 'name', 'label', 'main_table', 'relations', 'created_at']
+full_path = BASE / 'fixtures/application.definition.full-registry.json'
+legacy_path = BASE / 'fixtures/application.definition.legacy-only.json'
+check(full_path.is_file() and legacy_path.is_file(), 'Definition fixtures missing')
+if full_path.is_file() and legacy_path.is_file():
+	with open(full_path, encoding='utf-8') as f:
+		full = json.load(f)
+	with open(legacy_path, encoding='utf-8') as f:
+		legacy = json.load(f)
+	check(list(full) == LEGACY_KEYS + ['registry'], f'full fixture top-level keys {list(full)}')
+	check(list(legacy) == LEGACY_KEYS, f'legacy fixture top-level keys {list(legacy)}')
+	check(all(full[k] == legacy[k] for k in LEGACY_KEYS), 'legacy top-level projection differs between the fixtures')
+	reg = full.get('registry', {})
+	check(list(reg) == ['tables', 'enums', 'relations'], f'registry keys {list(reg)}')
+	enum_ids = {e['uuid'] for e in reg.get('enums', [])}
+	columns = {}
+	for t in reg.get('tables', []):
+		check(list(t) == TABLE_KEYS, f"registry table {t.get('name')} keys {list(t)}")
+		for c in t.get('columns', []):
+			check(list(c) == COLUMN_KEYS, f"registry column {t.get('name')}.{c.get('name')} keys {list(c)}")
+			columns[c['uuid']] = t['uuid']
+			check(c['enum'] is None or c['enum'] in enum_ids, f"column {c['name']} enum does not resolve")
+	table_ids = {t['uuid'] for t in reg.get('tables', [])}
+	for e in reg.get('enums', []):
+		check(list(e) == ENUM_KEYS, f"registry enum {e.get('name')} keys {list(e)}")
+		check(all(list(v) == ['value', 'label'] for v in e['values']), f"enum {e['name']} values")
+	for r in reg.get('relations', []):
+		check(list(r) == RELATION_KEYS, f"registry relation {r.get('name')} keys {list(r)}")
+		check(r['main_table'] in table_ids, f"relation {r['name']} main_table does not resolve")
+		for j in r['relations']:
+			check(j['join_table'] in table_ids, f"relation {r['name']} join_table does not resolve")
+			for side, table in (('main_column', r['main_table']), ('join_column', j['join_table'])):
+				ref = j[side]
+				check(ref == {'row_identity': True} or columns.get(ref.get('column_uuid')) == table, f"relation {r['name']} {side} does not resolve")
+	# the fixture must exercise the fields the legacy projection lacks
+	cols = [c for t in reg.get('tables', []) for c in t['columns']]
+	check(any(c['writable'] is False for c in cols) and any(c['writable'] is True for c in cols), 'fixture lacks writable true / false')
+	check(any(c['label'] == '' for c in cols) and any(c['label'] for c in cols), 'fixture lacks empty and non-empty labels')
+	check(any(c['enum'] for c in cols), 'fixture lacks an enum column')
+	check(any(e['group_tags'] for e in reg.get('enums', [])), 'fixture lacks group_tags')
+	check(any(j['join_column'] == {'row_identity': True} or j['main_column'] == {'row_identity': True} for r in reg.get('relations', []) for j in r['relations']), 'fixture lacks a row_identity join')
+	legacy_cols = [c for t in legacy['tables'] for c in t['columns']]
+	check(all('writable' not in c and 'label' not in c and 'index' not in c for c in legacy_cols), 'legacy fixture columns must keep the lossy projection shape')
+
 print(f'requirements {len(reqs)}, units {len(units)}, test cases {len(tcs)}, decisions {len(dec_ids)}')
 if failures:
 	for f in failures:

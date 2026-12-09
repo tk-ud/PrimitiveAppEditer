@@ -1,0 +1,334 @@
+{
+	"tables": [
+		{
+			"uuid": "00000000-0000-4000-8000-000000000201",
+			"schema": "items",
+			"name": "users",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000301",
+					"name": "name",
+					"kind": "text",
+					"notNull": true,
+					"searchable": true,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000302",
+					"name": "created_at",
+					"kind": "timestamp",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		},
+		{
+			"uuid": "00000000-0000-4000-8000-000000000202",
+			"schema": "items",
+			"name": "employees",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000311",
+					"name": "name",
+					"kind": "text",
+					"notNull": true,
+					"searchable": true,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000312",
+					"name": "role",
+					"kind": "enum",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": [
+						"manager",
+						"staff"
+					],
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000313",
+					"name": "user",
+					"kind": "uuid",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000314",
+					"name": "current_status",
+					"kind": "enum",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": [
+						"active",
+						"deleted"
+					],
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000315",
+					"name": "created_at",
+					"kind": "timestamp",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		}
+	],
+	"relations": [
+		{
+			"uuid": "00000000-0000-4000-8000-000000000401",
+			"index": 0,
+			"name": "employee_user",
+			"label": "Employee User",
+			"main_table": "00000000-0000-4000-8000-000000000202",
+			"relations": [
+				{
+					"join_table": "00000000-0000-4000-8000-000000000201",
+					"main_column": {
+						"column_uuid": "00000000-0000-4000-8000-000000000313",
+						"physical_column": "user"
+					},
+					"join_column": {
+						"row_identity": true,
+						"physical_column": "uuid"
+					},
+					"relation_type": "inner"
+				}
+			],
+			"created_at": "2026-12-01T00:00:00Z"
+		}
+	],
+	"functions": [],
+	"renderers": [],
+	"bindings": {
+		"functions": [],
+		"dependencies": [],
+		"renderers": []
+	},
+	"registry": {
+		"tables": [
+			{
+				"uuid": "00000000-0000-4000-8000-000000000201",
+				"index": 0,
+				"schema": "items",
+				"name": "users",
+				"label": "Users",
+				"created_at": "2026-12-01T00:00:00Z",
+				"columns": [
+					{
+						"uuid": "00000000-0000-4000-8000-000000000301",
+						"index": 0,
+						"name": "name",
+						"label": "Login Name",
+						"kind": "text",
+						"not_null": true,
+						"unique": false,
+						"writable": true,
+						"searchable": true,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-000000000302",
+						"index": 1,
+						"name": "created_at",
+						"label": "",
+						"kind": "timestamp",
+						"not_null": true,
+						"unique": false,
+						"writable": false,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					}
+				]
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-000000000202",
+				"index": 1,
+				"schema": "items",
+				"name": "employees",
+				"label": "従業員",
+				"created_at": "2026-12-01T00:00:00Z",
+				"columns": [
+					{
+						"uuid": "00000000-0000-4000-8000-000000000311",
+						"index": 0,
+						"name": "name",
+						"label": "氏名",
+						"kind": "text",
+						"not_null": true,
+						"unique": false,
+						"writable": true,
+						"searchable": true,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-000000000312",
+						"index": 1,
+						"name": "role",
+						"label": "業務権限",
+						"kind": "enum",
+						"not_null": true,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": "00000000-0000-4000-8000-000000000101",
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-000000000313",
+						"index": 2,
+						"name": "user",
+						"label": "User",
+						"kind": "uuid",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-000000000314",
+						"index": 3,
+						"name": "current_status",
+						"label": "Status",
+						"kind": "enum",
+						"not_null": true,
+						"unique": false,
+						"writable": false,
+						"searchable": false,
+						"enum": "00000000-0000-4000-8000-000000000102",
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-000000000315",
+						"index": 4,
+						"name": "created_at",
+						"label": "",
+						"kind": "timestamp",
+						"not_null": true,
+						"unique": false,
+						"writable": false,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					}
+				]
+			}
+		],
+		"enums": [
+			{
+				"uuid": "00000000-0000-4000-8000-000000000101",
+				"index": 0,
+				"name": "business_role",
+				"label": "Business Role",
+				"values": [
+					{
+						"value": "manager",
+						"label": "Manager"
+					},
+					{
+						"value": "staff",
+						"label": "Staff"
+					}
+				],
+				"group_tags": [
+					"business",
+					"role"
+				],
+				"created_at": "2026-12-01T00:00:00Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-000000000102",
+				"index": 1,
+				"name": "items_status",
+				"label": "",
+				"values": [
+					{
+						"value": "active",
+						"label": "Active"
+					},
+					{
+						"value": "deleted",
+						"label": "Deleted"
+					}
+				],
+				"group_tags": [
+					"status"
+				],
+				"created_at": "2026-12-01T00:00:00Z"
+			}
+		],
+		"relations": [
+			{
+				"uuid": "00000000-0000-4000-8000-000000000401",
+				"index": 0,
+				"name": "employee_user",
+				"label": "Employee User",
+				"main_table": "00000000-0000-4000-8000-000000000202",
+				"relations": [
+					{
+						"join_table": "00000000-0000-4000-8000-000000000201",
+						"main_column": {
+							"column_uuid": "00000000-0000-4000-8000-000000000313"
+						},
+						"join_column": {
+							"row_identity": true
+						},
+						"relation_type": "inner"
+					}
+				],
+				"created_at": "2026-12-01T00:00:00Z"
+			}
+		]
+	}
+}

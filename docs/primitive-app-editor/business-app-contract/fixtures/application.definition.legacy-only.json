@@ -1,0 +1,154 @@
+{
+	"tables": [
+		{
+			"uuid": "00000000-0000-4000-8000-000000000201",
+			"schema": "items",
+			"name": "users",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000301",
+					"name": "name",
+					"kind": "text",
+					"notNull": true,
+					"searchable": true,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000302",
+					"name": "created_at",
+					"kind": "timestamp",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		},
+		{
+			"uuid": "00000000-0000-4000-8000-000000000202",
+			"schema": "items",
+			"name": "employees",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000311",
+					"name": "name",
+					"kind": "text",
+					"notNull": true,
+					"searchable": true,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000312",
+					"name": "role",
+					"kind": "enum",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": [
+						"manager",
+						"staff"
+					],
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000313",
+					"name": "user",
+					"kind": "uuid",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000314",
+					"name": "current_status",
+					"kind": "enum",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": [
+						"active",
+						"deleted"
+					],
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-000000000315",
+					"name": "created_at",
+					"kind": "timestamp",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		}
+	],
+	"relations": [
+		{
+			"uuid": "00000000-0000-4000-8000-000000000401",
+			"index": 0,
+			"name": "employee_user",
+			"label": "Employee User",
+			"main_table": "00000000-0000-4000-8000-000000000202",
+			"relations": [
+				{
+					"join_table": "00000000-0000-4000-8000-000000000201",
+					"main_column": {
+						"column_uuid": "00000000-0000-4000-8000-000000000313",
+						"physical_column": "user"
+					},
+					"join_column": {
+						"row_identity": true,
+						"physical_column": "uuid"
+					},
+					"relation_type": "inner"
+				}
+			],
+			"created_at": "2026-12-01T00:00:00Z"
+		}
+	],
+	"functions": [],
+	"renderers": [],
+	"bindings": {
+		"functions": [],
+		"dependencies": [],
+		"renderers": []
+	}
+}

@@ -36,9 +36,9 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 |---|---|---|---|---|
 | BA-00 | JSON contract and test process | R-001, R-082, R-088, R-089 | 3 | - |
 | BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | CORE-B04 |
-| BA-02 | Application Registry Metadata | R-006, R-007, R-081 | 3 | CORE-G2 |
+| BA-02 | Application Registry Metadata and Definition registry input | R-006, R-007, R-081, R-090, R-091, R-092, R-093, R-094 | 6 | CORE-G2 |
 | BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002 | 4 | - |
-| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016 | 5 | CORE-G2, CORE-B04 |
+| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095 | 8 | CORE-G2, CORE-B04 |
 | BA-05 | Initial admin bootstrap | R-017, R-018 | 4 | CORE-B04 |
 | BA-06 | Editor Registry definition of the Application tables | R-019, R-020, R-023, R-024, R-025, R-075, R-074 | 3 | - |
 | BA-07 | Sign in / sign up / me | R-026, R-027, R-033, R-083 | 5 | CORE-B04, CORE-B05 |
@@ -87,6 +87,6 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 |---|---|
 | acceptance | 46 |
 | build_static | 3 |
-| implementation_consistency | 4 |
+| implementation_consistency | 5 |
 | json_contract | 5 |
-| runtime | 72 |
+| runtime | 77 |
