@@ -4,12 +4,15 @@
  *  docs/primitive-app-editor/Deploy Configuration.md (4. UI / Registrar Integration)
  *--------------------------------------------------------------------------------------------*/
 
-import { BuildValidationError, buildTargetRuntimeStorageTargets, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from './buildValidation.js';
+import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, IBuildAuthoringData } from './buildValidation.js';
+import {
+	applyBuildConfigurationChange, BuildConfigurationItemKind, buildConfigurationInput, buildConfigurationInventory, IBuildConfigurationSource, IBuildConfigurationValue, initialBuildConfiguration, InMemoryBuildConfigurationSource,
+} from './buildConfigurationPersistence.js';
 import {
 	DeployHost, DeployTemplateOrigin, DeployValidationError, DEPLOY_COMPOSE_FILE, IDeployScaffoldFile, IDeployTemplate, IDeployTemplateRegistry, projectDeployScaffold,
 } from './deployProjection.js';
 import { localize } from '../../../../nls.js';
-import { getRegistryDisplayText } from './registryIdentity.js';
+import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 
 /**
  * The Build / Export Configuration Surface is Derived UI state: a draft of the Build Configuration
@@ -35,6 +38,11 @@ export interface IBuildChecklistItem {
 	readonly id: string;
 	readonly label: string;
 	readonly state: BuildItemState;
+	/**
+	 * A default-valued item (App Editer 31 default_items): given its value by Reconcile and not yet selected by the user.
+	 * Decided by default_items only, never inferred from the state.
+	 */
+	readonly default?: true;
 }
 
 /**
@@ -72,13 +80,20 @@ export interface IBuildSurfaceNode {
 }
 
 const EXCLUDED_HINT = localize('primitiveAppEditor.build.excludedHint', "Not exported to the Production Application. Select it to include it.");
+const DEFAULT_HINT = localize('primitiveAppEditor.build.defaultHint', "Default value: this item appeared after the Build Configuration was saved and you have not selected it yet.");
+
+function stateTitle(item: IBuildChecklistItem): string {
+	const hints = [item.state === BuildItemState.Excluded ? EXCLUDED_HINT : '', item.default ? DEFAULT_HINT : ''].filter(hint => hint.length > 0);
+	return hints.join(' ');
+}
 
 /**
  * A checklist item. Its per-item Controls carry the kind Marker and the item's Item Identity themselves
  * (Editor UI 19): `<section>.toggle` / `<section>.state` + `data-pae-item`, so GUI verification can address a
- * Control of one item. `data-pae-state` is a read-only reflection of the displayed state, not its Authority.
+ * Control of one item. `data-pae-state` is a read-only reflection of the displayed state, not its Authority;
+ * `data-pae-default` marks exactly the default-valued items (App Editer 31 default_items).
  */
-function itemNodes(sectionMarker: string, items: readonly IBuildChecklistItem[]): IBuildSurfaceNode {
+function itemNodes(sectionMarker: string, items: readonly IBuildChecklistItem[], disabled: boolean): IBuildSurfaceNode {
 	return {
 		tag: 'ul',
 		children: items.map((item): IBuildSurfaceNode => ({
@@ -87,25 +102,25 @@ function itemNodes(sectionMarker: string, items: readonly IBuildChecklistItem[])
 			children: [{
 				tag: 'label',
 				children: [
-					{ tag: 'input', attrs: { type: 'checkbox', checked: item.state === BuildItemState.Included, 'data-pae-marker': `${sectionMarker}.toggle`, 'data-pae-item': item.id }, action: { kind: 'toggle', marker: sectionMarker, id: item.id } },
+					{ tag: 'input', attrs: { type: 'checkbox', checked: item.state === BuildItemState.Included, ...(disabled ? { disabled: true } : {}), 'data-pae-marker': `${sectionMarker}.toggle`, 'data-pae-item': item.id }, action: { kind: 'toggle', marker: sectionMarker, id: item.id } },
 					{ tag: 'span', text: ` ${item.label} ` },
-					{ tag: 'span', attrs: { class: 'pae-badge', 'data-pae-marker': `${sectionMarker}.state`, 'data-pae-item': item.id, 'data-pae-state': item.state, title: item.state === BuildItemState.Excluded ? EXCLUDED_HINT : '' }, text: item.state },
+					{ tag: 'span', attrs: { class: 'pae-badge', 'data-pae-marker': `${sectionMarker}.state`, 'data-pae-item': item.id, 'data-pae-state': item.state, ...(item.default ? { 'data-pae-default': 'true' } : {}), title: stateTitle(item) }, text: item.state },
 				],
 			}],
 		})),
 	};
 }
 
-/** One kind-fixed Marker per checklist; item / table identity is `data-pae-item`, never a Marker. */
-export function checklistSurfaceNodes(section: IBuildChecklistSection): readonly IBuildSurfaceNode[] {
+/** One kind-fixed Marker per checklist; item / table identity is `data-pae-item`, never a Marker. `disabled`: an invalid file. */
+export function checklistSurfaceNodes(section: IBuildChecklistSection, disabled = false): readonly IBuildSurfaceNode[] {
 	const title: IBuildSurfaceNode = { tag: 'h3', text: section.title };
 	const groups = section.groups;
 	if (groups ? groups.length === 0 : section.items.length === 0) {
 		return [title, { tag: 'div', attrs: { class: 'pae-empty' }, text: localize('primitiveAppEditor.build.none', "None") }];
 	}
 	const children = groups
-		? groups.map((group): IBuildSurfaceNode => ({ tag: 'div', attrs: { 'data-pae-item': group.id }, children: [{ tag: 'h4', text: group.title }, itemNodes(section.marker, group.items)] }))
-		: [itemNodes(section.marker, section.items)];
+		? groups.map((group): IBuildSurfaceNode => ({ tag: 'div', attrs: { 'data-pae-item': group.id }, children: [{ tag: 'h4', text: group.title }, itemNodes(section.marker, group.items, disabled)] }))
+		: [itemNodes(section.marker, section.items, disabled)];
 	return [title, { tag: 'div', attrs: { 'data-pae-marker': section.marker }, children }];
 }
 
@@ -252,14 +267,6 @@ function joinOutput(outputPath: string, path: string): string {
 	return `${outputPath.replace(/\/+$/, '')}/${path}`;
 }
 
-function toggle(set: Set<string>, value: string, included: boolean): void {
-	if (included) {
-		set.add(value);
-	} else {
-		set.delete(value);
-	}
-}
-
 /**
  * Executor -> Program: a Program under `functions/` whose file name (without extension, case-insensitive)
  * is the Registry `executor` name (e.g. `Linear` -> `functions/linear.ts`). `programs` are paths relative
@@ -339,62 +346,66 @@ export class DeploySelectionHolder {
 
 export class BuildExportConfigurationModel {
 
-	buildTarget = POSTGRESQL_WEB_APPLICATION_OUTPUT;
-	runtimeStorageTarget = POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE;
-	outputPath = 'build/output';
-	templateId: string | undefined;
-	host: DeployHost = DeployHost.Linux;
+	/**
+	 * The Build Configuration the Surface displays and changes. With the Service store it is the Project's held (and
+	 * persisted) configuration: the Model never rebuilds the selection from the Authoring Data.
+	 */
+	readonly source: IBuildConfigurationSource;
 
-	private seedInclude: boolean;
-	private readonly seedTables: Set<string>;
-	private readonly excludedRows = new Set<string>();
-	private readonly assets: Set<string>;
-	private readonly functions: Set<string>;
-	private readonly scripts: Set<string>;
-	private readonly config: Set<string>;
-
-	constructor(private readonly authoring: IBuildAuthoringData, private registry: IDeployTemplateRegistry, private readonly targets: ReadonlyMap<string, readonly string[]> = buildTargetRuntimeStorageTargets, initialSelection?: IDeploySelection) {
-		if (initialSelection) {
-			this.templateId = initialSelection.templateId;
-			this.host = initialSelection.host;
+	constructor(private readonly authoring: IBuildAuthoringData, private registry: IDeployTemplateRegistry, private readonly targets: ReadonlyMap<string, readonly string[]> = buildTargetRuntimeStorageTargets, initialSelection?: IDeploySelection, source?: IBuildConfigurationSource) {
+		if (source) {
+			this.source = source;
+		} else {
+			const initial = initialBuildConfiguration(buildConfigurationInventory(authoring));
+			const deploy = initialSelection?.templateId !== undefined ? { template_id: initialSelection.templateId, host: initialSelection.host } : undefined;
+			this.source = new InMemoryBuildConfigurationSource(deploy ? applyBuildConfigurationChange(initial, { kind: 'deploy', deploy }) : initial, initialSelection?.host);
 		}
-		this.seedInclude = authoring.rawData.length > 0;
-		this.seedTables = new Set(authoring.rawData.map(table => table.table_uuid));
-		this.assets = new Set(authoring.assets.map(asset => asset.uuid));
-		const paths = authoring.workingDirectoryPaths;
-		this.functions = new Set(paths.filter(path => path.startsWith(FUNCTIONS_PREFIX)));
-		this.scripts = new Set(paths.filter(path => path.startsWith(SCRIPTS_PREFIX)));
-		this.config = new Set(paths.filter(path => path.startsWith(CONFIG_PREFIX)));
+	}
+
+	private get value(): IBuildConfigurationValue {
+		return this.source.value;
+	}
+
+	get buildTarget(): string { return this.value.build_target; }
+	get runtimeStorageTarget(): string { return this.value.runtime_storage_target; }
+	get outputPath(): string { return this.value.output_path; }
+	set outputPath(path: string) { void this.source.change({ kind: 'output-path', path }); }
+	get templateId(): string | undefined { return this.value.deploy?.template_id; }
+	get host(): DeployHost { return this.source.host; }
+
+	/** The file is rejected (Build Configuration Validate): selection Controls and Build / Export are disabled. */
+	get readOnly(): boolean {
+		return this.source.error !== undefined;
 	}
 
 	// #region Selection (explicit Controls)
 
-	setSeedInclude(include: boolean): void {
-		this.seedInclude = include;
+	setSeedInclude(include: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'seed', include });
 	}
 
-	setSeedTable(tableUuid: string, included: boolean): void {
-		toggle(this.seedTables, tableUuid, included);
+	setSeedTable(tableUuid: string, included: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'item', item: BuildConfigurationItemKind.RawDataTable, ref: tableUuid, included });
 	}
 
-	setRowExcluded(rowUuid: string, excluded: boolean): void {
-		toggle(this.excludedRows, rowUuid, excluded);
+	setRowExcluded(rowUuid: string, excluded: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'row', ref: rowUuid, excluded });
 	}
 
-	setAsset(assetUuid: string, included: boolean): void {
-		toggle(this.assets, assetUuid, included);
+	setAsset(assetUuid: string, included: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'item', item: BuildConfigurationItemKind.Asset, ref: assetUuid, included });
 	}
 
-	setFunction(path: string, included: boolean): void {
-		toggle(this.functions, path, included);
+	setFunction(path: string, included: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'item', item: BuildConfigurationItemKind.Function, ref: path, included });
 	}
 
-	setScript(path: string, included: boolean): void {
-		toggle(this.scripts, path, included);
+	setScript(path: string, included: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'item', item: BuildConfigurationItemKind.Script, ref: path, included });
 	}
 
-	setConfig(path: string, included: boolean): void {
-		toggle(this.config, path, included);
+	setConfig(path: string, included: boolean): Promise<boolean> {
+		return this.source.change({ kind: 'item', item: BuildConfigurationItemKind.Config, ref: path, included });
 	}
 
 	/**
@@ -406,12 +417,14 @@ export class BuildExportConfigurationModel {
 	}
 
 	/** Selects the Deploy Template (`undefined`: no Deploy). Validation rejects an id that is not a Valid Template. */
-	selectTemplate(templateId: string | undefined): void {
-		this.templateId = templateId;
+	selectTemplate(templateId: string | undefined): Promise<boolean> {
+		const host = this.host;
+		return this.source.change({ kind: 'deploy', deploy: templateId === undefined ? undefined : { template_id: templateId, host } }, host);
 	}
 
-	selectHost(host: DeployHost): void {
-		this.host = host;
+	selectHost(host: DeployHost): Promise<boolean> {
+		const templateId = this.templateId;
+		return this.source.change({ kind: 'deploy', deploy: templateId === undefined ? undefined : { template_id: templateId, host } }, host);
 	}
 
 	// #endregion
@@ -438,22 +451,20 @@ export class BuildExportConfigurationModel {
 	}
 
 	/** Selects a resolvable Build Target; its Runtime / Storage Target resets to the first one it supports. */
-	selectBuildTarget(target: string): void {
+	selectBuildTarget(target: string): Promise<boolean> {
 		if (!this.resolveBuildTargets().includes(target)) {
 			throw new Error(`Build Target '${target}' is not resolvable`);
 		}
-		this.buildTarget = target;
-		const runtime = this.resolveRuntimeStorageTargets();
-		if (!runtime.includes(this.runtimeStorageTarget)) {
-			this.runtimeStorageTarget = runtime[0];
-		}
+		const runtime = this.targets.get(target) ?? [];
+		const runtimeStorageTarget = runtime.includes(this.runtimeStorageTarget) ? this.runtimeStorageTarget : runtime[0];
+		return this.source.change({ kind: 'targets', buildTarget: target, runtimeStorageTarget });
 	}
 
-	selectRuntimeStorageTarget(target: string): void {
+	selectRuntimeStorageTarget(target: string): Promise<boolean> {
 		if (!this.resolveRuntimeStorageTargets().includes(target)) {
 			throw new Error(`Runtime / Storage Target '${target}' is not resolvable for Build Target '${this.buildTarget}'`);
 		}
-		this.runtimeStorageTarget = target;
+		return this.source.change({ kind: 'targets', buildTarget: this.buildTarget, runtimeStorageTarget: target });
 	}
 
 	// #endregion
@@ -463,11 +474,13 @@ export class BuildExportConfigurationModel {
 	/** The checklists in display order, each with one kind-fixed Marker. Raw Data rows are one Marker grouped per table. */
 	checklistSections(): readonly IBuildChecklistSection[] {
 		const seed = this.seed();
+		// Row groups: the included tables the Raw Data lists (a table without a Raw Data entry has no Row to select).
+		const withRawData = new Set(this.authoring.rawData.map(data => normalizeRegistryUuid(data.table_uuid)));
 		return Object.freeze([
 			{ marker: 'build.export.raw-data', title: localize('primitiveAppEditor.build.rawData', "Raw Data tables"), items: seed.tables },
 			{
 				marker: 'build.export.rows', title: localize('primitiveAppEditor.build.rows', "Raw Data rows"), items: [],
-				groups: seed.tables.filter(table => table.state === BuildItemState.Included).map(table => ({ id: table.id, title: table.label, items: table.rows })),
+				groups: seed.tables.filter(table => table.state === BuildItemState.Included && withRawData.has(normalizeRegistryUuid(table.id))).map(table => ({ id: table.id, title: table.label, items: table.rows })),
 			},
 			{ marker: 'build.export.assets', title: localize('primitiveAppEditor.build.assets', "Assets"), items: this.assetItems() },
 			{ marker: 'build.export.functions', title: localize('primitiveAppEditor.build.functions', "Functions"), items: this.functionItems() },
@@ -476,43 +489,61 @@ export class BuildExportConfigurationModel {
 		].map(section => Object.freeze(section)));
 	}
 
+	/**
+	 * Every `table_registry` table is a Raw Data table item (also before it has a Row); its Rows come from the Raw
+	 * Data. The state is the held configuration's; `default` marks exactly the items recorded in default_items.
+	 */
 	seed(): { readonly include: boolean; readonly tables: readonly IBuildSeedTable[] } {
-		const tables = this.authoring.rawData.map((data): IBuildSeedTable => {
-			const entry = this.authoring.tables.find(table => table.uuid === data.table_uuid);
-			const selected = this.seedInclude && this.seedTables.has(data.table_uuid);
+		const value = this.value;
+		const recorded = value.items[BuildConfigurationItemKind.RawDataTable];
+		const excludedRows = new Set(value.exclude_rows);
+		const rawData = new Map(this.authoring.rawData.map(data => [normalizeRegistryUuid(data.table_uuid), data]));
+		const tables = this.authoring.tables.map((entry): IBuildSeedTable => {
+			const uuid = normalizeRegistryUuid(entry.uuid);
+			const selected = value.seed_include && recorded.get(uuid) === true;
 			return Object.freeze({
-				id: data.table_uuid,
-				label: entry ? getRegistryDisplayText(entry) : data.table_uuid,
+				id: entry.uuid,
+				label: getRegistryDisplayText(entry),
 				state: state(selected),
-				rows: Object.freeze(data.rows.map((row, index) => Object.freeze({
+				...this.defaultMark(BuildConfigurationItemKind.RawDataTable, uuid),
+				rows: Object.freeze((rawData.get(uuid)?.rows ?? []).map((row, index) => Object.freeze({
 					id: row.uuid,
 					label: `Row ${index + 1}`,
-					state: state(selected && !this.excludedRows.has(row.uuid)),
+					state: state(selected && !excludedRows.has(normalizeRegistryUuid(row.uuid))),
 				}))),
 			});
 		});
-		return Object.freeze({ include: this.seedInclude, tables: Object.freeze(tables) });
+		return Object.freeze({ include: value.seed_include, tables: Object.freeze(tables) });
+	}
+
+	private defaultMark(kind: BuildConfigurationItemKind, ref: string): { readonly default?: true } {
+		return this.source.isDefault(kind, ref) ? { default: true } : {};
 	}
 
 	assetItems(): readonly IBuildChecklistItem[] {
-		return this.authoring.assets.map(asset => Object.freeze({ id: asset.uuid, label: getRegistryDisplayText(asset), state: state(this.assets.has(asset.uuid)) }));
+		const recorded = this.value.items[BuildConfigurationItemKind.Asset];
+		return this.authoring.assets.map(asset => {
+			const uuid = normalizeRegistryUuid(asset.uuid);
+			return Object.freeze({ id: asset.uuid, label: getRegistryDisplayText(asset), state: state(recorded.get(uuid) === true), ...this.defaultMark(BuildConfigurationItemKind.Asset, uuid) });
+		});
 	}
 
 	functionItems(): readonly IBuildChecklistItem[] {
-		return this.pathItems(FUNCTIONS_PREFIX, this.functions);
+		return this.pathItems(FUNCTIONS_PREFIX, BuildConfigurationItemKind.Function);
 	}
 
 	scriptItems(): readonly IBuildChecklistItem[] {
-		return this.pathItems(SCRIPTS_PREFIX, this.scripts);
+		return this.pathItems(SCRIPTS_PREFIX, BuildConfigurationItemKind.Script);
 	}
 
 	configItems(): readonly IBuildChecklistItem[] {
-		return this.pathItems(CONFIG_PREFIX, this.config);
+		return this.pathItems(CONFIG_PREFIX, BuildConfigurationItemKind.Config);
 	}
 
-	private pathItems(prefix: string, selected: ReadonlySet<string>): readonly IBuildChecklistItem[] {
+	private pathItems(prefix: string, kind: BuildConfigurationItemKind): readonly IBuildChecklistItem[] {
+		const recorded = this.value.items[kind];
 		return sortedUnique(this.authoring.workingDirectoryPaths.filter(path => path.startsWith(prefix)))
-			.map(path => Object.freeze({ id: path, label: path, state: state(selected.has(path)) }));
+			.map(path => Object.freeze({ id: path, label: path, state: state(recorded.get(path) === true), ...this.defaultMark(kind, path) }));
 	}
 
 	/** Valid Templates compatible with the Build Target and the chosen host. */
@@ -541,25 +572,7 @@ export class BuildExportConfigurationModel {
 
 	/** The Build Configuration input (`build_configuration`) of the current Selection. */
 	configuration(): Record<string, unknown> {
-		const configuration: Record<string, unknown> = {
-			build_target: this.buildTarget,
-			runtime_storage_target: this.runtimeStorageTarget,
-			seed_data: {
-				include: this.seedInclude,
-				raw_data: { tables: sortedUnique([...this.seedTables]), exclude_rows: sortedUnique([...this.excludedRows]) },
-			},
-			include: {
-				assets: sortedUnique([...this.assets]),
-				functions: sortedUnique([...this.functions]),
-				scripts: sortedUnique([...this.scripts]),
-				config: sortedUnique([...this.config]),
-			},
-			output_path: this.outputPath,
-		};
-		if (this.templateId !== undefined) {
-			configuration.deploy = { template_id: this.templateId, host: this.host };
-		}
-		return configuration;
+		return buildConfigurationInput(this.value);
 	}
 
 	/**
@@ -568,6 +581,10 @@ export class BuildExportConfigurationModel {
 	 * Nothing is written.
 	 */
 	preview(existingFiles: readonly string[] = []): IBuildExportPreview {
+		const fileError = this.source.error;
+		if (fileError) {
+			return invalid(BuildValidationStage.BuildConfiguration, [fileError.message]);
+		}
 		if (this.templateId === undefined) {
 			return invalid(undefined, ['Select a Deploy Template to validate and Scaffold the deployment.']);
 		}

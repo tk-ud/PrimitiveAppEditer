@@ -262,6 +262,8 @@ function mountSurfaceNodes(parent: HTMLElement, nodes: readonly IBuildSurfaceNod
 				(element as HTMLInputElement).checked = value === true;
 			} else if (name === 'selected') {
 				(element as HTMLOptionElement).selected = value === true;
+			} else if (name === 'disabled') {
+				(element as HTMLInputElement).disabled = value === true;
 			} else if (name === 'class') {
 				element.className = String(value);
 			} else if (name !== 'title' || value) {
@@ -287,29 +289,36 @@ function mountSurfaceNodes(parent: HTMLElement, nodes: readonly IBuildSurfaceNod
  */
 async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEditorService): Promise<void> {
 	const authoring = await appEditor.loadBuildAuthoringData();
-	const model = new BuildExportConfigurationModel(authoring, appEditor.getDeployTemplateRegistry(), undefined, appEditor.getBuildDeploySelectionState());
+	// The Surface displays and changes the Service-held Build Configuration; it never rebuilds the selection from the Authoring Data.
+	const store = await appEditor.loadBuildConfiguration(authoring);
+	const model = new BuildExportConfigurationModel(authoring, appEditor.getDeployTemplateRegistry(), undefined, undefined, store);
 	const root = append(parent, $('div', { 'data-pae-marker': 'build.export.configuration' }));
 	const project = appEditor.session.database;
 	let generation = 0;
 
 	const render = () => {
 		const current = ++generation;
+		const disabled = model.readOnly;
+		// A change is written to build.configuration.json; the Service-held state is shown again when it is applied
+		// (the Editor pane re-renders on the change), and immediately when it was not (write failure / invalid file).
+		const apply = (change: Promise<boolean>) => { void change.then(applied => { if (!applied) { render(); } }, () => render()); };
 		clearContents(root);
 		append(root, $('h2', undefined, localize('primitiveAppEditor.build.title', "Build / Export Configuration")));
-		const targetSetters: Record<string, (target: string) => void> = {
+		const targetSetters: Record<string, (target: string) => Promise<boolean>> = {
 			'build.export.build-target': target => model.selectBuildTarget(target),
 			'build.export.runtime-storage-target': target => model.selectRuntimeStorageTarget(target),
 		};
-		const onTarget = (node: IBuildSurfaceNode, value: string | boolean) => { targetSetters[node.action!.marker](String(value)); render(); };
+		const onTarget = (node: IBuildSurfaceNode, value: string | boolean) => apply(targetSetters[node.action!.marker](String(value)));
 		mountSurfaceNodes(root, targetSurfaceNodes('build.export.build-target', localize('primitiveAppEditor.build.buildTarget', "Build Target"), model.buildTargetDisplay()), onTarget);
 		mountSurfaceNodes(root, targetSurfaceNodes('build.export.runtime-storage-target', localize('primitiveAppEditor.build.runtimeStorageTarget', "Runtime / Storage Target"), model.runtimeStorageTargetDisplay()), onTarget);
 
 		const seed = model.seed();
 		const seedBox = append(append(root, $('label')), $('input', { type: 'checkbox', 'data-pae-marker': 'build.export.seed' })) as HTMLInputElement;
 		seedBox.checked = seed.include;
+		seedBox.disabled = disabled;
 		append(seedBox.parentElement!, $('span', undefined, ` ${localize('primitiveAppEditor.build.seed', "Include Seed Data")}`));
-		seedBox.addEventListener('change', () => { model.setSeedInclude(seedBox.checked); render(); });
-		const toggles: Record<string, (id: string, included: boolean) => void> = {
+		seedBox.addEventListener('change', () => apply(model.setSeedInclude(seedBox.checked)));
+		const toggles: Record<string, (id: string, included: boolean) => Promise<boolean>> = {
 			'build.export.raw-data': (id, included) => model.setSeedTable(id, included),
 			'build.export.rows': (id, included) => model.setRowExcluded(id, !included),
 			'build.export.assets': (id, included) => model.setAsset(id, included),
@@ -318,12 +327,13 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			'build.export.config': (id, included) => model.setConfig(id, included),
 		};
 		for (const section of model.checklistSections()) {
-			mountSurfaceNodes(root, checklistSurfaceNodes(section), (node, value) => { toggles[node.action!.marker](node.action!.kind === 'toggle' ? node.action!.id : '', value === true); render(); });
+			mountSurfaceNodes(root, checklistSurfaceNodes(section, disabled), (node, value) => apply(toggles[node.action!.marker](node.action!.kind === 'toggle' ? node.action!.id : '', value === true)));
 		}
 
 		append(root, $('h3', undefined, localize('primitiveAppEditor.build.outputPath', "Output Path")));
 		const output = append(root, $('input', { type: 'text', value: model.outputPath, 'data-pae-marker': 'build.export.output-path' })) as HTMLInputElement;
-		output.addEventListener('change', () => { model.outputPath = output.value; render(); });
+		output.disabled = disabled;
+		output.addEventListener('change', () => apply(store.change({ kind: 'output-path', path: output.value })));
 
 		append(root, $('h3', undefined, localize('primitiveAppEditor.build.deploy', "Deploy Environment")));
 		const host = append(root, $('select', { 'data-pae-marker': 'build.export.host' })) as HTMLSelectElement;
@@ -331,7 +341,8 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			const option = append(host, $('option', { value }, value)) as HTMLOptionElement;
 			option.selected = value === model.host;
 		}
-		host.addEventListener('change', () => { model.selectHost(host.value as DeployHost); appEditor.setBuildDeploySelection(model.templateId, model.host); render(); });
+		host.disabled = disabled;
+		host.addEventListener('change', () => apply(model.selectHost(host.value as DeployHost)));
 		const choices = model.templateChoices();
 		const select = append(root, $('select', { 'data-pae-marker': 'build.export.template' })) as HTMLSelectElement;
 		append(select, $('option', { value: '' }, localize('primitiveAppEditor.build.noTemplate', "(no Deploy Template)")));
@@ -339,7 +350,8 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			const option = append(select, $('option', { value: choice.id }, `${choice.label} · ${choice.origin}`)) as HTMLOptionElement;
 			option.selected = choice.selected;
 		}
-		select.addEventListener('change', () => { model.selectTemplate(select.value || undefined); appEditor.setBuildDeploySelection(select.value || undefined, model.host); appEditor.views.selectDeployTemplate(select.value || undefined); render(); });
+		select.disabled = disabled;
+		select.addEventListener('change', () => { apply(model.selectTemplate(select.value || undefined)); appEditor.views.selectDeployTemplate(select.value || undefined); });
 		const template = model.selectedTemplate();
 		if (template) {
 			definition(root, template.label, [
@@ -375,7 +387,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 				mountSurfaceNodes(status, diagnosticSurfaceNodes(preview.report.diagnostics), () => { });
 			}
 			const button = append(root, $('button', { 'data-pae-marker': 'build.export.action' }, localize('primitiveAppEditor.build.action', "Build / Export / Scaffold"))) as HTMLButtonElement;
-			button.disabled = !preview.valid;
+			button.disabled = !preview.valid || model.readOnly;
 			button.addEventListener('click', () => {
 				button.disabled = true;
 				appEditor.exportBuild(preview.plan).then(() => render(), error => {

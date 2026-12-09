@@ -19,7 +19,8 @@ import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
 import { IAsset } from '../common/assetRegistry.js';
-import { createExecutorProgramResolver, DeploySelectionHolder, IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
+import { createExecutorProgramResolver, IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
+import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurationStore, IBuildConfigurationFileAccess } from '../common/buildConfigurationPersistence.js';
 import { writeBuildExport } from '../common/buildExportWriter.js';
 import { IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin, DeployValidationError, IDeployTemplateRegistry } from '../common/deployProjection.js';
@@ -68,6 +69,9 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private readonly _onDidChangeAuthoringData = this._register(new Emitter<void>());
 	readonly onDidChangeAuthoringData: Event<void> = this._onDidChangeAuthoringData.event;
 
+	private readonly _onDidChangeBuildConfiguration = this._register(new Emitter<void>());
+	readonly onDidChangeBuildConfiguration: Event<void> = this._onDidChangeBuildConfiguration.event;
+
 	private readonly _onDidChangeTimeZone = this._register(new Emitter<void>());
 	readonly onDidChangeTimeZone: Event<void> = this._onDidChangeTimeZone.event;
 
@@ -79,7 +83,13 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	readonly deployTemplates: DeployTemplateService;
 	private readonly _onDidChangeDeployTemplates = this._register(new Emitter<void>());
 	readonly onDidChangeDeployTemplates: Event<void> = this._onDidChangeDeployTemplates.event;
-	private readonly buildDeploySelection = new DeploySelectionHolder();
+	/**
+	 * The Build Configuration of the open Project (App Editer 31 Build Configuration Persistence), persisted to
+	 * `build.configuration.json`; its `deploy` extension is the Deploy Selection (Deploy Configuration 3.3).
+	 */
+	readonly buildConfiguration: BuildConfigurationStore;
+	/** Watches `build.configuration.json` (correlated) and functions/ / scripts/ / config/ of the Ready Project. */
+	private readonly buildConfigurationWatcher = this._register(new MutableDisposable<DisposableStore>());
 	private functionBindings: readonly IFunctionBindingEntry[] = [];
 	private readonly runtimeOutputs = new Set<RuntimeOutputProducer>();
 	/** Status Bar projections (workbench.status-bar-runtime-build): Runtime / Build results only, never their Authority. */
@@ -108,8 +118,10 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this._onDidChangeTimeZone.fire();
 			}
 		}));
+		this.buildConfiguration = this._register(new BuildConfigurationStore((text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity)));
+		this._register(this.buildConfiguration.onDidChange(() => this._onDidChangeBuildConfiguration.fire()));
 		const store = new DeployTemplateFileStore(fileService, joinPath(userDataProfilesService.defaultProfile.globalStorageHome, 'primitive-app-editor', 'deploy-templates'));
-		this.deployTemplates = new DeployTemplateService(store, id => this.buildDeploySelection.isReferenced(id));
+		this.deployTemplates = new DeployTemplateService(store, id => this.buildConfiguration.isReferenced(id));
 		this._register({ dispose: this.deployTemplates.onDidChange(() => { this.retitleProjectEditors(); this._onDidChangeDeployTemplates.fire(); this._onDidChangeProject.fire(); }) });
 		this.deployTemplates.load().catch(error => this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error));
 		this.session = new ProjectOpenSession(fileService, databaseFactory, editorDdlResources, this.executorCatalog);
@@ -136,7 +148,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private onDidChangeState(state: IProjectOpenSessionState): void {
 		const generation = ++this.generation;
 		// Project switch / Close: drop the previous Project's Selection and Editor Area tabs (no stale state is shown).
-		if (this.buildDeploySelection.applyProjectState(this.views, state.state === ProjectOpenState.Ready, state.root?.toString())) {
+		const ready = state.state === ProjectOpenState.Ready;
+		if (this.buildConfiguration.applyProjectState(this.views, ready, state.root?.toString(), ready && state.root ? this.buildConfigurationFile(state.root) : undefined)) {
 			this.closeProjectEditors();
 		}
 		this.disconnectRuntimeOutputs();
@@ -145,6 +158,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.output.clear();
 		this.functionBindings = [];
 		this.functionWatcher.clear();
+		this.buildConfigurationWatcher.clear();
 		this.programs.clear();
 		switch (state.state) {
 			case ProjectOpenState.Opening:
@@ -155,6 +169,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this.reportFunctionScan(state.functionScan);
 				this.watchFunctionDeclarations(state, generation);
 				this.watchPrograms(state, generation);
+				this.watchBuildConfiguration(state, generation);
 				void this.loadFunctionBindings(generation);
 				break;
 			case ProjectOpenState.Incomplete:
@@ -220,6 +235,79 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		});
 		this.programs.value = programs;
 		void programs.refresh();
+	}
+
+	/** `<Project>/build.configuration.json` through IFileService: missing -> `undefined`; written to a temporary file then renamed. */
+	private buildConfigurationFile(root: URI): IBuildConfigurationFileAccess {
+		const resource = joinPath(root, BUILD_CONFIGURATION_FILE);
+		const temporary = joinPath(root, `.${BUILD_CONFIGURATION_FILE}.tmp`);
+		return {
+			path: BUILD_CONFIGURATION_FILE,
+			read: async () => {
+				try {
+					return (await this.fileService.readFile(resource)).value.toString();
+				} catch (error) {
+					if (toFileOperationResult(error as Error) === FileOperationResult.FILE_NOT_FOUND) {
+						return undefined;
+					}
+					throw error;
+				}
+			},
+			write: async content => {
+				await this.fileService.writeFile(temporary, VSBuffer.fromString(content));
+				await this.fileService.move(temporary, resource, true);
+			},
+		};
+	}
+
+	/**
+	 * Project Open: loads `build.configuration.json` and Reconciles it with the Authoring Data. Afterwards an external
+	 * change of the file (correlated watcher) reloads it, and an Authoring Data / Working Directory change (functions/ /
+	 * scripts/ / config/ file create / delete, Registry / Raw Data Mutation) recomputes or Reconciles it.
+	 */
+	private watchBuildConfiguration(state: IProjectOpenSessionState, generation: number): void {
+		const paths = state.result?.paths;
+		if (!paths) {
+			return;
+		}
+		const store = new DisposableStore();
+		const resource = joinPath(paths.root, BUILD_CONFIGURATION_FILE);
+		const reload = store.add(new RunOnceScheduler(() => { void this.buildConfiguration.fileChanged(); }, 100));
+		const resync = store.add(new RunOnceScheduler(() => { void this.syncBuildConfiguration(generation); }, 300));
+		const watcher = store.add(this.fileService.createWatcher(paths.root, { recursive: false, excludes: [] }));
+		store.add(watcher.onDidChange(event => {
+			if (event.contains(resource)) {
+				reload.schedule();
+			}
+		}));
+		store.add(this.fileService.watch(paths.config, { recursive: true, excludes: [] }));
+		store.add(this.fileService.watch(paths.scripts, { recursive: true, excludes: [] }));
+		store.add(this.fileService.onDidFilesChange(event => {
+			if (event.affects(paths.functions) || event.affects(paths.scripts) || event.affects(paths.config)) {
+				resync.schedule();
+			}
+		}));
+		store.add(this.onDidChangeAuthoringData(() => resync.schedule()));
+		this.buildConfigurationWatcher.value = store;
+		void this.syncBuildConfiguration(generation);
+	}
+
+	private async syncBuildConfiguration(generation: number): Promise<void> {
+		try {
+			const authoring = await this.loadBuildAuthoringData();
+			if (generation === this.generation) {
+				await this.buildConfiguration.sync(buildConfigurationInventory(authoring));
+			}
+		} catch (error) {
+			if (generation === this.generation) {
+				this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			}
+		}
+	}
+
+	async loadBuildConfiguration(authoring: IBuildAuthoringData): Promise<BuildConfigurationStore> {
+		await this.buildConfiguration.sync(buildConfigurationInventory(authoring));
+		return this.buildConfiguration;
 	}
 
 	private async rescanFunctions(generation: number): Promise<void> {
@@ -321,20 +409,20 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		return this.deployTemplates.registry;
 	}
 
-	setBuildDeploySelection(templateId: string | undefined, host: DeployHost = this.buildDeploySelection.get().host): void {
-		this.buildDeploySelection.set({ templateId, host });
+	setBuildDeploySelection(templateId: string | undefined, host: DeployHost = this.buildConfiguration.host): Promise<boolean> {
+		return this.buildConfiguration.change({ kind: 'deploy', deploy: templateId === undefined ? undefined : { template_id: templateId, host } }, host);
 	}
 
 	getBuildDeploySelection(): string | undefined {
-		return this.buildDeploySelection.get().templateId;
+		return this.buildConfiguration.deploySelection.templateId;
 	}
 
 	isBuildDeploySelectionReferenced(templateId: string): boolean {
-		return this.buildDeploySelection.isReferenced(templateId);
+		return this.buildConfiguration.isReferenced(templateId);
 	}
 
 	getBuildDeploySelectionState(): IDeploySelection {
-		return this.buildDeploySelection.get();
+		return this.buildConfiguration.deploySelection;
 	}
 
 	private reportDeployTemplateError(error: unknown): void {
@@ -388,7 +476,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	}
 
 	async deleteDeployTemplate(templateId: string): Promise<boolean> {
-		const referenced = this.buildDeploySelection.isReferenced(templateId);
+		const referenced = this.buildConfiguration.isReferenced(templateId);
 		const result = await this.dialogService.confirm({
 			message: localize('primitiveAppEditor.deployTemplate.deleteMessage', "Delete the Deploy Template '{0}'?", templateId),
 			detail: referenced

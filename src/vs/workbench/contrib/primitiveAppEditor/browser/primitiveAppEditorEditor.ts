@@ -40,10 +40,18 @@ export class PrimitiveAppEditorPane extends EditorPane {
 	protected override createEditor(parent: HTMLElement): void {
 		this.container = append(parent, $('.pae-editor'));
 		// An Editor Mutation elsewhere (e.g. an Inspector Save / Binding INSERT / Registry edit) changes what the Data Grid /
-		// Function Graph / Registry / Renderer definitions show: re-read them. Surfaces holding their own draft (Build / Export, Deploy Template, Debug Viewer) are not re-rendered.
+		// Function Graph / Registry / Renderer definitions show: re-read them. Surfaces holding their own draft (Deploy Template, Debug Viewer) are not re-rendered.
+		// The Build / Export Surface displays the Service-held Build Configuration (App Editer 31), so a re-render never resets its selection.
 		this._register(this.appEditor.onDidChangeAuthoringData(() => {
 			if (this.input instanceof PrimitiveAppEditorInput && (this.input.target === DataEditorTarget.DataGrid || this.input.target === DataEditorTarget.FunctionGraph
-				|| this.input.target === DataEditorTarget.RegistryEditor || this.input.target === DataEditorTarget.RendererEditor || this.input.target === DataEditorTarget.PhysicalTable || this.input.target === DataEditorTarget.RelationGraph)) {
+				|| this.input.target === DataEditorTarget.RegistryEditor || this.input.target === DataEditorTarget.RendererEditor || this.input.target === DataEditorTarget.PhysicalTable || this.input.target === DataEditorTarget.RelationGraph
+				|| this.input.target === DataEditorTarget.BuildExport)) {
+				void this.renderInput(this.input, CancellationToken.None, false);
+			}
+		}));
+		// The held Build Configuration changed (user change, Reconcile, external edit of build.configuration.json).
+		this._register(this.appEditor.onDidChangeBuildConfiguration(() => {
+			if (this.input instanceof PrimitiveAppEditorInput && this.input.target === DataEditorTarget.BuildExport) {
 				void this.renderInput(this.input, CancellationToken.None, false);
 			}
 		}));
