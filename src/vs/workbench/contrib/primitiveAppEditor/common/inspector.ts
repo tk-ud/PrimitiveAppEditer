@@ -25,6 +25,8 @@ import {
 	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
+import { functionPrimitiveConstructorValuesOf, functionPrimitiveDefaultOf, requireValueOfKind } from './functionPrimitive.js';
+import { IFunctionRegistryArgument, IFunctionRegistryEntry } from './functionRegistry.js';
 import { createRegistryDefinitionAlterRequest, findRegistryColumn, formatRegistryDefinitionSaveRejection, RegistryDefinitionTargetKind, validateRegistryColumnEdits, validateRegistryDefinitionEdits, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IAppEditorApi } from './resolver.js';
@@ -67,6 +69,8 @@ export const enum InspectorCommand {
 	Save = 'save',
 	Delete = 'delete',
 	Open = 'open',
+	/** Reset to Default of one `function_binding.constructor` element: delete its key (absent). */
+	Reset = 'reset',
 }
 
 /** Icon Button: stable icon + human readable Tooltip / Accessible Label; the Command is the Semantics. */
@@ -87,6 +91,7 @@ const icons: Readonly<Record<InspectorCommand, string>> = Object.freeze({
 	[InspectorCommand.Save]: 'save',
 	[InspectorCommand.Delete]: 'trash',
 	[InspectorCommand.Open]: 'go-to-file',
+	[InspectorCommand.Reset]: 'discard',
 });
 
 function action(command: InspectorCommand, tooltip: string, disabled = false): IInspectorAction {
@@ -139,9 +144,50 @@ export interface IInspectorBindingCandidates {
 	readonly merges: readonly string[];
 }
 
+/** Control of a `constructor` element, dispatched by its kind (Editor UI 6 Component Dispatch). */
+export const enum InspectorConstructorControl {
+	Checkbox = 'checkbox',
+	Number = 'number',
+	Text = 'text',
+	/** A text element whose values the Code Primitive enumerates: a select of exactly those values. */
+	Select = 'select',
+	/** vector / quaternion / json: JSON text. */
+	Json = 'json',
+}
+
+/** Presented state of a `constructor` element: a stored key (explicit) or the absent key's effective value (default). */
+export const enum InspectorConstructorState {
+	Explicit = 'explicit',
+	Default = 'default',
+}
+
+/**
+ * One element of the bound `function_registry.constructor` (1 element = 1 Control). `explicit`: the key is in
+ * `function_binding.constructor` (or edited into it) and `value` is that value; `default`: the key is absent and
+ * `value` is the effective value (Registry default, else Code Primitive default), presented only, never stored.
+ */
+export interface IInspectorConstructorElement {
+	readonly name: string;
+	readonly kind: string;
+	readonly control: InspectorConstructorControl;
+	/** `select`: the Code Primitive enumeration (the only selectable values). */
+	readonly options?: readonly string[];
+	readonly state: InspectorConstructorState;
+	/** The explicit value, or the effective default; absent when the key is absent and there is no effective default. */
+	readonly value?: unknown;
+	/** Whether an effective default exists (Registry default, else Code Primitive default). */
+	readonly hasDefault: boolean;
+	/** Reset to Default: disabled while the key is absent, and for an element without an effective default. */
+	readonly reset: IInspectorAction;
+	/** Inline Message of an invalid edit of this element. */
+	readonly message?: string;
+}
+
 /** Compact Source / Target / Runtime settings of a Selected Function Binding (UPDATE function_binding). */
 export interface IInspectorFunctionBindingComponent {
 	readonly execution: { readonly kind: string; readonly options: readonly string[] };
+	/** The elements of the bound Function Definition's `constructor` (Registry-driven Components). */
+	readonly constructorElements: readonly IInspectorConstructorElement[];
 	readonly inputs: readonly IInspectorArgument[];
 	readonly parameters: readonly IInspectorArgument[];
 	/** `Table > Column` of the write target; never a UUID. */
@@ -254,8 +300,19 @@ export type IFunctionBindingArgumentPatch = string | {
 	readonly key?: string;
 };
 
+/**
+ * Edit of one `function_binding.constructor` element: `value` stores the value as an explicit key (also when it
+ * equals the default); `reset` deletes the key (Reset to Default, absent).
+ */
+export type IFunctionBindingConstructorEdit = { readonly value: unknown } | { readonly reset: true };
+
 /** Patch of the compact Function Binding component. */
 export interface IFunctionBindingComponentPatch {
+	/**
+	 * `function_binding.constructor` edits keyed by `function_registry.constructor[].name`. Named `constructor_` (as in
+	 * {@link IFunctionBindingInitial}) because every object inherits `Object.prototype.constructor`.
+	 */
+	readonly constructor_?: Readonly<Record<string, IFunctionBindingConstructorEdit>>;
 	readonly execution?: string;
 	readonly inputs?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
 	readonly parameters?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
@@ -294,7 +351,90 @@ function mergePatch(base: IFunctionBindingComponentPatch | undefined, next: IFun
 		...next,
 		...(base.inputs || next.inputs ? { inputs: { ...base.inputs, ...next.inputs } } : {}),
 		...(base.parameters || next.parameters ? { parameters: { ...base.parameters, ...next.parameters } } : {}),
+		...(base.constructor_ || next.constructor_ ? { constructor_: { ...base.constructor_, ...next.constructor_ } } : {}),
 	};
+}
+
+const constructorField: string = 'constructor';
+
+const isConstructorReset = (edit: IFunctionBindingConstructorEdit): edit is { readonly reset: true } => Object.prototype.hasOwnProperty.call(edit, 'reset');
+
+/**
+ * `function_binding.constructor` after the edits: a `value` edit sets the key (an explicit value, kept even when it
+ * equals the default), a `reset` deletes only that key. Deleting the last key leaves `{}`.
+ */
+function applyConstructorEdits(stored: Readonly<Record<string, unknown>>, edits: Readonly<Record<string, IFunctionBindingConstructorEdit>> | undefined): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...stored };
+	for (const [name, edit] of Object.entries(edits ?? {})) {
+		if (isConstructorReset(edit)) {
+			delete next[name];
+		} else {
+			next[name] = edit.value;
+		}
+	}
+	return next;
+}
+
+function sameJsonValue(a: unknown, b: unknown): boolean {
+	if (Array.isArray(a) || Array.isArray(b)) {
+		return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameJsonValue(item, b[index]));
+	}
+	if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+		const keys = Object.keys(a);
+		return keys.length === Object.keys(b).length && keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && sameJsonValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+	}
+	return Object.is(a, b);
+}
+
+/** The effective value of an absent `constructor` key: the Registry default, else the Code Primitive default (15. Registry Conformance). */
+function constructorDefaultOf(definition: IFunctionRegistryEntry, item: IFunctionRegistryArgument): unknown {
+	return item.default !== undefined ? item.default : functionPrimitiveDefaultOf(definition.executor, 'constructor', item.name);
+}
+
+const valueKinds: readonly string[] = Object.freeze(['double', 'vector', 'quaternion', 'bool', 'text', 'json']);
+
+/**
+ * Inline Validation of the edited `constructor` elements against the bound Function Definition (Editor UI 6, using the
+ * existing rules): the name is a `function_registry.constructor` element, the value is a value of its kind, and a text
+ * value the Code Primitive enumerates is one of those values. Keyed by element name; empty when every edit is valid.
+ */
+function constructorEditErrors(definition: IFunctionRegistryEntry | undefined, edits: Readonly<Record<string, IFunctionBindingConstructorEdit>> | undefined): ReadonlyMap<string, string> {
+	const errors = new Map<string, string>();
+	for (const [name, edit] of Object.entries(edits ?? {})) {
+		const item = definition?.constructor.find(candidate => candidate.name === name);
+		if (!definition || !item) {
+			errors.set(name, `function '${definition?.name ?? 'unresolved'}' has no constructor '${name}'`);
+			continue;
+		}
+		if (isConstructorReset(edit)) {
+			continue;
+		}
+		try {
+			// A kind that is not a value kind (a Kind Variable) is checked as a JSON value only.
+			requireValueOfKind(valueKinds.includes(item.kind) ? item.kind : 'json', edit.value, `constructor '${name}'`);
+		} catch (error) {
+			errors.set(name, inlineMessage(error));
+			continue;
+		}
+		const values = functionPrimitiveConstructorValuesOf(definition.executor, name);
+		if (values && !values.includes(edit.value as string)) {
+			errors.set(name, `constructor '${name}' must be one of ${values.join(' | ')}`);
+		}
+	}
+	return errors;
+}
+
+/** Component Dispatch of a `constructor` element by kind (an enumerated text value is a select of exactly those values). */
+function constructorControlOf(definition: IFunctionRegistryEntry, item: IFunctionRegistryArgument): { readonly control: InspectorConstructorControl; readonly options?: readonly string[] } {
+	switch (item.kind) {
+		case 'bool': return { control: InspectorConstructorControl.Checkbox };
+		case 'double': return { control: InspectorConstructorControl.Number };
+		case 'text': {
+			const options = functionPrimitiveConstructorValuesOf(definition.executor, item.name);
+			return options ? { control: InspectorConstructorControl.Select, options } : { control: InspectorConstructorControl.Text };
+		}
+		default: return { control: InspectorConstructorControl.Json };
+	}
 }
 
 /**
@@ -303,6 +443,15 @@ function mergePatch(base: IFunctionBindingComponentPatch | undefined, next: IFun
  */
 function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctionBindingComponentPatch): { readonly payload: Record<string, unknown>; readonly next: IFunctionBindingEntry } {
 	const payload: Record<string, unknown> = {};
+	let constructorValues: Record<string, unknown> | undefined;
+	if (patch.constructor_ !== undefined) {
+		const edited = applyConstructorEdits(entry.constructor, patch.constructor_);
+		if (!sameJsonValue(edited, entry.constructor)) {
+			constructorValues = edited;
+			// Index access: `payload.constructor` is typed as the inherited `Object.prototype.constructor`.
+			payload[constructorField] = edited;
+		}
+	}
 	if (patch.execution !== undefined) {
 		if (!isFunctionBindingExecutionKind(patch.execution)) {
 			throw new InspectorError(`execution.kind must be one of ${functionBindingExecutionKinds.join(' | ')}`);
@@ -363,7 +512,8 @@ function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctio
 		}
 	}
 	const next = createFunctionBindingEntry({
-		uuid: entry.uuid, index: entry.index, function: entry.function, constructor: entry.constructor, created_at: entry.created_at,
+		uuid: entry.uuid, index: entry.index, function: entry.function, created_at: entry.created_at,
+		constructor: constructorValues ?? entry.constructor,
 		execution: (payload.execution as IFunctionBindingEntry['execution'] | undefined) ?? entry.execution,
 		inputs: (payload.inputs as IFunctionBindingEntry['inputs'] | undefined) ?? entry.inputs,
 		parameters: (payload.parameters as IFunctionBindingEntry['parameters'] | undefined) ?? entry.parameters,
@@ -633,10 +783,16 @@ export class RegistryDrivenInspector {
 		let entry = stored;
 		let dirty = false;
 		let message: string | undefined;
+		const definition = context.functions.find(candidate => candidate.uuid === stored.function.uuid);
+		const constructorErrors = constructorEditErrors(definition, this.functionBindingDraft?.constructor_);
 		if (this.functionBindingDraft) {
 			try {
 				const applied = applyFunctionBindingPatch(stored, this.functionBindingDraft);
 				dirty = Object.keys(applied.payload).length > 0;
+				const [constructorError] = constructorErrors.values();
+				if (constructorError !== undefined) {
+					throw new InspectorError(constructorError);
+				}
 				validateFunctionBindingAgainstRegistry(applied.next, context.functions, context.tables, context.functionBindings);
 				entry = applied.next;
 			} catch (error) {
@@ -666,8 +822,29 @@ export class RegistryDrivenInspector {
 		};
 		const target = resolveFunctionBindingAddressDisplay(entry.target.address, context.tables);
 		const draft = message !== undefined ? this.functionBindingDraft : undefined;
+		// The edited constructor (also an invalid draft, so the edited value stays presented): a key present is explicit,
+		// an absent key presents the effective default only.
+		const constructorValues = applyConstructorEdits(stored.constructor, this.functionBindingDraft?.constructor_);
+		const constructorElements = Object.freeze((definition?.constructor ?? []).map((item): IInspectorConstructorElement => {
+			const explicit = Object.prototype.hasOwnProperty.call(constructorValues, item.name);
+			const fallback = constructorDefaultOf(definition!, item);
+			const hasDefault = fallback !== undefined;
+			const value = explicit ? constructorValues[item.name] : fallback;
+			const elementMessage = constructorErrors.get(item.name);
+			return Object.freeze({
+				name: item.name,
+				kind: item.kind,
+				...constructorControlOf(definition!, item),
+				state: explicit ? InspectorConstructorState.Explicit : InspectorConstructorState.Default,
+				...(value === undefined ? {} : { value }),
+				hasDefault,
+				reset: action(InspectorCommand.Reset, hasDefault ? `Reset ${item.name} to Default` : `${item.name} has no default`, !explicit || !hasDefault),
+				...(elementMessage === undefined ? {} : { message: elementMessage }),
+			});
+		}));
 		return Object.freeze({
 				execution: Object.freeze({ kind: draft?.execution ?? entry.execution.kind, options: functionBindingExecutionKinds }),
+				constructorElements,
 				inputs: Object.freeze(Object.entries(entry.inputs).map(argument('inputs'))),
 				parameters: Object.freeze(Object.entries(entry.parameters).map(argument('parameters'))),
 				target: target ? `${target.table} > ${target.column}` : undefined,
@@ -1060,7 +1237,8 @@ export class RegistryDrivenInspector {
 	}
 
 	/**
-	 * Compact component of the Selected Function Binding: `UPDATE function_binding` of execution.kind,
+	 * Compact component of the Selected Function Binding: `UPDATE function_binding` of constructor values (explicit keys /
+	 * Reset to Default deletes a key), execution.kind,
 	 * argument `source` (with the `constant` value / `function_output` producer / `input` | `event` key) and merge. The Persistence
 	 * timing / policy is not decided here; a `state` address is kept and edited by the detailed Component.
 	 */
@@ -1076,6 +1254,10 @@ export class RegistryDrivenInspector {
 			applied = applyFunctionBindingPatch(entry, patch);
 		} catch (error) {
 			throw error instanceof InspectorError ? error : new InspectorError(inlineMessage(error));
+		}
+		const [constructorError] = constructorEditErrors(context.functions.find(candidate => candidate.uuid === entry.function.uuid), patch.constructor_).values();
+		if (constructorError !== undefined) {
+			throw new InspectorError(constructorError);
 		}
 		if (Object.keys(applied.payload).length === 0) {
 			throw new InspectorError('nothing to save');

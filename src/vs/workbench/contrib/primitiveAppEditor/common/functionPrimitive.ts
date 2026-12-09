@@ -1635,6 +1635,22 @@ export function functionPrimitiveDefaultOf(executor: string, field: 'constructor
 }
 
 /**
+ * The text values a Code Primitive enumerates for one of its `constructor` elements (Catalog Primitive Rules: a text
+ * selection value is one of the values the Primitive enumerates; any other value fails Evaluate). `undefined` when the
+ * element is not an enumerated text value. The enumerations are the ones each Primitive validates against.
+ */
+export function functionPrimitiveConstructorValuesOf(executor: string, name: string): readonly string[] | undefined {
+	return constructorEnumerations.get(executor)?.[name];
+}
+
+const constructorEnumerations: ReadonlyMap<string, Readonly<Record<string, readonly string[]>>> = new Map<string, Readonly<Record<string, readonly string[]>>>([
+	[compareDefinition.executor, Object.freeze({ op: compareOperators })],
+	[actionDefinition.executor, Object.freeze({ phase: actionPhases })],
+	[filterDefinition.executor, Object.freeze({ op: compareOperators })],
+	[aggregateDefinition.executor, Object.freeze({ op: aggregateOperators })],
+]);
+
+/**
  * The `executor` names that exist in Code, with each Code Primitive's Function Definition Contract, for
  * `function_registry` validation and Registry Conformance (15. Registry Conformance).
  */

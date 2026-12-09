@@ -9,7 +9,7 @@ import { $, append, clearNode } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import {
 	formatFunctionBindingConstantInput, IFunctionBindingArgumentPatch, IFunctionBindingComponentPatch, IFunctionBindingInitial, IInspectorAction, IInspectorArgument,
-	IInspectorBindingCandidates, IInspectorFunctionBindingComponent, IInspectorFunctionCandidate, IInspectorRendererCandidate,
+	IInspectorBindingCandidates, IInspectorConstructorElement, IInspectorFunctionBindingComponent, InspectorConstructorControl, InspectorConstructorState, IInspectorFunctionCandidate, IInspectorRendererCandidate,
 	IInspectorView, IInspectorViewContent, InspectorCommand, IRendererBindingInitial, IRendererBindingInitialValue, isInspectorEmpty,
 	parseFunctionBindingConstantInput,
 } from '../common/inspector.js';
@@ -29,6 +29,12 @@ export const INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER = 'inspector.function-b
 export const INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER = 'inspector.function-binding.source';
 export const INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER = 'inspector.function-binding.parameter';
 export const INSPECTOR_FUNCTION_BINDING_MERGE_MARKER = 'inspector.function-binding.merge';
+/**
+ * `function_binding.constructor` element Control (one per element of the bound `function_registry.constructor`): Item
+ * = the constructor name (not a UUID), `data-pae-state` = explicit | default. Reset to Default carries the same Item.
+ */
+export const INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER = 'inspector.function-binding.constructor';
+export const INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER = 'inspector.function-binding.constructor.reset';
 /** `source: input | event` key Control; the argument is identified by its label text (input / parameter name). */
 export const INSPECTOR_FUNCTION_BINDING_KEY_MARKER = 'inspector.function-binding.key';
 
@@ -388,13 +394,93 @@ function appendArgumentRow(parent: HTMLElement, argument: IInspectorArgument, co
 }
 
 /**
- * Registry-driven Component of the Selected Function Binding: execution.kind, the `source` of each input,
+ * Control of one `constructor` element, dispatched by kind: checkbox (bool), number field (double), select of the
+ * Code Primitive enumeration (enumerated text), text field (text), JSON text (vector / quaternion / json). A changed
+ * value is an explicit Edit Value (stored as a key even when it equals the default); Reset to Default deletes the key.
+ * An absent key presents the effective default only (`data-pae-state="default"`).
+ */
+function appendConstructorRow(parent: HTMLElement, element: IInspectorConstructorElement, edit: (patch: IFunctionBindingComponentPatch) => void): void {
+	const row = append(parent, $('.pae-binding-argument.pae-constructor-element'));
+	const id = nextId('constructor');
+	append(row, $('label', { for: id }, element.name));
+	const attributes = {
+		id, 'data-pae-marker': INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER, 'data-pae-item': element.name, 'data-pae-state': element.state,
+		title: element.state === InspectorConstructorState.Default
+			? localize('primitiveAppEditor.inspector.functionBinding.constructorDefault', "{0}: default value (not stored)", element.name)
+			: localize('primitiveAppEditor.inspector.functionBinding.constructorExplicit', "{0}: stored value", element.name),
+		...(element.message === undefined ? {} : { 'aria-invalid': 'true' }),
+	};
+	const store = (value: unknown) => edit({ constructor_: { [element.name]: { value } } });
+	switch (element.control) {
+		case InspectorConstructorControl.Checkbox: {
+			const input = append(row, $('input.pae-property-control', { ...attributes, type: 'checkbox' })) as HTMLInputElement;
+			input.checked = element.value === true;
+			input.addEventListener('change', () => store(input.checked));
+			break;
+		}
+		case InspectorConstructorControl.Select: {
+			const select = append(row, $('select.pae-property-control', attributes)) as HTMLSelectElement;
+			const options = element.options ?? [];
+			if (typeof element.value !== 'string' || !options.includes(element.value)) {
+				// A stored value outside the enumeration stays visible (and invalid) instead of being replaced silently.
+				append(select, $('option', { value: '' }, element.value === undefined ? '' : formatFunctionBindingConstantInput(element.value)));
+			}
+			for (const option of options) {
+				append(select, $('option', { value: option }, option));
+			}
+			select.value = typeof element.value === 'string' && options.includes(element.value) ? element.value : '';
+			select.addEventListener('change', () => store(select.value));
+			break;
+		}
+		case InspectorConstructorControl.Number: {
+			const input = append(row, $('input.pae-property-control', { ...attributes, type: 'text', inputmode: 'decimal' })) as HTMLInputElement;
+			input.value = element.value === undefined ? '' : formatFunctionBindingConstantInput(element.value);
+			// Not a number (or empty) is presented as the entered text: the kind check makes it an Inline Message.
+			input.addEventListener('change', () => {
+				const parsed = parseFunctionBindingConstantInput(input.value);
+				store(typeof parsed === 'number' ? parsed : input.value);
+			});
+			break;
+		}
+		case InspectorConstructorControl.Text: {
+			const input = append(row, $('input.pae-property-control', { ...attributes, type: 'text' })) as HTMLInputElement;
+			input.value = typeof element.value === 'string' ? element.value : element.value === undefined ? '' : formatFunctionBindingConstantInput(element.value);
+			input.addEventListener('change', () => store(input.value));
+			break;
+		}
+		default: {
+			const input = append(row, $('input.pae-property-control', { ...attributes, type: 'text' })) as HTMLInputElement;
+			input.value = formatFunctionBindingConstantInput(element.value);
+			input.addEventListener('change', () => store(parseFunctionBindingConstantInput(input.value)));
+			break;
+		}
+	}
+	const reset = append(row, createInspectorIconButton(element.reset, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, element.name));
+	reset.addEventListener('click', () => {
+		if (!reset.disabled) {
+			edit({ constructor_: { [element.name]: { reset: true } } });
+		}
+	});
+	if (element.message !== undefined) {
+		append(row, $('.pae-inline-message.pae-error', { role: 'alert' }, element.message));
+	}
+}
+
+/**
+ * Registry-driven Component of the Selected Function Binding: constructor values, execution.kind, the `source` of each input,
  * parameter values, the `key` of an `input` / `event` source and merge (Edit Values; the Header Save runs the `UPDATE function_binding`). The write
  * target is shown by `Table > Column`. An invalid edit is the Inline Message and disables Save.
  */
 export function appendFunctionBindingComponent(container: HTMLElement, component: IInspectorFunctionBindingComponent, model: IInspectorShellModel, host: IInspectorShellHost): void {
 	const section = append(container, $('.pae-function-binding', { 'data-pae-state': component.invalid ? 'invalid' : 'valid' }));
 	const edit = (patch: IFunctionBindingComponentPatch) => host.render(model.editFunctionBinding(patch));
+
+	if (component.constructorElements.length > 0) {
+		append(section, $('h4', undefined, localize('primitiveAppEditor.inspector.functionBinding.constructor', "Constructor")));
+		for (const element of component.constructorElements) {
+			appendConstructorRow(section, element, edit);
+		}
+	}
 
 	const execution = appendSelect(section, localize('primitiveAppEditor.inspector.functionBinding.execution', "Execution"), sourceOptions(component.execution.options), component.execution.kind, { 'data-pae-marker': INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER });
 	execution.addEventListener('change', () => edit({ execution: execution.value }));
