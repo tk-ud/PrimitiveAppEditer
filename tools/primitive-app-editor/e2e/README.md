@@ -28,6 +28,17 @@ JSON arrays, and a PostgreSQL unique violation on the UNIQUE constraint of a uni
 The Deploy E2E (`run.ts`) checks the same value conformance end to end through PostgreSQL (Seed and CRUD round trip,
 array round trip, 409 ProblemDetails on a duplicated unique value for POST and PUT).
 
+### Authentication / Authorization Extension (build.application-auth-extension-contract)
+
+The same script builds the full generated `api/` project twice and runs it without a database (the connection string
+points to a closed port; every probed request is answered before SQL): once as generated, once with a test-only
+Application Module (`api/Application/ContractAuthModule.cs`) that registers the framework-provided BearerToken
+authentication and an Authorization FallbackPolicy requiring an authenticated user.
+With the Module, unauthenticated requests to the generated endpoints (Definition / Table CRUD / Function) and to an
+Application endpoint return 401, a token issued by the Application's own AllowAnonymous endpoint reaches them, and a
+CORS preflight (OPTIONS) is answered 204 with CORS headers before authorization. Without the Module the generated
+endpoints stay anonymous and the preflight is still 204.
+
 ## CI / diagnostics
 
 `.github/workflows/deploy-e2e.yml` runs this harness on a GitHub-hosted Ubuntu runner (preinstalled Docker Engine + Compose). Set `PAE_E2E_LOG_DIR` to have the harness write `steps.log`, `error.log`, `compose-build.log`, `compose-ps.log` and `compose-logs.log` before compose teardown; the workflow uploads that directory as an artifact on failure.
