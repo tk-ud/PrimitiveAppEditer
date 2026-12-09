@@ -124,7 +124,7 @@ PAE は Code OSS (VS Code) の Workbench 上に App Editor の View / Tab / Pane
 | --- | --- |
 | 操作手順 | 表示のみ。マウスを乗せると詳細がツールチップに表示される。 |
 | 他機能との関係 | Runtime は [V-02](07-debug-viewer-runtime.md#v-02-preview-step)、Build は [B-04](08-build-deploy.md#b-04-build-validation) / [B-05](08-build-deploy.md#b-05-export)。 |
-| 設計資料 | DOC `App Editer.md` §39 Status Bar |
+| 設計資料 | DOC `App Editer.md` §39 Structure (Status Bar) / `Editor UI.md` §3 Status Bar Status |
 | 実装 | SRC `common/projectStatusEntry.ts`, `common/runtimeBuildStatus.ts` |
 
 ---

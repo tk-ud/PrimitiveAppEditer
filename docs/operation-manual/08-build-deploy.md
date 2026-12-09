@@ -253,10 +253,26 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的・責務 | 生成した Application を Docker で起動する。**Editor の機能ではなく利用者が行う作業。** |
-| 確認状況 | **未確認** (本調査では docker compose / setup script / 生成アプリを実行していない) |
+| 目的・責務 | 生成した Application を Docker で起動する。**Editor の機能ではなく利用者が行う作業。** Editor は生成物を実行しない。 |
+| 操作前提条件 | Linux ホスト、Docker Engine + Docker Compose plugin (`docker compose`)、image build 時の NuGet / npm registry と container image (`mcr.microsoft.com/dotnet/sdk:8.0`、`mcr.microsoft.com/dotnet/aspnet:8.0`、`node:20.15-alpine`、Template の database image 既定 `postgres:16.4`) への network 接続。DOC `Deploy Configuration.md` §6 Setup Script / Docker Prerequisites。 |
+| 確認状況 | 一部未確認。【契約テスト】下記手順 1〜8 は Deploy E2E (`tools/primitive-app-editor/e2e/run.ts`) が Built-in Template `Docker Compose (default)` の Scaffold に対して実行している手順で、CI run [48366425052](https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/48366425052) (job 148526514945、head `7d342ad4`、2026-12-09、Ubuntu、`E2E OK: 32 checks passed`) で成功。Deploy E2E は Editor の GUI を経由せず、同じ Build / Scaffold の処理で Output を作る。未確認: Editor の GUI で Export した Output での実行、`windows_wsl2` / `macos` ホスト、setup script (`setup.sh` / `setup.bat`) の実行、宣言した依存 ([C-04](12-application-code.md#c-04-application-dependency-declaration)) を含む image build。 |
+
+| # | 手順 (Output Path で実行) | 確認すること |
+| --- | --- | --- |
+| 1 | [B-05](#b-05-export) で Export する。Validation 欄の `To start (run it yourself; the Editor does not execute it):` に表示された compose ファイル名を控える (初回 `compose.yml`。既存がある再 Export では `compose-001.yml` など)。 | Output に `001_init_postgresql.sql`、(Seed を含めた場合) `002_seed_data.sql`、`application.definition.json`、`api/`、`ui/`、`compose.yml`、`.env.example`、`api/Dockerfile`、`ui/Dockerfile` がある。 |
+| 2 | `cd <Project>/build/output` (Output Path を変えた場合はそのフォルダ) | 以降のコマンドはこのフォルダで実行する。 |
+| 3 | `cp .env.example .env` → `.env` の `DB_PASSWORD=<set-a-database-password>` を実際のパスワードに書き換える (変数名は Template の `services.database.password_env`)。 | `.env` はリポジトリに commit しない。未設定だと compose が `set DB_PASSWORD in .env` で停止する。生成ファイルにパスワードは埋め込まれない。 |
+| 4 | `docker compose -f compose.yml config -q` | 終了コード 0 (YAML と変数の解決が成功)。 |
+| 5 | `docker compose -f compose.yml build` | `api` (ASP.NET Core) と `ui` (Next.js) の image build が成功する。 |
+| 6 | `docker compose -f compose.yml up -d` | `database` / `api` / `ui` の 3 service が起動する (`docker compose -f compose.yml ps`)。database の healthcheck 成功後に api が起動する。 |
+| 7 | API: `http://localhost:8080/api/definition` (Application Definition)、`http://localhost:8080/api/tables/items/<table name>` (行の一覧)。UI: `http://localhost:3000/` | Definition が返り、Seed の行が返る (PostgreSQL の DDL と Seed が適用済み)。UI が API の値を表示する。ポートは Template の `host_port`。 |
+| 8 | `docker compose -f compose.yml stop` → `docker compose -f compose.yml start` | 停止・再起動後もデータが残る (Template の `data_volume` の named volume に保存)。 |
 
 | 項目 | 内容 |
 | --- | --- |
-| Editor が示す手順 | Validation 欄の `To start (run it yourself; the Editor does not execute it):` に続くコマンド (例 `docker compose -f compose.yml up -d`) が表示される (表示は確認済)。どのディレクトリでどう実行するかを含め、実行手順は未確認。 |
-| 参考 | 生成物を実際に Docker で起動・検証する手順は開発ツール Deploy E2E (`tools/primitive-app-editor/e2e/`) が自動化している ([N-12](09-internal-features.md#n-12-開発ツール))。前提条件 (Docker Engine + Compose plugin) と setup script の契約は DOC `Deploy Configuration.md` §6 / §7。 |
+| API の操作 | 【契約テスト】`GET /api/tables/items/<table>`、`GET /api/tables/items/<table>/<uuid>`、`POST` (201 と `uuid`)、`PUT /api/tables/items/<table>/<uuid>`、`DELETE .../<uuid>`。入力の誤りは 400 `application/problem+json` (`errors.<列>`)、unique 違反は 409 ([C-03](12-application-code.md#c-03-unique--array-列))。生成 endpoint は既定では認証なし ([C-05](12-application-code.md#c-05-生成-endpoint-の保護-認証認可--cors))。 |
+| 停止と削除 | `docker compose -f compose.yml down` は container を削除し volume (データ) は残す。`down -v` は volume も削除し **データが失われる** (Deploy E2E は後片付けに `down -v` を使う)。 |
+| 操作上の制約 | 【設計】DDL / Seed の SQL は PostgreSQL 公式 image の初期化 (`/docker-entrypoint-initdb.d`) で、volume が空のときだけ適用される。Registry を変更して再 Export しても既存 volume には再適用されない (E2E では未検証)。再 Export で作られた `compose-001.yml` 等を使う場合は手順 4〜8 の `-f` をそのファイル名にする (Scaffold は既存ファイルを上書きしない。[B-05](#b-05-export))。 |
+| setup script | Template の `capabilities.setup_script` が有効なら `setup.sh` (`sh ./setup.sh`) / `setup.bat` が生成される。前提条件の確認と `docker compose up -d` を行い、導入・権限昇格は利用者の明示的な同意なしに行わない (終了コード 0 起動 / 2 前提条件不足 / 3 同意なし / 4 起動失敗 / 5 `.env` なし / 6 非対応ホスト)。【設計】実行は未確認。 |
+| 設計資料 | DOC `Deploy Configuration.md` §5 Docker Projection / Scaffold, §6 Setup Script / Docker Prerequisites, §7 Build Validation / E2E |
+| 実装 | SRC `common/deployProjection.ts`、Deploy E2E `tools/primitive-app-editor/e2e/run.ts` (CI `.github/workflows/deploy-e2e.yml`) |
