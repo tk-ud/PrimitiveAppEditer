@@ -209,7 +209,7 @@ function resolveJoinColumn(table: ITableRegistryEntry, reference: IRelationColum
 
 /**
  * Add Join candidates of `table`: its Registry Columns in Registry order, followed by its Row Identity, each evaluated
- * with the Relation Validate rules — alone (`side` only) or, when the other side is chosen, as the pair.
+ * with the Relation Validate rules: alone (`side` only) or, when the other side is chosen, as the pair.
  */
 function joinColumnChoices(table: ITableRegistryEntry | undefined, evaluate: (column: ResolvedRelationColumn) => IRelationJoinColumnViolation | undefined = () => undefined): readonly IRelationJoinColumnChoice[] {
 	if (!table) {
@@ -607,7 +607,7 @@ export class RegistryEditorModel {
 	}
 
 	/**
-	 * Selection of an Add Join candidate: a candidate violating a Relation Validate rule is not saved — the join list
+	 * Selection of an Add Join candidate: a candidate violating a Relation Validate rule is not saved: the join list
 	 * keeps its stored joins and {@link relationJoinMessage} holds the candidate's reason. Returns whether the Add Join
 	 * can go on with the candidate.
 	 */

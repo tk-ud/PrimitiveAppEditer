@@ -300,11 +300,11 @@ function columnText(column: ResolvedRelationColumn): string {
 
 /** A Relation Validate rule on the column pair of one join (App Editer 10 Validate / Row Identity Join). */
 export const enum RelationJoinColumnRule {
-	/** `main_column / join_column の両方が Row Identity でない`. */
+	/** main_column / join_column are not both the Row Identity. */
 	BothRowIdentity = 'both-row-identity',
-	/** `array / json 列を main_column / join_column にしない`. */
+	/** No array / json column as main_column / join_column. */
 	NotJoinableKind = 'not-joinable-kind',
-	/** `Row Identity と結合する相手側の列は kind uuid`. */
+	/** The column joined with the Row Identity is kind uuid. */
 	RowIdentityCounterpartNotUuid = 'row-identity-counterpart-not-uuid',
 }
 

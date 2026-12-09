@@ -269,7 +269,7 @@ function joinColumnItems(columns: readonly IRelationJoinColumnChoice[]) {
 /**
  * Add Join: join table, main column, join column and relation type are chosen with the Workbench Quick Pick. Every
  * column candidate is evaluated with the Relation Validate rules (Editor UI 9): its reason is shown in the Quick Pick,
- * and a violating candidate selected anyway is not saved — the reason is shown next to the join list instead.
+ * and a violating candidate selected anyway is not saved; the reason is shown next to the join list instead.
  */
 async function addJoin(relationUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run, showMessage: () => void): Promise<void> {
 	let choices;
