@@ -22,6 +22,7 @@ import { IAsset } from '../common/assetRegistry.js';
 import { createExecutorProgramResolver, IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
 import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurationStore, IBuildConfigurationFileAccess } from '../common/buildConfigurationPersistence.js';
 import { writeBuildExport } from '../common/buildExportWriter.js';
+import { APPLICATION_DEPENDENCIES_FILE } from '../common/applicationDependencies.js';
 import { IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin, DeployValidationError, IDeployTemplateRegistry } from '../common/deployProjection.js';
 import { DeployTemplateService, NEW_DEPLOY_TEMPLATE_TAB, findDeployTemplateTabEntry, deployTemplateTabUuid } from '../common/deployTemplateService.js';
@@ -282,9 +283,15 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		}));
 		store.add(this.fileService.watch(paths.config, { recursive: true, excludes: [] }));
 		store.add(this.fileService.watch(paths.scripts, { recursive: true, excludes: [] }));
+		// An edit of the Application Dependency Declaration changes the Build Validation result, not the selection inventory.
+		const declaration = joinPath(paths.root, APPLICATION_DEPENDENCIES_FILE);
+		const revalidate = store.add(new RunOnceScheduler(() => { if (generation === this.generation) { this._onDidChangeBuildConfiguration.fire(); } }, 300));
 		store.add(this.fileService.onDidFilesChange(event => {
 			if (event.affects(paths.functions) || event.affects(paths.scripts) || event.affects(paths.config)) {
 				resync.schedule();
+			}
+			if (event.contains(declaration)) {
+				revalidate.schedule();
 			}
 		}));
 		store.add(this.onDidChangeAuthoringData(() => resync.schedule()));
@@ -583,6 +590,10 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		for (const directory of ['functions', 'scripts', 'config']) {
 			workingDirectoryPaths.push(...await this.listFiles(joinPath(root, directory), directory));
 		}
+		// Application Dependency Declaration (App Editer 31.): only this path is a declaration; read, never written.
+		const applicationDependencyDeclaration = workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE)
+			? await this.readWorkingDirectoryText(joinPath(root, APPLICATION_DEPENDENCIES_FILE))
+			: undefined;
 		return {
 			tables: context.tables,
 			enums: context.enumEntries,
@@ -595,9 +606,22 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			assets: context.assets,
 			rawData,
 			workingDirectoryPaths,
+			applicationDependencyDeclaration,
 			executorCatalog: this.executorCatalog,
 			resolveExecutorProgram: createExecutorProgramResolver(this.session.state.functionScan?.programs ?? []),
 		};
+	}
+
+	/** A Working Directory text file through IFileService; `undefined` when it does not exist. */
+	private async readWorkingDirectoryText(resource: URI): Promise<string | undefined> {
+		try {
+			return (await this.fileService.readFile(resource)).value.toString();
+		} catch (error) {
+			if (toFileOperationResult(error as Error) === FileOperationResult.FILE_NOT_FOUND) {
+				return undefined;
+			}
+			throw error;
+		}
 	}
 
 	async loadAssetPreview(asset: Pick<IAsset, 'kind' | 'source'>): Promise<IAssetPreview> {

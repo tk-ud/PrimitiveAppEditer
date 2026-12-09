@@ -5,7 +5,7 @@
 
 import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
-import { BuildExportConfigurationModel, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
 import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
@@ -385,6 +385,9 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 				}
 			} else {
 				mountSurfaceNodes(status, diagnosticSurfaceNodes(preview.report.diagnostics), () => { });
+			}
+			if (preview.report.dependencies) {
+				mountSurfaceNodes(status, dependencySurfaceNodes(preview.report.dependencies), () => { });
 			}
 			const button = append(root, $('button', { 'data-pae-marker': 'build.export.action' }, localize('primitiveAppEditor.build.action', "Build / Export / Scaffold"))) as HTMLButtonElement;
 			button.disabled = !preview.valid || model.readOnly;
