@@ -1,0 +1,440 @@
+# Checkpoint: the Build Configuration (Build / Export Selection) is persisted per Project and Reconciled with new items:
+# a user exclusion is kept across a Working Directory change, a Surface re-open and a Project switch, and new items appear
+# with their default value marked as default-valued items until the user selects them
+# (App Editer.md §31 Build Configuration Persistence, Editor UI.md §13; GUI Debug Tool.md §17 designed
+# cp.build.export-selection-persistence).
+# Writes the Working Directory (build.configuration.json, scripts/extra.ts, project.sqlite Registry): the Checkpoint's own
+# seeded-project Fixture directory generated for this run only.
+# Fixture seeded-project has no build.configuration.json (unsaved: every Raw Data table / file Included, no default item).
+# The first user change (s03) writes the whole configuration (saved). Afterwards a Working Directory / Authoring Data change
+# Reconciles it: a new Raw Data table is Excluded, any other new item Included, each recorded in default_items
+# (common/buildConfigurationPersistence.ts reconcileBuildConfiguration); a user change removes the item from default_items.
+# Checklist Controls (common/buildExportConfiguration.ts itemNodes): `build.export.<section>.toggle` / `.state` / `.item`
+# with data-pae-item; `.state` carries data-pae-state Included | Excluded and data-pae-default "true" only on default-valued
+# items (the attribute is absent otherwise). Sections used: raw-data (Raw Data tables, Item Identity = table_registry uuid),
+# rows (Raw Data rows grouped per included table, Item Identity = Row uuid), functions / scripts / config (Item Identity =
+# Working Directory path). The state title is the Excluded hint and / or the default hint; with neither it is absent.
+# Assets are not observed per item (the asset uuid is assigned by the Asset Scan, not a fixed fixture UUID).
+#
+# Notes on the operations:
+#   - scripts/extra.ts is created with the Code OSS Explorer New File (the App Explorer has no file creation Action,
+#     cp.workbench.app-explorer-programs). The Explorer is shown with its keybinding (ControlOrMeta+Shift+E): its Command
+#     Palette entry is not one of the confirmed command labels (tests/test_designed_maps.py COMMAND_PALETTE_LABELS). The
+#     keybinding focuses the Explorer tree, so the Folders pane title action "New File..." is shown (focus-within). The
+#     inline file name input is entered as one input event; Enter creates the (empty) file on disk at once, so no Save is
+#     needed. Code OSS opens the new file in the Editor Area; the Build / Export tab is revealed again from the Build view.
+#   - New Table: sidebar.registry.new is shown only while its Group row is hovered / focus-within (Editor UI.md §9), so the
+#     Table Group row is hovered first (s12b). The new Table gets a Registry-generated UUID, captured with new_item.
+#   - Project switch: Workbench GUI Open Folder (simple dialog) to the Checkpoint's own seeded-project-b
+#     (`{{ fixtures.seeded-project-b }}`) and back to the Checkpoint's own seeded-project (`{{ fixtures.seeded-project }}`,
+#     the run's Working Directory), the same operation as cp.workbench.project-switch s07-s11 (path inserted as one input
+#     event, the dialog listing of the target folder's child 'assets' observed before Enter). Each Enter reloads the
+#     Workbench window (`reloads: true`, GUI Debug Tool.md §10 Window Reload Step); the Surface is opened again afterwards.
+#     The restored state comes from build.configuration.json (default_items included), not from Surface state.
+# Workbench start (§17): files.simpleDialog.enable: true and --disable-workspace-trust.
+# Not observed (unit / contract tests): Seed output content, build.configuration.json content / determinism / default_items,
+# a new table Included without a file write while unsaved.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.export-selection-persistence"
+    title: "Build / Export selection persists across file / Table creation, re-open and Project switch with default items marked"
+    bundles:
+      - "build.export-configuration-selection-lifecycle"
+      - "build.deploy-ui-conformance"
+      - "build.deploy-selection-lifecycle"
+      - "tooling.gui-fixtures-step6-reverification-fixes"
+    condition:
+      require:
+        - { bundle: "build.export-configuration-selection-lifecycle", status: ["implemented"] }
+        - { bundle: "build.deploy-ui-conformance", status: ["implemented"] }
+        - { bundle: "build.deploy-selection-lifecycle", status: ["implemented"] }
+        - { bundle: "tooling.gui-fixtures-step6-reverification-fixes", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable copy generated for this run, no build.configuration.json; switches to its own seeded-project-b fixture, {{ fixtures.seeded-project-b }}, and back mid-run)"
+    markers:
+      - "sidebar"
+      - "editor"
+      - "status.bar"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    status.bar: { kind: "part", value: "workbench.parts.statusbar" }
+    status.project: { kind: "status", value: "status.primitiveAppEditor.project", within: "status.bar" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    group.registry: { kind: "marker", value: "sidebar.group", within: "view.registry" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    new.table: { kind: "role", value: "button:New Table", within: "view.registry" }
+    # Registry Editor Tab (surface Marker `editor.${tabKind}` = editor.registry_editor), opened by New Table.
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+
+    # Code OSS Explorer (View Container id) and its New File action / inline file name input (role + accessible name).
+    view.explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
+    explorer.new-file: { kind: "role", value: "button:New File...", within: "view.explorer" }
+    explorer.input: { kind: "role", value: "textbox:Type file name. Press Enter to confirm or Escape to cancel.", within: "view.explorer" }
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    raw-data.item: { kind: "marker", value: "build.export.raw-data.item", within: "surface" }
+    raw-data.toggle: { kind: "marker", value: "build.export.raw-data.toggle", within: "surface" }
+    raw-data.state: { kind: "marker", value: "build.export.raw-data.state", within: "surface" }
+    rows.item: { kind: "marker", value: "build.export.rows.item", within: "surface" }
+    functions.state: { kind: "marker", value: "build.export.functions.state", within: "surface" }
+    scripts.item: { kind: "marker", value: "build.export.scripts.item", within: "surface" }
+    scripts.state: { kind: "marker", value: "build.export.scripts.state", within: "surface" }
+    config.state: { kind: "marker", value: "build.export.config.state", within: "surface" }
+
+    quick-input:
+      kind: "css"
+      value: ".quick-input-widget .quick-input-box input.input"
+      justification: >-
+        The Code OSS simple Open Folder dialog is a Quick Input without part / view / status id or Marker; its accessible name
+        is derived from placeholder and title. The `insert` action needs the input element itself to enter the folder path.
+    quick-input.widget:
+      kind: "css"
+      value: ".quick-input-widget"
+      justification: >-
+        The Code OSS Quick Input container has no id / role / accessible name (and no part / view / status id or Marker);
+        it scopes the simple Open Folder dialog's folder list entries.
+    open-folder.entry-assets: { kind: "role", value: "option:assets", within: "quick-input.widget" }
+
+  inputs:
+    # seeded-project fixed UUIDs (fixtures.ts S.player / S.team / S.teamRows); seeded-project-b monster = fixed(0xb00).
+    player_table: "00000000-0000-4000-8000-000000000200"
+    team_table: "00000000-0000-4000-8000-000000000100"
+    team_row_1: "00000000-0000-4000-8000-000000000110"
+    team_row_2: "00000000-0000-4000-8000-000000000111"
+    monster_table: "00000000-0000-4000-8000-000000000b00"
+    # Working Directory paths are the Item Identity of the Functions / Scripts / Config checklists.
+    function_linear: "functions/linear.ts"
+    function_player: "functions/player.ts"
+    script_setup: "scripts/setup.ts"
+    script_new: "scripts/extra.ts"
+    config_file: "config/app.json"
+    excluded_hint: "Not exported to the Production Application. Select it to include it."
+    default_hint: "Default value: this item appeared after the Build Configuration was saved and you have not selected it yet."
+
+  steps:
+    # --- Designed step 1: unsaved configuration -> every Raw Data table Included, no default-valued item ---
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Unsaved Build / Export Configuration: player / team Included, no item marked as default-valued"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "raw-data.item", op: "eq", value: 2 }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "functions.state", item: { identity: "{{ inputs.function_linear }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "functions.state", item: { identity: "{{ inputs.function_player }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_setup }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "config.state", item: { identity: "{{ inputs.config_file }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "count", target: "scripts.item", item: { identity: "{{ inputs.script_new }}" }, op: "eq", value: 0 }
+      report:
+        summary: "Unsaved Build Configuration does not show every Raw Data table Included without default-valued items"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle"]
+
+    # --- Designed step 2: exclude Raw Data table 'team' (the first change saves the configuration) ---
+    - id: "s03"
+      title: "Excluding Raw Data table 'team' shows it Excluded and removes its rows from the row checklist"
+      action: "click"
+      target: "raw-data.toggle"
+      item: { identity: "{{ inputs.team_table }}" }
+      expect:
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "title", op: "equals", value: "{{ inputs.excluded_hint }}" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "count", target: "rows.item", item: { identity: "{{ inputs.team_row_1 }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "rows.item", item: { identity: "{{ inputs.team_row_2 }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "rows.item", op: "eq", value: 3 }
+      report:
+        summary: "Raw Data table exclusion is not shown as Excluded"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance"]
+
+    # --- Designed step 3: Explorer New File scripts/extra.ts -> Included, default-valued; 'team' stays Excluded ---
+    - id: "s04"
+      title: "Show the Code OSS Explorer (keybinding); its New File action is offered"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.explorer" }
+        - { assert: "visible", target: "explorer.new-file" }
+    - id: "s05"
+      title: "Explorer New File opens the inline file name input"
+      action: "click"
+      target: "explorer.new-file"
+      expect:
+        - { assert: "visible", target: "explorer.input" }
+    - id: "s06"
+      title: "Enter the file path scripts/extra.ts (one input event)"
+      action: "insert"
+      target: "explorer.input"
+      value: "{{ inputs.script_new }}"
+      expect:
+        - { assert: "text_equals", target: "explorer.input", source: "input_value", value: "{{ inputs.script_new }}" }
+    - id: "s07"
+      title: "Enter creates scripts/extra.ts in the Working Directory"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "explorer.input" }
+      report:
+        summary: "Code OSS Explorer New File does not create scripts/extra.ts"
+        category: "build-selection"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - id: "s08"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s09"
+      title: "Reconciled: 'team' stays Excluded, scripts/extra.ts is Included and marked as default-valued"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "count", target: "scripts.item", item: { identity: "{{ inputs.script_new }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-default", op: "equals", value: "true" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "title", op: "equals", value: "{{ inputs.default_hint }}" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_setup }}" }, name: "data-pae-default", op: "absent" }
+      report:
+        summary: "A new script after the save resets the selection or is not marked as a default-valued Included item"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance"]
+
+    # --- Designed step 4: close and re-open the Surface -> 'team' stays Excluded ---
+    # The Build / Export tab is the active editor (just revealed from the Build view), so Close Editor closes it.
+    - id: "s10"
+      title: "Close the Build / Export Configuration tab"
+      action: "command"
+      value: "View: Close Editor"
+      expect:
+        - { assert: "absent", target: "surface" }
+    - id: "s11"
+      title: "Re-opened Surface keeps 'team' Excluded and scripts/extra.ts default-valued"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-default", op: "equals", value: "true" }
+      report:
+        summary: "Build / Export selection is not kept when the Surface is re-opened"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle", "build.deploy-selection-lifecycle"]
+
+    # --- Designed step 5: Side Bar Table Group New -> the new Table is Excluded and default-valued ---
+    - id: "s12"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    - id: "s12b"
+      title: "Hover the Table group row; its New Table action is shown"
+      action: "hover"
+      target: "group.registry"
+      item: { text: "Table" }
+      expect:
+        - { assert: "visible", target: "new.table" }
+    - id: "s13"
+      title: "New Table creates a Table definition and opens its Registry Editor tab"
+      action: "click"
+      target: "new.table"
+      capture: { name: "new_table", mode: "new_item", target: "node.registry" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+      report:
+        summary: "Side Bar New Table does not create a Table"
+        category: "registry-create"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle"]
+    - id: "s14"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s15"
+      title: "The new Table is listed Excluded and marked as default-valued; 'team' stays Excluded"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "raw-data.item", op: "eq", value: 3 }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-default", op: "equals", value: "true" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "title", op: "equals", value: "{{ inputs.excluded_hint }} {{ inputs.default_hint }}" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+      report:
+        summary: "A new Table after the save is not listed as a default-valued Excluded Raw Data table"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance"]
+
+    # --- Designed step 6: include the new Table -> the default-valued mark disappears ---
+    - id: "s16"
+      title: "Including the new Table removes its default-valued mark"
+      action: "click"
+      target: "raw-data.toggle"
+      item: { identity: "{{ captures.new_table }}" }
+      expect:
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "title", op: "absent" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-default", op: "equals", value: "true" }
+      report:
+        summary: "Selecting a default-valued item does not make it an explicit selection"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle"]
+
+    # --- Designed step 7: Project switch to seeded-project-b and back -> restored from build.configuration.json ---
+    - id: "s17"
+      title: "Run File: Open Folder... (simple dialog)"
+      action: "command"
+      value: "File: Open Folder..."
+      expect:
+        - { assert: "visible", target: "quick-input" }
+    - id: "s18"
+      title: "Select the proposed path"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s19"
+      title: "Clear the proposed path"
+      action: "press"
+      value: "Backspace"
+    - id: "s20"
+      title: "Enter the seeded-project-b fixture path (one input event)"
+      action: "insert"
+      target: "quick-input"
+      value: "{{ fixtures.seeded-project-b }}/"
+      expect:
+        - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ fixtures.seeded-project-b }}/" }
+    - id: "s20b"
+      title: "The dialog lists the entries of seeded-project-b (its folder 'assets')"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "open-folder.entry-assets", op: "eq", value: 1 }
+    - id: "s21"
+      title: "Open seeded-project-b (the Workbench window reloads)"
+      action: "press"
+      value: "Enter"
+      reloads: true
+    - id: "s22"
+      title: "seeded-project-b reaches Project: Ready"
+      action: "wait"
+      timeout_ms: 60000
+      expect:
+        - { assert: "text_contains", target: "status.project", value: "Project: Ready" }
+      report:
+        summary: "Project switch to seeded-project-b did not reach Ready"
+        category: "project-switch"
+        suspected_bundles: ["build.deploy-selection-lifecycle"]
+    - id: "s23"
+      title: "Registry lists the seeded-project-b table (the switch happened)"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.monster_table }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.team_table }}" }, op: "eq", value: 0 }
+    - id: "s24"
+      title: "Run File: Open Folder... (simple dialog)"
+      action: "command"
+      value: "File: Open Folder..."
+      expect:
+        - { assert: "visible", target: "quick-input" }
+    - id: "s25"
+      title: "Select the proposed path"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s26"
+      title: "Clear the proposed path"
+      action: "press"
+      value: "Backspace"
+    - id: "s27"
+      title: "Enter the original seeded-project fixture path (one input event)"
+      action: "insert"
+      target: "quick-input"
+      value: "{{ fixtures.seeded-project }}/"
+      expect:
+        - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ fixtures.seeded-project }}/" }
+    - id: "s27b"
+      title: "The dialog lists the entries of seeded-project (its folder 'assets')"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "open-folder.entry-assets", op: "eq", value: 1 }
+    - id: "s28"
+      title: "Open the original seeded-project again (the Workbench window reloads)"
+      action: "press"
+      value: "Enter"
+      reloads: true
+    - id: "s29"
+      title: "seeded-project reaches Project: Ready"
+      action: "wait"
+      timeout_ms: 60000
+      expect:
+        - { assert: "text_contains", target: "status.project", value: "Project: Ready" }
+      report:
+        summary: "Project switch back to seeded-project did not reach Ready"
+        category: "project-switch"
+        suspected_bundles: ["build.deploy-selection-lifecycle"]
+    - id: "s30"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s31"
+      title: "Restored: 'team' Excluded, new Table Included without mark, scripts/extra.ts Included and default-valued"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "raw-data.item", op: "eq", value: 3 }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.team_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ inputs.player_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "raw-data.state", item: { identity: "{{ captures.new_table }}" }, name: "data-pae-default", op: "absent" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_new }}" }, name: "data-pae-default", op: "equals", value: "true" }
+        - { assert: "attribute", target: "scripts.state", item: { identity: "{{ inputs.script_setup }}" }, name: "data-pae-default", op: "absent" }
+      report:
+        summary: "Build Configuration of the Project is not restored from build.configuration.json after a Project switch"
+        category: "build-selection"
+        suspected_bundles: ["build.export-configuration-selection-lifecycle", "build.deploy-selection-lifecycle"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Build / Export selection persistence check failed"
+    category: "build-selection"
+    suspected_bundles: ["build.export-configuration-selection-lifecycle"]
