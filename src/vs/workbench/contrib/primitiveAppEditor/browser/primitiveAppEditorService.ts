@@ -118,7 +118,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this._onDidChangeTimeZone.fire();
 			}
 		}));
-		this.buildConfiguration = this._register(new BuildConfigurationStore((text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity)));
+		this.buildConfiguration = this._register(new BuildConfigurationStore((text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : BottomPanelSeverity.Info)));
 		this._register(this.buildConfiguration.onDidChange(() => this._onDidChangeBuildConfiguration.fire()));
 		const store = new DeployTemplateFileStore(fileService, joinPath(userDataProfilesService.defaultProfile.globalStorageHome, 'primitive-app-editor', 'deploy-templates'));
 		this.deployTemplates = new DeployTemplateService(store, id => this.buildConfiguration.isReferenced(id));

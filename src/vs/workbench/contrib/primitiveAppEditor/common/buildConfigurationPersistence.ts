@@ -11,7 +11,6 @@ import { localize } from '../../../../nls.js';
 import { IBuildAuthoringData, normalizeWorkingDirectoryPath, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from './buildValidation.js';
 import { DeployHost } from './deployProjection.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
-import { BottomPanelSeverity } from './workbenchViews.js';
 
 /**
  * The Build Configuration (Build / Export Selection) of the open Project is held by the Service and persisted to
@@ -521,7 +520,10 @@ export class InMemoryBuildConfigurationSource implements IBuildConfigurationSour
 	}
 }
 
-export type BuildConfigurationLog = (text: string, severity: BottomPanelSeverity) => void;
+/** Build Log severity of a Build Configuration message (mapped to the Bottom Panel severity by the Service). */
+export type BuildConfigurationLogSeverity = 'info' | 'error';
+
+export type BuildConfigurationLog = (text: string, severity: BuildConfigurationLogSeverity) => void;
 
 /**
  * The Build Configuration the Service holds for the open Project (App Editer 31 Build Configuration Persistence).
@@ -657,7 +659,7 @@ export class BuildConfigurationStore extends Disposable implements IBuildConfigu
 				await this.file.write(content);
 			} catch (error) {
 				if (epoch === this.epoch) {
-					this.log(localize('primitiveAppEditor.buildConfiguration.writeFailed', "Build Configuration could not be written to {0}: {1}", this.file.path, error instanceof Error ? error.message : String(error)), BottomPanelSeverity.Error);
+					this.log(localize('primitiveAppEditor.buildConfiguration.writeFailed', "Build Configuration could not be written to {0}: {1}", this.file.path, error instanceof Error ? error.message : String(error)), 'error');
 				}
 				return false;
 			}
@@ -734,7 +736,7 @@ export class BuildConfigurationStore extends Disposable implements IBuildConfigu
 		this._error = error;
 		this.held = undefined;
 		this._value = initialBuildConfiguration(this.inventory ?? buildConfigurationInventory({ tables: [], assets: [], workingDirectoryPaths: [] }));
-		this.log(localize('primitiveAppEditor.buildConfiguration.invalid', "Build Configuration Validate: {0}", error.message), BottomPanelSeverity.Error);
+		this.log(localize('primitiveAppEditor.buildConfiguration.invalid', "Build Configuration Validate: {0}", error.message), 'error');
 		this._onDidChange.fire();
 	}
 
@@ -746,7 +748,7 @@ export class BuildConfigurationStore extends Disposable implements IBuildConfigu
 		}
 		const result = reconcileBuildConfiguration(value, inventory);
 		for (const item of result.removed) {
-			this.log(localize('primitiveAppEditor.buildConfiguration.removed', "Build Configuration: {0} '{1}' is no longer in the Authoring Data and was removed from the selection.", item.kind, item.ref), BottomPanelSeverity.Info);
+			this.log(localize('primitiveAppEditor.buildConfiguration.removed', "Build Configuration: {0} '{1}' is no longer in the Authoring Data and was removed from the selection.", item.kind, item.ref), 'info');
 		}
 		const content = serializeBuildConfiguration(result.value);
 		if (content === this.held) {
@@ -759,7 +761,7 @@ export class BuildConfigurationStore extends Disposable implements IBuildConfigu
 			await file.write(content);
 		} catch (error) {
 			if (epoch === this.epoch) {
-				this.log(localize('primitiveAppEditor.buildConfiguration.reconcileWriteFailed', "Build Configuration could not be written to {0}: {1}", file.path, error instanceof Error ? error.message : String(error)), BottomPanelSeverity.Error);
+				this.log(localize('primitiveAppEditor.buildConfiguration.reconcileWriteFailed', "Build Configuration could not be written to {0}: {1}", file.path, error instanceof Error ? error.message : String(error)), 'error');
 				// The Reconcile result is still held for this session; the file is written again on the next change.
 				this._value = result.value;
 				this._onDidChange.fire();

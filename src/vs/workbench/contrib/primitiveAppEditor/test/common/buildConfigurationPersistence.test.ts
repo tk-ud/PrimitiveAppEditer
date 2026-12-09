@@ -7,7 +7,7 @@
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
-	BUILD_CONFIGURATION_FILE, BuildConfigurationFileError, BuildConfigurationItemKind, buildConfigurationInventory, BuildConfigurationState, BuildConfigurationStore,
+	BUILD_CONFIGURATION_FILE, BuildConfigurationFileError, BuildConfigurationItemKind, buildConfigurationInventory, BuildConfigurationLogSeverity, BuildConfigurationState, BuildConfigurationStore,
 	DEFAULT_BUILD_OUTPUT_PATH, IBuildConfigurationFileAccess, IBuildConfigurationInventory, initialBuildConfiguration, parseBuildConfiguration, serializeBuildConfiguration,
 } from '../../common/buildConfigurationPersistence.js';
 import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, isBuildExportApplicationCodeFile } from '../../common/buildExportConfiguration.js';
@@ -19,7 +19,7 @@ import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { POSTGRESQL_SEED_FILE } from '../../common/postgresqlProjection.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
-import { BottomPanelSeverity, WorkbenchViewsModel } from '../../common/workbenchViews.js';
+import { WorkbenchViewsModel } from '../../common/workbenchViews.js';
 
 const PLAYER = '00000000-0000-4000-8000-0000000000a1';
 const ENEMY = '00000000-0000-4000-8000-0000000000a2';
@@ -91,7 +91,7 @@ class FakeFile implements IBuildConfigurationFileAccess {
 	}
 }
 
-interface ILogEntry { readonly text: string; readonly severity: BottomPanelSeverity }
+interface ILogEntry { readonly text: string; readonly severity: BuildConfigurationLogSeverity }
 
 interface IWrittenConfiguration {
 	readonly seed_data: { readonly raw_data: { readonly tables: readonly string[]; readonly excluded_tables: readonly string[] } };
@@ -196,7 +196,7 @@ suite('Primitive App Editor - Build Configuration persistence', () => {
 			{ kind: 'script', ref: 'scripts/new.ts' },
 		]);
 		assert.ok(!JSON.stringify(parsed(file)).includes(ASSET));
-		assert.ok(log.some(entry => entry.text.includes(ASSET) && entry.severity === BottomPanelSeverity.Info));
+		assert.ok(log.some(entry => entry.text.includes(ASSET) && entry.severity === 'info'));
 		const newAsset = '00000000-0000-4000-8000-0000000000ea';
 		await s.sync(inventory({ [BuildConfigurationItemKind.RawDataTable]: [PLAYER, ENEMY, ITEM], [BuildConfigurationItemKind.Asset]: [newAsset], [BuildConfigurationItemKind.Function]: ['functions/linear.ts', 'functions/new.ts'], [BuildConfigurationItemKind.Script]: ['scripts/seed.ts', 'scripts/new.ts'], [BuildConfigurationItemKind.Config]: ['config/app.json', 'config/new.json'] }));
 		assert.strictEqual(s.value.items[BuildConfigurationItemKind.Asset].get(newAsset), true, 'new Asset Included');
@@ -301,7 +301,7 @@ suite('Primitive App Editor - Build Configuration persistence', () => {
 			await s.sync(inventory({ [BuildConfigurationItemKind.RawDataTable]: [PLAYER, ENEMY, ITEM] }));
 			assert.strictEqual(s.state, BuildConfigurationState.Invalid);
 			assert.match(s.error!.message, pattern);
-			assert.ok(log.some(entry => entry.severity === BottomPanelSeverity.Error && entry.text.includes(BUILD_CONFIGURATION_FILE)));
+			assert.ok(log.some(entry => entry.severity === 'error' && entry.text.includes(BUILD_CONFIGURATION_FILE)));
 			assert.strictEqual(await s.change({ kind: 'seed', include: false }), false);
 			await s.sync(inventory());
 			assert.strictEqual(file.writes.length, 0);
@@ -330,7 +330,7 @@ suite('Primitive App Editor - Build Configuration persistence', () => {
 		assert.strictEqual(await s.change({ kind: 'item', item: BuildConfigurationItemKind.RawDataTable, ref: PLAYER, included: false }), false);
 		assert.strictEqual(s.state, BuildConfigurationState.Unsaved);
 		assert.strictEqual(s.value.items[BuildConfigurationItemKind.RawDataTable].get(PLAYER), true);
-		assert.ok(log.some(entry => entry.severity === BottomPanelSeverity.Error && entry.text.includes('disk full')));
+		assert.ok(log.some(entry => entry.severity === 'error' && entry.text.includes('disk full')));
 	});
 
 	test('Project switch / Close drop the held configuration; a re-Ready of the same Project keeps it', async () => {
