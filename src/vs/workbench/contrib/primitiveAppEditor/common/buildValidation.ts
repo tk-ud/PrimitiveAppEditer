@@ -4,6 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { hasKey } from '../../../../base/common/types.js';
+import {
+	APPLICATION_DEPENDENCIES_FILE, EMPTY_DEPENDENCY_SET, IApplicationDependencies, IDependencySet, parseApplicationDependencyDeclaration, WEB_PROGRAM_GENERATED_DEPENDENCIES,
+} from './applicationDependencies.js';
 import { IAsset, validateAssetRegistry } from './assetRegistry.js';
 import { IEnumRegistryEntry, validateEnumRegistry, validateTableEnumReferences } from './enumRegistry.js';
 import { IFunctionBindingEntry, validateFunctionBindingAgainstRegistry, validateFunctionBindings } from './functionBinding.js';
@@ -41,6 +44,14 @@ export const POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE = 'ASP.NET Core API + Ne
 /** `build_target` -> the `runtime_storage_target`s it supports. A pair outside this table is rejected. */
 export const buildTargetRuntimeStorageTargets: ReadonlyMap<string, readonly string[]> = new Map([
 	[POSTGRESQL_WEB_APPLICATION_OUTPUT, Object.freeze([POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE])],
+]);
+
+/**
+ * `build_target` -> its generated dependency set (App Editer 31. Application Dependency Declaration): defined once by
+ * the Build target, never subject to the declaration rules. A declaration may not name one of them.
+ */
+export const buildTargetGeneratedDependencies: ReadonlyMap<string, IDependencySet> = new Map([
+	[POSTGRESQL_WEB_APPLICATION_OUTPUT, WEB_PROGRAM_GENERATED_DEPENDENCIES],
 ]);
 
 /** The Build directory every `output_path` lives under. */
@@ -283,6 +294,11 @@ export interface IBuildAuthoringData {
 	readonly rawData: readonly IBuildRawDataTable[];
 	/** Every file of the Working Directory (relative, `/` separated): the existence check of `include.functions / scripts / config`. */
 	readonly workingDirectoryPaths: readonly string[];
+	/**
+	 * The text of `config/application.dependencies.json` (App Editer 31. Application Dependency Declaration), read
+	 * through IFileService; `undefined` when the file does not exist. Only read, never written by the Build.
+	 */
+	readonly applicationDependencyDeclaration?: string;
 	/** Code Primitive executors (`Registry executor -> Code Primitive`). */
 	readonly executorCatalog: IFunctionExecutorCatalog;
 	/** Executor -> Program path; the Build implementation decides where an executor's Program lives. */
@@ -307,6 +323,26 @@ export interface ISelectedAuthoringView {
 	readonly functionPaths: readonly string[];
 	readonly scriptPaths: readonly string[];
 	readonly configPaths: readonly string[];
+	/** Generated dependencies + the declaration (only when `include.config` selects it). */
+	readonly applicationDependencies: IApplicationDependencies;
+}
+
+/**
+ * Application Dependency Declaration (App Editer 31.): the generated dependency set of the `build_target` and the
+ * declaration of `config/application.dependencies.json` when `include.config` selects it (otherwise it is not
+ * integrated and is listed as not selected). Pure: the declaration text comes from the Authoring Data and is never
+ * modified. Throws ApplicationDependencyDeclarationError (file path / key / reason) for an invalid declaration.
+ */
+export function resolveApplicationDependencies(authoring: IBuildAuthoringData, configuration: IBuildConfiguration): IApplicationDependencies {
+	const generated = buildTargetGeneratedDependencies.get(configuration.build_target) ?? EMPTY_DEPENDENCY_SET;
+	if (!configuration.include.config.includes(APPLICATION_DEPENDENCIES_FILE)) {
+		return Object.freeze({ generated, declared: EMPTY_DEPENDENCY_SET, declarationNotSelected: authoring.workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE) });
+	}
+	const text = authoring.applicationDependencyDeclaration;
+	if (text === undefined) {
+		throw new Error(`include.config: '${APPLICATION_DEPENDENCIES_FILE}' could not be read`);
+	}
+	return Object.freeze({ generated, declared: parseApplicationDependencyDeclaration(text, generated), declarationNotSelected: false });
 }
 
 /**
@@ -340,6 +376,7 @@ export function applyBuildTargetFilter(authoring: IBuildAuthoringData, configura
 		functionPaths: configuration.include.functions,
 		scriptPaths: configuration.include.scripts,
 		configPaths: configuration.include.config,
+		applicationDependencies: resolveApplicationDependencies(authoring, configuration),
 	});
 }
 
@@ -412,6 +449,8 @@ function validateBuildConfigurationAgainst(authoring: IBuildAuthoringData, confi
 			}
 		}
 	}
+	// Application Dependency Declaration Validate: rejected before anything is projected or written.
+	resolveApplicationDependencies(authoring, configuration);
 }
 
 /**

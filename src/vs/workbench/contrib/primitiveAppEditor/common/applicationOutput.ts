@@ -3,6 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Application Output)
  *--------------------------------------------------------------------------------------------*/
 
+import { IApplicationDependencies } from './applicationDependencies.js';
 import { IAsset } from './assetRegistry.js';
 import {
 	BuildValidationError,
@@ -64,6 +65,8 @@ export interface IApplicationProgram {
 	readonly scripts: readonly string[];
 	readonly config: readonly string[];
 	readonly assets: readonly IAsset[];
+	/** External packages: the `build_target`'s generated set + the selected Application Dependency Declaration. */
+	readonly dependencies: IApplicationDependencies;
 }
 
 /** The target-independent Application Output. */
@@ -99,6 +102,7 @@ export function createApplicationOutput(view: ISelectedAuthoringView, configurat
 			scripts: sorted(view.scriptPaths),
 			config: sorted(view.configPaths),
 			assets: view.assets,
+			dependencies: view.applicationDependencies,
 		}),
 	});
 }

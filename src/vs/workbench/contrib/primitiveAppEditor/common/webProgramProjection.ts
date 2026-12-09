@@ -3,6 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Web Application Program)
  *--------------------------------------------------------------------------------------------*/
 
+import { IApplicationDependencies, NpmDependencySection, projectNpmSection, projectNuGetPackageReferences } from './applicationDependencies.js';
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
@@ -230,7 +231,11 @@ function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSche
 
 const API_NAMESPACE = 'PrimitiveApplication.Api';
 
-const CSPROJ = `<Project Sdk="Microsoft.NET.Sdk.Web">
+/**
+ * The C# API project file. PackageReferences are the generated dependency set (Build target notation) followed by the
+ * Application Dependency Declaration's NuGet entries projected to the exact interval `[version]` (App Editer 31.).
+ */
+const csproj = (dependencies: IApplicationDependencies) => `<Project Sdk="Microsoft.NET.Sdk.Web">
 \t<PropertyGroup>
 \t\t<TargetFramework>net8.0</TargetFramework>
 \t\t<Nullable>enable</Nullable>
@@ -238,7 +243,7 @@ const CSPROJ = `<Project Sdk="Microsoft.NET.Sdk.Web">
 \t\t<RootNamespace>${API_NAMESPACE}</RootNamespace>
 \t</PropertyGroup>
 \t<ItemGroup>
-\t\t<PackageReference Include="Npgsql" Version="8.0.3" />
+${projectNuGetPackageReferences(dependencies, '\t\t')}
 \t</ItemGroup>
 \t<ItemGroup>
 \t\t<Content Include="../${WEB_PROGRAM_DEFINITION_FILE}" Link="${WEB_PROGRAM_DEFINITION_FILE}" CopyToOutputDirectory="PreserveNewest" />
@@ -752,13 +757,16 @@ app.Run();
 
 // #region Next.js UI
 
-const UI_PACKAGE_JSON = `${JSON.stringify({
+/** The Next.js UI package.json: generated dependencies followed by the declared npm entries verbatim (App Editer 31.). */
+const uiPackageJson = (dependencies: IApplicationDependencies) => `${JSON.stringify({
 	name: 'primitive-application-ui',
 	private: true,
 	scripts: { dev: 'next dev', build: 'next build', start: 'next start' },
-	dependencies: { next: '14.2.5', react: '18.3.1', 'react-dom': '18.3.1' },
-	devDependencies: { '@types/node': '20.14.10', '@types/react': '18.3.3', typescript: '5.5.3' },
-}, null, '\t')}\n`;
+	dependencies: '\u0000dependencies',
+	devDependencies: '\u0000devDependencies',
+}, null, '\t')
+	.replace('"\\u0000dependencies"', () => projectNpmSection(dependencies, NpmDependencySection.Dependencies, 1))
+	.replace('"\\u0000devDependencies"', () => projectNpmSection(dependencies, NpmDependencySection.DevDependencies, 1))}\n`;
 
 const UI_TSCONFIG = `${JSON.stringify({
 	compilerOptions: {
@@ -925,7 +933,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 	const application = createApplicationCodeFiles(output);
 	const files: IWebProgramFile[] = [
 		{ path: WEB_PROGRAM_DEFINITION_FILE, content: serializeDefinition(output, schema) },
-		{ path: 'api/PrimitiveApplication.Api.csproj', content: CSPROJ },
+		{ path: 'api/PrimitiveApplication.Api.csproj', content: csproj(output.program.dependencies) },
 		{ path: 'api/appsettings.json', content: APPSETTINGS },
 		{ path: 'api/ApplicationDefinition.cs', content: DEFINITION_CS },
 		{ path: 'api/TableRuntime.cs', content: TABLE_RUNTIME_CS },
@@ -933,7 +941,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/FunctionRuntime.cs', content: FUNCTION_RUNTIME_CS },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
 		{ path: 'api/Program.cs', content: PROGRAM_CS },
-		{ path: 'ui/package.json', content: UI_PACKAGE_JSON },
+		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },
 		{ path: 'ui/next.config.mjs', content: UI_NEXT_CONFIG },
 		{ path: 'ui/lib/api.ts', content: UI_API_TS },

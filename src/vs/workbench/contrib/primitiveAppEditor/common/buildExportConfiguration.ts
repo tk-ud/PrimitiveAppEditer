@@ -4,7 +4,8 @@
  *  docs/primitive-app-editor/Deploy Configuration.md (4. UI / Registrar Integration)
  *--------------------------------------------------------------------------------------------*/
 
-import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, IBuildAuthoringData } from './buildValidation.js';
+import { ApplicationDependencyDeclarationError, DependencyOrigin, IDependencyListing, listApplicationDependencies } from './applicationDependencies.js';
+import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, createBuildConfiguration, IBuildAuthoringData, resolveApplicationDependencies } from './buildValidation.js';
 import {
 	applyBuildConfigurationChange, BuildConfigurationItemKind, buildConfigurationInput, buildConfigurationInventory, IBuildConfigurationSource, IBuildConfigurationValue, initialBuildConfiguration, InMemoryBuildConfigurationSource,
 } from './buildConfigurationPersistence.js';
@@ -129,6 +130,34 @@ export function diagnosticSurfaceNodes(diagnostics: readonly string[]): readonly
 	return diagnostics.map(diagnostic => ({ tag: 'div', attrs: { class: 'pae-error', 'data-pae-marker': 'build.export.diagnostic' }, text: diagnostic }));
 }
 
+/**
+ * The integrated dependency list of the Build Validation result (Editor UI 13, App Editer 31. Application Dependency
+ * Declaration), read-only: one kind-fixed `build.export.dependencies` Marker for the list and `build.export.dependency`
+ * per entry with Item Identity `<ecosystem>:<name>`. `data-pae-state` reflects the origin (generated / declared) and,
+ * on the list, whether the declaration is selected.
+ */
+export function dependencySurfaceNodes(report: IBuildDependencyReport): readonly IBuildSurfaceNode[] {
+	const origin = (entry: IDependencyListing) => entry.origin === DependencyOrigin.Generated
+		? localize('primitiveAppEditor.build.dependencyGenerated', "generated")
+		: localize('primitiveAppEditor.build.dependencyDeclared', "declared");
+	const children: IBuildSurfaceNode[] = [];
+	if (report.declarationNotSelected) {
+		children.push({ tag: 'p', attrs: { class: 'pae-empty' }, text: localize('primitiveAppEditor.build.dependencyNotSelected', "The dependency declaration (config/application.dependencies.json) is not selected.") });
+	}
+	children.push({
+		tag: 'ul',
+		children: report.entries.map((entry): IBuildSurfaceNode => ({
+			tag: 'li',
+			attrs: { 'data-pae-marker': 'build.export.dependency', 'data-pae-item': `${entry.ecosystem}:${entry.name}`, 'data-pae-state': entry.origin },
+			text: [entry.ecosystem, entry.section, `${entry.name} ${entry.version}`, origin(entry)].filter(part => part !== undefined).join(' · '),
+		})),
+	});
+	return [
+		{ tag: 'h4', text: localize('primitiveAppEditor.build.dependencies', "Dependencies") },
+		{ tag: 'div', attrs: { 'data-pae-marker': 'build.export.dependencies', 'data-pae-state': report.declarationNotSelected ? 'declaration-not-selected' : 'integrated' }, children },
+	];
+}
+
 /** Build Target / Runtime-Storage Target: read-only identifier for one resolvable Target, a select for two or more. */
 export function targetSurfaceNodes(marker: string, title: string, display: IBuildTargetDisplay): readonly IBuildSurfaceNode[] {
 	const heading: IBuildSurfaceNode = { tag: 'h3', text: title };
@@ -210,11 +239,21 @@ export function createDeployTemplateInspectorView(registry: IDeployTemplateRegis
 	return Object.freeze({ header: template.label, origin: entry.origin, valid: true, rows: Object.freeze(rows.map(row => Object.freeze(row))) });
 }
 
+/** The integrated dependency list of the Build Validation result (App Editer 31. Application Dependency Declaration). */
+export interface IBuildDependencyReport {
+	/** Generated then declared per ecosystem / section, in output order. */
+	readonly entries: readonly IDependencyListing[];
+	/** The declaration exists but `include.config` does not select it: it is not integrated. */
+	readonly declarationNotSelected: boolean;
+}
+
 export interface IBuildValidationReport {
 	readonly valid: boolean;
 	/** The failed stage, when a Build Validation stage rejected. */
 	readonly stage?: string;
 	readonly diagnostics: readonly string[];
+	/** The integrated dependency list; absent when the Build Configuration or the declaration is rejected. */
+	readonly dependencies?: IBuildDependencyReport;
 }
 
 /** A generated file of the plan (Application Output projection or Scaffold). */
@@ -289,10 +328,10 @@ export function composeStartCommand(composeFile: string): string {
 	return `docker compose -f ${composeFile} up -d`;
 }
 
-function invalid(stage: string | undefined, diagnostics: readonly string[]): IBuildExportPreview {
+function invalid(stage: string | undefined, diagnostics: readonly string[], dependencies?: IBuildDependencyReport): IBuildExportPreview {
 	return Object.freeze({
 		valid: false,
-		report: Object.freeze({ valid: false, stage, diagnostics: Object.freeze([...diagnostics]) }),
+		report: Object.freeze({ valid: false, stage, diagnostics: Object.freeze([...diagnostics]), ...(dependencies ? { dependencies } : {}) }),
 		scaffoldFiles: Object.freeze([]),
 		plan: Object.freeze([]),
 		startCommand: undefined,
@@ -576,6 +615,16 @@ export class BuildExportConfigurationModel {
 	}
 
 	/**
+	 * The integrated dependency list of the current Selection (generated + the declaration when `include.config`
+	 * selects it). Throws ApplicationDependencyDeclarationError for an invalid declaration, BuildValidationError for
+	 * an invalid Build Configuration.
+	 */
+	dependencyReport(): IBuildDependencyReport {
+		const dependencies = resolveApplicationDependencies(this.authoring, createBuildConfiguration(this.configuration()));
+		return Object.freeze({ entries: listApplicationDependencies(dependencies), declarationNotSelected: dependencies.declarationNotSelected });
+	}
+
+	/**
 	 * Build Validation + Deploy Validation + Scaffold preview. `existingFiles` lists the files already in the
 	 * output directory (relative to `output_path`); the Scaffold adopts unused names and never overwrites.
 	 * Nothing is written.
@@ -585,8 +634,20 @@ export class BuildExportConfigurationModel {
 		if (fileError) {
 			return invalid(BuildValidationStage.BuildConfiguration, [fileError.message]);
 		}
+		// The dependency list is shown with or without a Deploy Template; a rejection is reported by the Build Validation.
+		let dependencies: IBuildDependencyReport | undefined;
+		let declarationError: ApplicationDependencyDeclarationError | undefined;
+		try {
+			dependencies = this.dependencyReport();
+		} catch (error) {
+			if (error instanceof ApplicationDependencyDeclarationError) {
+				declarationError = error;
+			}
+		}
 		if (this.templateId === undefined) {
-			return invalid(undefined, ['Select a Deploy Template to validate and Scaffold the deployment.']);
+			return declarationError
+				? invalid(BuildValidationStage.BuildConfiguration, [new BuildValidationError(BuildValidationStage.BuildConfiguration, declarationError.message).message])
+				: invalid(undefined, ['Select a Deploy Template to validate and Scaffold the deployment.'], dependencies);
 		}
 		try {
 			const { output, result, scaffold } = projectDeployScaffold(this.authoring, this.configuration(), this.registry, existingFiles);
@@ -599,17 +660,17 @@ export class BuildExportConfigurationModel {
 			const compose = scaffold.files.find(file => file.requested === DEPLOY_COMPOSE_FILE);
 			return Object.freeze({
 				valid: true,
-				report: Object.freeze({ valid: true, diagnostics: Object.freeze([]) }),
+				report: Object.freeze({ valid: true, diagnostics: Object.freeze([]), ...(dependencies ? { dependencies } : {}) }),
 				scaffoldFiles: scaffold.files,
 				plan: Object.freeze(plan.map(file => Object.freeze(file))),
 				startCommand: compose ? composeStartCommand(compose.path) : undefined,
 			});
 		} catch (error) {
 			if (error instanceof BuildValidationError) {
-				return invalid(error.stage, [error.message]);
+				return invalid(error.stage, [error.message], error.stage === BuildValidationStage.BuildConfiguration ? undefined : dependencies);
 			}
 			if (error instanceof DeployValidationError) {
-				return invalid('Deploy Validate', [error.message]);
+				return invalid('Deploy Validate', [error.message], dependencies);
 			}
 			throw error;
 		}
