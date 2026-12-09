@@ -382,16 +382,18 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 	await database.transaction(statements => statements.run(linearInsert.sql, linearInsert.params));
 	manifest.functions.Linear = S.linear;
 
-	// bindings: B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved)
+	// bindings: B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved).
+	// B1 stores no constructor value ({}: subtract_b shows its Registry default, GUI Debug Tool.md §17
+	// cp.inspector.function-binding-constructor); B2 stores subtract_b explicitly. Both evaluate subtract_b = false.
 	const fatigue = (row: number) => ({ table_uuid: S.player, row_uuid: S.playerRows[row], column_uuid: S.playerFatigue });
-	const binding = (uuid: string, index: number, inputs: IFunctionBindingEntryInput['inputs'], targetRow: number): IFunctionBindingEntryInput => ({
-		uuid, index, function: { uuid: S.linear }, constructor: { subtract_b: false }, execution: { kind: 'tick' },
+	const binding = (uuid: string, index: number, inputs: IFunctionBindingEntryInput['inputs'], targetRow: number, constructor: IFunctionBindingEntryInput['constructor']): IFunctionBindingEntryInput => ({
+		uuid, index, function: { uuid: S.linear }, constructor, execution: { kind: 'tick' },
 		inputs, parameters: { a: { source: 'constant', value: 1 }, b: { source: 'constant', value: 0.1 } },
 		target: { address: fatigue(targetRow), merge: { kind: 'overwrite' } }, created_at: FIXTURE_TIMESTAMP,
 	});
 	const bindings = new FunctionBindingService(database, executorCatalog, { generateUuid: noGeneratedUuid, now });
-	await bindings.insert(binding(S.b1, 0, { x: { source: 'state', address: fatigue(0) } }, 0));
-	await bindings.insert(binding(S.b2, 1, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 1));
+	await bindings.insert(binding(S.b1, 0, { x: { source: 'state', address: fatigue(0) } }, 0, {}));
+	await bindings.insert(binding(S.b2, 1, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 1, { subtract_b: false }));
 	manifest.functionBindings.B1 = S.b1;
 	manifest.functionBindings.B2 = S.b2;
 	await new FunctionDependencyService(database, { generateUuid: noGeneratedUuid, now }).insert({
