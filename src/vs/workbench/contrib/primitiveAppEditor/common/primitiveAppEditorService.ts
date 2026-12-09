@@ -6,6 +6,7 @@
 import { Event } from '../../../../base/common/event.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { IBuildExportPlanFile, IDeploySelection } from './buildExportConfiguration.js';
+import { BuildConfigurationStore } from './buildConfigurationPersistence.js';
 import { IBuildAuthoringData } from './buildValidation.js';
 import { DeployHost, IDeployTemplateRegistry } from './deployProjection.js';
 import { IAsset } from './assetRegistry.js';
@@ -92,8 +93,23 @@ export interface IPrimitiveAppEditorService {
 	/** Fires when the Editor-wide Deploy Template Registry changed (create / edit / duplicate / delete / load). */
 	readonly onDidChangeDeployTemplates: Event<void>;
 
-	/** The Template id the Build / Export Configuration Selection currently references (for the delete confirmation and the Inspector). */
-	setBuildDeploySelection(templateId: string | undefined, host?: DeployHost): void;
+	/**
+	 * The Build Configuration of the open Project (App Editer 31 Build Configuration Persistence): held by the Service,
+	 * persisted to `build.configuration.json`, dropped on Project switch / Close and kept across a re-Ready.
+	 */
+	readonly buildConfiguration: BuildConfigurationStore;
+
+	/** Fires when the held Build Configuration changed (user change, Reconcile, external file change, Project switch). */
+	readonly onDidChangeBuildConfiguration: Event<void>;
+
+	/** Loads (on first use) and Reconciles the held Build Configuration with `authoring`; the Surface displays it. */
+	loadBuildConfiguration(authoring: IBuildAuthoringData): Promise<BuildConfigurationStore>;
+
+	/**
+	 * The Template id the Build / Export Configuration Selection currently references (for the delete confirmation and the
+	 * Inspector): the `deploy` extension of the held Build Configuration, persisted with it.
+	 */
+	setBuildDeploySelection(templateId: string | undefined, host?: DeployHost): Promise<boolean>;
 	getBuildDeploySelection(): string | undefined;
 	/** The full Selection (`template_id` / `host`) held for the open Project's lifetime; the Surface Model restores from it. */
 	getBuildDeploySelectionState(): IDeploySelection;
