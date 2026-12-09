@@ -74,7 +74,11 @@ function exists(path: string): boolean {
 /** Headings of section N ('## N. ...' up to the next heading of the same or a higher level). */
 function sectionHeadings(file: string, section: string): IHeading[] | undefined {
 	const list = headings(file);
-	const start = list.findIndex(h => new RegExp(`^${section.replace(/\./g, '\\.')}\\.?\\s`).test(h.text));
+	// Plain string comparison of the leading number token ('31.' / '7.1'), so no input is turned into a pattern.
+	const start = list.findIndex(h => {
+		const token = h.text.split(/\s/, 1)[0];
+		return token === section || token === `${section}.`;
+	});
 	if (start < 0) { return undefined; }
 	const level = list[start].level;
 	const end = list.findIndex((h, i) => i > start && h.level <= level);
