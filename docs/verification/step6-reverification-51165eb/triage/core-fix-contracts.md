@@ -8,6 +8,7 @@
 > - B-04: 宣言の配置は `config/application.dependencies.json` (include.config で選択, C-3)、exact version のみ (C-4)、統合結果を Validation に一覧表示する (C-5)。生成fileの決定性 (Build の保証) と、間接依存を含む依存解決結果の再現性 (Build の保証外) を区別した。
 > - B-05: 採用 (C-6)。B-06: 行順 (N-10) は含めない (C-7)。
 > - 追加 Bundle: `docs.operation-manual-application-code` (マニュアル, C-9)、`tooling.gui-fixtures-step6-reverification-fixes`、`tooling.gui-maps-step6-reverification-fixes`。
+> - 独立監査 (head 364d9acb) による訂正: B-01 は未保存 (file なし、全項目 Included、file を書かない) と保存済み (新しく現れた Raw Data table を Excluded) を区別し、既定値の項目を `default_items` として永続化した。Deploy Configuration.md 3.3 を永続化と整合させた。B-02 は明示値と absent を区別し、Reset to Default (key の削除) を定めた。B-04 は宣言した NuGet 依存を `Version="[x]"` へ投影し、生成依存と同じ名前の宣言を version が同じでも reject とした (§2 B-04 の「version が同じなら no-op」は採用しない)。NuGet id の大文字小文字違いの重複も reject とした。
 > - 下記の「本書は提案であり…」は提案時点の記述である。
 - Application 固有の要件 (サンプル仕様の業務・ライブラリ名) を Core の実装要件にしない。B-04 も特定の Application やライブラリを Core にハードコードしない汎用契約とする。
 - Bundle ID は案である。roadmap.yaml の既存 ID と重複しないことを確認した。

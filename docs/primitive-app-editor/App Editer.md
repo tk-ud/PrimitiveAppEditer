@@ -3159,10 +3159,37 @@ Build ConfigurationはWorking Directoryの専用fileへ永続化する。保存�
   = project.sqlite (Registry / Raw Data / Binding) には保存しない
   = functions/ / scripts/ / config/ / assets/ / build/ の外に置く
     -> Function Scan / Asset Scan / include.* / Application Output の対象にならない
-  = 内容: 最小Contract + Deploy Configuration.md 3.2 の deploy拡張 (template_id / host)
+  = 内容: 最小Contract + Deploy Configuration.md 3.2 の deploy拡張 (template_id / host) + 以下の file 拡張
   = 項目の参照は UUID (table / row / asset) と Working Directory相対path (functions / scripts / config)
   = 選択した項目と除外した項目を両方記録する (新しく現れた項目を判定するため)
   = serialization: UTF-8 JSON。key順・配列順を決定的に出力する (同じ選択から同じbyte列)
+```
+
+```yaml
+# build.configuration.json の file 拡張 (最小Contractの key と意味論は変更しない)
+build_configuration:
+  seed_data:
+    raw_data:
+      excluded_tables: [table_registry.uuid]      # 記録済みで Excluded の Raw Data table
+  exclude:
+    assets: [asset.uuid]                          # 記録済みで Excluded の項目
+    functions: [Working Directory relative path]
+    scripts: [Working Directory relative path]
+    config: [Working Directory relative path]
+  default_items:                                  # 既定値の項目 (下記)。利用者がまだ選択していない項目
+    - kind: raw_data_table | asset | function | script | config
+      ref: table_registry.uuid | asset.uuid | Working Directory relative path
+  deploy:                                         # Deploy Configuration.md 3.2。未選択なら key なし
+    template_id: text
+    host: text
+```
+
+```text
+file 拡張の規則
+  = 1つの項目は include (最小Contract の tables / include.*) と exclude (excluded_tables / exclude.*) のどちらか一方だけに現れる
+  = default_items の各項目は include または exclude に記録されている (記録の無い項目への参照、kind の不一致、重複は schema違反)
+  = default_items の配列順は kind、ref の序数順
+  = Row は項目として記録しない。Row の選択は既存の exclude_rows の意味論だけで決まる (Row は既定値の項目にならない)
 ```
 
 ```text
@@ -3175,40 +3202,74 @@ Authority
 ```
 
 ```text
-State
+State (file の有無で2つの状態を区別する)
+  未保存 (build.configuration.json なし)
+    = Service は初期Build Configurationを in-memory で保持する。file を書かない
+    = 初期Build Configuration は現在の Authoring Data だけから決まる
+        seed_data.include true、全Raw Data table / 全Asset / 全functions / scripts / config を Included、exclude_rows なし
+        output_path = Build実装の既定値、deploy = 未選択 (Deploy Configuration.md 3.3)
+    = Authoring Data / Working Directory の変更 -> 初期Build Configurationを現在の Authoring Data で再計算する
+        新しく現れた Raw Data table も Included (未保存の状態では「新しく現れた項目」の既定値を適用しない)
+        default_items は常に空 (既定値の項目の区別表示なし)
+        file を書かない
+    = Project を開き直しても同じ規則で再計算する (Open の時期・Table の作成時期で結果が変わらない)
+  最初の書込 (未保存 -> 保存済み)
+    = 利用者が Surface で選択を変更した時だけ行う (Authoring Data の変更・Reconcile・Open・描画では書かない)
+    = 書く内容 = その時点の初期Build Configuration + 利用者の変更
+        全項目を include / exclude のどちらかに記録する。default_items は空
+  保存済み (build.configuration.json あり)
+    = file が正本。Service は読み込んだ内容に Reconcile を適用した結果を保持する
+    = 新しく現れた項目には下記 Reconcile の既定値を与え、default_items に記録する
+
   Project Open (Editor Ready)
-    build.configuration.json なし
-      -> 初期Build Configuration
-         = seed_data.include true、全Raw Data table / 全Asset / 全functions / scripts / config を選択、exclude_rows なし
-         = output_path / deploy は Build実装の既定値
-      -> fileは利用者が選択を初めて変更した時点で書く
-    build.configuration.json あり
-      -> 読込 -> Reconcile
+    file なし -> 未保存。初期Build Configuration
+    file あり -> 読込 -> Reconcile -> 保存済み
   Surfaceでの選択変更
     -> ServiceのBuild Configurationを更新 -> fileへ書く (一時fileへ書いてrename)
-    -> 書込失敗: 変更前の状態を保持し、Build Logへerror
+    -> 変更した項目を default_items から除く
+    -> 書込失敗: 変更前の状態を保持し (未保存なら未保存のまま)、Build Logへerror
   Authoring Data / Working Directory の変更 (Registry / Raw Data / Asset Scan / file作成・削除)
-    -> Reconcile。利用者が明示した選択は戻さない
+    未保存 -> 初期Build Configurationの再計算 (上記)
+    保存済み -> Reconcile。利用者が明示した選択は戻さない
   build.configuration.json の外部変更 (Code Editor 等)
-    -> 再読込 -> Reconcile
+    変更・作成 -> 再読込 -> Reconcile -> 保存済み
+    削除 -> 未保存へ戻る (初期Build Configuration。default_items なし)
+    Service自身の書込による変更通知で、内容が保持と同じ -> 何もしない
   Project Switch / Close
     -> Serviceの保持を破棄する (fileは残る)。同じProjectのre-Readyでは保持する
 ```
 
+C-1 (新しく現れたRaw Data tableを Excluded とする既定値) は保存済みの状態にだけ適用する。初期Build Configuration (Project作成直後・利用者が選択を一度も変更していないProject) の全tableを Excluded にする意味ではない。初期Build Configurationが全tableを含むことで、既存のRuntime Address Validate (Bindingが参照するRowがSeedに含まれる) は初期状態で成立したままとなる。
+
 ```text
-Reconcile (Build Configuration と Authoring Data の照合)
-  既存の項目
-    = 記録された選択 (Included / Excluded) を保持する
-  新しく現れた項目 (選択にも除外にも記録されていない項目)
-    Raw Data table               = Excluded (seed_data.raw_data.tables へ加えない)
-    Row (含めたtable内)          = Included (exclude_rows に無いRowは含まれる。既存意味論のまま)
-    Asset / functions / scripts / config = Included
-    = 既定値で追加された項目であることを Surface で区別して表示する (Editor UI.md §13)
+Reconcile (保存済みの Build Configuration と Authoring Data の照合)
+  既存の項目 (include / exclude に記録された項目)
+    = 記録された選択 (Included / Excluded) と default_items の記録を保持する
+  新しく現れた項目 (include にも exclude にも記録されていない項目)
+    Raw Data table               = Excluded (excluded_tables へ記録)
+    Asset / functions / scripts / config = Included (include.* へ記録)
+    = default_items へ記録する
+  Row
+    = Reconcile の対象にしない (exclude_rows に無いRowは、含めたtableで含まれる。既存意味論のまま)
   Authoring Data から消えた項目
-    = 選択・除外の記録から除く (Build Configuration Validate の存在検証の対象にしない)
+    = include / exclude / default_items の記録から除く (Build Configuration Validate の存在検証の対象にしない)
     = 除いた項目を Build Log へ記録する
-  = Reconcile の結果は file へ書く
+  = Reconcile の結果が保持と異なる場合だけ file へ書く (同じ内容なら書かない)
   = Reconcile は Registry / Raw Data / Binding を変更しない
+```
+
+```text
+既定値の項目 (default_items)
+  = 保存済みの状態で Reconcile が新しく現れた項目に既定値を与え、利用者がまだ選択していない項目
+  = Included / Excluded の値から推測しない。default_items の記録だけで判定する
+  = 寿命
+    再読込・Project再Open・Reconcile -> 保持する (記録された値と default_items をそのまま使う)
+    利用者がその項目の選択を Surface で変更する -> default_items から除く
+      (明示的な選択になる。後で既定値と同じ値へ戻しても明示的な選択のまま)
+    項目が Authoring Data から消える -> default_items から除く
+    file を削除する -> 未保存へ戻るため消える
+  = 初期Build Configurationの項目、最初の書込で記録した項目は既定値の項目ではない
+  = Surface は default_items の項目を区別して表示する (Editor UI.md §13)
 ```
 
 ```text
@@ -3216,8 +3277,9 @@ Reconcile (Build Configuration と Authoring Data の照合)
   build.configuration.json の JSON不正 / schema違反 / 未知のkey / 型違反
     -> Build Configuration Validate reject (file path / key / 理由を表示)
     -> Build / Export disabled、Surfaceの選択変更 disabled
-    -> fileを自動で上書き・修復しない
+    -> fileを自動で上書き・修復しない (Reconcile・最初の書込も行わない)
        (利用者がCode Editorで修正する、またはfileを削除して初期Build Configurationへ戻す)
+    -> 修正後の外部変更通知で再読込 -> Reconcile -> 保存済み
   deploy.template_id が Template Registry に存在しない
     -> Deploy Configuration.md 3.2 Validation (既存) のとおり reject
 ```
@@ -3494,6 +3556,7 @@ version
 
 名前
   = nuget: NuGet package id の構文 (英数字・_ と、間の . -。100文字以内)。比較は大文字小文字を区別しない
+      宣言の nuget に大文字小文字だけが異なる同じ id が複数ある -> reject (JSONの重複keyに当たらなくても重複として扱う)
   = npm  : npm package name の構文 (小文字、@scope/name 形式可、214文字以内、先頭 . _ 不可)
   = 存在確認 (registry への問い合わせ) は Build で行わない
 ```
@@ -3503,16 +3566,28 @@ version
   nuget                -> 生成 C# API project file の PackageReference
   npm.dependencies     -> 生成 Next.js UI の package.json dependencies
   npm.devDependencies  -> 生成 Next.js UI の package.json devDependencies
-  = 生成コード自身の依存の後に、名前の序数順で追加する
+  = 生成コード自身の依存の後に追加する
+      順序: nuget は id の大文字小文字を区別しない序数順 (id は宣言の表記のまま出力)、npm は名前の序数順
   = 生成依存と宣言の統合結果を Build Validation の結果に一覧表示する (Editor UI.md §13)
+
+exact version の投影 (宣言の version は範囲表記を含まない plain な version のまま書く)
+  nuget: 宣言 "1.2.3" -> <PackageReference Include="<id>" Version="[1.2.3]" />
+    = NuGet の Version="1.2.3" は最小version (>= 1.2.3) を意味し exact にならないため、
+      宣言した依存は必ず区間表記 [version] (= version 1点) へ投影する
+      (https://learn.microsoft.com/nuget/concepts/package-versioning#version-ranges)
+    = version 文字列は宣言の表記のまま [ ] で囲む (正規化・補完をしない)
+  npm: 宣言 "1.2.3" -> package.json に "1.2.3" をそのまま書く (npm では plain な version が exact)
+  = 宣言から投影した依存だけに適用する。生成依存の version 表記は Build target の生成依存方針のまま変更しない
 ```
 
 ```text
 生成依存との関係
-  = 生成コードが使う依存 (Build target が定義する生成依存集合) は宣言で削除・変更できない
-  = 宣言が生成依存と同じ名前 (nuget は大文字小文字を区別しない)
-      version と npm section が同じ -> no-op (統合結果では生成依存として表示)
-      version または section が異なる -> reject (競合)
+  = 生成コードが使う依存 (Build target が定義する生成依存集合) の version 方針は Build target が持ち、宣言の exact 規則の対象外
+  = 生成依存は宣言で追加・削除・変更・固定できない
+  = 宣言が生成依存と同じ名前 (nuget は大文字小文字を区別しない、npm は section を問わない) -> reject
+      version・section が生成依存と同じでも reject する
+      (no-op として受け入れると、宣言が exact を要求しているのに生成依存の version 表記で出力され、exact の要求が黙って弱まるため)
+      reject 理由に「生成依存。宣言から除く」ことを表示する
   = npm の dependencies と devDependencies に同じ名前 -> reject
 ```
 
@@ -3531,7 +3606,7 @@ version
 
 ```text
 異常時
-  = JSON不正 / schema違反 / version規則違反 / 名前の構文違反 / 生成依存との競合 / 重複
+  = JSON不正 / schema違反 / version規則違反 / 名前の構文違反 / 生成依存と同じ名前 / 重複 (nuget の大文字小文字違い、npm の section 間)
     -> Build Configuration Validate で reject (file path と key、理由を表示)
     -> Build / Export を実行しない (部分的な出力をしない)
   = 宣言した package が registry に存在しない / version が解決できない

@@ -647,6 +647,36 @@ INSERT function_binding
 
 Binding Sectionの主要Mutationは`INSERT / DELETE`とする。既存Function Bindingのconstructor / execution / input / parameter / target / merge等の詳細値は対応するRegistry-driven Componentで編集する。
 
+既存Function Bindingのconstructor値は、以下の規則で編集する。Primitiveの意味論、function_registryのconstructor定義、Constructor Bindの規則（`App Editer.md` §14 / §15 Registry Conformance / §16 / §17 Catalog Primitive Rules / §22 Load）は変更しない。
+
+```text
+Constructor値の編集
+  対象
+    = 束縛先 function_registry entry の constructor 定義 (App Editer.md §14) の各要素。1要素 = 1 Control
+    = Control は kind で dispatch する (§6 Component Dispatch)
+      text の選択値 (op / phase 等) は Code Primitive が列挙した値だけを持つ select (App Editer.md §17 Catalog Primitive Rules)
+  保存値と表示
+    function_binding.constructor に key がある -> 保存値 (明示値) を表示する。state = explicit
+    key が無い (absent) -> 有効値を表示する。state = default。表示だけで保存しない
+      有効値 = function_registry の default、未指定なら Code Primitive の default (App Editer.md §15 Registry Conformance)
+  値の編集
+    = Control で選んだ・入力した値を明示値として key に保存する
+    = 既定値と同じ値 (例: bool の既定値 false と同じ false) も明示値として保存し、absent へ正規化しない
+  既定値に戻す (Reset to Default)
+    = 要素ごとの操作。function_binding.constructor から当該 key を削除する (absent)。他の key は変更しない
+    = 全 key を削除した結果は空 object {} (constructor は object、App Editer.md §19)
+    = absent と明示値は、有効値が同じ (既定値 false と明示値 false) でも別の状態として保存・表示する
+    = disabled になる場合
+        当該要素が absent (戻す明示値が無い)
+        有効値が無い (function_registry にも Code Primitive にも default が無い要素。absent は Validate reject となるため)
+  Validation (§6 Inline Validation)
+    = constructor 定義に無い name、kind に合わない値、列挙に無い text の選択値 -> Inline Message、Save disabled
+  Save
+    = UPDATE function_binding.constructor のみ (execution / inputs / parameters / target / merge は変更しない)
+  Runtime / Build
+    = absent の要素は Constructor Bind で既存規則どおり有効値になり、明示値はその値になる
+```
+
 ```text
 Function Binding Selection
         |
@@ -823,9 +853,13 @@ Seed Data / Raw Data / Assets / Functions / Scripts / Config等の対象はcheck
 ```text
 Surface
   = Service が保持する Build Configuration を表示・変更する (描画・再Open・Working Directory変更で選択を初期化しない)
-  = 新しく現れた項目は既定値 (Raw Data table = Excluded、その他 = Included) で表示し、
-    利用者がまだ選択していない既定値の項目であることを区別して表示する (state属性とTooltip等)
-  = 利用者が選択を変更すると、その項目は区別表示の対象から外れる
+  = build.configuration.json が無い (未保存) 間は初期Build Configuration (全項目 Included) を表示し、既定値の項目の区別表示をしない
+    最初の選択変更で file が作られる。それまでに新しく現れた Raw Data table も Included で表示する
+  = 保存済みの状態で新しく現れた項目は既定値 (Raw Data table = Excluded、その他 = Included) で表示し、
+    default_items に記録された項目を、利用者がまだ選択していない既定値の項目として区別して表示する (state属性とTooltip等)
+    区別表示は Included / Excluded の値から推測せず default_items だけで決め、再Open・再描画・Reconcile 後も維持する
+  = 利用者が選択を変更すると、その項目は区別表示の対象から外れる (既定値と同じ値へ戻しても区別表示に戻らない)
+  = Row は既定値の項目として区別表示しない
   = build.configuration.json が不正な場合は、理由を Build Validation に表示し、選択Controlと Build / Export Action を disabled にする
 ```
 

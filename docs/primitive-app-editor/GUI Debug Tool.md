@@ -1866,28 +1866,32 @@ designed_pending_step6_reverification:
     spec: "App Editer.md §31 Build Configuration Persistence、Editor UI.md §13"
     fixture: "seeded-project -> seeded-project-b (Project Switch)"
     steps:
-      - "Build / Export Configuration Open -> Raw Data table 'team' を Excluded (rows.state / tables.state data-pae-state Excluded)"
+      - "Build / Export Configuration Open (fixture は build.configuration.json なし = 未保存) -> 全 Raw Data table が Included、data-pae-default の項目なし"
+      - "Raw Data table 'team' を Excluded (rows.state / tables.state data-pae-state Excluded。最初の選択変更で保存済みになる)"
       - "Explorer の New File で scripts/extra.ts を作成・保存 -> 'team' は Excluded のまま。Scripts に extra.ts が Included で、既定値の項目として区別表示 (data-pae-default true)"
       - "Surface を閉じて再Open -> 'team' は Excluded のまま"
       - "Side Bar Table Group の New で Table を作成 -> Raw Data tables に新Tableが Excluded、既定値の項目として区別表示"
       - "新Tableを Included に変更 -> 区別表示が消える"
-      - "Project Switch (seeded-project-b) -> 元の Project へ戻る -> 'team' Excluded、新Table Included (build.configuration.json から復元)"
+      - "Project Switch (seeded-project-b) -> 元の Project へ戻る -> 'team' Excluded、新Table Included で区別表示なし、extra.ts は Included で区別表示あり (build.configuration.json の default_items から復元)"
     markers_to_add: ["build.export.<section>.state (+item, data-pae-state Included | Excluded、既定値の項目は data-pae-default true)"]
     note: >-
-      Seed出力の内容 (除外したtableが 002_seed_data.sql に無いこと) と build.configuration.json の内容・決定性は契約テストの責務とし、GUIで観測しない
+      Seed出力の内容 (除外したtableが 002_seed_data.sql に無いこと)、build.configuration.json の内容・決定性・default_items、
+      未保存の状態で新しく現れたtableが Included になり file が書かれないことは単体 / 契約テストの責務とし、GUIで観測しない
 
   - id: "cp.inspector.function-binding-constructor"
     writes: "working-directory"
     bundles: ["planned:editor.function-binding-constructor", "editor.inspector-surface"]
-    spec: "Editor UI.md §11 Binding Section Authoring / §6 Component Dispatch、App Editer.md §15 / §19"
+    spec: "Editor UI.md §11 Binding Section Authoring (Constructor値の編集) / §6 Component Dispatch、App Editer.md §14 / §15 / §16 / §19"
     fixture: "seeded-project"
     steps:
-      - "Function Binding B1 (Linear) を選択 -> Inspector に constructor 'subtract_b' (bool) が既定値 false の表示で出る (保存値ではない)"
-      - "subtract_b を true -> Save -> 別のSelection -> B1 再選択 -> true が保持される"
-      - "subtract_b を既定値に戻す操作 -> Save -> 既定値の表示に戻る"
-    markers_to_add: ["inspector.function-binding.constructor (+item constructor name)"]
+      - "Function Binding B1 (Linear) を選択 -> Inspector に constructor 'subtract_b' (bool) が有効値 false、state default で出る (保存値ではない)。Reset to Default は disabled"
+      - "subtract_b を true -> Save -> 別のSelection -> B1 再選択 -> true、state explicit が保持される"
+      - "subtract_b を false -> Save -> 再選択 -> false、state explicit (既定値と同じ値でも明示値のまま)"
+      - "Reset to Default -> Save -> 再選択 -> 有効値 false、state default に戻る。Reset to Default は disabled"
+    markers_to_add: ["inspector.function-binding.constructor (+item constructor name、data-pae-state explicit | default)", "inspector.function-binding.constructor.reset (+item constructor name)"]
     note: >-
-      text の列挙値 (select)、定義に無い名前の拒否、Build Definition への反映は単体 / 統合テストの責務
+      text の列挙値 (select)、定義に無い名前の拒否、保存値が absent ({} を含む) / 明示値 false であることの判定、
+      default の無い要素で Reset が disabled になること、Build Definition への反映は単体 / 統合テストの責務
 
   - id: "cp.registry.relation-join-validation"
     writes: "working-directory"
@@ -1969,7 +1973,7 @@ fixtures:
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
   declared-function-project: "empty-project + table 'item' (text name、行1件) + files functions/linear.function.json (executor Linear の Function Definition Declaration、App Editer.md §30) と functions/notes.ts (Declarationでない Program)。function_registry は空 (Fixtureは登録しない。登録はFunction Scan)"
-  dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
+  dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前で、生成依存と同じ名前を含まない、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
   uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
@@ -2470,4 +2474,9 @@ GUI検証対象外
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 diagnostics.gui_debug = 変更しない (Step 6 の発見事項は GUI Debug Tool の record ではない)
 Code OSS本体 = 改変しない
+
+独立監査 (head 364d9acb) の指摘による設計の訂正
+  cp.build.export-selection-persistence      未保存 / 保存済みの状態と default_items の寿命に合わせて step を追加・訂正
+  cp.inspector.function-binding-constructor  明示値 (explicit) / absent (default) の区別と Reset to Default の step・marker を追加
+  dependency-declaration-project             宣言に生成依存と同じ名前を含めない (生成依存と同じ名前は reject)
 ```
