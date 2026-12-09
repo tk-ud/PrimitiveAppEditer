@@ -29,7 +29,16 @@ oq_doc = load('owner_questions.json')
 unit_doc = load('contract.json')
 tc_doc = load('testcases.json')
 
-sources = {key: (REPO / path).read_text(encoding='utf-8').splitlines() for key, path in req_doc['sources'].items()}
+# The specifications were rewritten after the Owner decisions (see docs/primitive-app-editor/business-app-contract).
+# This historical contract is checked against the specification text at target_main, the commit it was transcribed from.
+import subprocess
+
+
+def read_at(commit, path):
+	return subprocess.run(['git', '-C', str(REPO), 'show', f'{commit}:{path}'], capture_output=True, check=True).stdout.decode('utf-8')
+
+
+sources = {key: read_at(req_doc['target_main'], path).splitlines() for key, path in req_doc['sources'].items()}
 
 # 1. Requirements: unique ids, cited lines exist, quote inside the cited lines.
 reqs = req_doc['requirements']

@@ -1,0 +1,902 @@
+{
+	"version": 1,
+	"note": "Test cases of the contract.json units. Stages follow 業務管理アプリ.md 運用方法.",
+	"test_cases": [
+		{
+			"id": "TC-BA-00-01",
+			"unit": "BA-00",
+			"stage": "json_contract",
+			"title": "contract test passes",
+			"input": "python -I tests/contract_test.py",
+			"expected": "exit 0, all checks PASS"
+		},
+		{
+			"id": "TC-BA-00-02",
+			"unit": "BA-00",
+			"stage": "implementation_consistency",
+			"title": "implementation has no vocabulary outside the JSON",
+			"input": "implementation identifiers against the contract vocabulary",
+			"expected": "no undeclared route, table, enum value or error code"
+		},
+		{
+			"id": "TC-BA-01-01",
+			"unit": "BA-01",
+			"stage": "build_static",
+			"title": "migration applies on empty PostgreSQL",
+			"input": "EF Core migration on an empty database",
+			"expected": "reg schema with the 6 tables and columns of §2.2"
+		},
+		{
+			"id": "TC-BA-01-02",
+			"unit": "BA-01",
+			"stage": "implementation_consistency",
+			"title": "no EF Core usage for items / logs",
+			"input": "static scan of the DbContext",
+			"expected": "DbSet only for reg tables"
+		},
+		{
+			"id": "TC-BA-02-01",
+			"unit": "BA-02",
+			"stage": "runtime",
+			"title": "unknown key rejected",
+			"input": "metadata with tables.<id>.foo",
+			"expected": "Deploy fails, deploy_state failed with a summary naming the key"
+		},
+		{
+			"id": "TC-BA-02-02",
+			"unit": "BA-02",
+			"stage": "runtime",
+			"title": "roles kind mismatch rejected",
+			"input": "period_start on a text column",
+			"expected": "Deploy fails (validation)"
+		},
+		{
+			"id": "TC-BA-02-03",
+			"unit": "BA-02",
+			"stage": "runtime",
+			"title": "valid metadata merged",
+			"input": "metadata of §3.3",
+			"expected": "reg.table_registry.app_metadata equals the file entries"
+		},
+		{
+			"id": "TC-BA-03-01",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "insert creates table",
+			"input": "insert a table_registry row (schema items, 3 columns)",
+			"expected": "items.<name> with uuid PK and the 3 columns, NOT NULL / UNIQUE / INDEX per flags"
+		},
+		{
+			"id": "TC-BA-03-02",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "existing matching table adopted",
+			"input": "table created by 001_init_postgresql.sql, then insert the row",
+			"expected": "no error, table unchanged"
+		},
+		{
+			"id": "TC-BA-03-03",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "existing mismatching table rejected",
+			"input": "a physical column type differs",
+			"expected": "exception, transaction rolled back"
+		},
+		{
+			"id": "TC-BA-03-04",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "rename / kind change / not null",
+			"input": "update row: rename a column, int -> double, set not_null with nulls present",
+			"expected": "RENAME and type change applied; not_null with nulls raises and rolls back"
+		},
+		{
+			"id": "TC-BA-04-01",
+			"unit": "BA-04",
+			"stage": "acceptance",
+			"title": "first deploy",
+			"input": "empty reg, Core 001 / 002 applied",
+			"expected": "reg populated with origin editor, deploy_state succeeded, tables adopted (AT-01)"
+		},
+		{
+			"id": "TC-BA-04-02",
+			"unit": "BA-04",
+			"stage": "acceptance",
+			"title": "redeploy applies the diff only",
+			"input": "Editor adds a column and a table; admin added a table at runtime",
+			"expected": "only the column / table added; admin table kept; succeeded (AT-02)"
+		},
+		{
+			"id": "TC-BA-04-03",
+			"unit": "BA-04",
+			"stage": "acceptance",
+			"title": "redeploy failure",
+			"input": "Editor sets not_null on a column with null rows",
+			"expected": "rollback, deploy_state failed, baseline unchanged, process exits non-zero (AT-03)"
+		},
+		{
+			"id": "TC-BA-04-04",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "conflict with a runtime change",
+			"input": "admin renamed a column that the Editor also changed",
+			"expected": "deploy fails, summary names the field"
+		},
+		{
+			"id": "TC-BA-04-05",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "unchanged definition",
+			"input": "same definition_hash",
+			"expected": "no registry change, succeeded recorded"
+		},
+		{
+			"id": "TC-BA-05-01",
+			"unit": "BA-05",
+			"stage": "acceptance",
+			"title": "bootstrap creates admin",
+			"input": "no admin, settings present",
+			"expected": "one user auth_role admin, business_role staff (AT-04)"
+		},
+		{
+			"id": "TC-BA-05-02",
+			"unit": "BA-05",
+			"stage": "runtime",
+			"title": "second deploy ignores the settings",
+			"input": "admin exists",
+			"expected": "no user change, info log only"
+		},
+		{
+			"id": "TC-BA-05-03",
+			"unit": "BA-05",
+			"stage": "runtime",
+			"title": "no settings",
+			"input": "no admin, settings absent",
+			"expected": "deploy succeeds with a warning log"
+		},
+		{
+			"id": "TC-BA-05-04",
+			"unit": "BA-05",
+			"stage": "implementation_consistency",
+			"title": "no secret in output",
+			"input": "scan logs, deploy_state, registry_history",
+			"expected": "password / hash not present"
+		},
+		{
+			"id": "TC-BA-06-01",
+			"unit": "BA-06",
+			"stage": "json_contract",
+			"title": "flags match §3.3",
+			"input": "export of the Editor Registry",
+			"expected": "every table / column / flag equals §3.3"
+		},
+		{
+			"id": "TC-BA-06-02",
+			"unit": "BA-06",
+			"stage": "json_contract",
+			"title": "enum values match §4",
+			"input": "enum_registry export",
+			"expected": "values and group_tags equal §4"
+		},
+		{
+			"id": "TC-BA-06-03",
+			"unit": "BA-06",
+			"stage": "build_static",
+			"title": "Core build succeeds",
+			"input": "Build / Export",
+			"expected": "Build Validation valid, 001_init_postgresql.sql contains every table"
+		},
+		{
+			"id": "TC-BA-07-01",
+			"unit": "BA-07",
+			"stage": "runtime",
+			"title": "sign up",
+			"input": "valid name / pass",
+			"expected": "201, users normal / staff / active, logs.auth sign_up success, items_data without pass_hash"
+		},
+		{
+			"id": "TC-BA-07-02",
+			"unit": "BA-07",
+			"stage": "runtime",
+			"title": "duplicate name",
+			"input": "existing name",
+			"expected": "409 unique_violation, logs.auth sign_up failure"
+		},
+		{
+			"id": "TC-BA-07-03",
+			"unit": "BA-07",
+			"stage": "runtime",
+			"title": "password mismatch",
+			"input": "pass != pass_confirm",
+			"expected": "400 validation_failed errors.pass_confirm"
+		},
+		{
+			"id": "TC-BA-07-04",
+			"unit": "BA-07",
+			"stage": "runtime",
+			"title": "sign in success",
+			"input": "valid credentials",
+			"expected": "200 with access_token (15 min) and Set-Cookie pae_refresh"
+		},
+		{
+			"id": "TC-BA-07-05",
+			"unit": "BA-07",
+			"stage": "runtime",
+			"title": "sign in failure",
+			"input": "wrong password / unknown name",
+			"expected": "401 invalid_credentials in both cases, logs.auth failure"
+		},
+		{
+			"id": "TC-BA-08-01",
+			"unit": "BA-08",
+			"stage": "runtime",
+			"title": "missing key",
+			"input": "no Auth:SigningKey",
+			"expected": "process does not start"
+		},
+		{
+			"id": "TC-BA-08-02",
+			"unit": "BA-08",
+			"stage": "runtime",
+			"title": "expired token",
+			"input": "token older than 15 min",
+			"expected": "401 token_expired"
+		},
+		{
+			"id": "TC-BA-08-03",
+			"unit": "BA-08",
+			"stage": "runtime",
+			"title": "role change applied per request",
+			"input": "admin demoted after the token was issued",
+			"expected": "next admin request 403"
+		},
+		{
+			"id": "TC-BA-09-01",
+			"unit": "BA-09",
+			"stage": "acceptance",
+			"title": "session lifecycle",
+			"input": "sign in, refresh after 15 min, sign out, refresh again",
+			"expected": "refresh 200 with a new cookie, previous token revoked, after sign out 401 refresh_invalid (AT-05)"
+		},
+		{
+			"id": "TC-BA-09-02",
+			"unit": "BA-09",
+			"stage": "acceptance",
+			"title": "reuse detection",
+			"input": "present a rotated token",
+			"expected": "401 refresh_invalid and all sessions of the family revoked (AT-06)"
+		},
+		{
+			"id": "TC-BA-09-03",
+			"unit": "BA-09",
+			"stage": "runtime",
+			"title": "session restore",
+			"input": "reload with a valid cookie",
+			"expected": "refresh returns the access token and user"
+		},
+		{
+			"id": "TC-BA-09-04",
+			"unit": "BA-09",
+			"stage": "runtime",
+			"title": "concurrent refresh",
+			"input": "two refresh requests with the same token",
+			"expected": "one succeeds, the other 401 refresh_invalid"
+		},
+		{
+			"id": "TC-BA-10-01",
+			"unit": "BA-10",
+			"stage": "runtime",
+			"title": "cookie attributes",
+			"input": "sign in response",
+			"expected": "Set-Cookie pae_refresh; HttpOnly; Secure; SameSite=Strict; Path=/api/auth"
+		},
+		{
+			"id": "TC-BA-10-02",
+			"unit": "BA-10",
+			"stage": "runtime",
+			"title": "origin mismatch",
+			"input": "refresh with a foreign Origin",
+			"expected": "403 csrf_rejected"
+		},
+		{
+			"id": "TC-BA-10-03",
+			"unit": "BA-10",
+			"stage": "runtime",
+			"title": "missing header",
+			"input": "refresh without X-CSRF-Protection",
+			"expected": "403 csrf_rejected"
+		},
+		{
+			"id": "TC-BA-10-04",
+			"unit": "BA-10",
+			"stage": "runtime",
+			"title": "preflight",
+			"input": "OPTIONS /api/auth/refresh from Ui:Origin",
+			"expected": "204 with Access-Control-Allow-Credentials true"
+		},
+		{
+			"id": "TC-BA-11-01",
+			"unit": "BA-11",
+			"stage": "acceptance",
+			"title": "permission matrix",
+			"input": "staff -> /api/admin/*, admin (staff) -> stocktaking decision, admin -> own roles",
+			"expected": "403 / 403 / 403 self_role_change_forbidden (AT-07)"
+		},
+		{
+			"id": "TC-BA-11-02",
+			"unit": "BA-11",
+			"stage": "acceptance",
+			"title": "generated endpoints denied",
+			"input": "GET /api/definition, /api/tables/items/users",
+			"expected": "401 without a token, 403 with a token"
+		},
+		{
+			"id": "TC-BA-11-03",
+			"unit": "BA-11",
+			"stage": "runtime",
+			"title": "deleted user token",
+			"input": "user logically deleted after sign in",
+			"expected": "401 unauthenticated"
+		},
+		{
+			"id": "TC-BA-11-04",
+			"unit": "BA-11",
+			"stage": "runtime",
+			"title": "last admin",
+			"input": "demote the only admin",
+			"expected": "409 last_admin"
+		},
+		{
+			"id": "TC-BA-12-01",
+			"unit": "BA-12",
+			"stage": "runtime",
+			"title": "group_tags AND",
+			"input": "group_tags=auth&group_tags=role",
+			"expected": "only auth_role"
+		},
+		{
+			"id": "TC-BA-12-02",
+			"unit": "BA-12",
+			"stage": "runtime",
+			"title": "exposure filter",
+			"input": "normal user GET tables",
+			"expected": "users table absent; no pass_hash / token_hash anywhere"
+		},
+		{
+			"id": "TC-BA-12-03",
+			"unit": "BA-12",
+			"stage": "runtime",
+			"title": "admin view",
+			"input": "admin GET tables",
+			"expected": "all tables, exposure admin columns included, hidden excluded"
+		},
+		{
+			"id": "TC-BA-13-01",
+			"unit": "BA-13",
+			"stage": "acceptance",
+			"title": "add table and column",
+			"input": "POST a table, PATCH to add a column",
+			"expected": "physical table and column exist, registry_history 2 rows, origin application (AT-11)"
+		},
+		{
+			"id": "TC-BA-13-02",
+			"unit": "BA-13",
+			"stage": "runtime",
+			"title": "invalid name",
+			"input": "name \"Bad Name\"",
+			"expected": "400 validation_failed, nothing changed"
+		},
+		{
+			"id": "TC-BA-13-03",
+			"unit": "BA-13",
+			"stage": "runtime",
+			"title": "unique with duplicates",
+			"input": "PATCH unique true on duplicated values",
+			"expected": "409 registry_conflict, reg and physical schema unchanged"
+		},
+		{
+			"id": "TC-BA-13-04",
+			"unit": "BA-13",
+			"stage": "runtime",
+			"title": "drop with rows",
+			"input": "DELETE a table having rows without confirmation",
+			"expected": "409 confirmation_required"
+		},
+		{
+			"id": "TC-BA-13-05",
+			"unit": "BA-13",
+			"stage": "runtime",
+			"title": "non admin",
+			"input": "staff POST",
+			"expected": "403 forbidden"
+		},
+		{
+			"id": "TC-BA-14-01",
+			"unit": "BA-14",
+			"stage": "runtime",
+			"title": "insert employees",
+			"input": "valid data",
+			"expected": "201, row active with created_at, items_status insert/active, items_data per column"
+		},
+		{
+			"id": "TC-BA-14-02",
+			"unit": "BA-14",
+			"stage": "runtime",
+			"title": "writable false column",
+			"input": "data.current_status",
+			"expected": "400 validation_failed errors.current_status"
+		},
+		{
+			"id": "TC-BA-14-03",
+			"unit": "BA-14",
+			"stage": "runtime",
+			"title": "delete then update",
+			"input": "DELETE then PATCH",
+			"expected": "current_status deleted, items_status delete/deleted, PATCH 409 row_deleted"
+		},
+		{
+			"id": "TC-BA-14-04",
+			"unit": "BA-14",
+			"stage": "runtime",
+			"title": "crud none table",
+			"input": "POST to users / auth_sessions",
+			"expected": "403 forbidden"
+		},
+		{
+			"id": "TC-BA-14-05",
+			"unit": "BA-14",
+			"stage": "runtime",
+			"title": "details of a deleted row",
+			"input": "GET the deleted row as normal / as admin with include_deleted",
+			"expected": "404 / 200"
+		},
+		{
+			"id": "TC-BA-15-01",
+			"unit": "BA-15",
+			"stage": "runtime",
+			"title": "grant manager",
+			"input": "admin sets business_role manager for another user",
+			"expected": "200, items_data records business_role"
+		},
+		{
+			"id": "TC-BA-15-02",
+			"unit": "BA-15",
+			"stage": "runtime",
+			"title": "self change",
+			"input": "admin patches own roles",
+			"expected": "403 self_role_change_forbidden"
+		},
+		{
+			"id": "TC-BA-15-03",
+			"unit": "BA-15",
+			"stage": "runtime",
+			"title": "delete user",
+			"input": "DELETE a user",
+			"expected": "current_status deleted, all auth_sessions revoked"
+		},
+		{
+			"id": "TC-BA-16-01",
+			"unit": "BA-16",
+			"stage": "acceptance",
+			"title": "replay",
+			"input": "same key and request twice",
+			"expected": "second returns the stored status / body, no second change (AT-08)"
+		},
+		{
+			"id": "TC-BA-16-02",
+			"unit": "BA-16",
+			"stage": "acceptance",
+			"title": "conflict",
+			"input": "same key, different data",
+			"expected": "409 idempotency_key_conflict, no change"
+		},
+		{
+			"id": "TC-BA-16-03",
+			"unit": "BA-16",
+			"stage": "acceptance",
+			"title": "concurrency",
+			"input": "10 parallel requests with the same key",
+			"expected": "exactly one business change, others replay or 409 idempotency_in_progress"
+		},
+		{
+			"id": "TC-BA-16-04",
+			"unit": "BA-16",
+			"stage": "runtime",
+			"title": "retry after failure",
+			"input": "request fails with 409 unique_violation, the conflicting row is deleted, the same request is sent again with the same key",
+			"expected": "mutations row failure then success, business change exactly once"
+		},
+		{
+			"id": "TC-BA-17-01",
+			"unit": "BA-17",
+			"stage": "acceptance",
+			"title": "reconstruct and restore",
+			"input": "insert, update x2, state at the first update, restore",
+			"expected": "state equals the values after the first update; restore records operation crud.restore with only the changed columns; history untouched (AT-09)"
+		},
+		{
+			"id": "TC-BA-17-02",
+			"unit": "BA-17",
+			"stage": "runtime",
+			"title": "typed values",
+			"input": "timestamp / array / json columns",
+			"expected": "value keeps kind and JSON representation and round-trips"
+		},
+		{
+			"id": "TC-BA-17-03",
+			"unit": "BA-17",
+			"stage": "runtime",
+			"title": "restore a deleted row",
+			"input": "restore after delete",
+			"expected": "409 row_deleted"
+		},
+		{
+			"id": "TC-BA-18-01",
+			"unit": "BA-18",
+			"stage": "acceptance",
+			"title": "mode resolution",
+			"input": "table with searchable text only / with roles / as admin",
+			"expected": "text_only / hybrid / hybrid with created (AT-10)"
+		},
+		{
+			"id": "TC-BA-18-02",
+			"unit": "BA-18",
+			"stage": "runtime",
+			"title": "text OR",
+			"input": "text matching kana only",
+			"expected": "rows matching name or kana"
+		},
+		{
+			"id": "TC-BA-18-03",
+			"unit": "BA-18",
+			"stage": "runtime",
+			"title": "period overlap",
+			"input": "rows [1-5], [5-9], [6-, null], [10-12]; start 5, end 9",
+			"expected": "[1-5], [5-9] and [6-, null] returned, [10-12] excluded"
+		},
+		{
+			"id": "TC-BA-18-04",
+			"unit": "BA-18",
+			"stage": "runtime",
+			"title": "created period by a normal user",
+			"input": "period=created",
+			"expected": "403 forbidden"
+		},
+		{
+			"id": "TC-BA-18-05",
+			"unit": "BA-18",
+			"stage": "runtime",
+			"title": "deleted excluded / admin include",
+			"input": "a deleted row",
+			"expected": "absent for normal; present for admin include_deleted=true"
+		},
+		{
+			"id": "TC-BA-19-01",
+			"unit": "BA-19",
+			"stage": "acceptance",
+			"title": "login flow",
+			"input": "sign up then sign in in the browser",
+			"expected": "redirect to /search, no token in Web Storage"
+		},
+		{
+			"id": "TC-BA-19-02",
+			"unit": "BA-19",
+			"stage": "runtime",
+			"title": "auto refresh",
+			"input": "expire the access token",
+			"expected": "one refresh and one replay, user stays on the page"
+		},
+		{
+			"id": "TC-BA-20-01",
+			"unit": "BA-20",
+			"stage": "acceptance",
+			"title": "search UI follows the Registry",
+			"input": "switch the table",
+			"expected": "inputs change by mode; radio hidden for a normal user"
+		},
+		{
+			"id": "TC-BA-20-02",
+			"unit": "BA-20",
+			"stage": "runtime",
+			"title": "inline validation",
+			"input": "submit the add modal without a not_null column",
+			"expected": "Inline message on that field"
+		},
+		{
+			"id": "TC-BA-20-03",
+			"unit": "BA-20",
+			"stage": "implementation_consistency",
+			"title": "no table specific interface",
+			"input": "static scan",
+			"expected": "no component keyed by a table name"
+		},
+		{
+			"id": "TC-BA-21-01",
+			"unit": "BA-21",
+			"stage": "acceptance",
+			"title": "restore from the UI",
+			"input": "select a past mutation and restore",
+			"expected": "new history entry crud.restore and values updated"
+		},
+		{
+			"id": "TC-BA-22-01",
+			"unit": "BA-22",
+			"stage": "acceptance",
+			"title": "admin edits the registry",
+			"input": "add a column in /admin/registry",
+			"expected": "column visible in the /search add modal"
+		},
+		{
+			"id": "TC-BA-22-02",
+			"unit": "BA-22",
+			"stage": "runtime",
+			"title": "non admin",
+			"input": "staff opens /admin/registry",
+			"expected": "redirect to /search"
+		},
+		{
+			"id": "TC-BA-23-01",
+			"unit": "BA-23",
+			"stage": "acceptance",
+			"title": "render from roles",
+			"input": "DTO with roles on a logs table",
+			"expected": "events placed by period; todo status options from the enum (AT-12)"
+		},
+		{
+			"id": "TC-BA-23-02",
+			"unit": "BA-23",
+			"stage": "runtime",
+			"title": "status change",
+			"input": "select a new status",
+			"expected": "PATCH /api/crud/{id} with the role column name"
+		},
+		{
+			"id": "TC-BA-24-01",
+			"unit": "BA-24",
+			"stage": "acceptance",
+			"title": "post and show",
+			"input": "admin posts twice",
+			"expected": "latest returns the second; raw HTML escaped (AT-13)"
+		},
+		{
+			"id": "TC-BA-24-02",
+			"unit": "BA-24",
+			"stage": "runtime",
+			"title": "non admin post",
+			"input": "staff posts",
+			"expected": "403 forbidden"
+		},
+		{
+			"id": "TC-BA-25-01",
+			"unit": "BA-25",
+			"stage": "acceptance",
+			"title": "announcement and read",
+			"input": "admin announcement, user marks it read",
+			"expected": "one row per active user; unread-count decreases (AT-13)"
+		},
+		{
+			"id": "TC-BA-25-02",
+			"unit": "BA-25",
+			"stage": "runtime",
+			"title": "notification of another user",
+			"input": "POST /api/notifications/{id}/read of another user",
+			"expected": "404 not_found"
+		},
+		{
+			"id": "TC-BA-26-01",
+			"unit": "BA-26",
+			"stage": "acceptance",
+			"title": "registered and ad-hoc equal",
+			"input": "same spec via aggregate_id and inline spec",
+			"expected": "identical values (AT-14)"
+		},
+		{
+			"id": "TC-BA-26-02",
+			"unit": "BA-26",
+			"stage": "runtime",
+			"title": "invalid measure",
+			"input": "sum on a text column",
+			"expected": "400 validation_failed"
+		},
+		{
+			"id": "TC-BA-26-03",
+			"unit": "BA-26",
+			"stage": "runtime",
+			"title": "recompute",
+			"input": "POST recompute",
+			"expected": "new draft row with recomputed_from, original unchanged"
+		},
+		{
+			"id": "TC-BA-27-01",
+			"unit": "BA-27",
+			"stage": "runtime",
+			"title": "full lifecycle",
+			"input": "apply, send, complete",
+			"expected": "status follows §14.4"
+		},
+		{
+			"id": "TC-BA-27-02",
+			"unit": "BA-27",
+			"stage": "runtime",
+			"title": "invalid transition",
+			"input": "complete from draft",
+			"expected": "409 invalid_state_transition"
+		},
+		{
+			"id": "TC-BA-27-03",
+			"unit": "BA-27",
+			"stage": "runtime",
+			"title": "staff transition",
+			"input": "staff apply",
+			"expected": "403 forbidden"
+		},
+		{
+			"id": "TC-BA-28-01",
+			"unit": "BA-28",
+			"stage": "acceptance",
+			"title": "all codes",
+			"input": "trigger each code of §15",
+			"expected": "status and code as listed, traceId present (AT-16)"
+		},
+		{
+			"id": "TC-BA-28-02",
+			"unit": "BA-28",
+			"stage": "runtime",
+			"title": "internal error",
+			"input": "force a database outage",
+			"expected": "500 internal_error with a fixed detail, no SQL text"
+		},
+		{
+			"id": "TC-BA-29-01",
+			"unit": "BA-29",
+			"stage": "build_static",
+			"title": "build integrates dependencies",
+			"input": "Build / Export with the declaration",
+			"expected": "csproj has Version=\"[x]\" entries, package.json has the npm entries, Build Validation valid"
+		},
+		{
+			"id": "TC-INV-01-01",
+			"unit": "INV-01",
+			"stage": "json_contract",
+			"title": "tables and flags match inv §1",
+			"input": "Editor Registry export",
+			"expected": "all tables / columns / flags equal inv §1"
+		},
+		{
+			"id": "TC-INV-01-02",
+			"unit": "INV-01",
+			"stage": "acceptance",
+			"title": "generic CRUD forbidden",
+			"input": "POST /api/crud to inventory tables",
+			"expected": "403 forbidden (INV-AT-12)"
+		},
+		{
+			"id": "TC-INV-01-03",
+			"unit": "INV-01",
+			"stage": "acceptance",
+			"title": "inventory acceptance scenarios",
+			"input": "INV-AT-01 .. INV-AT-12 of 業務管理アプリ-在庫管理.md §10",
+			"expected": "all inventory scenarios pass (AT-15)"
+		},
+		{
+			"id": "TC-INV-02-01",
+			"unit": "INV-02",
+			"stage": "acceptance",
+			"title": "mode change",
+			"input": "change with stock / without stock",
+			"expected": "409 management_mode_locked / 200 (INV-AT-09)"
+		},
+		{
+			"id": "TC-INV-02-02",
+			"unit": "INV-02",
+			"stage": "runtime",
+			"title": "duplicate product_id",
+			"input": "POST an existing product_id",
+			"expected": "409 unique_violation"
+		},
+		{
+			"id": "TC-INV-03-01",
+			"unit": "INV-03",
+			"stage": "acceptance",
+			"title": "tracked order and receipt",
+			"input": "order 3, receive",
+			"expected": "3 items await stock then buyed with buying_date, current 3, purchase.items set (INV-AT-01)"
+		},
+		{
+			"id": "TC-INV-03-02",
+			"unit": "INV-03",
+			"stage": "acceptance",
+			"title": "quantity managed",
+			"input": "order 2.5, receive",
+			"expected": "no items, current 2.5 (INV-AT-04)"
+		},
+		{
+			"id": "TC-INV-03-03",
+			"unit": "INV-03",
+			"stage": "runtime",
+			"title": "receive twice",
+			"input": "second receive",
+			"expected": "409 invalid_state_transition"
+		},
+		{
+			"id": "TC-INV-04-01",
+			"unit": "INV-04",
+			"stage": "acceptance",
+			"title": "FIFO and explicit",
+			"input": "sell 2 with one explicit item",
+			"expected": "explicit item sold, the other chosen by FIFO, current decreased (INV-AT-02)"
+		},
+		{
+			"id": "TC-INV-04-02",
+			"unit": "INV-04",
+			"stage": "acceptance",
+			"title": "shortage",
+			"input": "sell more than usable",
+			"expected": "409 insufficient_stock, nothing changed (INV-AT-03)"
+		},
+		{
+			"id": "TC-INV-04-03",
+			"unit": "INV-04",
+			"stage": "runtime",
+			"title": "maintenance with bringout_user",
+			"input": "use 1 with bringout_user",
+			"expected": "item used with used_date and bringout_user"
+		},
+		{
+			"id": "TC-INV-05-01",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "decrease approve",
+			"input": "book 3, count 2, approve",
+			"expected": "one item lost, current 2, approval recorded in one transaction (INV-AT-05)"
+		},
+		{
+			"id": "TC-INV-05-02",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "reject / pending",
+			"input": "reject",
+			"expected": "no stock change (INV-AT-06)"
+		},
+		{
+			"id": "TC-INV-05-03",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "await stock loss",
+			"input": "await_lost_items approved by a manager / by a staff",
+			"expected": "lost with current unchanged / 403 (INV-AT-07)"
+		},
+		{
+			"id": "TC-INV-05-04",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "book changed",
+			"input": "sale after the request, then approve",
+			"expected": "409 stock_changed_since_request (INV-AT-08)"
+		},
+		{
+			"id": "TC-INV-05-05",
+			"unit": "INV-05",
+			"stage": "runtime",
+			"title": "notifications",
+			"input": "request then decide",
+			"expected": "approval_request to managers, approval_result to the requester"
+		},
+		{
+			"id": "TC-INV-06-01",
+			"unit": "INV-06",
+			"stage": "acceptance",
+			"title": "cleanup",
+			"input": "terminal items older and newer than the retention",
+			"expected": "only older removed, databank rows per month, archive for audit_archive products, business logs unchanged (INV-AT-10)"
+		},
+		{
+			"id": "TC-INV-06-02",
+			"unit": "INV-06",
+			"stage": "acceptance",
+			"title": "integrity failure",
+			"input": "tracked product with current != buyed + reserved",
+			"expected": "409 integrity_check_failed, nothing changed (INV-AT-11)"
+		}
+	]
+}

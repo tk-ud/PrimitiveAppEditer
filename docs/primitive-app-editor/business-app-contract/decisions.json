@@ -1,0 +1,147 @@
+{
+	"version": 1,
+	"note": "Owner decisions on PR #264 (Step 6 re-verification OQ-02..OQ-19) and where the spec applies them. OQ-01 is resolved by the Core Bundle build.application-dependency-declaration.",
+	"decisions": [
+		{
+			"id": "OQ-02",
+			"summary": "Registry initial construction (Editor UI / JSON Import), projection at Build, first Deploy builds reg / items / logs, trigger-based physical schema, deploy state, diff-based redeploy, protection of admin-added definitions, success-only baseline update, safe initial admin",
+			"applied_in": [
+				"app §2",
+				"app §2.3",
+				"app §2.5",
+				"app §2.6"
+			]
+		},
+		{
+			"id": "OQ-03",
+			"summary": "Registry contract unified with the Editor contract; admin may change Registry after go-live; Editor is the Authority of design contract and initial definition, Application of runtime Registry data; storage separated",
+			"applied_in": [
+				"app §2.1",
+				"app §2.2",
+				"app §2.4"
+			]
+		},
+		{
+			"id": "OQ-04",
+			"summary": "Column flags follow the Editor contract; concrete values per column; protection of credentials / management columns / business state",
+			"applied_in": [
+				"app §3.3",
+				"inv §1"
+			]
+		},
+		{
+			"id": "OQ-05",
+			"summary": "Enum structure per Editor contract; Application enum values; existing inventory enum values kept",
+			"applied_in": [
+				"app §4",
+				"inv §2"
+			]
+		},
+		{
+			"id": "OQ-06",
+			"summary": "Authentication: users.name unique, bcrypt, JWT 15 min, refresh 7 days hashed server-side, HttpOnly cookie, auto refresh, rotation, logout revocation, sign-up normal / staff, logs.auth, items.auth_sessions, cookie / CSRF / key management",
+			"applied_in": [
+				"app §5"
+			]
+		},
+		{
+			"id": "OQ-07",
+			"summary": "auth_role (admin / normal) and business_role (manager / staff) separated; no privilege escalation from generic CRUD",
+			"applied_in": [
+				"app §6",
+				"inv §3"
+			]
+		},
+		{
+			"id": "OQ-08",
+			"summary": "Search resolved from the Registry: searchable text, business period, admin created_at; partial match OR; period overlap; AND; radio switch; mode resolution; permissions on DTO joins",
+			"applied_in": [
+				"app §10"
+			]
+		},
+		{
+			"id": "OQ-09",
+			"summary": "Logical delete: current_status, logs.items_status history, deleted excluded, admin can search deleted",
+			"applied_in": [
+				"app §3.4"
+			]
+		},
+		{
+			"id": "OQ-10",
+			"summary": "Idempotency in logs.mutations: key, request hash, status, result; replay / 409 / no duplicate / retry after failure; same transaction; concurrency",
+			"applied_in": [
+				"app §8"
+			]
+		},
+		{
+			"id": "OQ-11",
+			"summary": "logs.items_data column diffs with type information; state reconstruction; restore as a new UPDATE",
+			"applied_in": [
+				"app §9"
+			]
+		},
+		{
+			"id": "OQ-12",
+			"summary": "search_surface selects displayed columns with unique table / column references; group_tags per Editor contract, AND for multiple tags",
+			"applied_in": [
+				"app §2.3",
+				"app §7.3",
+				"app §10.3",
+				"app §10.4"
+			]
+		},
+		{
+			"id": "OQ-13",
+			"summary": "Registry admin API under /api/admin/registry/{tables,dtos,enums}; admin only; Editor validation; registry and physical schema in one transaction; history; rollback",
+			"applied_in": [
+				"app §7.4"
+			]
+		},
+		{
+			"id": "OQ-14",
+			"summary": "Calendar / Todo targets and column roles resolved from Registry Metadata; no hard-coded column names",
+			"applied_in": [
+				"app §12"
+			]
+		},
+		{
+			"id": "OQ-15",
+			"summary": "Dashboard markdown in logs.dashboard by admin, latest shown; Server Notify in logs.notifications, polling, per-user read state, generic mechanism",
+			"applied_in": [
+				"app §13"
+			]
+		},
+		{
+			"id": "OQ-16",
+			"summary": "Aggregate: aggregate_registry and ad-hoc with a common engine; COUNT / SUM / AVG / MIN / MAX, GROUP BY, period; logs.aggregated for recomputation; existing status contract kept with transitions and permissions",
+			"applied_in": [
+				"app §14"
+			]
+		},
+		{
+			"id": "OQ-17",
+			"summary": "Inventory: business functions, transactions, business logs linked by product_id and items, FIFO, individual vs quantity tracking, stocktaking approval by manager, cleanup with databank and audit archive",
+			"applied_in": [
+				"inv §4",
+				"inv §5",
+				"inv §6",
+				"inv §7"
+			]
+		},
+		{
+			"id": "OQ-18",
+			"summary": "Notation: table_id, uuid, Editor kinds / index, created_at on all business tables, /details, /api prefix, timestamptz UTC",
+			"applied_in": [
+				"app §1"
+			]
+		},
+		{
+			"id": "OQ-19",
+			"summary": "ProblemDetails with status / code / title / detail / errors / traceId; status mapping; client branches by code; inline input errors; refresh on 401; no SQL / stack trace / secrets",
+			"applied_in": [
+				"app §15",
+				"inv §9"
+			]
+		}
+	]
+}

@@ -9,6 +9,8 @@ PR #264 (Step 6 制作・品質検証) の監査判定 **AUDIT NG** を受け、
 
 > **位置付け (Step 7 design_change 時点の追記):** 本ディレクトリの実装前監査資料 (本書、`contract/` の requirements / owner_questions / contract / testcases、`tests/contract_test.py`、`traceability.md`) と JSON Contract は **未承認の検討資料** であり、確定済みの Application 実装契約ではない。Application 要求仕様の補完・JSON Contract の確定・Application の再制作は、Core 修正 (roadmap.yaml section "Step 6 Re-verification Fixes (51165eb)") とは別の工程で扱う。
 
+> **位置付け (Sample Application 設計仕様確定時点の追記):** Owner が OQ-02〜OQ-19 を決定し、業務管理アプリ.md / 業務管理アプリ-在庫管理.md に反映した。確定した JSON Contract は [docs/primitive-app-editor/business-app-contract/](../../primitive-app-editor/business-app-contract/README.md) であり、本ディレクトリの `contract/` は **置き換えられた (superseded) 履歴資料** である。`tests/contract_test.py` は仕様書の現行版ではなく `target_main` (51165eb) の版と照合するよう変更した (照合対象の固定のみ。contract の内容は変更していない)。
+
 ## 0. 発見事項の確定 (追補)
 
 Step 6 の発見事項 N-01〜N-19 と OQ-01〜OQ-19 を Core 設計契約・Evidence・コードと照合して確定した結果を [triage/](triage/README.md) に置く。

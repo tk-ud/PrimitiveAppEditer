@@ -4,6 +4,8 @@ OQ-02〜OQ-19 はサンプル Application の要求仕様の不足・矛盾で�
 
 > **位置付け (Step 7 design_change 時点):** 本書は未承認の検討資料である。OQ-02〜OQ-19 は Step 7 Core 修正 (PR #264 design_change) の対象外とし、Application 要求仕様の補完・JSON Contract の確定・Application の再制作は別工程で扱う。本書の判断案は採用されていない。
 
+> **位置付け (Sample Application 設計仕様確定時点の追記):** Owner が OQ-02〜OQ-19 を決定した。決定の反映先は業務管理アプリ.md §0 の対応表と [business-app-contract/decisions.json](../../../primitive-app-editor/business-app-contract/decisions.json) である。本書の判断案は履歴として残し、確定仕様の根拠にしない。
+
 各論点を次の3区分に分けた。
 
 | 区分 | 意味 | 扱い |

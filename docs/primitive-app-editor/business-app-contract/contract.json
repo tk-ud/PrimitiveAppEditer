@@ -1,0 +1,2306 @@
+{
+	"version": 1,
+	"note": "Implementation contract of the Sample Application, derived from 業務管理アプリ.md / 業務管理アプリ-在庫管理.md after the Owner decisions OQ-02..OQ-19. Supersedes docs/verification/step6-reverification-51165eb/contract (unapproved draft, kept as a historical record).",
+	"required_keys": [
+		"id",
+		"title",
+		"status",
+		"requirements",
+		"authority",
+		"target",
+		"inputs",
+		"outputs",
+		"required_variables",
+		"types",
+		"references",
+		"conditions",
+		"prohibitions",
+		"expected",
+		"test_cases",
+		"depends_on",
+		"decisions",
+		"implementability"
+	],
+	"prerequisites": [
+		{
+			"id": "CORE-B04",
+			"kind": "core_bundle",
+			"ref": "build.application-dependency-declaration",
+			"state": "not started",
+			"reason": "NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind)"
+		},
+		{
+			"id": "CORE-B05",
+			"kind": "core_bundle",
+			"ref": "build.application-auth-extension-contract",
+			"state": "not started",
+			"reason": "authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order"
+		},
+		{
+			"id": "CORE-G2",
+			"kind": "core_proposal",
+			"ref": "build.application-definition-registry-projection",
+			"state": "awaiting Owner decision",
+			"reason": "application.definition.json lacks writable / label / index / enum entries needed to project reg"
+		},
+		{
+			"id": "CORE-G3",
+			"kind": "design_change_proposal",
+			"ref": "App Editer.md §6 / §8 Registry Validation rules",
+			"state": "awaiting Owner decision",
+			"reason": "Physical name rule exists only in the implementation"
+		}
+	],
+	"units": [
+		{
+			"id": "BA-00",
+			"title": "JSON contract and test process",
+			"status": "issued",
+			"requirements": [
+				"R-001",
+				"R-082"
+			],
+			"authority": "app 運用方法",
+			"target": "business-app-contract/*.json, tests/contract_test.py",
+			"inputs": [
+				"spec documents"
+			],
+			"outputs": [
+				"contract.json",
+				"testcases.json",
+				"traceability.md"
+			],
+			"required_variables": [
+				"requirement id",
+				"unit id",
+				"test case id"
+			],
+			"types": {
+				"stage": "json_contract | implementation_consistency | build_static | runtime | acceptance"
+			},
+			"references": [
+				"app §0"
+			],
+			"conditions": [
+				"JSON derived from the spec; spec wins on mismatch"
+			],
+			"prohibitions": [
+				"no specification not present in the JSON",
+				"no reverse completion from implementation"
+			],
+			"expected": [
+				"exit 0, all checks PASS",
+				"no undeclared route, table, enum value or error code"
+			],
+			"test_cases": [
+				"TC-BA-00-01",
+				"TC-BA-00-02"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-18"
+			],
+			"implementability": {
+				"state": "ready",
+				"blocked_by": []
+			}
+		},
+		{
+			"id": "BA-01",
+			"title": "reg schema (EF Core)",
+			"status": "issued",
+			"requirements": [
+				"R-004",
+				"R-005",
+				"R-003"
+			],
+			"authority": "app §2.2",
+			"target": "Application C# (EF Core DbContext + migrations for reg)",
+			"inputs": [
+				"EF Core migration"
+			],
+			"outputs": [
+				"reg.table_registry",
+				"reg.dto_registry",
+				"reg.enum_registry",
+				"reg.aggregate_registry",
+				"reg.deploy_state",
+				"reg.registry_history"
+			],
+			"required_variables": [
+				"uuid",
+				"origin",
+				"definition_hash"
+			],
+			"types": {
+				"origin": "editor | application",
+				"deploy_state.status": "running | succeeded | failed"
+			},
+			"references": [
+				"app §2.2"
+			],
+			"conditions": [
+				"EF Core only for reg"
+			],
+			"prohibitions": [
+				"EF Core on items / logs",
+				"current_status on reg rows"
+			],
+			"expected": [
+				"reg schema with the 6 tables and columns of §2.2",
+				"DbSet only for reg tables"
+			],
+			"test_cases": [
+				"TC-BA-01-01",
+				"TC-BA-01-02"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-03"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04"
+				]
+			}
+		},
+		{
+			"id": "BA-02",
+			"title": "Application Registry Metadata",
+			"status": "issued",
+			"requirements": [
+				"R-006",
+				"R-007",
+				"R-081"
+			],
+			"authority": "app §2.3",
+			"target": "config/application.registry-metadata.json + validator",
+			"inputs": [
+				"metadata file",
+				"Application Definition"
+			],
+			"outputs": [
+				"validated metadata merged into reg"
+			],
+			"required_variables": [
+				"tables.<table_id>.crud",
+				"roles",
+				"columns.<column_uuid>.exposure",
+				"dtos",
+				"aggregates"
+			],
+			"types": {
+				"crud.read|write": "all | admin | none",
+				"exposure": "all | admin | hidden"
+			},
+			"references": [
+				"app §2.3"
+			],
+			"conditions": [
+				"default crud none / exposure all",
+				"references resolve to Definition UUIDs"
+			],
+			"prohibitions": [
+				"unknown keys",
+				"hidden column searchable"
+			],
+			"expected": [
+				"Deploy fails, deploy_state failed with a summary naming the key",
+				"Deploy fails (validation)",
+				"reg.table_registry.app_metadata equals the file entries"
+			],
+			"test_cases": [
+				"TC-BA-02-01",
+				"TC-BA-02-02",
+				"TC-BA-02-03"
+			],
+			"depends_on": [
+				"BA-01"
+			],
+			"decisions": [
+				"OQ-02",
+				"OQ-12",
+				"OQ-14"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-G2"
+				]
+			}
+		},
+		{
+			"id": "BA-03",
+			"title": "Physical schema trigger",
+			"status": "issued",
+			"requirements": [
+				"R-008",
+				"R-009",
+				"R-010",
+				"R-002"
+			],
+			"authority": "app §2.4",
+			"target": "reg.apply_table_registry() trigger (PL/pgSQL)",
+			"inputs": [
+				"reg.table_registry INSERT / UPDATE / DELETE"
+			],
+			"outputs": [
+				"CREATE / ALTER / DROP of items / logs tables"
+			],
+			"required_variables": [
+				"kind -> type map",
+				"column uuid pairing"
+			],
+			"types": {
+				"kind": "uuid | text | int | double | bool | date | timestamp | enum | json | array"
+			},
+			"references": [
+				"app §2.4"
+			],
+			"conditions": [
+				"same rules as App Editer.md §6",
+				"existing table verified, not recreated"
+			],
+			"prohibitions": [
+				"reverse generation of the Registry from the physical schema"
+			],
+			"expected": [
+				"items.<name> with uuid PK and the 3 columns, NOT NULL / UNIQUE / INDEX per flags",
+				"no error, table unchanged",
+				"exception, transaction rolled back",
+				"RENAME and type change applied; not_null with nulls raises and rolls back"
+			],
+			"test_cases": [
+				"TC-BA-03-01",
+				"TC-BA-03-02",
+				"TC-BA-03-03",
+				"TC-BA-03-04"
+			],
+			"depends_on": [
+				"BA-01"
+			],
+			"decisions": [
+				"OQ-02",
+				"OQ-03"
+			],
+			"implementability": {
+				"state": "ready",
+				"blocked_by": []
+			}
+		},
+		{
+			"id": "BA-04",
+			"title": "Deploy (first / redeploy)",
+			"status": "issued",
+			"requirements": [
+				"R-011",
+				"R-012",
+				"R-013",
+				"R-014",
+				"R-015",
+				"R-016"
+			],
+			"authority": "app §2.5",
+			"target": "Application hosted service (deploy apply)",
+			"inputs": [
+				"application.definition.json",
+				"config/application.registry-metadata.json",
+				"reg.deploy_state"
+			],
+			"outputs": [
+				"reg entries",
+				"physical schema",
+				"deploy_state",
+				"registry_history"
+			],
+			"required_variables": [
+				"base",
+				"target",
+				"current",
+				"definition_hash"
+			],
+			"types": {
+				"diff key": "entity uuid / column uuid"
+			},
+			"references": [
+				"app §2.5"
+			],
+			"conditions": [
+				"runs before HTTP serving",
+				"advisory lock",
+				"single transaction",
+				"three-way check current == base",
+				"Deploy:AllowDropTables for table drop"
+			],
+			"prohibitions": [
+				"deleting origin application entities",
+				"updating the baseline on failure",
+				"serving requests after a failed deploy"
+			],
+			"expected": [
+				"reg populated with origin editor, deploy_state succeeded, tables adopted (AT-01)",
+				"only the column / table added; admin table kept; succeeded (AT-02)",
+				"rollback, deploy_state failed, baseline unchanged, process exits non-zero (AT-03)",
+				"deploy fails, summary names the field",
+				"no registry change, succeeded recorded"
+			],
+			"test_cases": [
+				"TC-BA-04-01",
+				"TC-BA-04-02",
+				"TC-BA-04-03",
+				"TC-BA-04-04",
+				"TC-BA-04-05"
+			],
+			"depends_on": [
+				"BA-02",
+				"BA-03"
+			],
+			"decisions": [
+				"OQ-02"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-G2",
+					"CORE-B04"
+				]
+			}
+		},
+		{
+			"id": "BA-05",
+			"title": "Initial admin bootstrap",
+			"status": "issued",
+			"requirements": [
+				"R-017",
+				"R-018"
+			],
+			"authority": "app §2.6",
+			"target": "deploy step",
+			"inputs": [
+				"Bootstrap:AdminName",
+				"Bootstrap:AdminPasswordFile"
+			],
+			"outputs": [
+				"items.users admin / staff",
+				"logs.auth sign_up"
+			],
+			"required_variables": [
+				"AdminName",
+				"AdminPasswordFile"
+			],
+			"types": {
+				"password": "§5.2 rule"
+			},
+			"references": [
+				"app §2.6"
+			],
+			"conditions": [
+				"only when no active admin exists"
+			],
+			"prohibitions": [
+				"fixed password",
+				"seed users row",
+				"logging the password"
+			],
+			"expected": [
+				"one user auth_role admin, business_role staff (AT-04)",
+				"no user change, info log only",
+				"deploy succeeds with a warning log",
+				"password / hash not present"
+			],
+			"test_cases": [
+				"TC-BA-05-01",
+				"TC-BA-05-02",
+				"TC-BA-05-03",
+				"TC-BA-05-04"
+			],
+			"depends_on": [
+				"BA-04",
+				"BA-07"
+			],
+			"decisions": [
+				"OQ-02"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04"
+				]
+			}
+		},
+		{
+			"id": "BA-06",
+			"title": "Editor Registry definition of the Application tables",
+			"status": "issued",
+			"requirements": [
+				"R-019",
+				"R-020",
+				"R-023",
+				"R-024",
+				"R-025",
+				"R-075",
+				"R-074"
+			],
+			"authority": "app §3 / §4",
+			"target": "Working Directory project.sqlite (Editor Registry)",
+			"inputs": [
+				"Editor UI or JSON Import"
+			],
+			"outputs": [
+				"table_registry / enum_registry / relation_registry entries"
+			],
+			"required_variables": [
+				"column flags of §3.3",
+				"enum values of §4"
+			],
+			"types": {
+				"kind": "Editor kinds (App Editer.md §8)"
+			},
+			"references": [
+				"app §3.1",
+				"app §3.2",
+				"app §3.3",
+				"app §4"
+			],
+			"conditions": [
+				"created_at on every table",
+				"no row index column"
+			],
+			"prohibitions": [
+				"Application-only kinds"
+			],
+			"expected": [
+				"every table / column / flag equals §3.3",
+				"values and group_tags equal §4",
+				"Build Validation valid, 001_init_postgresql.sql contains every table"
+			],
+			"test_cases": [
+				"TC-BA-06-01",
+				"TC-BA-06-02",
+				"TC-BA-06-03"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-04",
+				"OQ-05",
+				"OQ-18"
+			],
+			"implementability": {
+				"state": "ready",
+				"blocked_by": []
+			}
+		},
+		{
+			"id": "BA-07",
+			"title": "Sign in / sign up / me",
+			"status": "issued",
+			"requirements": [
+				"R-026",
+				"R-027",
+				"R-033",
+				"R-083"
+			],
+			"authority": "app §5.1 / §5.2 / §5.6",
+			"target": "POST /api/auth/sign-in, POST /api/auth/sign-up, GET /api/auth/me",
+			"inputs": [
+				"{ name, pass }",
+				"{ name, pass, pass_confirm }"
+			],
+			"outputs": [
+				"access_token, expires_at, user",
+				"{ user_uuid }",
+				"logs.auth"
+			],
+			"required_variables": [
+				"name",
+				"pass",
+				"pass_confirm"
+			],
+			"types": {
+				"name": "3-64 [A-Za-z0-9_.-]",
+				"pass": "8 chars .. 72 bytes"
+			},
+			"references": [
+				"app §5.2",
+				"app §5.6"
+			],
+			"conditions": [
+				"failure reason not distinguished",
+				"dummy hash on unknown user",
+				"sign up = normal / staff / active"
+			],
+			"prohibitions": [
+				"password in logs",
+				"automatic sign in after sign up"
+			],
+			"expected": [
+				"201, users normal / staff / active, logs.auth sign_up success, items_data without pass_hash",
+				"409 unique_violation, logs.auth sign_up failure",
+				"400 validation_failed errors.pass_confirm",
+				"200 with access_token (15 min) and Set-Cookie pae_refresh",
+				"401 invalid_credentials in both cases, logs.auth failure"
+			],
+			"test_cases": [
+				"TC-BA-07-01",
+				"TC-BA-07-02",
+				"TC-BA-07-03",
+				"TC-BA-07-04",
+				"TC-BA-07-05"
+			],
+			"depends_on": [
+				"BA-06"
+			],
+			"decisions": [
+				"OQ-06"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-08",
+			"title": "JWT and signing key",
+			"status": "issued",
+			"requirements": [
+				"R-028",
+				"R-035"
+			],
+			"authority": "app §5.3",
+			"target": "JwtBearer configuration",
+			"inputs": [
+				"Auth:SigningKey",
+				"Auth:Issuer",
+				"Auth:Audience"
+			],
+			"outputs": [
+				"signed access token"
+			],
+			"required_variables": [
+				"sub",
+				"name",
+				"auth_role",
+				"business_role",
+				"jti",
+				"iat",
+				"exp",
+				"iss",
+				"aud"
+			],
+			"types": {
+				"alg": "HS256"
+			},
+			"references": [
+				"app §5.3"
+			],
+			"conditions": [
+				"key >= 32 bytes",
+				"clock skew 30 s"
+			],
+			"prohibitions": [
+				"key in the repository / build output / logs"
+			],
+			"expected": [
+				"process does not start",
+				"401 token_expired",
+				"next admin request 403"
+			],
+			"test_cases": [
+				"TC-BA-08-01",
+				"TC-BA-08-02",
+				"TC-BA-08-03"
+			],
+			"depends_on": [
+				"BA-07"
+			],
+			"decisions": [
+				"OQ-06"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-09",
+			"title": "Refresh token, rotation, session restore, sign out",
+			"status": "issued",
+			"requirements": [
+				"R-029",
+				"R-031",
+				"R-032",
+				"R-034"
+			],
+			"authority": "app §5.4",
+			"target": "POST /api/auth/refresh, POST /api/auth/sign-out, items.auth_sessions",
+			"inputs": [
+				"pae_refresh cookie"
+			],
+			"outputs": [
+				"new access token + rotated cookie",
+				"204"
+			],
+			"required_variables": [
+				"family_id",
+				"token_hash",
+				"revoked_at",
+				"replaced_by"
+			],
+			"types": {
+				"token": "256-bit base64url",
+				"hash": "SHA-256 hex"
+			},
+			"references": [
+				"app §5.4"
+			],
+			"conditions": [
+				"rotation invalidates the previous token",
+				"reuse revokes the family",
+				"row lock serializes concurrent refresh"
+			],
+			"prohibitions": [
+				"storing plain tokens",
+				"refresh token readable by JavaScript"
+			],
+			"expected": [
+				"refresh 200 with a new cookie, previous token revoked, after sign out 401 refresh_invalid (AT-05)",
+				"401 refresh_invalid and all sessions of the family revoked (AT-06)",
+				"refresh returns the access token and user",
+				"one succeeds, the other 401 refresh_invalid"
+			],
+			"test_cases": [
+				"TC-BA-09-01",
+				"TC-BA-09-02",
+				"TC-BA-09-03",
+				"TC-BA-09-04"
+			],
+			"depends_on": [
+				"BA-07",
+				"BA-10"
+			],
+			"decisions": [
+				"OQ-06"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-10",
+			"title": "Cookie, CSRF and CORS",
+			"status": "issued",
+			"requirements": [
+				"R-030",
+				"R-036"
+			],
+			"authority": "app §5.5",
+			"target": "cookie options, CSRF check, named CORS policy",
+			"inputs": [
+				"Origin header",
+				"X-CSRF-Protection header"
+			],
+			"outputs": [
+				"403 csrf_rejected"
+			],
+			"required_variables": [
+				"Ui:Origin"
+			],
+			"types": {
+				"cookie": "HttpOnly; Secure; SameSite=Strict; Path=/api/auth"
+			},
+			"references": [
+				"app §5.5"
+			],
+			"conditions": [
+				"Secure off only in Development",
+				"CORS -> auth -> authorization"
+			],
+			"prohibitions": [
+				"cookie authentication on non-auth endpoints"
+			],
+			"expected": [
+				"Set-Cookie pae_refresh; HttpOnly; Secure; SameSite=Strict; Path=/api/auth",
+				"403 csrf_rejected",
+				"403 csrf_rejected",
+				"204 with Access-Control-Allow-Credentials true"
+			],
+			"test_cases": [
+				"TC-BA-10-01",
+				"TC-BA-10-02",
+				"TC-BA-10-03",
+				"TC-BA-10-04"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-06"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-11",
+			"title": "Authorization policies",
+			"status": "issued",
+			"requirements": [
+				"R-037",
+				"R-038",
+				"R-039",
+				"R-047"
+			],
+			"authority": "app §6",
+			"target": "Authenticated / Admin / Manager policies, deny-all FallbackPolicy",
+			"inputs": [
+				"access token",
+				"users row"
+			],
+			"outputs": [
+				"401 / 403"
+			],
+			"required_variables": [
+				"auth_role",
+				"business_role",
+				"current_status"
+			],
+			"types": {
+				"auth_role": "admin | normal",
+				"business_role": "manager | staff"
+			},
+			"references": [
+				"app §6"
+			],
+			"conditions": [
+				"roles read per request",
+				"admin and manager independent"
+			],
+			"prohibitions": [
+				"privilege escalation through generic CRUD",
+				"admin implies manager"
+			],
+			"expected": [
+				"403 / 403 / 403 self_role_change_forbidden (AT-07)",
+				"401 without a token, 403 with a token",
+				"401 unauthenticated",
+				"409 last_admin"
+			],
+			"test_cases": [
+				"TC-BA-11-01",
+				"TC-BA-11-02",
+				"TC-BA-11-03",
+				"TC-BA-11-04"
+			],
+			"depends_on": [
+				"BA-08"
+			],
+			"decisions": [
+				"OQ-07"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-12",
+			"title": "Registry read API",
+			"status": "issued",
+			"requirements": [
+				"R-040",
+				"R-041"
+			],
+			"authority": "app §7.3",
+			"target": "GET /api/registry/{tables,dtos,enums,aggregates}",
+			"inputs": [
+				"table_id",
+				"dto_id",
+				"main_table",
+				"group_tags"
+			],
+			"outputs": [
+				"{ data }"
+			],
+			"required_variables": [
+				"group_tags"
+			],
+			"types": {
+				"group_tags": "repeated query, AND, exact match"
+			},
+			"references": [
+				"app §7.3"
+			],
+			"conditions": [
+				"crud.read filter",
+				"exposure filter",
+				"origin only for admin"
+			],
+			"prohibitions": [
+				"hidden columns in a response"
+			],
+			"expected": [
+				"only auth_role",
+				"users table absent; no pass_hash / token_hash anywhere",
+				"all tables, exposure admin columns included, hidden excluded"
+			],
+			"test_cases": [
+				"TC-BA-12-01",
+				"TC-BA-12-02",
+				"TC-BA-12-03"
+			],
+			"depends_on": [
+				"BA-11"
+			],
+			"decisions": [
+				"OQ-12"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-13",
+			"title": "Registry admin API",
+			"status": "issued",
+			"requirements": [
+				"R-042",
+				"R-043",
+				"R-044"
+			],
+			"authority": "app §7.4",
+			"target": "/api/admin/registry/*",
+			"inputs": [
+				"{ idempotency_key, data }",
+				"{ idempotency_key, confirm_drop_data }"
+			],
+			"outputs": [
+				"reg entries",
+				"physical schema change",
+				"registry_history"
+			],
+			"required_variables": [
+				"idempotency_key",
+				"data"
+			],
+			"types": {
+				"origin": "application for admin-added entities"
+			},
+			"references": [
+				"app §7.4"
+			],
+			"conditions": [
+				"Editor validation rules",
+				"single transaction with the trigger",
+				"rollback on failure"
+			],
+			"prohibitions": [
+				"changes without registry_history",
+				"partial physical change"
+			],
+			"expected": [
+				"physical table and column exist, registry_history 2 rows, origin application (AT-11)",
+				"400 validation_failed, nothing changed",
+				"409 registry_conflict, reg and physical schema unchanged",
+				"409 confirmation_required",
+				"403 forbidden"
+			],
+			"test_cases": [
+				"TC-BA-13-01",
+				"TC-BA-13-02",
+				"TC-BA-13-03",
+				"TC-BA-13-04",
+				"TC-BA-13-05"
+			],
+			"depends_on": [
+				"BA-03",
+				"BA-11",
+				"BA-16"
+			],
+			"decisions": [
+				"OQ-13",
+				"OQ-03"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05",
+					"CORE-G3"
+				]
+			}
+		},
+		{
+			"id": "BA-14",
+			"title": "Generic CRUD (details / insert / update / delete)",
+			"status": "issued",
+			"requirements": [
+				"R-045",
+				"R-046",
+				"R-021"
+			],
+			"authority": "app §7.5",
+			"target": "GET/POST/PATCH/DELETE /api/crud",
+			"inputs": [
+				"{ table_id, idempotency_key, data }"
+			],
+			"outputs": [
+				"{ mutation_uuid, table_id, uuid }",
+				"items_status / items_data"
+			],
+			"required_variables": [
+				"table_id",
+				"idempotency_key",
+				"data"
+			],
+			"types": {
+				"data": "object keyed by column name"
+			},
+			"references": [
+				"app §7.5",
+				"app §3.4"
+			],
+			"conditions": [
+				"validation order of §7.5",
+				"logical delete",
+				"Application sets uuid / created_at / current_status"
+			],
+			"prohibitions": [
+				"EF Core for items / logs",
+				"string-concatenated values in SQL",
+				"writing writable false / hidden columns"
+			],
+			"expected": [
+				"201, row active with created_at, items_status insert/active, items_data per column",
+				"400 validation_failed errors.current_status",
+				"current_status deleted, items_status delete/deleted, PATCH 409 row_deleted",
+				"403 forbidden",
+				"404 / 200"
+			],
+			"test_cases": [
+				"TC-BA-14-01",
+				"TC-BA-14-02",
+				"TC-BA-14-03",
+				"TC-BA-14-04",
+				"TC-BA-14-05"
+			],
+			"depends_on": [
+				"BA-11",
+				"BA-16"
+			],
+			"decisions": [
+				"OQ-09",
+				"OQ-04"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-15",
+			"title": "User management API",
+			"status": "issued",
+			"requirements": [
+				"R-038",
+				"R-047"
+			],
+			"authority": "app §7.6",
+			"target": "/api/admin/users",
+			"inputs": [
+				"{ idempotency_key, auth_role?, business_role? }"
+			],
+			"outputs": [
+				"mutation result"
+			],
+			"required_variables": [
+				"auth_role",
+				"business_role"
+			],
+			"types": {
+				"role": "enum values of §4"
+			},
+			"references": [
+				"app §7.6"
+			],
+			"conditions": [
+				"Admin policy",
+				"self change forbidden",
+				"last admin protected",
+				"delete revokes sessions"
+			],
+			"prohibitions": [
+				"role change through /api/crud"
+			],
+			"expected": [
+				"200, items_data records business_role",
+				"403 self_role_change_forbidden",
+				"current_status deleted, all auth_sessions revoked"
+			],
+			"test_cases": [
+				"TC-BA-15-01",
+				"TC-BA-15-02",
+				"TC-BA-15-03"
+			],
+			"depends_on": [
+				"BA-11",
+				"BA-16"
+			],
+			"decisions": [
+				"OQ-07"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-16",
+			"title": "Mutation and idempotency",
+			"status": "issued",
+			"requirements": [
+				"R-048",
+				"R-049",
+				"R-050",
+				"R-051",
+				"R-052"
+			],
+			"authority": "app §8",
+			"target": "logs.mutations handling for every mutating endpoint",
+			"inputs": [
+				"idempotency_key",
+				"request"
+			],
+			"outputs": [
+				"stored response replay",
+				"409"
+			],
+			"required_variables": [
+				"request_hash",
+				"status",
+				"response",
+				"error_code"
+			],
+			"types": {
+				"status": "success | failure",
+				"request_hash": "SHA-256 hex"
+			},
+			"references": [
+				"app §8"
+			],
+			"conditions": [
+				"same transaction for the business change and the success record",
+				"failure recorded in a separate transaction",
+				"unique constraint + row lock"
+			],
+			"prohibitions": [
+				"executing a request twice",
+				"a processing status value"
+			],
+			"expected": [
+				"second returns the stored status / body, no second change (AT-08)",
+				"409 idempotency_key_conflict, no change",
+				"exactly one business change, others replay or 409 idempotency_in_progress",
+				"mutations row failure then success, business change exactly once"
+			],
+			"test_cases": [
+				"TC-BA-16-01",
+				"TC-BA-16-02",
+				"TC-BA-16-03",
+				"TC-BA-16-04"
+			],
+			"depends_on": [
+				"BA-06"
+			],
+			"decisions": [
+				"OQ-10"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-17",
+			"title": "History, state reconstruction and restore",
+			"status": "issued",
+			"requirements": [
+				"R-053",
+				"R-054",
+				"R-055"
+			],
+			"authority": "app §9",
+			"target": "logs.items_data, GET history / state, POST restore",
+			"inputs": [
+				"table_id",
+				"id",
+				"mutation_uuid"
+			],
+			"outputs": [
+				"history list",
+				"state",
+				"restore mutation"
+			],
+			"required_variables": [
+				"mutation_uuid"
+			],
+			"types": {
+				"value": "{ kind, element_kind, value }"
+			},
+			"references": [
+				"app §9"
+			],
+			"conditions": [
+				"ordering by mutations.created_at then uuid",
+				"restore only writable columns",
+				"restore is a new UPDATE"
+			],
+			"prohibitions": [
+				"modifying past history",
+				"recording hidden columns"
+			],
+			"expected": [
+				"state equals the values after the first update; restore records operation crud.restore with only the changed columns; history untouched (AT-09)",
+				"value keeps kind and JSON representation and round-trips",
+				"409 row_deleted"
+			],
+			"test_cases": [
+				"TC-BA-17-01",
+				"TC-BA-17-02",
+				"TC-BA-17-03"
+			],
+			"depends_on": [
+				"BA-14"
+			],
+			"decisions": [
+				"OQ-11"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-18",
+			"title": "Search API",
+			"status": "issued",
+			"requirements": [
+				"R-056",
+				"R-057",
+				"R-058",
+				"R-059",
+				"R-060",
+				"R-022"
+			],
+			"authority": "app §10",
+			"target": "GET /api/crud/search",
+			"inputs": [
+				"table_id",
+				"dto_id",
+				"text",
+				"period",
+				"start",
+				"end",
+				"include_deleted",
+				"limit",
+				"offset"
+			],
+			"outputs": [
+				"{ table_id, dto_id, mode, data, total }"
+			],
+			"required_variables": [
+				"mode"
+			],
+			"types": {
+				"mode": "date_only | text_only | hybrid | none"
+			},
+			"references": [
+				"app §10.1",
+				"app §10.2"
+			],
+			"conditions": [
+				"mode from the Registry",
+				"ILIKE with escape, OR",
+				"overlap inclusive",
+				"AND",
+				"deleted excluded"
+			],
+			"prohibitions": [
+				"mode fixed by schema",
+				"unreadable tables in DTO results"
+			],
+			"expected": [
+				"text_only / hybrid / hybrid with created (AT-10)",
+				"rows matching name or kana",
+				"[1-5], [5-9] and [6-, null] returned, [10-12] excluded",
+				"403 forbidden",
+				"absent for normal; present for admin include_deleted=true"
+			],
+			"test_cases": [
+				"TC-BA-18-01",
+				"TC-BA-18-02",
+				"TC-BA-18-03",
+				"TC-BA-18-04",
+				"TC-BA-18-05"
+			],
+			"depends_on": [
+				"BA-12",
+				"BA-14"
+			],
+			"decisions": [
+				"OQ-08",
+				"OQ-09"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-19",
+			"title": "UI: auth and session",
+			"status": "issued",
+			"requirements": [
+				"R-030",
+				"R-034",
+				"R-078"
+			],
+			"authority": "app §11 public / private.on_mount",
+			"target": "Next.js /auth and session provider",
+			"inputs": [
+				"sign in / sign up forms"
+			],
+			"outputs": [
+				"access token in memory"
+			],
+			"required_variables": [
+				"access_token",
+				"expires_at"
+			],
+			"types": {
+				"storage": "memory only"
+			},
+			"references": [
+				"app §11"
+			],
+			"conditions": [
+				"refresh 60 s before expiry",
+				"single retry on 401"
+			],
+			"prohibitions": [
+				"localStorage / sessionStorage for tokens"
+			],
+			"expected": [
+				"redirect to /search, no token in Web Storage",
+				"one refresh and one replay, user stays on the page"
+			],
+			"test_cases": [
+				"TC-BA-19-01",
+				"TC-BA-19-02"
+			],
+			"depends_on": [
+				"BA-07",
+				"BA-09"
+			],
+			"decisions": [
+				"OQ-06"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-20",
+			"title": "UI: search, card list, add, edit, delete",
+			"status": "issued",
+			"requirements": [
+				"R-062",
+				"R-079",
+				"R-080",
+				"R-061"
+			],
+			"authority": "app §11 CRUD_Search_Aggregate",
+			"target": "Next.js /search",
+			"inputs": [
+				"registry tables / dtos / enums"
+			],
+			"outputs": [
+				"requests to /api/crud"
+			],
+			"required_variables": [
+				"table_id",
+				"dto_id"
+			],
+			"types": {
+				"dispatch": "kind -> component of §11"
+			},
+			"references": [
+				"app §11",
+				"app §10.4"
+			],
+			"conditions": [
+				"UI from the Registry with map",
+				"radio business / created (created admin only)",
+				"idempotency_key generated per dialog"
+			],
+			"prohibitions": [
+				"table specific components",
+				"hard-coded column names"
+			],
+			"expected": [
+				"inputs change by mode; radio hidden for a normal user",
+				"Inline message on that field",
+				"no component keyed by a table name"
+			],
+			"test_cases": [
+				"TC-BA-20-01",
+				"TC-BA-20-02",
+				"TC-BA-20-03"
+			],
+			"depends_on": [
+				"BA-18"
+			],
+			"decisions": [
+				"OQ-08",
+				"OQ-12",
+				"OQ-19"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-21",
+			"title": "UI: details, history and restore",
+			"status": "issued",
+			"requirements": [
+				"R-076",
+				"R-055"
+			],
+			"authority": "app §11 details",
+			"target": "Next.js /details",
+			"inputs": [
+				"table_id",
+				"id",
+				"dto_id"
+			],
+			"outputs": [
+				"tree, timeline"
+			],
+			"required_variables": [
+				"table_id",
+				"id"
+			],
+			"types": {
+				"route": "/details"
+			},
+			"references": [
+				"app §11",
+				"app §9"
+			],
+			"conditions": [
+				"restore requires confirmation"
+			],
+			"prohibitions": [
+				"editing history"
+			],
+			"expected": [
+				"new history entry crud.restore and values updated"
+			],
+			"test_cases": [
+				"TC-BA-21-01"
+			],
+			"depends_on": [
+				"BA-17",
+				"BA-20"
+			],
+			"decisions": [
+				"OQ-11",
+				"OQ-18"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-22",
+			"title": "UI: admin",
+			"status": "issued",
+			"requirements": [
+				"R-042",
+				"R-038"
+			],
+			"authority": "app §11 admin",
+			"target": "Next.js /admin/registry, /admin/users",
+			"inputs": [
+				"admin registry API",
+				"users API"
+			],
+			"outputs": [
+				"registry / role changes"
+			],
+			"required_variables": [
+				"auth_role"
+			],
+			"types": {
+				"access": "admin only"
+			},
+			"references": [
+				"app §11",
+				"app §7.4",
+				"app §7.6"
+			],
+			"conditions": [
+				"non admin redirected to /search"
+			],
+			"prohibitions": [
+				"showing hidden columns"
+			],
+			"expected": [
+				"column visible in the /search add modal",
+				"redirect to /search"
+			],
+			"test_cases": [
+				"TC-BA-22-01",
+				"TC-BA-22-02"
+			],
+			"depends_on": [
+				"BA-13",
+				"BA-15"
+			],
+			"decisions": [
+				"OQ-13",
+				"OQ-07",
+				"OQ-12"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-23",
+			"title": "Calendar / Todo",
+			"status": "issued",
+			"requirements": [
+				"R-063"
+			],
+			"authority": "app §12",
+			"target": "Next.js /calendar, /todo",
+			"inputs": [
+				"dto with calendar_todo_rendering",
+				"roles"
+			],
+			"outputs": [
+				"events / todo items",
+				"status PATCH"
+			],
+			"required_variables": [
+				"period_start",
+				"period_end",
+				"status",
+				"title"
+			],
+			"types": {
+				"roles": "column_uuid"
+			},
+			"references": [
+				"app §12",
+				"app §2.3"
+			],
+			"conditions": [
+				"roles from Registry Metadata",
+				"status select disabled without write"
+			],
+			"prohibitions": [
+				"hard-coded column names"
+			],
+			"expected": [
+				"events placed by period; todo status options from the enum (AT-12)",
+				"PATCH /api/crud/{id} with the role column name"
+			],
+			"test_cases": [
+				"TC-BA-23-01",
+				"TC-BA-23-02"
+			],
+			"depends_on": [
+				"BA-18"
+			],
+			"decisions": [
+				"OQ-14"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-24",
+			"title": "Dashboard",
+			"status": "issued",
+			"requirements": [
+				"R-064"
+			],
+			"authority": "app §13.1",
+			"target": "POST /api/dashboard, GET /api/dashboard/latest, /dashboard",
+			"inputs": [
+				"{ idempotency_key, body_markdown }"
+			],
+			"outputs": [
+				"latest message"
+			],
+			"required_variables": [
+				"body_markdown"
+			],
+			"types": {
+				"length": "1..20000"
+			},
+			"references": [
+				"app §13.1"
+			],
+			"conditions": [
+				"admin posts",
+				"no raw HTML"
+			],
+			"prohibitions": [
+				"editing past posts"
+			],
+			"expected": [
+				"latest returns the second; raw HTML escaped (AT-13)",
+				"403 forbidden"
+			],
+			"test_cases": [
+				"TC-BA-24-01",
+				"TC-BA-24-02"
+			],
+			"depends_on": [
+				"BA-11",
+				"BA-16"
+			],
+			"decisions": [
+				"OQ-15"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-25",
+			"title": "Server Notify",
+			"status": "issued",
+			"requirements": [
+				"R-065",
+				"R-066"
+			],
+			"authority": "app §13.2",
+			"target": "/api/notifications, /api/admin/announcements, notification service",
+			"inputs": [
+				"polling"
+			],
+			"outputs": [
+				"notifications",
+				"read state"
+			],
+			"required_variables": [
+				"recipient",
+				"kind",
+				"read_at"
+			],
+			"types": {
+				"kind": "announcement | approval_request | approval_result"
+			},
+			"references": [
+				"app §13.2"
+			],
+			"conditions": [
+				"per-recipient rows",
+				"same transaction as the business process",
+				"generic service"
+			],
+			"prohibitions": [
+				"reading the notifications of other users"
+			],
+			"expected": [
+				"one row per active user; unread-count decreases (AT-13)",
+				"404 not_found"
+			],
+			"test_cases": [
+				"TC-BA-25-01",
+				"TC-BA-25-02"
+			],
+			"depends_on": [
+				"BA-11"
+			],
+			"decisions": [
+				"OQ-15"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-26",
+			"title": "Aggregate engine and API",
+			"status": "issued",
+			"requirements": [
+				"R-067",
+				"R-068",
+				"R-069"
+			],
+			"authority": "app §14.1-§14.3",
+			"target": "/api/aggregates, aggregate engine",
+			"inputs": [
+				"aggregate_id | spec",
+				"start_date",
+				"end_date"
+			],
+			"outputs": [
+				"logs.aggregated",
+				"values"
+			],
+			"required_variables": [
+				"measures",
+				"group_by",
+				"period.kind"
+			],
+			"types": {
+				"function": "count | sum | avg | min | max"
+			},
+			"references": [
+				"app §14"
+			],
+			"conditions": [
+				"one engine for registered and ad-hoc",
+				"parameterized SQL",
+				"deleted rows excluded"
+			],
+			"prohibitions": [
+				"sum on text",
+				"hidden columns"
+			],
+			"expected": [
+				"identical values (AT-14)",
+				"400 validation_failed",
+				"new draft row with recomputed_from, original unchanged"
+			],
+			"test_cases": [
+				"TC-BA-26-01",
+				"TC-BA-26-02",
+				"TC-BA-26-03"
+			],
+			"depends_on": [
+				"BA-18"
+			],
+			"decisions": [
+				"OQ-16"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-27",
+			"title": "Aggregate status transitions",
+			"status": "issued",
+			"requirements": [
+				"R-070"
+			],
+			"authority": "app §14.4",
+			"target": "PATCH /api/aggregates/{id}/status",
+			"inputs": [
+				"transition"
+			],
+			"outputs": [
+				"status json"
+			],
+			"required_variables": [
+				"state",
+				"send",
+				"completed"
+			],
+			"types": {
+				"transition": "apply | revert | send | complete"
+			},
+			"references": [
+				"app §14.4"
+			],
+			"conditions": [
+				"existing status contract kept",
+				"Manager only"
+			],
+			"prohibitions": [
+				"transitions after complete"
+			],
+			"expected": [
+				"status follows §14.4",
+				"409 invalid_state_transition",
+				"403 forbidden"
+			],
+			"test_cases": [
+				"TC-BA-27-01",
+				"TC-BA-27-02",
+				"TC-BA-27-03"
+			],
+			"depends_on": [
+				"BA-26"
+			],
+			"decisions": [
+				"OQ-16"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-28",
+			"title": "Error responses",
+			"status": "issued",
+			"requirements": [
+				"R-071",
+				"R-072",
+				"R-073"
+			],
+			"authority": "app §15",
+			"target": "exception handler and ProblemDetails factory",
+			"inputs": [
+				"any failing request"
+			],
+			"outputs": [
+				"application/problem+json"
+			],
+			"required_variables": [
+				"status",
+				"code",
+				"title",
+				"detail",
+				"errors",
+				"traceId"
+			],
+			"types": {
+				"code": "table of §15 and inventory §9"
+			},
+			"references": [
+				"app §15"
+			],
+			"conditions": [
+				"client branches by code",
+				"unique violation 23505 -> 409"
+			],
+			"prohibitions": [
+				"SQL / stack trace / secrets in responses"
+			],
+			"expected": [
+				"status and code as listed, traceId present (AT-16)",
+				"500 internal_error with a fixed detail, no SQL text"
+			],
+			"test_cases": [
+				"TC-BA-28-01",
+				"TC-BA-28-02"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-19"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "BA-29",
+			"title": "Dependency declaration of the stack",
+			"status": "issued",
+			"requirements": [
+				"R-077"
+			],
+			"authority": "app 技術Stack",
+			"target": "config/application.dependencies.json",
+			"inputs": [
+				"exact versions chosen at production"
+			],
+			"outputs": [
+				"generated csproj / package.json entries"
+			],
+			"required_variables": [
+				"nuget ids",
+				"npm names"
+			],
+			"types": {
+				"version": "exact"
+			},
+			"references": [
+				"app §0"
+			],
+			"conditions": [
+				"no generated dependency names"
+			],
+			"prohibitions": [
+				"version ranges"
+			],
+			"expected": [
+				"csproj has Version=\"[x]\" entries, package.json has the npm entries, Build Validation valid"
+			],
+			"test_cases": [
+				"TC-BA-29-01"
+			],
+			"depends_on": [],
+			"decisions": [
+				"OQ-18"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04"
+				]
+			}
+		},
+		{
+			"id": "INV-01",
+			"title": "Inventory Registry tables and enums",
+			"status": "issued",
+			"requirements": [
+				"R-121",
+				"R-124",
+				"R-104"
+			],
+			"authority": "inv §1 / §2",
+			"target": "Editor Registry entries for inventory",
+			"inputs": [
+				"Editor UI or JSON Import"
+			],
+			"outputs": [
+				"stock_config, purchase, sales, maintenance, stocks_verification, trade_unique_item, stock_databank, trade_unique_item_archive"
+			],
+			"required_variables": [
+				"column flags of inv §1"
+			],
+			"types": {
+				"trade_item_status": "await stock | buyed | reserved | sold | used | lost"
+			},
+			"references": [
+				"inv §1",
+				"inv §2"
+			],
+			"conditions": [
+				"existing enum values kept",
+				"crud write none"
+			],
+			"prohibitions": [
+				"a stock quantity change log table"
+			],
+			"expected": [
+				"all tables / columns / flags equal inv §1",
+				"403 forbidden (INV-AT-12)",
+				"all inventory scenarios pass (AT-15)"
+			],
+			"test_cases": [
+				"TC-INV-01-01",
+				"TC-INV-01-02",
+				"TC-INV-01-03"
+			],
+			"depends_on": [
+				"BA-06"
+			],
+			"decisions": [
+				"OQ-17",
+				"OQ-05",
+				"OQ-04"
+			],
+			"implementability": {
+				"state": "ready",
+				"blocked_by": []
+			}
+		},
+		{
+			"id": "INV-02",
+			"title": "Products and tracking mode",
+			"status": "issued",
+			"requirements": [
+				"R-108",
+				"R-109",
+				"R-110"
+			],
+			"authority": "inv §4 / §5.1",
+			"target": "/api/inventory/products",
+			"inputs": [
+				"product fields",
+				"individual_tracking"
+			],
+			"outputs": [
+				"stock_config"
+			],
+			"required_variables": [
+				"product_id",
+				"individual_tracking"
+			],
+			"types": {
+				"quantity": "integer when tracked, decimal otherwise"
+			},
+			"references": [
+				"inv §4",
+				"inv §5.1"
+			],
+			"conditions": [
+				"manager only",
+				"mode change only when current 0 and no unfinished items"
+			],
+			"prohibitions": [
+				"changing product_id"
+			],
+			"expected": [
+				"409 management_mode_locked / 200 (INV-AT-09)",
+				"409 unique_violation"
+			],
+			"test_cases": [
+				"TC-INV-02-01",
+				"TC-INV-02-02"
+			],
+			"depends_on": [
+				"BA-16",
+				"INV-01"
+			],
+			"decisions": [
+				"OQ-17"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-03",
+			"title": "Purchase and receipt",
+			"status": "issued",
+			"requirements": [
+				"R-101",
+				"R-102",
+				"R-103",
+				"R-122",
+				"R-123"
+			],
+			"authority": "inv §5.2",
+			"target": "POST /api/inventory/purchases, /receive",
+			"inputs": [
+				"stock_config",
+				"quantity"
+			],
+			"outputs": [
+				"logs.purchase",
+				"trade_unique_item"
+			],
+			"required_variables": [
+				"quantity"
+			],
+			"types": {
+				"status": "await stock -> buyed"
+			},
+			"references": [
+				"inv §5.2"
+			],
+			"conditions": [
+				"current unchanged at order",
+				"buying_date at receipt"
+			],
+			"prohibitions": [
+				"receiving twice"
+			],
+			"expected": [
+				"3 items await stock then buyed with buying_date, current 3, purchase.items set (INV-AT-01)",
+				"no items, current 2.5 (INV-AT-04)",
+				"409 invalid_state_transition"
+			],
+			"test_cases": [
+				"TC-INV-03-01",
+				"TC-INV-03-02",
+				"TC-INV-03-03"
+			],
+			"depends_on": [
+				"INV-02"
+			],
+			"decisions": [
+				"OQ-17"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-04",
+			"title": "Sale and maintenance use",
+			"status": "issued",
+			"requirements": [
+				"R-105",
+				"R-106",
+				"R-107"
+			],
+			"authority": "inv §5.3",
+			"target": "POST /api/inventory/sales, /maintenance",
+			"inputs": [
+				"stock_config",
+				"quantity",
+				"items?",
+				"bringout_user?"
+			],
+			"outputs": [
+				"logs.sales / logs.maintenance",
+				"item status"
+			],
+			"required_variables": [
+				"quantity",
+				"items"
+			],
+			"types": {
+				"order": "buying_date asc, uuid asc"
+			},
+			"references": [
+				"inv §5.3"
+			],
+			"conditions": [
+				"explicit items first, then FIFO",
+				"await stock not usable"
+			],
+			"prohibitions": [
+				"partial change on shortage",
+				"a separate bring-out log"
+			],
+			"expected": [
+				"explicit item sold, the other chosen by FIFO, current decreased (INV-AT-02)",
+				"409 insufficient_stock, nothing changed (INV-AT-03)",
+				"item used with used_date and bringout_user"
+			],
+			"test_cases": [
+				"TC-INV-04-01",
+				"TC-INV-04-02",
+				"TC-INV-04-03"
+			],
+			"depends_on": [
+				"INV-03"
+			],
+			"decisions": [
+				"OQ-17"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-05",
+			"title": "Stocktaking request and decision",
+			"status": "issued",
+			"requirements": [
+				"R-111",
+				"R-112",
+				"R-113",
+				"R-114",
+				"R-115",
+				"R-116",
+				"R-125"
+			],
+			"authority": "inv §6",
+			"target": "POST /api/inventory/verifications, /decision",
+			"inputs": [
+				"stock_config",
+				"location",
+				"current",
+				"lost_items?",
+				"await_lost_items?",
+				"decision"
+			],
+			"outputs": [
+				"stocks_verification",
+				"stock_config",
+				"trade_unique_item",
+				"notifications"
+			],
+			"required_variables": [
+				"decision"
+			],
+			"types": {
+				"decision": "pending | approve | reject"
+			},
+			"references": [
+				"inv §6"
+			],
+			"conditions": [
+				"manager decides",
+				"diff applied on approve only",
+				"single transaction",
+				"book change since the request -> 409"
+			],
+			"prohibitions": [
+				"overwriting current with the count",
+				"auto-confirming an await stock loss"
+			],
+			"expected": [
+				"one item lost, current 2, approval recorded in one transaction (INV-AT-05)",
+				"no stock change (INV-AT-06)",
+				"lost with current unchanged / 403 (INV-AT-07)",
+				"409 stock_changed_since_request (INV-AT-08)",
+				"approval_request to managers, approval_result to the requester"
+			],
+			"test_cases": [
+				"TC-INV-05-01",
+				"TC-INV-05-02",
+				"TC-INV-05-03",
+				"TC-INV-05-04",
+				"TC-INV-05-05"
+			],
+			"depends_on": [
+				"INV-04",
+				"BA-25"
+			],
+			"decisions": [
+				"OQ-17",
+				"OQ-07",
+				"OQ-15"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-06",
+			"title": "Cleanup",
+			"status": "issued",
+			"requirements": [
+				"R-117",
+				"R-118",
+				"R-119",
+				"R-120",
+				"R-126"
+			],
+			"authority": "inv §7",
+			"target": "POST /api/inventory/cleanup",
+			"inputs": [
+				"Inventory:CleanupRetentionDays"
+			],
+			"outputs": [
+				"stock_databank",
+				"trade_unique_item_archive",
+				"removed items"
+			],
+			"required_variables": [
+				"retention days"
+			],
+			"types": {
+				"term": "UTC calendar month"
+			},
+			"references": [
+				"inv §7"
+			],
+			"conditions": [
+				"integrity check before cleanup",
+				"business logs untouched",
+				"admin only"
+			],
+			"prohibitions": [
+				"cleaning await stock / buyed / reserved"
+			],
+			"expected": [
+				"only older removed, databank rows per month, archive for audit_archive products, business logs unchanged (INV-AT-10)",
+				"409 integrity_check_failed, nothing changed (INV-AT-11)"
+			],
+			"test_cases": [
+				"TC-INV-06-01",
+				"TC-INV-06-02"
+			],
+			"depends_on": [
+				"INV-05"
+			],
+			"decisions": [
+				"OQ-17"
+			],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		}
+	]
+}
