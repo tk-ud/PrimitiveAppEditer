@@ -42,6 +42,7 @@ import { IProjectSqliteDatabaseFactoryService } from '../common/projectSqliteSer
 import { RawDataService } from '../common/rawData.js';
 import { RegistryService } from '../common/registryService.js';
 import { IAssetPreview, loadAssetPreview } from '../common/assetEditor.js';
+import { registryJsonImportReasonText, RegistryJsonImportOutcome, RegistryJsonImportOutcomeKind, registryJsonImportSuccessText, runRegistryJsonImport } from '../common/registryJsonImport.js';
 import { RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel, rendererCatalogChoices, rendererExecutorLabel } from '../common/registryEditor.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { compareTableRegistryOrder, ITableRegistryEntry } from '../common/tableRegistry.js';
@@ -554,6 +555,37 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
 			throw error;
 		}
+	}
+
+	async importRegistryJson(resource: URI): Promise<RegistryJsonImportOutcome | undefined> {
+		const services = this.getResolverServices();
+		const root = this.session.state.root;
+		if (!services || !root) {
+			return undefined;
+		}
+		const outcome = await runRegistryJsonImport(resource, {
+			root,
+			registry: services.registry,
+			readFile: async file => (await this.fileService.readFile(file)).value.buffer,
+			confirm: async (relativePath, counts) => (await this.dialogService.confirm({
+				message: localize('primitiveAppEditor.registryImport.confirmMessage', "Import {0} into the Registry?", relativePath),
+				detail: localize('primitiveAppEditor.registryImport.confirmDetail', "Tables: {0}, Enums: {1}, Relations: {2}. The definitions are added to the Registry in one transaction; the file is not referenced afterwards.", counts.tables, counts.enums, counts.relations),
+				primaryButton: localize('primitiveAppEditor.registryImport.confirm', "Import"),
+			})).confirmed,
+		});
+		if (outcome.kind === RegistryJsonImportOutcomeKind.Imported) {
+			this.output.append(BottomPanelView.Diagnostics, registryJsonImportSuccessText(outcome.relativePath, outcome.result));
+			this.notifyAuthoringDataChanged();
+			const [first] = outcome.result.tables;
+			if (first) {
+				this.views.selection.select(Object.freeze({ uuid: first.uuid }));
+			}
+		} else if (outcome.kind === RegistryJsonImportOutcomeKind.Rejected) {
+			for (const reason of outcome.reasons) {
+				this.output.append(BottomPanelView.Diagnostics, registryJsonImportReasonText(reason), BottomPanelSeverity.Error);
+			}
+		}
+		return outcome;
 	}
 
 	async pickRegistryEditorChoice(title: string, choices: readonly { readonly label: string; readonly description?: string; readonly value: string }[]): Promise<string | undefined> {

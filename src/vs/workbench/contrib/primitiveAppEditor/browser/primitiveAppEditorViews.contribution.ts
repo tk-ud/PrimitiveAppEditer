@@ -25,6 +25,7 @@ import {
 import { PrimitiveAppEditorPane } from './primitiveAppEditorEditor.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 import { PrimitiveAppEditorService } from './primitiveAppEditorService.js';
+import './primitiveAppEditorRegistryImport.js';
 import { PrimitiveAppEditorInspectorView, PrimitiveAppEditorPanelView, PrimitiveAppEditorSideBarView } from './primitiveAppEditorViews.js';
 
 registerSingleton(IPrimitiveAppEditorService, PrimitiveAppEditorService, InstantiationType.Delayed);

@@ -768,6 +768,49 @@ export interface IRendererRegistryMutationResult {
 	readonly before: IRendererRegistryEntry | undefined;
 }
 
+/** One entry of a Registry Import: `position` = where it came from (e.g. `table_registry[1]`), reported on rejection. */
+export interface IRegistryImportItem<T> {
+	readonly position: string;
+	readonly entry: T;
+}
+
+/** The entries a Registry Import adds, registered in the order enum_registry -> table_registry -> relation_registry. */
+export interface IRegistryImportPlan {
+	readonly enums: readonly IRegistryImportItem<IEnumRegistryEntryInput>[];
+	readonly tables: readonly IRegistryImportItem<ITableRegistryEntryInput>[];
+	readonly relations: readonly IRegistryImportItem<IRelationRegistryEntryInput>[];
+}
+
+/** The Registry a Registry Import is prepared against (read inside the Import transaction). */
+export interface IRegistryImportSnapshot {
+	readonly tables: readonly ITableRegistryEntry[];
+	readonly enums: readonly IEnumRegistryEntry[];
+	readonly relations: readonly IRelationRegistryEntry[];
+}
+
+export interface IRegistryImportResult {
+	readonly enums: readonly IEnumRegistryEntry[];
+	readonly tables: readonly ITableRegistryEntry[];
+	readonly relations: readonly IRelationRegistryEntry[];
+}
+
+/**
+ * A Registry Import entry was rejected by the Registry Service (the whole Import rolled back). `rejection` is the
+ * Registry Service error of that entry, unchanged; `plan` is the Import plan with every UUID completed and
+ * `existing` the Registry it was validated against, so the caller can present the reason without UUIDs.
+ */
+export class RegistryImportRejectedError extends RegistryServiceError {
+	constructor(
+		readonly position: string,
+		readonly rejection: Error,
+		readonly plan: IRegistryImportPlan,
+		readonly existing: IRegistryImportSnapshot,
+	) {
+		super(`import rejected at ${position}: ${rejection.message}`);
+		this.name = 'RegistryImportRejectedError';
+	}
+}
+
 export interface IRegistryExpansionResult {
 	/** Physical Schema expanded from the whole Registry. */
 	readonly schema: IRegistryPhysicalSchema;
@@ -1171,6 +1214,65 @@ export class RegistryService {
 			updated: Object.freeze(updated),
 			unchanged: Object.freeze(unchanged),
 			diagnostics: Object.freeze(diagnostics),
+		});
+	}
+
+	/**
+	 * Registry Import (App Editer 6 Registry JSON Import) in ONE transaction:
+	 *
+	 * ```text
+	 * BEGIN -> Registry read -> prepare(existing) -> UUID Complete (7. Generate: missing -> Generate, present -> Keep)
+	 *       -> for each enum_registry, then table_registry, then relation_registry entry:
+	 *            the INSERT pipeline of createEnum / create / createRelation
+	 *            (Registry Validate -> Registry Mutation -> DDL Migration -> Physical Schema Validate)
+	 *       -> COMMIT
+	 * Failure -> ROLLBACK (no Registry / Physical Table / Raw Data change)
+	 * ```
+	 *
+	 * Every entry is validated by the same INSERT pipeline as a single Registry Service mutation, against the
+	 * existing Registry plus the entries imported before it: Import adds no validation rule of its own. A rejected
+	 * entry is reported as {@link RegistryImportRejectedError} with its `position`. `prepare` runs inside the
+	 * transaction (its own error rolls back too).
+	 */
+	importRegistry(prepare: (existing: IRegistryImportSnapshot) => IRegistryImportPlan): Promise<IRegistryImportResult> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(async statements => {
+			const existing: IRegistryImportSnapshot = Object.freeze({
+				tables: await readTableRegistry(statements),
+				enums: await readEnumRegistry(statements),
+				relations: await readRelationRegistry(statements),
+			});
+			const prepared = prepare(existing);
+			const complete = (uuid: string | undefined) => uuid === undefined || uuid === '' ? this.generateUuid() : uuid;
+			const plan: IRegistryImportPlan = Object.freeze({
+				enums: prepared.enums.map(item => Object.freeze({ position: item.position, entry: { ...item.entry, uuid: complete(item.entry.uuid) } })),
+				tables: prepared.tables.map(item => Object.freeze({
+					position: item.position,
+					entry: { ...item.entry, uuid: complete(item.entry.uuid), columns: Array.isArray(item.entry.columns) ? item.entry.columns.map(column => ({ ...column, uuid: complete(column.uuid) })) : item.entry.columns },
+				})),
+				relations: prepared.relations.map(item => Object.freeze({ position: item.position, entry: { ...item.entry, uuid: complete(item.entry.uuid) } })),
+			});
+			const run = async <T>(position: string, step: () => Promise<T>): Promise<T> => {
+				try {
+					return await step();
+				} catch (error) {
+					throw error instanceof Error ? new RegistryImportRejectedError(position, error, plan, existing) : error;
+				}
+			};
+			const enums: IEnumRegistryEntry[] = [];
+			const tables: ITableRegistryEntry[] = [];
+			const relations: IRelationRegistryEntry[] = [];
+			for (const item of plan.enums) {
+				enums.push((await run(item.position, () => this.executeEnum(statements, { kind: RegistryMutationKind.Insert, entry: item.entry }))).entry!);
+			}
+			for (const item of plan.tables) {
+				tables.push((await run(item.position, () => this.execute(statements, { kind: RegistryMutationKind.Insert, entry: item.entry }))).entry!);
+			}
+			for (const item of plan.relations) {
+				relations.push((await run(item.position, () => this.executeRelation(statements, { kind: RegistryMutationKind.Insert, entry: item.entry }))).entry!);
+			}
+			return Object.freeze({ enums: Object.freeze(enums), tables: Object.freeze(tables), relations: Object.freeze(relations) });
 		});
 	}
 
