@@ -4344,8 +4344,15 @@ section:
         depends_on:
           - "build.application-code-integration"
           - "build.web-program"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit 7ad9db72: src/vs/workbench/contrib/primitiveAppEditor/common/webProgramProjection.ts generated Program.cs registers only framework services builder.Services.AddAuthentication() / AddAuthorization() (no scheme, default or policy), runs Application Module ConfigureServices before builder.Build(), and orders middleware app.UseCors() -> app.UseAuthentication() -> app.UseAuthorization() -> endpoints; generated endpoints carry no AllowAnonymous / authorization metadata."
+          - "Required integration fix of build.application-code-integration (producer): the WebApplication host auto-inserted authentication / authorization before UseCors once an Application Module registered them, so CORS preflight returned 401 (Step 6 re-verification N-03, probe docs/verification/step6-reverification-51165eb/triage/evidence/probe-n03). Fixed by the explicit middleware order above."
+          - "Unit test applicationCodeIntegration.test.ts 'Authentication / Authorization Extension: Module services before build, CORS -> authentication -> authorization -> endpoints, no auth metadata on generated endpoints' (asserts order, each middleware once, no AllowAnonymous / RequireAuthorization / [Authorize / FallbackPolicy / DefaultScheme / scheme handlers in generated code)."
+          - "esbuild bundle + mocha tdd of all primitiveAppEditor test/common files: 476 passing, 0 failing."
+          - "Generated-code contract test tools/primitive-app-editor/e2e/contract.ts (run in CI by .github/workflows/deploy-e2e.yml): builds and runs the full generated api/ project (.NET 8.0.134, no database) without and with a test-only Application Module (framework BearerToken authentication + Authorization FallbackPolicy RequireAuthenticatedUser): 72/72 PASS. With Module: unauthenticated GET /api/definition, POST/PUT/GET/DELETE /api/tables/..., POST /api/functions/... -> 401; Application endpoint 401 unauthenticated / 200 authenticated; authenticated requests reach generated endpoints (200 / 400 validation / 404); OPTIONS preflight -> 204 with Access-Control-Allow-Origin/Headers/Methods. Without Module: generated endpoints unauthenticated -> 200 / 400 / 404 (current behaviour), preflight 204."
+          - "Regression proof: the same contract run against the previous generator fails only 'Auth (Application Module): CORS preflight (OPTIONS) is answered by CORS -> 204' with 401 (www-authenticate: Bearer), passes with the fix."
+          - "Core selects no authentication scheme or library and does not validate or complete the Application settings; no GUI Checkpoint (generated code contract)."
         remaining: []
 
       - id: "editor.registry-editor-enum-value-display"
