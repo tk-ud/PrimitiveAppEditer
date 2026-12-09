@@ -1,0 +1,6 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+page.locator('.part.sidebar [role=treeitem], .part.sidebar .monaco-list-row', has_text='Debug Viewer').first.click(); time.sleep(3)
+print(status())
+print(editor_text()[:2000])
+print(markers('.editor-group-container.active'))
+shot('33-debug-viewer')

@@ -1,0 +1,21 @@
+PASS U-01 private page without session redirects to /auth | True | True
+PASS U-02 generated root page lists the Application routes | True | True
+PASS U-03 wrong pass shows the 401 message | True | True
+PASS U-04 new_account toggles to the sign_up form (pass_confirm) | 1 | 1
+PASS U-05 sign_up succeeds and returns to sign_in | True | True
+PASS U-06 normal user sees no admin link | 0 | 0
+PASS U-07 normal user /admin redirects to /search | True | True
+PASS U-08 admin sign in shows the header navigation | ['search', 'calendar', 'todo', 'dashboard', 'inventory', 'admin'] | ['search', 'calendar', 'todo', 'dashboard', 'inventory', 'admin']
+PASS U-09 add modal creates a row and shows the completion message | True | True
+PASS U-10 text search shows one card with Aggregate count | (1, True) | (1, True)
+PASS U-11 edit_true Enter key up PATCHes the column | True | True
+PASS U-12 details opens in a new tab and shows the tree | True | True
+PASS U-13 delete (confirm) removes the card from the search result | 0 | 0
+PASS U-14 inventory lists the stock_config rows | 2 | 2
+FAIL U-15 purchase from the UI issues await stock items | 2 | 3
+PASS U-16 receive selected -> buyed | 2 | 2
+PASS U-17 sell 1 from the UI | 1 | 1
+PASS U-18 stocktaking request appears as pending | True | True
+FAIL U-19 admin approve from the UI | True | False
+PASS U-20 calendar / todo / dashboard show the blocked reason | True | True
+passed 18 of 20

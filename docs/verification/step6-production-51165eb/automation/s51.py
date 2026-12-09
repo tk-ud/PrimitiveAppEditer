@@ -1,0 +1,10 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+def bsel(idx, label):
+    s = page.locator('.part.auxiliarybar .pae-binding-definition select').nth(idx)
+    s.select_option(label=label); time.sleep(0.5)
+bsel(0, 'Current'); bsel(1, 'tick'); bsel(2, 'overwrite'); bsel(3, 'state'); bsel(4, 'Details')
+time.sleep(0.5)
+page.locator('.part.auxiliarybar [data-pae-marker="inspector.binding.save"]').first.click(); time.sleep(1.5)
+print(aux())
+print(markers('.part.auxiliarybar'))
+shot('29-binding-saved')

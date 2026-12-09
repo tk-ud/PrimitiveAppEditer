@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+open_raw('Stock config')
+editor_click('editor.grid.add-row')
+c = prop('Details'); print(c.evaluate('e => e.tagName + ":" + e.type'))
+print(props2())

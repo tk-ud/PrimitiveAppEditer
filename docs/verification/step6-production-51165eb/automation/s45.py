@@ -1,0 +1,1 @@
+print(page.evaluate(r"""() => [...document.querySelectorAll('.part.sidebar .monaco-list-row')].map(e => e.getAttribute('aria-level') + ':' + e.getAttribute('aria-label') + ':' + e.getAttribute('aria-expanded')).join(' || ')"""))

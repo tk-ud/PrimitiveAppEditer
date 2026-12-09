@@ -1,0 +1,43 @@
+PASS R-01 sign-in with a wrong pass is rejected | expected 401 | actual 401
+PASS R-02 admin sign-in returns token and role | expected (200, 'admin') | actual (200, 'admin')
+PASS R-03 logs.auth records sign_in | expected 1 | actual 1
+PASS R-04 private API without token is 401 | expected 401 | actual 401
+PASS R-05 sign-up with pass_confirm mismatch is 400 | expected 400 | actual 400
+PASS R-06 sign-up creates a normal user and logs.auth sign_up | expected (201, 'normal', '1') | actual (201, 'normal', '1')
+PASS R-07 duplicate sign-up id is 409 | expected 409 | actual 409
+PASS R-08 normal sign-in | expected (200, 'normal') | actual (200, 'normal')
+PASS R-09 registry tables lists the 10 tables | expected (200, 10) | actual (200, 10)
+PASS R-10 registry enums (enum_registry not in Application Definition) answers 501 | expected 501 | actual 501
+PASS R-11 registry dtos lists the 3 relations | expected (200, 3) | actual (200, 3)
+PASS R-12 POST /api/crud creates an employee (columns: user,index,name,kana,current_status,others,created_at) | expected (200, False) | actual (200, False)
+PASS R-13 same idempotency_key replays the same mutation without a second row | expected (200, True, 'e78d63af-0594-4e26-ad5a-97ffc2945718', 'ab4f6a98-c351-45da-9099-2b195fa5e5eb', '1', '1') | actual (200, True, 'e78d63af-0594-4e26-ad5a-97ffc2945718', 'ab4f6a98-c351-45da-9099-2b195fa5e5eb', '1', '1')
+PASS R-14 items_status insert and items_data rows recorded for the insert | expected ('insert', True) | actual ('insert', True)
+PASS R-15 PATCH updates the row and records items_data | expected (200, 'Taro Step6 Updated', '1') | actual (200, 'Taro Step6 Updated', '1')
+PASS R-16 PATCH with an unknown column is 400 | expected 400 | actual 400
+PASS R-17 text search finds the employee | expected (200, ['ab4f6a98-c351-45da-9099-2b195fa5e5eb']) | actual (200, ['ab4f6a98-c351-45da-9099-2b195fa5e5eb'])
+PASS R-18 dto search joins the users table as a nested object | expected (200, 'normal1') | actual (200, 'normal1')
+PASS R-19 date search on a table without start_date / end_date is 400 | expected 400 | actual 400
+PASS R-20 DELETE is a logical delete (row kept, items_status delete, excluded from search) | expected (200, '1', 'delete', []) | actual (200, '1', 'delete', [])
+PASS R-21 logs schema delete is not defined (501) | expected 501 | actual 501
+PASS R-22 purchase 3 issues 3 await stock items | expected (200, ['await stock', 'await stock', 'await stock']) | actual (200, ['await stock', 'await stock', 'await stock'])
+PASS R-23 purchase replay with the same key adds nothing | expected (200, True, 3) | actual (200, True, 3)
+PASS R-24 sell is rejected while only await stock exists | expected 409 | actual 409
+PASS R-25 receive 2 -> buyed with buying_date | expected (200, ['await stock', 'buyed', 'buyed'], '2') | actual (200, ['await stock', 'buyed', 'buyed'], '2')
+PASS R-26 receiving an already buyed item is 409 | expected 409 | actual 409
+PASS R-27 sell 1 consumes the earliest buyed item (上位から) with sold_date | expected (200, 'sold', True) | actual (200, 'sold', True)
+PASS R-28 use 1 -> used with used_date and bringout_user | expected (200, '1') | actual (200, '1')
+PASS R-29 use with no buyed / reserved left is 409 (await stock not usable) | expected 409 | actual 409
+PASS R-30 lost on await stock is rejected (needs verdicter) | expected 409 | actual 409
+PASS R-31 lost on a buyed item -> lost | expected (200, 'lost') | actual (200, 'lost')
+PASS R-32 cleanup targets list sold / used / lost | expected (200, 3) | actual (200, 3)
+PASS R-33 each successful mutating request is exactly one logs.mutations row; rejected ones leave none (9 successes so far) | expected 9 | actual 9
+PASS R-34 stocktaking request is pending with request_user | expected (200, 'pending', 'normal1') | actual (200, 'pending', 'normal1')
+PASS R-35 non-admin decision is 403 | expected 403 | actual 403
+PASS R-36 admin approve applies the diff to stock_config.current (3 -> 2) | expected (200, 'approve', '2') | actual (200, 'approve', '2')
+PASS R-37 deciding again is 409 | expected 409 | actual 409
+PASS R-38 reject changes nothing but decision / verdicter | expected (200, 'reject', '2') | actual (200, 'reject', '2')
+PASS R-39 approve on an individually managed product with diff +1 issues one buyed item | expected (200, 4, '1') | actual (200, 4, '1')
+PASS R-40 Function Binding Aggregate (constructor op default count) via /api/functions | expected (200, 2) | actual (200, 2)
+PASS R-41 generated /api/tables is reachable without sign-in (observation) | expected 200 | actual 200
+PASS R-42 normal user changing own role via /api/crud (writable undefined at runtime; observation) | expected 200 | actual 200
+passed 42 of 42

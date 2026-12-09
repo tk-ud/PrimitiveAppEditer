@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+page.locator('.part.sidebar [role=treeitem], .part.sidebar .monaco-list-row', has_text='Build / Export Configuration').first.click(); time.sleep(2)
+print(editor_text()[:5000])
+print(markers('.editor-group-container.active')[:2000])
+shot('36-build-configuration')

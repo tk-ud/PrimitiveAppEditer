@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+for k, v in [('Target','Brake pad'),('Location','Warehouse A'),('Current','2'),('Request date','2026-12-05T09:30'),('Request user','admin'),('Decision','Pending')]: set_prop(k, v)
+page.keyboard.press('Tab'); time.sleep(0.3); save(); print(props2().replace(NL,'; '), inline_messages())
+print(editor_text())
+shot('24-rawdata-stocks_verification')

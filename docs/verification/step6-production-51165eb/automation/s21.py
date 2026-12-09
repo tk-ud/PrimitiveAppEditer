@@ -1,0 +1,18 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+pick('inner')
+print(editor_text())
+print(props2())
+def name_rel(n, l):
+    set_prop('Name', n); set_prop('Label', l); page.keyboard.press('Tab'); time.sleep(0.2); save()
+    print(props2().replace(NL,'; '), '|', inline_messages())
+name_rel('product_id', 'Product ID')
+shot('16-relation-product_id')
+def new_rel(main, join, mcol, jcol, typ, n, l):
+    view('Registry'); new_def('Relation'); pick(main); time.sleep(1)
+    editor_click('editor.registry.add-relation-join'); pick(join); pick(mcol); pick(jcol); pick(typ)
+    name_rel(n, l)
+    print(editor_text().replace(NL, ' | '))
+new_rel('Stocks verification', 'Stock config', 'Target', 'Row Identity', 'inner', 'verification_target', 'Verification target')
+shot('16-relation-verification_target')
+new_rel('Employees', 'Users', 'User', 'Row Identity', 'left', 'employee_user', 'Employee user')
+shot('16-relation-employee_user')

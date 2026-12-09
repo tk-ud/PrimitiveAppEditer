@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+page.locator('.part.sidebar [role=treeitem]', has_text='functions').first.click(button='right'); time.sleep(1)
+print(page.evaluate("() => [...document.querySelectorAll('.monaco-menu .action-label')].map(e=>e.innerText).join(' | ')"))
+shot('25b-app-explorer-context')
+page.keyboard.press('Escape')
+page.locator('.part.sidebar .pane-header, .part.sidebar .title').first.hover(); time.sleep(0.5)
+print(page.evaluate("() => [...document.querySelectorAll('.part.sidebar .actions-container .action-label')].map(e=>e.getAttribute('aria-label')).join(' | ')"))

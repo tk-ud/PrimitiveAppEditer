@@ -1,0 +1,52 @@
+[
+ {
+  "id": "R-43",
+  "name": "insert a logs.aggregated row with a period",
+  "expected": 200,
+  "actual": 200,
+  "result": "passed",
+  "evidence": {
+   "mutation_uuid": "dd2b895a-e0a0-4ffa-8738-4f79353c9ba9",
+   "table_uuid": "fd9b706a-f469-451c-aaa8-e31265e4ecd8",
+   "replayed": false
+  }
+ },
+ {
+  "id": "R-44",
+  "name": "date only search: overlapping period finds it",
+  "expected": [
+   "fd9b706a-f469-451c-aaa8-e31265e4ecd8"
+  ],
+  "actual": [
+   "fd9b706a-f469-451c-aaa8-e31265e4ecd8"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-45",
+  "name": "date only search: non overlapping period excludes it",
+  "expected": [],
+  "actual": [],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-46",
+  "name": "hybrid search: period + text",
+  "expected": [
+   [
+    "fd9b706a-f469-451c-aaa8-e31265e4ecd8"
+   ],
+   []
+  ],
+  "actual": [
+   [
+    "fd9b706a-f469-451c-aaa8-e31265e4ecd8"
+   ],
+   []
+  ],
+  "result": "passed",
+  "evidence": null
+ }
+]

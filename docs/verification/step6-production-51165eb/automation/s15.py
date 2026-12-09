@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+print([a.get_attribute('aria-label') for a in page.locator('.editor-group-container.active [data-pae-marker="editor.registry.move-column"]').all()][:6])
+move_column('Name', 'up', 2)
+select_node('table_1', group='Table')
+print(configure_table('users', 'Users', 'items'))
+print(editor_text())
+shot('12-table-users')

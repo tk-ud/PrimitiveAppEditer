@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+print(props2())
+c = prop('Element kind'); print(c.evaluate('e => e.tagName + " " + [...(e.options||[])].map(o=>o.text).join(",")'))
+c = prop('Enum'); print(c.evaluate('e => e.tagName + " " + [...(e.options||[])].map(o=>o.text).join(",")'))
+shot('10-column-inspector')
