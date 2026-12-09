@@ -298,6 +298,57 @@ function columnText(column: ResolvedRelationColumn): string {
 	return isResolvedRowIdentity(column) ? 'the Row Identity' : `'${column.name}' (kind ${column.kind})`;
 }
 
+/** A Relation Validate rule on the column pair of one join (App Editer 10 Validate / Row Identity Join). */
+export const enum RelationJoinColumnRule {
+	/** main_column / join_column are not both the Row Identity. */
+	BothRowIdentity = 'both-row-identity',
+	/** No array / json column as main_column / join_column. */
+	NotJoinableKind = 'not-joinable-kind',
+	/** The column joined with the Row Identity is kind uuid. */
+	RowIdentityCounterpartNotUuid = 'row-identity-counterpart-not-uuid',
+}
+
+/** A violated column pair rule: `field` / `column` = the offending side (absent for {@link RelationJoinColumnRule.BothRowIdentity}). */
+export interface IRelationJoinColumnViolation {
+	readonly rule: RelationJoinColumnRule;
+	readonly field?: 'main_column' | 'join_column';
+	readonly column?: ResolvedRelationColumn;
+}
+
+/**
+ * The column pair rules of Relation Validate, shared by {@link resolveRelation} (the Registry Service
+ * Save) and the Registry Editor candidate evaluation (Editor UI 9 / 6 Inline Validation), so the UI has
+ * no rule of its own. A side not chosen yet (`undefined`) is evaluated alone: only the rules that one
+ * column can violate by itself apply. Returns the first violated rule in Validate order, or `undefined`.
+ */
+export function validateRelationJoinColumns(mainColumn: ResolvedRelationColumn | undefined, joinColumn: ResolvedRelationColumn | undefined): IRelationJoinColumnViolation | undefined {
+	if (mainColumn && joinColumn && isResolvedRowIdentity(mainColumn) && isResolvedRowIdentity(joinColumn)) {
+		return Object.freeze({ rule: RelationJoinColumnRule.BothRowIdentity });
+	}
+	for (const [field, column] of [['main_column', mainColumn], ['join_column', joinColumn]] as const) {
+		if (column && (column.kind === TableColumnKind.Json || column.kind === TableColumnKind.Array)) {
+			return Object.freeze({ rule: RelationJoinColumnRule.NotJoinableKind, field, column });
+		}
+	}
+	if (mainColumn && joinColumn && (isResolvedRowIdentity(mainColumn) || isResolvedRowIdentity(joinColumn)) && (mainColumn.kind !== TableColumnKind.Uuid || joinColumn.kind !== TableColumnKind.Uuid)) {
+		const [field, column] = isResolvedRowIdentity(mainColumn) ? ['join_column', joinColumn] as const : ['main_column', mainColumn] as const;
+		return Object.freeze({ rule: RelationJoinColumnRule.RowIdentityCounterpartNotUuid, field, column });
+	}
+	return undefined;
+}
+
+/** Diagnostic text of a violation (Registry Service message; column names, never UUIDs). */
+export function relationJoinColumnViolationText(violation: IRelationJoinColumnViolation): string {
+	switch (violation.rule) {
+		case RelationJoinColumnRule.BothRowIdentity:
+			return 'main_column and join_column must not both be the Row Identity';
+		case RelationJoinColumnRule.NotJoinableKind:
+			return `${violation.field} ${columnText(violation.column!)} is an array / json column and cannot be joined`;
+		case RelationJoinColumnRule.RowIdentityCounterpartNotUuid:
+			return `${violation.field} ${columnText(violation.column!)} is joined with the Row Identity and must be kind uuid`;
+	}
+}
+
 /**
  * UUID Resolve -> Table / Column Resolve of one entry, which is also its Validate:
  *
@@ -335,17 +386,9 @@ export function resolveRelation(entry: IRelationRegistryEntry, tables: readonly 
 		if (!joinColumn) {
 			throw new RelationRegistryError(`${at}: join_column '${relationReferenceColumnUuid(join.join_column)}' does not exist in join_table '${joinTable.name}'`);
 		}
-		if (isResolvedRowIdentity(mainColumn) && isResolvedRowIdentity(joinColumn)) {
-			throw new RelationRegistryError(`${at}: main_column and join_column must not both be the Row Identity`);
-		}
-		for (const [field, column] of [['main_column', mainColumn], ['join_column', joinColumn]] as const) {
-			if (column.kind === TableColumnKind.Json || column.kind === TableColumnKind.Array) {
-				throw new RelationRegistryError(`${at}: ${field} ${columnText(column)} is an array / json column and cannot be joined`);
-			}
-		}
-		if ((isResolvedRowIdentity(mainColumn) || isResolvedRowIdentity(joinColumn)) && (mainColumn.kind !== TableColumnKind.Uuid || joinColumn.kind !== TableColumnKind.Uuid)) {
-			const other = isResolvedRowIdentity(mainColumn) ? ['join_column', joinColumn] as const : ['main_column', mainColumn] as const;
-			throw new RelationRegistryError(`${at}: ${other[0]} ${columnText(other[1])} is joined with the Row Identity and must be kind uuid`);
+		const violation = validateRelationJoinColumns(mainColumn, joinColumn);
+		if (violation) {
+			throw new RelationRegistryError(`${at}: ${relationJoinColumnViolationText(violation)}`);
 		}
 		if (!isRelationType(join.relation_type)) {
 			throw new RelationRegistryError(`${at}: relation_type '${String(join.relation_type)}' is not ${relationTypes.join(' | ')}`);

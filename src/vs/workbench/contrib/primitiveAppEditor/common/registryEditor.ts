@@ -8,7 +8,7 @@ import { IDynamicResolveContext, IDynamicSelection } from './dynamicResolve.js';
 import { IEnumRegistryEntry, IEnumRegistryValue } from './enumRegistry.js';
 import { findRegistryColumn } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, nextRegistryName, normalizeRegistryUuid } from './registryIdentity.js';
-import { IRelationColumnReference, IRelationRegistryEntry, IRelationRegistryJoinInput, isRowIdentityReference, RELATION_DEFAULT_NAME_PREFIX, RelationType } from './relationRegistry.js';
+import { IRelationColumnReference, IRelationJoinColumnViolation, IRelationRegistryEntry, IRelationRegistryJoinInput, isRelationType, isResolvedRowIdentity, isRowIdentityReference, RELATION_DEFAULT_NAME_PREFIX, RelationJoinColumnRule, RelationType, relationTypes, ResolvedRelationColumn, resolvedRowIdentityColumn, validateRelationJoinColumns } from './relationRegistry.js';
 import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './rendererPrimitive.js';
 import { IAppEditorApi, IResolverResult } from './resolver.js';
 import { compareTableRegistryOrder, isEnumRegistryColumn, isTableColumnElementKind, ITableRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind } from './tableRegistry.js';
@@ -167,6 +167,11 @@ export interface IRelationJoinColumnChoice {
 	readonly value: string;
 	readonly label: string;
 	readonly reference: IRelationColumnReference;
+	/**
+	 * Why the candidate violates a Relation Validate rule (App Editer 10), shown before selection (Editor UI 9 /
+	 * 6 Inline Validation); `undefined` = the candidate satisfies the rules. Never contains a UUID (Editor UI 19).
+	 */
+	readonly invalidReason?: string;
 }
 
 /** The `relation_registry` column reference of an Add Join candidate value (App Editer 10 Row Identity Join). */
@@ -177,11 +182,65 @@ export function relationJoinColumnReference(value: string | IRelationColumnRefer
 	return value === ROW_IDENTITY_JOIN_CHOICE ? Object.freeze({ row_identity: true }) : Object.freeze({ column_uuid: normalizeRegistryUuid(value) });
 }
 
-/** Add Join candidates of `table`: its Registry Columns in Registry order, followed by its Row Identity. */
-function joinColumnChoices(table: ITableRegistryEntry | undefined): readonly IRelationJoinColumnChoice[] {
-	const columns = table ? sortedColumns(table).map((column): IRelationJoinColumnChoice => Object.freeze({ value: column.uuid, label: getRegistryDisplayText(column), reference: Object.freeze({ column_uuid: column.uuid }) })) : [];
-	const rowIdentity: IRelationJoinColumnChoice = Object.freeze({ value: ROW_IDENTITY_JOIN_CHOICE, label: ROW_IDENTITY_JOIN_LABEL, reference: Object.freeze({ row_identity: true }) });
-	return Object.freeze(table ? [...columns, rowIdentity] : []);
+/** User-facing text of a resolved join column: its display text, or "Row Identity" (never a UUID). */
+function resolvedColumnText(column: ResolvedRelationColumn): string {
+	return isResolvedRowIdentity(column) ? ROW_IDENTITY_JOIN_LABEL : getRegistryDisplayText(column);
+}
+
+/**
+ * User-facing reason of a Relation Validate column pair violation (Editor UI 9 / 6 Inline Validation). The rule is
+ * the Registry Service's ({@link validateRelationJoinColumns}); only the wording is the UI's. Never a UUID.
+ */
+export function relationJoinViolationReason(violation: IRelationJoinColumnViolation): string {
+	switch (violation.rule) {
+		case RelationJoinColumnRule.BothRowIdentity:
+			return 'Row Identity cannot be joined with Row Identity: one side must be a uuid column.';
+		case RelationJoinColumnRule.NotJoinableKind:
+			return `${resolvedColumnText(violation.column!)} is of kind ${violation.column!.kind}: array / json columns cannot be joined.`;
+		case RelationJoinColumnRule.RowIdentityCounterpartNotUuid:
+			return `${resolvedColumnText(violation.column!)} is of kind ${violation.column!.kind}: Row Identity can only be joined with a uuid column.`;
+	}
+}
+
+/** The resolved column a reference designates in `table`; `undefined` when the column is no longer in the table. */
+function resolveJoinColumn(table: ITableRegistryEntry, reference: IRelationColumnReference): ResolvedRelationColumn | undefined {
+	return isRowIdentityReference(reference) ? resolvedRowIdentityColumn : table.columns.find(column => sameUuid(column.uuid, reference.column_uuid));
+}
+
+/**
+ * Add Join candidates of `table`: its Registry Columns in Registry order, followed by its Row Identity, each evaluated
+ * with the Relation Validate rules: alone (`side` only) or, when the other side is chosen, as the pair.
+ */
+function joinColumnChoices(table: ITableRegistryEntry | undefined, evaluate: (column: ResolvedRelationColumn) => IRelationJoinColumnViolation | undefined = () => undefined): readonly IRelationJoinColumnChoice[] {
+	if (!table) {
+		return Object.freeze([]);
+	}
+	const choice = (value: string, label: string, reference: IRelationColumnReference, column: ResolvedRelationColumn): IRelationJoinColumnChoice => {
+		const violation = evaluate(column);
+		return Object.freeze({ value, label, reference, ...(violation ? { invalidReason: relationJoinViolationReason(violation) } : {}) });
+	};
+	return Object.freeze([
+		...sortedColumns(table).map(column => choice(column.uuid, getRegistryDisplayText(column), Object.freeze({ column_uuid: column.uuid }), column)),
+		choice(ROW_IDENTITY_JOIN_CHOICE, ROW_IDENTITY_JOIN_LABEL, Object.freeze({ row_identity: true }), resolvedRowIdentityColumn),
+	]);
+}
+
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * User-facing text of a rejected Registry Mutation (Editor UI 6: a reject not checkable before Save is shown next to
+ * the target Control): the module prefix is dropped and every UUID is replaced by the display text of the definition
+ * it designates, or by "a missing definition" (Editor UI 19: no UUID in the Primary UI).
+ */
+export function registryRejectReason(context: Pick<IDynamicResolveContext, 'tables' | 'relations' | 'enumEntries'>, error: unknown): string {
+	const message = (error instanceof Error ? error.message : String(error)).replace(/^Primitive App Editor [^:]*: /, '');
+	return message.replace(UUID_PATTERN, uuid => {
+		const definition = context.tables.find(table => sameUuid(table.uuid, uuid))
+			?? findRegistryColumn(context.tables, uuid)?.column
+			?? context.relations.find(relation => sameUuid(relation.uuid, uuid))
+			?? context.enumEntries.find(entry => sameUuid(entry.uuid, uuid));
+		return definition ? getRegistryDisplayText(definition) : 'a missing definition';
+	});
 }
 
 function sortedColumns(table: ITableRegistryEntry): ITableRegistryColumn[] {
@@ -273,6 +332,9 @@ export interface IRegistryColumnCreate {
  * the Authority, the model never caches a definition across Mutations).
  */
 export class RegistryEditorModel {
+
+	/** Inline reason of the last rejected join edit per Relation (Editor UI 9 / 6 Inline Validation; no UUID). */
+	private readonly joinMessages = new Map<string, string>();
 
 	constructor(
 		private readonly api: RegistryEditorApi,
@@ -472,23 +534,90 @@ export class RegistryEditorModel {
 		return entry;
 	}
 
-	private alterJoins(entry: IRelationRegistryEntry, joins: readonly IRelationRegistryJoinInput[]): Promise<IResolverResult> {
-		return this.api.alter({ target: { kind: 'relation', uuid: entry.uuid }, payload: { relations: joins.map(join => ({ ...join })) } });
+	/**
+	 * The join list edit through `relation alter`. A Save the Registry Service rejects (a rule not checkable before
+	 * Save) keeps the stored join list and leaves a user-facing reason for the join list; a saved edit clears it.
+	 */
+	private async alterJoins(entry: IRelationRegistryEntry, joins: readonly IRelationRegistryJoinInput[]): Promise<IResolverResult> {
+		let result: IResolverResult;
+		try {
+			result = await this.api.alter({ target: { kind: 'relation', uuid: entry.uuid }, payload: { relations: joins.map(join => ({ ...join })) } });
+		} catch (error) {
+			this.joinMessages.set(normalizeRegistryUuid(entry.uuid), `The join was not saved: ${registryRejectReason(this.context, error)}`);
+			throw error;
+		}
+		this.joinMessages.delete(normalizeRegistryUuid(entry.uuid));
+		return result;
+	}
+
+	/** Rejects a join edit before Save: the reason is kept for the join list and nothing is dispatched. */
+	private rejectJoin(entry: IRelationRegistryEntry, reason: string): never {
+		this.joinMessages.set(normalizeRegistryUuid(entry.uuid), reason);
+		throw new RegistryEditorError(reason);
 	}
 
 	/**
-	 * Add Join: `main_column = join_column` with the join table (validated by the Registry: tables / columns exist,
-	 * type valid, Row Identity kind consistency). A column is a column UUID, {@link ROW_IDENTITY_JOIN_CHOICE} or a
-	 * column reference (App Editer 10 Row Identity Join).
+	 * The user-facing reason shown next to the join list of the Relation (marker `editor.registry.relation-joins.message`):
+	 * why the last join edit was not saved, `undefined` when there is none. Never a UUID (Editor UI 19).
+	 */
+	relationJoinMessage(relationUuid: string): string | undefined {
+		return this.joinMessages.get(normalizeRegistryUuid(relationUuid));
+	}
+
+	/**
+	 * Add Join: `main_column = join_column` with the join table. A column is a column UUID, {@link ROW_IDENTITY_JOIN_CHOICE}
+	 * or a column reference (App Editer 10 Row Identity Join). Before Save the join is evaluated with the Relation Validate
+	 * rules of the Registry Service (tables / columns exist, column pair rules, relation_type valid): an invalid join is not
+	 * dispatched, the join list stays unchanged and {@link relationJoinMessage} holds the reason (Editor UI 9 / 6 Inline
+	 * Validation). The Registry Service still validates the Save; its reject is reported the same way.
 	 */
 	async addRelationJoin(relationUuid: string, join: { readonly joinTable: string; readonly mainColumn: string | IRelationColumnReference; readonly joinColumn: string | IRelationColumnReference; readonly relationType: RelationType | string }): Promise<void> {
 		const entry = this.relation(relationUuid);
+		const mainReference = relationJoinColumnReference(join.mainColumn);
+		const joinReference = relationJoinColumnReference(join.joinColumn);
+		const mainTable = this.context.tables.find(table => sameUuid(table.uuid, entry.main_table));
+		const joinTable = this.context.tables.find(table => sameUuid(table.uuid, join.joinTable));
+		if (!mainTable) {
+			this.rejectJoin(entry, 'The main table of the relation is no longer in the Registry.');
+		}
+		if (!joinTable) {
+			this.rejectJoin(entry, 'The join table is no longer in the Registry.');
+		}
+		const mainColumn = resolveJoinColumn(mainTable, mainReference);
+		if (!mainColumn) {
+			this.rejectJoin(entry, `The main table column is no longer in ${getRegistryDisplayText(mainTable)}.`);
+		}
+		const joinColumn = resolveJoinColumn(joinTable, joinReference);
+		if (!joinColumn) {
+			this.rejectJoin(entry, `The join column is no longer in ${getRegistryDisplayText(joinTable)}.`);
+		}
+		const violation = validateRelationJoinColumns(mainColumn, joinColumn);
+		if (violation) {
+			this.rejectJoin(entry, relationJoinViolationReason(violation));
+		}
+		if (!isRelationType(join.relationType)) {
+			this.rejectJoin(entry, `The relation type must be one of ${relationTypes.join(', ')}.`);
+		}
 		await this.alterJoins(entry, [...entry.relations, {
-			join_table: normalizeRegistryUuid(join.joinTable),
-			main_column: relationJoinColumnReference(join.mainColumn),
-			join_column: relationJoinColumnReference(join.joinColumn),
+			join_table: joinTable.uuid,
+			main_column: mainReference,
+			join_column: joinReference,
 			relation_type: join.relationType,
 		}]);
+	}
+
+	/**
+	 * Selection of an Add Join candidate: a candidate violating a Relation Validate rule is not saved: the join list
+	 * keeps its stored joins and {@link relationJoinMessage} holds the candidate's reason. Returns whether the Add Join
+	 * can go on with the candidate.
+	 */
+	selectRelationJoinCandidate(relationUuid: string, candidate: IRelationJoinColumnChoice): boolean {
+		const entry = this.relation(relationUuid);
+		if (candidate.invalidReason !== undefined) {
+			this.joinMessages.set(normalizeRegistryUuid(entry.uuid), candidate.invalidReason);
+			return false;
+		}
+		return true;
 	}
 
 	async removeRelationJoin(relationUuid: string, position: number): Promise<void> {
@@ -512,11 +641,25 @@ export class RegistryEditorModel {
 		const entry = this.relation(relationUuid);
 		const main = this.context.tables.find(candidate => sameUuid(candidate.uuid, entry.main_table));
 		return Object.freeze({
-			mainColumns: joinColumnChoices(main),
+			// each side evaluated alone (the other side is not chosen yet)
+			mainColumns: joinColumnChoices(main, column => validateRelationJoinColumns(column, undefined)),
 			tables: Object.freeze([...this.context.tables].sort(compareTableRegistryOrder).map(table => Object.freeze({
-				uuid: table.uuid, label: getRegistryDisplayText(table), columns: joinColumnChoices(table),
+				uuid: table.uuid, label: getRegistryDisplayText(table), columns: joinColumnChoices(table, column => validateRelationJoinColumns(undefined, column)),
 			}))),
 		});
+	}
+
+	/**
+	 * The join_column candidates of `joinTableUuid` once the main_column is chosen: each candidate is evaluated as the
+	 * pair `main_column = candidate` with the Relation Validate rules (Row Identity kind uuid counterpart, not both Row
+	 * Identity, no array / json), so a violating candidate shows its reason before selection (Editor UI 9).
+	 */
+	joinColumnChoices(relationUuid: string, joinTableUuid: string, mainColumn: string | IRelationColumnReference): readonly IRelationJoinColumnChoice[] {
+		const entry = this.relation(relationUuid);
+		const main = this.context.tables.find(candidate => sameUuid(candidate.uuid, entry.main_table));
+		const joinTable = this.context.tables.find(candidate => sameUuid(candidate.uuid, joinTableUuid));
+		const resolvedMain = main ? resolveJoinColumn(main, relationJoinColumnReference(mainColumn)) : undefined;
+		return joinColumnChoices(joinTable, column => validateRelationJoinColumns(resolvedMain, column));
 	}
 
 	// #endregion
