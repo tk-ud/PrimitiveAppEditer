@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { getComputedStyle } from '../../../../../base/browser/dom.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { appendRegistryEditor, REGISTRY_EDITOR_MARKERS } from '../../browser/primitiveAppEditorRegistryEditor.js';
 import { DataEditorSelection } from '../../common/dataEditor.js';
@@ -133,6 +134,38 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 		await confirmed.settle();
 		assert.deepStrictEqual(confirmed.requests.map(entry => [entry.operation, entry.request.target]), [['drop', { kind: 'table', uuid: PLAYER }]]);
 		assert.strictEqual(confirmed.selection.selection, undefined);
+	});
+
+	test('Enum value list shows label and value as separate, visually distinct elements; the value only when it differs from the label (Editor UI 9 Enum)', () => {
+		const tab = render(ELEMENT);
+		document.body.appendChild(tab.container);
+		try {
+			const items = tab.all(REGISTRY_EDITOR_MARKERS.enumValue);
+			assert.strictEqual(items.length, 2);
+			// 'Fire' / 'fire': two elements with their own markers and the enum value as item, not one word 'Firefire'
+			const label = tab.all(REGISTRY_EDITOR_MARKERS.enumValueLabel, 'fire');
+			const value = tab.all(REGISTRY_EDITOR_MARKERS.enumValueValue, 'fire');
+			assert.deepStrictEqual([label.length, value.length], [1, 1]);
+			assert.strictEqual(label[0].textContent, 'Fire');
+			assert.strictEqual(value[0].textContent, 'fire');
+			assert.notStrictEqual(label[0], value[0]);
+			assert.ok(items[0].contains(label[0]) && items[0].contains(value[0]));
+			assert.ok(![...items[0].querySelectorAll('*')].some(element => element.textContent === 'Firefire'), 'no element renders the concatenated word');
+			// visual separator: the value is a distinct monospace element in a flex row with a gap
+			assert.strictEqual(value[0].tagName, 'CODE');
+			assert.ok(items[0].classList.contains('pae-enum-value') && value[0].classList.contains('pae-enum-value-value'));
+			assert.notStrictEqual(getComputedStyle(value[0]).fontFamily, getComputedStyle(label[0]).fontFamily, 'value is styled differently from the label');
+			// 'water' has no label: label shown, value omitted (equal to the label)
+			assert.deepStrictEqual(tab.all(REGISTRY_EDITOR_MARKERS.enumValueLabel, 'water').map(element => element.textContent), ['water']);
+			assert.strictEqual(tab.all(REGISTRY_EDITOR_MARKERS.enumValueValue, 'water').length, 0);
+			assert.strictEqual(items[1].querySelector('code'), null);
+			// markers are fixed strings (no Raw Data value); the item carries the enum value
+			for (const element of [...tab.all(REGISTRY_EDITOR_MARKERS.enumValueLabel), ...tab.all(REGISTRY_EDITOR_MARKERS.enumValueValue)]) {
+				assert.ok(['editor.registry.enum-value.label', 'editor.registry.enum-value.value'].includes(element.getAttribute('data-pae-marker')!));
+			}
+		} finally {
+			tab.container.remove();
+		}
 	});
 
 	test('Enum values and Relation joins are listed by display text with add / move / remove; Function is read only', async () => {

@@ -22,6 +22,9 @@ export const REGISTRY_EDITOR_MARKERS = Object.freeze({
 	moveColumn: 'editor.registry.move-column',
 	enumValues: 'editor.registry.enum-values',
 	enumValue: 'editor.registry.enum-value',
+	/** The label / value of one enum value as separate elements (Editor UI 9 Enum); `data-pae-item` is the enum value (unique in the enum). */
+	enumValueLabel: 'editor.registry.enum-value.label',
+	enumValueValue: 'editor.registry.enum-value.value',
 	/** Enum values / Relation joins have no UUID: their item is identified by its display text (Editor UI 19). */
 	addEnumValue: 'editor.registry.add-enum-value',
 	removeEnumValue: 'editor.registry.remove-enum-value',
@@ -136,10 +139,12 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 			add.addEventListener('click', () => void run(add, () => model.addEnumValue(view.uuid)));
 			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValues }));
 			for (const value of view.values) {
-				const item = append(list, $('li', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValue }));
-				append(item, $('span.pae-label', undefined, value.label));
+				// Label and value are distinguishable elements, never one concatenated word (Editor UI 9 Enum):
+				// the value is a separate monospace element, shown only when it differs from the label.
+				const item = append(list, $('li.pae-enum-value', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValue }));
+				append(item, $('span.pae-label', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValueLabel, 'data-pae-item': value.value }, value.label));
 				if (value.label !== value.value) {
-					append(item, $('span.pae-description', undefined, value.value));
+					append(item, $('code.pae-description.pae-enum-value-value', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValueValue, 'data-pae-item': value.value }, value.value));
 				}
 				const actions = append(item, $('span.pae-actions'));
 				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveUp', "Move {0} up", value.label), REGISTRY_EDITOR_MARKERS.moveEnumValue, undefined, { disabled: value.first });
