@@ -185,6 +185,47 @@ describe('gui-fixtures: fixtures', () => {
 		}]);
 	});
 
+	test('dependency-declaration-project: item (1 row) + config/application.dependencies.json (1 NuGet / 1 npm, exact), integrated by the Build Validation', async () => {
+		const { directory, inspection } = await generate('dependency-declaration-project');
+		assert.deepEqual(inspection.tables.map((t: { name: string; columns: { name: string; kind: string }[]; rows: unknown[] }) => [t.name, t.columns.map(c => `${c.name}:${c.kind}`), t.rows.length]), [['item', ['name:text'], 1]]);
+		assert.deepEqual(inspection.manifest.tables.item.rows, [inspection.tables[0].rows[0].uuid]);
+		assert.deepEqual([inspection.functions, inspection.bindings, inspection.relations, inspection.enums, inspection.renderers], [[], [], [], [], []]);
+		assert.deepEqual(inspection.manifest.files, ['config/application.dependencies.json']);
+		const text = readFileSync(join(directory, 'config', 'application.dependencies.json'), 'utf8');
+		assert.equal(text, generator.applicationDependencyDeclarationDocument());
+		const declaration = JSON.parse(text);
+		assert.deepEqual(Object.keys(declaration).sort(), ['npm', 'nuget']);
+		assert.deepEqual(Object.keys(declaration.npm), ['dependencies']);
+		const versions = [...Object.values(declaration.nuget), ...Object.values(declaration.npm.dependencies)] as string[];
+		assert.equal(Object.keys(declaration.nuget).length, 1);
+		assert.equal(Object.keys(declaration.npm.dependencies).length, 1);
+		for (const version of versions) {
+			assert.match(version, /^\d+\.\d+\.\d+$/);
+		}
+		// The existing Build Validation (built-in Template, include.config selects the declaration) accepts and integrates it.
+		assert.deepEqual([inspection.buildValidation.valid, inspection.buildValidation.diagnostics], [true, []]);
+		const dependencies = inspection.buildDependencies;
+		assert.equal(dependencies.declarationNotSelected, false);
+		assert.deepEqual(dependencies.entries.filter((entry: string) => entry.startsWith('declared:')), [
+			'declared:nuget:PrimitiveAppEditor.Fixture.Declared@1.0.0',
+			'declared:npm.dependencies:primitive-app-editor-fixture-declared@1.0.0',
+		]);
+		// Not a generated dependency name (the validator would reject it; the declared names stay distinct).
+		const generated = dependencies.entries.filter((entry: string) => entry.startsWith('generated:')).map((entry: string) => entry.split(':')[2].split('@')[0].toLowerCase());
+		assert.ok(generated.length > 0);
+		for (const name of ['primitiveappeditor.fixture.declared', 'primitive-app-editor-fixture-declared']) {
+			assert.ok(!generated.includes(name), name);
+		}
+	});
+
+	test('existing fixtures are unchanged: no application dependency declaration outside dependency-declaration-project', async () => {
+		for (const fixture of generator.fixtureNames.filter((name: string) => name !== 'dependency-declaration-project')) {
+			const { directory, inspection } = await generate(fixture);
+			assert.ok(!existsSync(join(directory, 'config', 'application.dependencies.json')), fixture);
+			assert.ok(!inspection.buildDependencies?.entries.some((entry: string) => entry.startsWith('declared:')), fixture);
+		}
+	});
+
 	test('the same input yields the same fixture (fixed UUID / timestamp)', async () => {
 		for (const fixture of generator.fixtureNames) {
 			const first = await generate(fixture);
@@ -369,6 +410,23 @@ describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
 			assert.deepEqual([manifest.fixture, manifest.checkpoint], [entry.fixture, entry.checkpoint]);
 		}
 		assert.deepEqual(JSON.parse(readFileSync(join(root, 'seeded-project+timezone-tokyo.user-data', 'User', 'settings.json'), 'utf8')), { 'primitiveAppEditor.timestamp.timeZone': 'Asia/Tokyo' });
+	});
+
+	test('the Step 6 re-verification fixture (dependency-declaration-project) builds from a plan', async () => {
+		const root = fresh('plan-step6');
+		const step6 = {
+			version: 1,
+			generator: 'tooling.gui-fixtures',
+			fixtures: [
+				{ checkpoint: 'cp.build.application-dependencies', fixture: 'dependency-declaration-project', path: 'cp.build.application-dependencies/dependency-declaration-project' },
+			],
+			profiles: [],
+		};
+		assert.equal(await generator.main(['--plan', writePlan(step6), root], silent.log, silent.error), 0);
+		const directory = join(root, 'cp.build.application-dependencies', 'dependency-declaration-project');
+		const manifest = JSON.parse(readFileSync(join(directory, 'fixture.manifest.json'), 'utf8'));
+		assert.deepEqual([manifest.fixture, manifest.checkpoint], ['dependency-declaration-project', 'cp.build.application-dependencies']);
+		assert.equal(readFileSync(join(directory, 'config', 'application.dependencies.json'), 'utf8'), generator.applicationDependencyDeclarationDocument());
 	});
 
 	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {

@@ -4435,8 +4435,16 @@ section:
         depends_on:
           - "tooling.gui-fixtures"
           - "build.application-dependency-declaration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: FixtureName.DependencyDeclarationProject ('dependency-declaration-project') + seedDependencyDeclaration: openProjectDirectory (empty-project) + RegistryService table 'item' (text name, fixed UUIDs 0xe00/0xe01) + RawDataService 1 row (0xe10) + file config/application.dependencies.json written through IFileService (nuget 'PrimitiveAppEditor.Fixture.Declared' 1.0.0 / npm dependencies 'primitive-app-editor-fixture-declared' 1.0.0; fixture-only names, exact versions, no devDependencies); no direct SQL"
+          - "Generation-time validation: parseApplicationDependencyDeclaration(document, WEB_PROGRAM_GENERATED_DEPENDENCIES) (the Build declaration validator) must accept exactly 1 NuGet / 1 npm dependency, otherwise the generation fails and leaves no directory; no registry existence check / restore"
+          - "Integration fix (tool-side consumer of build.application-dependency-declaration): inspectFixture's loadBuildAuthoringData now reads config/application.dependencies.json as applicationDependencyDeclaration exactly as the Workbench (primitiveAppEditorService) does; without it the Build Validation of a fixture with the declaration threw 'could not be read'. New inspection field buildDependencies lists the integrated dependency list; existing buildValidation shape unchanged"
+          - "tools/primitive-app-editor/gui-debugger/gui_debugger/workspace.py: FIXTURE_NAMES extended with 'dependency-declaration-project' (test_workspace test_names_match_fixtures_ts asserts equality with fixtures.ts FixtureName)"
+          - "tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: new tests (content: item 1 row, manifest.files, declaration document, exact versions, Build Validation valid with declared nuget/npm entries integrated and names distinct from generated ones; existing fixtures have no declaration; Fixture Plan for cp.build.application-dependencies records the checkpoint) and the existing determinism test covers the new fixture via fixtureNames"
+          - "Verification: node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts -> 27 tests, 27 pass; python3 -m unittest discover -s tools/primitive-app-editor/gui-debugger/tests -> 163 tests OK (28 skipped); CLI smoke 'generate.ts dependency-declaration-project <new dir>' exit 0"
+          - "tools/primitive-app-editor/gui-fixtures/README.md: Fixtures table row for dependency-declaration-project"
+          - "Commit 0ac73a7a"
         remaining: []
 
       - id: "tooling.gui-maps-step6-reverification-fixes"
