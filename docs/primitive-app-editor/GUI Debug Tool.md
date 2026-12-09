@@ -1899,11 +1899,15 @@ designed_pending_step6_reverification:
     spec: "Editor UI.md §6 Inline Validation / §9 Relation / §19、App Editer.md §10 Validate"
     fixture: "uuid-relation-project"
     steps:
-      - "Relation 'Account Ref' の Registry Editor Tab -> Add Join -> main column 'user' (uuid) を選択"
-      - "join column 候補で text 列 'name' に型が合わない理由が表示される (UUIDなし)"
+      - "Relation 'Account Ref' の Registry Editor Tab -> Add Join -> join table 'account' -> main column 'Row Identity' を選択"
+      - "join column 候補で text 列 'name' に Row Identity は uuid 列とのみ結合できる理由、'Row Identity' に両方を Row Identity にできない理由が表示される (UUIDなし)"
       - "'name' を選択 -> join 一覧の件数は不変、join 一覧近傍に理由の Inline Message (editor.registry.relation-joins.message)"
-      - "'Row Identity' を選択 -> join が追加され、Inline Message が消える"
+      - "Add Join -> join table 'account' -> main column 'user' (uuid) -> join column 'Row Identity' -> relation type を選択 -> join が追加され、Inline Message が消える"
     markers_to_add: ["editor.registry.relation-joins.message"]
+    note: >-
+      期待結果の Authority は App Editer.md §10 Validate (Issue #269 Owner判断)。kind 不一致による拒否は
+      一方が Row Identity で他方が非 uuid 列の組のみを対象とし、Registry Column 同士の kind 不一致 (例: uuid 列 'user' と text 列 'name') は
+      現行契約で受理されるため reject を期待しない。array / json 列の拒否、Save時 reject の文言、UUID を含まないことは単体 / 統合テストの責務
 
   - id: "cp.build.application-dependencies"
     writes: "working-directory"
@@ -2512,4 +2516,25 @@ Code OSS本体 = 改変しない
   cp.build.export-selection-persistence      未保存 / 保存済みの状態と default_items の寿命に合わせて step を追加・訂正
   cp.inspector.function-binding-constructor  明示値 (explicit) / absent (default) の区別と Reset to Default の step・marker を追加
   dependency-declaration-project             宣言に生成依存と同じ名前を含めない (生成依存と同じ名前は reject)
+```
+
+### 解決済み: cp.registry.relation-join-validation の期待と App Editer.md §10 Validate の整合 (設計変更, Issue #269 / Owner判断)
+
+```text
+PR #268 監査の別論点。§17 designed_pending (Step 6 再検証) の cp.registry.relation-join-validation は
+uuid 列 'user' と text 列 'name' の Join の拒否を期待していたが、App Editer.md §10 Validate は
+kind 不一致を一方が Row Identity の場合のみ reject し、Registry Column 同士の kind 不一致は受理する。
+Owner判断 (Issue #269): 選択肢 (b)。Authority は App Editer.md §10 Validate。Checkpoint の期待を根拠に Core の Validation ルールを変更しない
+
+cp.registry.relation-join-validation (steps / note)
+  = reject の検証を main column 'Row Identity' (member) と join column 'name' (account, text) の組に変更
+    ('Row Identity' 同士の候補にも理由が表示されることを併せて確認)
+  = Inline Message の解消を main column 'user' (uuid) と join column 'Row Identity' の有効な Join の追加で確認
+  = Registry Column 同士に kind 等価制約を新設しない (note に明記)
+Verification Fixture uuid-relation-project = 変更しない
+  (member の 'user' (uuid) / Row Identity、account の 'name' (text) / Row Identity で全 step を満たす)
+GUI Map = 未作成 (tooling.gui-maps-step6-reverification-fixes が本 step から作成する。Bundle の title / reference は変更不要)
+App Editer.md §10 Validate / Editor UI.md §9 Relation / Inline Validation の契約と実装 = 変更しない
+roadmap.yaml = 変更しない (修正 Bundle 不要。既存Bundleの status / evidence / remaining / depends_on を変更しない)
+Code OSS本体 = 改変しない
 ```
