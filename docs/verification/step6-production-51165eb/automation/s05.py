@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read())
+editor_click('editor.registry.add-enum-value')
+editor_click('editor.registry.add-enum-value')
+print(editor_text())
+print(props())
+print(markers('.part.auxiliarybar'))
+shot('05-enum-values-added')

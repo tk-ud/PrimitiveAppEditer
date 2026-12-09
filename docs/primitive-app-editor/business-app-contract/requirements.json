@@ -1,0 +1,1207 @@
+{
+	"version": 1,
+	"sources": {
+		"app": "docs/primitive-app-editor/業務管理アプリ.md",
+		"inv": "docs/primitive-app-editor/業務管理アプリ-在庫管理.md"
+	},
+	"note": "Requirements of the Sample Application spec (Owner decisions OQ-02..OQ-19 applied). Each quote is an exact substring of the cited line. Regenerate the line numbers when the spec changes; tests/contract_test.py fails on drift.",
+	"requirements": [
+		{
+			"id": "R-001",
+			"source": "app",
+			"lines": [
+				21,
+				21
+			],
+			"quote": "JSON Contract (docs/primitive-app-editor/business-app-contract/)"
+		},
+		{
+			"id": "R-002",
+			"source": "app",
+			"lines": [
+				134,
+				134
+			],
+			"quote": "= kind・型・Enum参照・Registry Validation・Schema変更規則は Editor側の既存契約に統一し、Application独自の型体系を作らない"
+		},
+		{
+			"id": "R-003",
+			"source": "app",
+			"lines": [
+				131,
+				131
+			],
+			"quote": "= Editor は PostgreSQL の reg を読み書きしない"
+		},
+		{
+			"id": "R-004",
+			"source": "app",
+			"lines": [
+				139,
+				139
+			],
+			"quote": "reg schemaはApplication Registryの保存領域であり、EF CoreのmigrationでApplicationが作成する"
+		},
+		{
+			"id": "R-005",
+			"source": "app",
+			"lines": [
+				198,
+				198
+			],
+			"quote": "registry_history:            # §2.4 / §7.4 の変更履歴"
+		},
+		{
+			"id": "R-006",
+			"source": "app",
+			"lines": [
+				235,
+				235
+			],
+			"quote": "`config/application.registry-metadata.json` はApplicationコード (Working Directory) であり、Applicationが正本を持つ。"
+		},
+		{
+			"id": "R-007",
+			"source": "app",
+			"lines": [
+				265,
+				265
+			],
+			"quote": "metadata の検証 (Deploy / §7.4 で同じ規則)"
+		},
+		{
+			"id": "R-008",
+			"source": "app",
+			"lines": [
+				277,
+				277
+			],
+			"quote": "Application Registryの変更に伴う物理Schema (items / logs のTable) の生成・変更は、PostgreSQLのfunction trigger"
+		},
+		{
+			"id": "R-009",
+			"source": "app",
+			"lines": [
+				287,
+				287
+			],
+			"quote": "物理Tableが既に存在する場合 (初回Deployで Core の 001_init_postgresql.sql が作成済み) は作成せず、"
+		},
+		{
+			"id": "R-010",
+			"source": "app",
+			"lines": [
+				297,
+				297
+			],
+			"quote": "= trigger の例外は reg の変更を含む transaction 全体を ROLLBACK する"
+		},
+		{
+			"id": "R-011",
+			"source": "app",
+			"lines": [
+				307,
+				307
+			],
+			"quote": "= API process の起動時、Application Module が登録した hosted service が、HTTP要求の受付より前に実行する"
+		},
+		{
+			"id": "R-012",
+			"source": "app",
+			"lines": [
+				317,
+				317
+			],
+			"quote": "初回Deploy (reg.deploy_state に succeeded が無い)"
+		},
+		{
+			"id": "R-013",
+			"source": "app",
+			"lines": [
+				325,
+				325
+			],
+			"quote": "再Deploy (succeeded が有る)"
+		},
+		{
+			"id": "R-014",
+			"source": "app",
+			"lines": [
+				337,
+				337
+			],
+			"quote": "= origin application の entity (稼働後に admin が追加した定義) は、Editor側に存在しないことを理由に削除しない"
+		},
+		{
+			"id": "R-015",
+			"source": "app",
+			"lines": [
+				342,
+				342
+			],
+			"quote": "成功 -> deploy_state を succeeded (definition / definition_hash / summary) で記録する。比較基準 (base) が今回の definition になる"
+		},
+		{
+			"id": "R-016",
+			"source": "app",
+			"lines": [
+				344,
+				344
+			],
+			"quote": "succeeded の記録・比較基準は更新しない"
+		},
+		{
+			"id": "R-017",
+			"source": "app",
+			"lines": [
+				355,
+				355
+			],
+			"quote": "= admin が1人もいない状態から、固定パスワード・秘密情報のハードコードなしに最初の admin を登録する"
+		},
+		{
+			"id": "R-018",
+			"source": "app",
+			"lines": [
+				369,
+				369
+			],
+			"quote": "= password / hash を log・deploy_state・registry_history・応答へ出力しない"
+		},
+		{
+			"id": "R-019",
+			"source": "app",
+			"lines": [
+				497,
+				497
+			],
+			"quote": "`not_null` / `unique` / `writable` / `searchable` はApp Editer.md §8の意味に従う。"
+		},
+		{
+			"id": "R-020",
+			"source": "app",
+			"lines": [
+				546,
+				546
+			],
+			"quote": "- 認証情報 (pass_hash / token_hash) は `exposure hidden` とし、検索・取得・履歴・応答のいずれにも含めない。"
+		},
+		{
+			"id": "R-021",
+			"source": "app",
+			"lines": [
+				557,
+				557
+			],
+			"quote": "= 現在状態 (active | deleted)。INSERT で active、DELETE で deleted"
+		},
+		{
+			"id": "R-022",
+			"source": "app",
+			"lines": [
+				562,
+				562
+			],
+			"quote": "= admin は include_deleted=true で削除済みも検索・取得できる (§10.2)"
+		},
+		{
+			"id": "R-023",
+			"source": "app",
+			"lines": [
+				571,
+				571
+			],
+			"quote": "Enumの構造・参照・保存形式はApp Editer.md §11に従う。"
+		},
+		{
+			"id": "R-024",
+			"source": "app",
+			"lines": [
+				579,
+				579
+			],
+			"quote": "| auth_role | admin, normal | auth, role | users.auth_role (システム管理権限) |"
+		},
+		{
+			"id": "R-025",
+			"source": "app",
+			"lines": [
+				580,
+				580
+			],
+			"quote": "| business_role | manager, staff | business, role | users.business_role (業務権限) |"
+		},
+		{
+			"id": "R-026",
+			"source": "app",
+			"lines": [
+				592,
+				592
+			],
+			"quote": "ログインID       = items.users.name (unique)"
+		},
+		{
+			"id": "R-027",
+			"source": "app",
+			"lines": [
+				593,
+				593
+			],
+			"quote": "Password         = bcrypt (work factor 12)"
+		},
+		{
+			"id": "R-028",
+			"source": "app",
+			"lines": [
+				594,
+				594
+			],
+			"quote": "Access Token     = JWT Bearer。有効期限 15分"
+		},
+		{
+			"id": "R-029",
+			"source": "app",
+			"lines": [
+				595,
+				595
+			],
+			"quote": "Refresh Token    = 256 bit の乱数 (base64url)。有効期限 7日。Server側は SHA-256 hash を items.auth_sessions に保存する"
+		},
+		{
+			"id": "R-030",
+			"source": "app",
+			"lines": [
+				597,
+				597
+			],
+			"quote": "= Refresh Token は HttpOnly Cookie にだけ置く (JavaScript から読めない)"
+		},
+		{
+			"id": "R-031",
+			"source": "app",
+			"lines": [
+				633,
+				633
+			],
+			"quote": "-> 更新前の auth_sessions に revoked_at と replaced_by を設定する (更新前の token を無効化する、Rotation)"
+		},
+		{
+			"id": "R-032",
+			"source": "app",
+			"lines": [
+				644,
+				644
+			],
+			"quote": "= 当該 auth_sessions を失効させ (revoked_at)、Cookie を削除する。Client は Access Token を破棄する"
+		},
+		{
+			"id": "R-033",
+			"source": "app",
+			"lines": [
+				682,
+				682
+			],
+			"quote": "= users を auth_role normal / business_role staff / current_status active で登録する"
+		},
+		{
+			"id": "R-034",
+			"source": "app",
+			"lines": [
+				690,
+				690
+			],
+			"quote": "= API が 401 token_expired を返した場合、refresh を1回だけ行い、成功すれば元の要求を1回だけ再送する"
+		},
+		{
+			"id": "R-035",
+			"source": "app",
+			"lines": [
+				615,
+				615
+			],
+			"quote": "署名鍵     = Deploy環境の設定 Auth:SigningKey (base64、32 byte 以上)。repository / Build Output / log に置かない"
+		},
+		{
+			"id": "R-036",
+			"source": "app",
+			"lines": [
+				657,
+				657
+			],
+			"quote": "= header X-CSRF-Protection: 1 が有ること (cross-origin の単純要求を不可にし、CORS preflight を必須にする)"
+		},
+		{
+			"id": "R-037",
+			"source": "app",
+			"lines": [
+				708,
+				708
+			],
+			"quote": "= admin であることを理由に業務権限を付与しない。manager であることを理由にシステム管理権限を付与しない"
+		},
+		{
+			"id": "R-038",
+			"source": "app",
+			"lines": [
+				724,
+				724
+			],
+			"quote": "= role の変更は §7.6 (Admin) だけが行い、自分自身の role は変更できない (403 self_role_change_forbidden)"
+		},
+		{
+			"id": "R-039",
+			"source": "app",
+			"lines": [
+				744,
+				744
+			],
+			"quote": "= Application Module は Authorization FallbackPolicy に「全拒否」を登録する"
+		},
+		{
+			"id": "R-040",
+			"source": "app",
+			"lines": [
+				799,
+				799
+			],
+			"quote": "= 指定したタグを全て含む Enum だけを返す (AND)。未指定は全Enum"
+		},
+		{
+			"id": "R-041",
+			"source": "app",
+			"lines": [
+				794,
+				794
+			],
+			"quote": "= 利用者が crud.read できない Table は tables に含めない (admin は全Table)"
+		},
+		{
+			"id": "R-042",
+			"source": "app",
+			"lines": [
+				847,
+				847
+			],
+			"quote": "= Registry変更 (reg の行) と物理Schema変更 (§2.4 trigger) と registry_history の記録を 1 transaction で行う"
+		},
+		{
+			"id": "R-043",
+			"source": "app",
+			"lines": [
+				829,
+				829
+			],
+			"quote": "Registry Validation (Editor側と同じ規則、App Editer.md §6 / §8 / §10 / §11)"
+		},
+		{
+			"id": "R-044",
+			"source": "app",
+			"lines": [
+				850,
+				850
+			],
+			"quote": "= Table削除で物理Tableに Row がある -> confirm_drop_data true が無い場合 409 confirmation_required"
+		},
+		{
+			"id": "R-045",
+			"source": "app",
+			"lines": [
+				896,
+				896
+			],
+			"quote": "= items / logs は Registry から組み立てる動的SQL (identifier は Registry の値だけを quote して使い、値は parameter で渡す)。EF Core を使わない"
+		},
+		{
+			"id": "R-046",
+			"source": "app",
+			"lines": [
+				882,
+				882
+			],
+			"quote": "= kind / enum / not_null / date / timestamp / array の規則は Core の生成API と同じ (App Editer.md §31 Request Validation)"
+		},
+		{
+			"id": "R-047",
+			"source": "app",
+			"lines": [
+				725,
+				725
+			],
+			"quote": "= 最後の active な admin を admin でなくす / 削除する変更は 409 last_admin"
+		},
+		{
+			"id": "R-048",
+			"source": "app",
+			"lines": [
+				934,
+				934
+			],
+			"quote": "     success・同じ request_hash             -> ROLLBACK、保存した response (HTTP status と body) を返す (業務データを変更しない)"
+		},
+		{
+			"id": "R-049",
+			"source": "app",
+			"lines": [
+				935,
+				935
+			],
+			"quote": "     success / failure・異なる request_hash -> ROLLBACK、409 idempotency_key_conflict (業務データ・mutations 行を変更しない)"
+		},
+		{
+			"id": "R-050",
+			"source": "app",
+			"lines": [
+				931,
+				931
+			],
+			"quote": "     = 5秒を超える -> ROLLBACK、409 idempotency_in_progress (業務データを変更しない)"
+		},
+		{
+			"id": "R-051",
+			"source": "app",
+			"lines": [
+				936,
+				936
+			],
+			"quote": "     failure・同じ request_hash             -> 4 へ (失敗後の再実行)"
+		},
+		{
+			"id": "R-052",
+			"source": "app",
+			"lines": [
+				941,
+				941
+			],
+			"quote": "6. COMMIT (業務データと success の記録が同時に確定する)"
+		},
+		{
+			"id": "R-053",
+			"source": "app",
+			"lines": [
+				980,
+				980
+			],
+			"quote": "UPDATE -> 値が変わった Column だけを記録する"
+		},
+		{
+			"id": "R-054",
+			"source": "app",
+			"lines": [
+				985,
+				985
+			],
+			"quote": "= { \"kind\": <kind>, \"element_kind\": <element_kind | null>, \"value\": <App Editer.md §31 Response Value の JSON表現 | null> }"
+		},
+		{
+			"id": "R-055",
+			"source": "app",
+			"lines": [
+				1002,
+				1002
+			],
+			"quote": "= 既存の履歴 (items_data / items_status / mutations) を変更・削除しない"
+		},
+		{
+			"id": "R-056",
+			"source": "app",
+			"lines": [
+				1013,
+				1013
+			],
+			"quote": "検索UI・検索APIは、対象Table (DTO指定時はmain_table と join_table) のRegistryから利用可能な条件を解決する。"
+		},
+		{
+			"id": "R-057",
+			"source": "app",
+			"lines": [
+				1053,
+				1053
+			],
+			"quote": "= 複数Column間は OR"
+		},
+		{
+			"id": "R-058",
+			"source": "app",
+			"lines": [
+				1055,
+				1055
+			],
+			"quote": "business = 期間重複: period_start <= end かつ (period_end >= start または period_end が null)。境界を含む"
+		},
+		{
+			"id": "R-059",
+			"source": "app",
+			"lines": [
+				1061,
+				1061
+			],
+			"quote": "= text 条件と期間条件は AND"
+		},
+		{
+			"id": "R-060",
+			"source": "app",
+			"lines": [
+				1067,
+				1067
+			],
+			"quote": "= values には exposure が利用者に見える Column だけを含める (DTOの結合結果にも適用)"
+		},
+		{
+			"id": "R-061",
+			"source": "app",
+			"lines": [
+				1091,
+				1091
+			],
+			"quote": "= [{ table_id, column_uuid }] (Table・Column を一意に識別する参照)"
+		},
+		{
+			"id": "R-062",
+			"source": "app",
+			"lines": [
+				1211,
+				1211
+			],
+			"quote": "component: \"radio_group\""
+		},
+		{
+			"id": "R-063",
+			"source": "app",
+			"lines": [
+				1368,
+				1368
+			],
+			"quote": "= Column の役割は DTO の main_table の roles (§2.3) から解決する。Column名をハードコードしない"
+		},
+		{
+			"id": "R-064",
+			"source": "app",
+			"lines": [
+				1392,
+				1392
+			],
+			"quote": "保存     = logs.dashboard (body_markdown、author、created_at)"
+		},
+		{
+			"id": "R-065",
+			"source": "app",
+			"lines": [
+				1403,
+				1403
+			],
+			"quote": "取得     = polling。Client は 30秒ごとに GET /api/notifications/unread-count、通知画面で GET /api/notifications"
+		},
+		{
+			"id": "R-066",
+			"source": "app",
+			"lines": [
+				1415,
+				1415
+			],
+			"quote": "= 通知の発生条件は各業務ロジックが決める。通知serviceは業務内容を解釈しない"
+		},
+		{
+			"id": "R-067",
+			"source": "app",
+			"lines": [
+				1430,
+				1430
+			],
+			"quote": "集計Engine   = 両方式で共通。spec を検証し、Registry から parameter化した SQL を組み立てて実行する"
+		},
+		{
+			"id": "R-068",
+			"source": "app",
+			"lines": [
+				1442,
+				1442
+			],
+			"quote": "function: \"count | sum | avg | min | max\""
+		},
+		{
+			"id": "R-069",
+			"source": "app",
+			"lines": [
+				1431,
+				1431
+			],
+			"quote": "結果         = logs.aggregated に spec・期間・values・status を保存する (再集計できる)"
+		},
+		{
+			"id": "R-070",
+			"source": "app",
+			"lines": [
+				1493,
+				1493
+			],
+			"quote": "apply    draft -> { state: applied, send: false, completed: false }"
+		},
+		{
+			"id": "R-071",
+			"source": "app",
+			"lines": [
+				1508,
+				1508
+			],
+			"quote": "形式 = ProblemDetails (Content-Type application/problem+json)"
+		},
+		{
+			"id": "R-072",
+			"source": "app",
+			"lines": [
+				1545,
+				1545
+			],
+			"quote": "= code で処理を分岐する (title / detail の文字列で分岐しない)"
+		},
+		{
+			"id": "R-073",
+			"source": "app",
+			"lines": [
+				1550,
+				1550
+			],
+			"quote": "= 未処理例外は 500 internal_error に変換する (exception handler)。例外の内容を応答に含めない"
+		},
+		{
+			"id": "R-074",
+			"source": "app",
+			"lines": [
+				101,
+				101
+			],
+			"quote": "= PostgreSQL timestamptz、UTC保存 (App Editer.md §8 Date / Timestamp)。API は UTC の ISO 8601 (Z)"
+		},
+		{
+			"id": "R-075",
+			"source": "app",
+			"lines": [
+				98,
+				98
+			],
+			"quote": "= 全業務Table (items / logs の全Table) に kind timestamp、not_null、writable false で付与する"
+		},
+		{
+			"id": "R-076",
+			"source": "app",
+			"lines": [
+				105,
+				105
+			],
+			"quote": "= /details?table_id=<uuid>&id=<uuid>[&dto_id=<uuid>]"
+		},
+		{
+			"id": "R-077",
+			"source": "app",
+			"lines": [
+				63,
+				63
+			],
+			"quote": "= NuGet / npm の依存は config/application.dependencies.json に exact version で宣言する"
+		},
+		{
+			"id": "R-078",
+			"source": "app",
+			"lines": [
+				1099,
+				1099
+			],
+			"quote": "- 基本的にDB registryを参照してmap関数でUIを作る"
+		},
+		{
+			"id": "R-079",
+			"source": "app",
+			"lines": [
+				1100,
+				1100
+			],
+			"quote": "- table 専用のinterfaceは作らない"
+		},
+		{
+			"id": "R-080",
+			"source": "app",
+			"lines": [
+				1546,
+				1546
+			],
+			"quote": "= validation_failed は errors の field (Column名) に対応する Control の近傍に Inline 表示する"
+		},
+		{
+			"id": "R-081",
+			"source": "app",
+			"lines": [
+				1584,
+				1584
+			],
+			"quote": "  前提か   = Application の Deploy (§2.3 / §2.5) の前提。実装されるまで Deploy を実装しない"
+		},
+		{
+			"id": "R-082",
+			"source": "app",
+			"lines": [
+				1647,
+				1647
+			],
+			"quote": "- AgentはJSONに存在しない仕様を独自補完しない。"
+		},
+		{
+			"id": "R-083",
+			"source": "app",
+			"lines": [
+				685,
+				685
+			],
+			"quote": "= users の insert は logs.mutations / items_status / items_data を記録する (operation auth.sign_up、§8 / §9。pass_hash は記録しない)"
+		},
+		{
+			"id": "R-101",
+			"source": "inv",
+			"lines": [
+				7,
+				7
+			],
+			"quote": "  = 仕入れ・販売・整備・予約・棚卸し・cleanup は Application側の Function (業務処理) として実装する"
+		},
+		{
+			"id": "R-102",
+			"source": "inv",
+			"lines": [
+				8,
+				8
+			],
+			"quote": "= 各業務処理は複数Tableへの変更を同じ transaction で確定する (業務管理アプリ.md §8 の mutation 記録を含む)"
+		},
+		{
+			"id": "R-103",
+			"source": "inv",
+			"lines": [
+				208,
+				208
+			],
+			"quote": "業務ログ = 各業務ログは product_id で stock_config と関連付け、個体管理の場合は対象個体 (items) も関連付ける"
+		},
+		{
+			"id": "R-104",
+			"source": "inv",
+			"lines": [
+				209,
+				209
+			],
+			"quote": "在庫数量増減専用のログは作成しない。在庫変動の業務事実は仕入れ・販売・整備・棚卸しの各業務ログを使用する"
+		},
+		{
+			"id": "R-105",
+			"source": "inv",
+			"lines": [
+				251,
+				251
+			],
+			"quote": "= 残りの数量を FIFO で選ぶ: 使用可能な個体を buying_date の古い順、同じ日時は uuid 順"
+		},
+		{
+			"id": "R-106",
+			"source": "inv",
+			"lines": [
+				248,
+				248
+			],
+			"quote": "= items (個体の明示指定) が有る場合は優先する"
+		},
+		{
+			"id": "R-107",
+			"source": "inv",
+			"lines": [
+				160,
+				160
+			],
+			"quote": "使用可能   = buyed, reserved                       (販売・整備使用に選択できる)"
+		},
+		{
+			"id": "R-108",
+			"source": "inv",
+			"lines": [
+				185,
+				185
+			],
+			"quote": "= current は buyed + reserved の個体数と常に一致する (各業務処理の transaction の終了時に検証し、不一致 -> ROLLBACK / 500)"
+		},
+		{
+			"id": "R-109",
+			"source": "inv",
+			"lines": [
+				188,
+				188
+			],
+			"quote": "= 数量は 0 より大きい有限の小数を許可する"
+		},
+		{
+			"id": "R-110",
+			"source": "inv",
+			"lines": [
+				194,
+				194
+			],
+			"quote": "= current が 0 で、未完了個体 (await stock / buyed / reserved) が存在しない場合に限る"
+		},
+		{
+			"id": "R-111",
+			"source": "inv",
+			"lines": [
+				303,
+				303
+			],
+			"quote": "= pending は在庫を変更しない"
+		},
+		{
+			"id": "R-112",
+			"source": "inv",
+			"lines": [
+				339,
+				339
+			],
+			"quote": "= stock_config.current = stock_config.current + diff (棚卸し結果で直接上書きしない)"
+		},
+		{
+			"id": "R-113",
+			"source": "inv",
+			"lines": [
+				333,
+				333
+			],
+			"quote": "= decision reject、verdicter、decided_at を記録する。stock_config.current と個体を変更しない"
+		},
+		{
+			"id": "R-114",
+			"source": "inv",
+			"lines": [
+				327,
+				327
+			],
+			"quote": "  = business_role manager のみ (staff -> 403 forbidden)。auth_role admin であることは評決権限を与えない"
+		},
+		{
+			"id": "R-115",
+			"source": "inv",
+			"lines": [
+				357,
+				357
+			],
+			"quote": "= 帳簿在庫 (stock_config)・個体状態 (trade_unique_item)・承認記録 (stocks_verification)・mutation・通知を同じ transaction で確定する"
+		},
+		{
+			"id": "R-116",
+			"source": "inv",
+			"lines": [
+				349,
+				349
+			],
+			"quote": "= 自動確定せず、評決者の approve でのみ確定する"
+		},
+		{
+			"id": "R-117",
+			"source": "inv",
+			"lines": [
+				372,
+				372
+			],
+			"quote": "= status が sold / used / lost で、終端の日時 (sold_date / used_date / losted) が保存期間より前の trade_unique_item"
+		},
+		{
+			"id": "R-118",
+			"source": "inv",
+			"lines": [
+				375,
+				375
+			],
+			"quote": "= Application設定値 Inventory:CleanupRetentionDays (日数、既定 365、1 以上)。設定は Deploy環境で変更する"
+		},
+		{
+			"id": "R-119",
+			"source": "inv",
+			"lines": [
+				384,
+				384
+			],
+			"quote": "= 業務ログ (purchase / sales / maintenance / stocks_verification) は cleanup の対象外 (items の uuid 参照は残す)"
+		},
+		{
+			"id": "R-120",
+			"source": "inv",
+			"lines": [
+				382,
+				382
+			],
+			"quote": "4. audit archive: stock_config.audit_archive true の商品の対象個体を logs.trade_unique_item_archive へ複製する"
+		},
+		{
+			"id": "R-121",
+			"source": "inv",
+			"lines": [
+				148,
+				148
+			],
+			"quote": "既存のEnum値を維持する。"
+		},
+		{
+			"id": "R-122",
+			"source": "inv",
+			"lines": [
+				227,
+				227
+			],
+			"quote": "個体管理 = quantity 個の trade_unique_item を status await stock、purchase = 当該 purchase で発行する。purchase.items に記録する"
+		},
+		{
+			"id": "R-123",
+			"source": "inv",
+			"lines": [
+				233,
+				233
+			],
+			"quote": "個体管理 = 当該 purchase の await stock の個体を buyed へ変更し、buying_date を記録する"
+		},
+		{
+			"id": "R-124",
+			"source": "inv",
+			"lines": [
+				142,
+				142
+			],
+			"quote": "- 全Tableの汎用CRUD: read all (trade_unique_item_archive は admin)、write none。"
+		},
+		{
+			"id": "R-125",
+			"source": "inv",
+			"lines": [
+				336,
+				336
+			],
+			"quote": "= 現在の stock_config.current が依頼時の book_current と異なる (依頼後に在庫が変動した) ->"
+		},
+		{
+			"id": "R-126",
+			"source": "inv",
+			"lines": [
+				378,
+				378
+			],
+			"quote": "2. 整合性検証: 個体管理の各商品について current == buyed + reserved の個体数"
+		},
+		{
+			"id": "R-084",
+			"source": "app",
+			"lines": [
+				923,
+				923
+			],
+			"quote": "同じ key の要求は、業務データを変更する前に key の排他を取得して直列化する。排他は業務 transaction の終了 (COMMIT / ROLLBACK) で解放される。"
+		},
+		{
+			"id": "R-085",
+			"source": "app",
+			"lines": [
+				929,
+				929
+			],
+			"quote": "     SELECT pg_advisory_xact_lock(hashtextextended('mutation:' || idempotency_key, 0))"
+		},
+		{
+			"id": "R-086",
+			"source": "app",
+			"lines": [
+				953,
+				953
+			],
+			"quote": "     success                      -> 何もしない (並行した再実行の success を failure に変えない)"
+		},
+		{
+			"id": "R-087",
+			"source": "app",
+			"lines": [
+				954,
+				954
+			],
+			"quote": "     異なる request_hash          -> 何もしない (別の要求・別の user の記録を変更しない)"
+		},
+		{
+			"id": "R-088",
+			"source": "app",
+			"lines": [
+				1591,
+				1591
+			],
+			"quote": "  = 前提が実装されるまで、それに依存する Application の機能は実装しない (business-app-contract/contract.json の implementability)"
+		},
+		{
+			"id": "R-089",
+			"source": "app",
+			"lines": [
+				1620,
+				1620
+			],
+			"quote": "Owner 判断の未確定事項 = なし"
+		},
+		{
+			"id": "R-127",
+			"source": "inv",
+			"lines": [
+				273,
+				273
+			],
+			"quote": "予約     POST /api/inventory/reservations         { idempotency_key, stock_config, items }   buyed    -> reserved"
+		},
+		{
+			"id": "R-128",
+			"source": "inv",
+			"lines": [
+				274,
+				274
+			],
+			"quote": "予約解除 POST /api/inventory/reservations/release { idempotency_key, stock_config, items }   reserved -> buyed"
+		},
+		{
+			"id": "R-129",
+			"source": "inv",
+			"lines": [
+				287,
+				287
+			],
+			"quote": "  = 変更しない (buyed / reserved はどちらもカレント対象)"
+		},
+		{
+			"id": "R-130",
+			"source": "inv",
+			"lines": [
+				284,
+				284
+			],
+			"quote": "  = 対象の stock_config 行を SELECT ... FOR UPDATE し、続けて対象個体の行を lock してから状態を判定する"
+		},
+		{
+			"id": "R-131",
+			"source": "inv",
+			"lines": [
+				328,
+				328
+			],
+			"quote": "  = 依頼者自身 (manager) も自分の依頼を approve / reject できる。request_user と verdicter をそれぞれ記録する"
+		},
+		{
+			"id": "R-132",
+			"source": "inv",
+			"lines": [
+				332,
+				332
+			],
+			"quote": "  = 在庫の変動有無に関わらず実行できる (依頼後に帳簿在庫が変動した pending を閉じる手段)"
+		},
+		{
+			"id": "R-133",
+			"source": "inv",
+			"lines": [
+				308,
+				308
+			],
+			"quote": "    requested_lost_items = 帳簿より少ない場合に紛失とする使用可能な個体の明示指定 (省略可。評決まで stocks_verification に保存する)"
+		},
+		{
+			"id": "R-134",
+			"source": "inv",
+			"lines": [
+				313,
+				313
+			],
+			"quote": "      = 同じ list 内の重複、2つの list に同じ個体 -> 400 validation_failed"
+		},
+		{
+			"id": "R-135",
+			"source": "inv",
+			"lines": [
+				314,
+				314
+			],
+			"quote": "      = 対象の商品 (stock_config) の個体でない -> 400 validation_failed"
+		},
+		{
+			"id": "R-136",
+			"source": "inv",
+			"lines": [
+				343,
+				343
+			],
+			"quote": "        依頼時に保存した requested_lost_items を優先し、残りを FIFO (buying_date の古い順、同じ日時は uuid 順) で選ぶ"
+		},
+		{
+			"id": "R-137",
+			"source": "inv",
+			"lines": [
+				436,
+				436
+			],
+			"quote": "      reserve: \"選択した buyed の個体を予約。POST /api/inventory/reservations\""
+		},
+		{
+			"id": "R-138",
+			"source": "inv",
+			"lines": [
+				292,
+				292
+			],
+			"quote": "  = reserved は使用可能のまま。販売・整備の FIFO と明示指定、棚卸しの lost の選択は buyed / reserved を対象にする (§5.3 / §6.2 を変更しない)"
+		},
+		{
+			"id": "R-090",
+			"source": "app",
+			"lines": [
+				224,
+				224
+			],
+			"quote": "      table_registry     <- application.definition.json の registry.tables + metadata.tables"
+		},
+		{
+			"id": "R-091",
+			"source": "app",
+			"lines": [
+				225,
+				225
+			],
+			"quote": "      enum_registry      <- application.definition.json の registry.enums"
+		},
+		{
+			"id": "R-092",
+			"source": "app",
+			"lines": [
+				226,
+				226
+			],
+			"quote": "      dto_registry       <- application.definition.json の registry.relations + metadata.dtos"
+		},
+		{
+			"id": "R-093",
+			"source": "app",
+			"lines": [
+				228,
+				228
+			],
+			"quote": "  = top-level の tables / relations / functions / renderers / bindings は生成API の projection であり、reg の入力にしない"
+		},
+		{
+			"id": "R-094",
+			"source": "app",
+			"lines": [
+				232,
+				232
+			],
+			"quote": "    -> Deploy 失敗 (deploy_state failed、summary に欠けた key の path)。top-level の tables / relations で代替・補完しない"
+		},
+		{
+			"id": "R-095",
+			"source": "app",
+			"lines": [
+				314,
+				314
+			],
+			"quote": "  -> definition = { registry: application.definition.json の registry, metadata: registry-metadata } を正規化 (key順・配列順を決定的に) し、"
+		}
+	]
+}

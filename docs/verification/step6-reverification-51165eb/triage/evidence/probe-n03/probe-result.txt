@@ -1,0 +1,11 @@
+GET /api/probe/anon no-auth -> 200
+GET /api/tables/items/users no-auth -> 401
+GET /api/definition no-auth -> 401
+POST /api/tables/items/users no-auth -> 401
+DELETE /api/tables/items/users/00000000-0000-0000-0000-000000000001 no-auth -> 401
+POST /api/functions/x no-auth -> 401
+GET /api/tables/items/users with auth -> 500 (500 expected: no DB, request passed auth)
+OPTIONS preflight /api/tables/items/users -> 401
+--- variant 2: fallback policy that lets CORS preflight through
+GET /api/tables/items/users no-auth -> 401
+OPTIONS preflight -> HTTP/1.1 204 No Content Access-Control-Allow-Headers: authorization Access-Control-Allow-Methods: GET Access-Control-Allow-Origin: http://localhost:3000 

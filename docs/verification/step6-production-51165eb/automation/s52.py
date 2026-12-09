@@ -1,0 +1,6 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+page.locator('.part.auxiliarybar [data-pae-marker="inspector.binding"]').first.click(); time.sleep(1.5)
+print(page.evaluate("() => [...document.querySelectorAll('.tab')].map(t => t.getAttribute('aria-label') + (t.classList.contains('active')?'*':'')).join(' | ')"))
+print(editor_text()[:1500])
+print(aux()[:1500])
+shot('30-binding-component')

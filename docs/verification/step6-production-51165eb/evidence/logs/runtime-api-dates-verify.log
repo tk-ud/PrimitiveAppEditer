@@ -1,0 +1,6 @@
+columns [('kind', 'text', True), ('start_date', 'date', False), ('end_date', 'date', False), ('operator', 'text', True), ('values', 'json', False), ('status', 'json', False), ('created_at', 'timestamp', False)]
+PASS R-43 insert a logs.aggregated row with a period | expected 200 | actual 200
+PASS R-44 date only search: overlapping period finds it | expected ['fd9b706a-f469-451c-aaa8-e31265e4ecd8'] | actual ['fd9b706a-f469-451c-aaa8-e31265e4ecd8']
+PASS R-45 date only search: non overlapping period excludes it | expected [] | actual []
+PASS R-46 hybrid search: period + text | expected (['fd9b706a-f469-451c-aaa8-e31265e4ecd8'], []) | actual (['fd9b706a-f469-451c-aaa8-e31265e4ecd8'], [])
+passed 4 of 4

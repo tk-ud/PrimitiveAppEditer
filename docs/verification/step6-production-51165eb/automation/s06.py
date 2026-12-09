@@ -1,0 +1,6 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+print(configure_enum('user_role', 'User role', ['user role group'], [('admin', 'Admin'), ('normal', 'Normal')]))
+print(tree())
+print(editor_text())
+print(inline_messages())
+shot('06-enum-user_role-saved')

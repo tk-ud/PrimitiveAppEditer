@@ -1,0 +1,564 @@
+[
+ {
+  "id": "R-01",
+  "name": "sign-in with a wrong pass is rejected",
+  "expected": 401,
+  "actual": 401,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-02",
+  "name": "admin sign-in returns token and role",
+  "expected": [
+   200,
+   "admin"
+  ],
+  "actual": [
+   200,
+   "admin"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-03",
+  "name": "logs.auth records sign_in",
+  "expected": "1",
+  "actual": "1",
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-04",
+  "name": "private API without token is 401",
+  "expected": 401,
+  "actual": 401,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-05",
+  "name": "sign-up with pass_confirm mismatch is 400",
+  "expected": 400,
+  "actual": 400,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-06",
+  "name": "sign-up creates a normal user and logs.auth sign_up",
+  "expected": [
+   201,
+   "normal",
+   "1"
+  ],
+  "actual": [
+   201,
+   "normal",
+   "1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-07",
+  "name": "duplicate sign-up id is 409",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-08",
+  "name": "normal sign-in",
+  "expected": [
+   200,
+   "normal"
+  ],
+  "actual": [
+   200,
+   "normal"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-09",
+  "name": "registry tables lists the 10 tables",
+  "expected": [
+   200,
+   10
+  ],
+  "actual": [
+   200,
+   10
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-10",
+  "name": "registry enums (enum_registry not in Application Definition) answers 501",
+  "expected": 501,
+  "actual": 501,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-11",
+  "name": "registry dtos lists the 3 relations",
+  "expected": [
+   200,
+   3
+  ],
+  "actual": [
+   200,
+   3
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-12",
+  "name": "POST /api/crud creates an employee (columns: user,index,name,kana,current_status,others,created_at)",
+  "expected": [
+   200,
+   false
+  ],
+  "actual": [
+   200,
+   false
+  ],
+  "result": "passed",
+  "evidence": {
+   "mutation_uuid": "e78d63af-0594-4e26-ad5a-97ffc2945718",
+   "table_uuid": "ab4f6a98-c351-45da-9099-2b195fa5e5eb",
+   "replayed": false
+  }
+ },
+ {
+  "id": "R-13",
+  "name": "same idempotency_key replays the same mutation without a second row",
+  "expected": [
+   200,
+   true,
+   "e78d63af-0594-4e26-ad5a-97ffc2945718",
+   "ab4f6a98-c351-45da-9099-2b195fa5e5eb",
+   "1",
+   "1"
+  ],
+  "actual": [
+   200,
+   true,
+   "e78d63af-0594-4e26-ad5a-97ffc2945718",
+   "ab4f6a98-c351-45da-9099-2b195fa5e5eb",
+   "1",
+   "1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-14",
+  "name": "items_status insert and items_data rows recorded for the insert",
+  "expected": [
+   "insert",
+   true
+  ],
+  "actual": [
+   "insert",
+   true
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-15",
+  "name": "PATCH updates the row and records items_data",
+  "expected": [
+   200,
+   "Taro Step6 Updated",
+   "1"
+  ],
+  "actual": [
+   200,
+   "Taro Step6 Updated",
+   "1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-16",
+  "name": "PATCH with an unknown column is 400",
+  "expected": 400,
+  "actual": 400,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-17",
+  "name": "text search finds the employee",
+  "expected": [
+   200,
+   [
+    "ab4f6a98-c351-45da-9099-2b195fa5e5eb"
+   ]
+  ],
+  "actual": [
+   200,
+   [
+    "ab4f6a98-c351-45da-9099-2b195fa5e5eb"
+   ]
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-18",
+  "name": "dto search joins the users table as a nested object",
+  "expected": [
+   200,
+   "normal1"
+  ],
+  "actual": [
+   200,
+   "normal1"
+  ],
+  "result": "passed",
+  "evidence": {
+   "kana": null,
+   "name": "Taro Step6 Updated",
+   "user": "33ec298d-b002-470b-acdb-2ba5e511f893",
+   "uuid": "ab4f6a98-c351-45da-9099-2b195fa5e5eb",
+   "index": null,
+   "users": {
+    "name": "normal1",
+    "role": "normal",
+    "uuid": "33ec298d-b002-470b-acdb-2ba5e511f893",
+    "index": null,
+    "pass_hash": "pbkdf2-sha256$100000$jULDEhEM2tfZNNeO2+27ZQ==$geFRMWx5UyXtmDrntYl9HkEXEmEp7upV+7h4VqlE/5E=",
+    "created_at": "2026-12-09T02:38:09.1+00:00",
+    "current_status": null
+   },
+   "others": null,
+   "created_at": "2026-12-09T02:38:09.699+00:00",
+   "current_status": null
+  }
+ },
+ {
+  "id": "R-19",
+  "name": "date search on a table without start_date / end_date is 400",
+  "expected": 400,
+  "actual": 400,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-20",
+  "name": "DELETE is a logical delete (row kept, items_status delete, excluded from search)",
+  "expected": [
+   200,
+   "1",
+   "delete",
+   []
+  ],
+  "actual": [
+   200,
+   "1",
+   "delete",
+   []
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-21",
+  "name": "logs schema delete is not defined (501)",
+  "expected": 501,
+  "actual": 501,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-22",
+  "name": "purchase 3 issues 3 await stock items",
+  "expected": [
+   200,
+   [
+    "await stock",
+    "await stock",
+    "await stock"
+   ]
+  ],
+  "actual": [
+   200,
+   [
+    "await stock",
+    "await stock",
+    "await stock"
+   ]
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-23",
+  "name": "purchase replay with the same key adds nothing",
+  "expected": [
+   200,
+   true,
+   3
+  ],
+  "actual": [
+   200,
+   true,
+   3
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-24",
+  "name": "sell is rejected while only await stock exists",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-25",
+  "name": "receive 2 -> buyed with buying_date",
+  "expected": [
+   200,
+   [
+    "await stock",
+    "buyed",
+    "buyed"
+   ],
+   "2"
+  ],
+  "actual": [
+   200,
+   [
+    "await stock",
+    "buyed",
+    "buyed"
+   ],
+   "2"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-26",
+  "name": "receiving an already buyed item is 409",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-27",
+  "name": "sell 1 consumes the earliest buyed item (上位から) with sold_date",
+  "expected": [
+   200,
+   "sold",
+   true
+  ],
+  "actual": [
+   200,
+   "sold",
+   true
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-28",
+  "name": "use 1 -> used with used_date and bringout_user",
+  "expected": [
+   200,
+   "1"
+  ],
+  "actual": [
+   200,
+   "1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-29",
+  "name": "use with no buyed / reserved left is 409 (await stock not usable)",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-30",
+  "name": "lost on await stock is rejected (needs verdicter)",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-31",
+  "name": "lost on a buyed item -> lost",
+  "expected": [
+   200,
+   "lost"
+  ],
+  "actual": [
+   200,
+   "lost"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-32",
+  "name": "cleanup targets list sold / used / lost",
+  "expected": [
+   200,
+   3
+  ],
+  "actual": [
+   200,
+   3
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-33",
+  "name": "each successful mutating request is exactly one logs.mutations row; rejected ones leave none (9 successes so far)",
+  "expected": "9",
+  "actual": "9",
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-34",
+  "name": "stocktaking request is pending with request_user",
+  "expected": [
+   200,
+   "pending",
+   "normal1"
+  ],
+  "actual": [
+   200,
+   "pending",
+   "normal1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-35",
+  "name": "non-admin decision is 403",
+  "expected": 403,
+  "actual": 403,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-36",
+  "name": "admin approve applies the diff to stock_config.current (3 -> 2)",
+  "expected": [
+   200,
+   "approve",
+   "2"
+  ],
+  "actual": [
+   200,
+   "approve",
+   "2"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-37",
+  "name": "deciding again is 409",
+  "expected": 409,
+  "actual": 409,
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-38",
+  "name": "reject changes nothing but decision / verdicter",
+  "expected": [
+   200,
+   "reject",
+   "2"
+  ],
+  "actual": [
+   200,
+   "reject",
+   "2"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-39",
+  "name": "approve on an individually managed product with diff +1 issues one buyed item",
+  "expected": [
+   200,
+   4,
+   "1"
+  ],
+  "actual": [
+   200,
+   4,
+   "1"
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-40",
+  "name": "Function Binding Aggregate (constructor op default count) via /api/functions",
+  "expected": [
+   200,
+   2
+  ],
+  "actual": [
+   200,
+   2
+  ],
+  "result": "passed",
+  "evidence": null
+ },
+ {
+  "id": "R-41",
+  "name": "generated /api/tables is reachable without sign-in (observation)",
+  "expected": 200,
+  "actual": 200,
+  "result": "passed",
+  "evidence": {
+   "columns_exposed": [
+    "created_at",
+    "current_status",
+    "index",
+    "name",
+    "pass_hash",
+    "role",
+    "uuid"
+   ]
+  }
+ },
+ {
+  "id": "R-42",
+  "name": "normal user changing own role via /api/crud (writable undefined at runtime; observation)",
+  "expected": 200,
+  "actual": 200,
+  "result": "passed",
+  "evidence": "admin"
+ }
+]

@@ -1,0 +1,17 @@
+{
+	"window.dialogStyle": "custom",
+	"files.simpleDialog.enable": true,
+	"workbench.startupEditor": "none",
+	"security.workspace.trust.enabled": false,
+	"telemetry.telemetryLevel": "off",
+	"editor.autoClosingBrackets": "never",
+	"editor.autoClosingQuotes": "never",
+	"editor.autoIndent": "none",
+	"editor.formatOnPaste": false,
+	"editor.acceptSuggestionOnEnter": "off",
+	"editor.quickSuggestions": { "other": false, "comments": false, "strings": false },
+	"editor.suggestOnTriggerCharacters": false,
+	"files.eol": "\n",
+	"files.insertFinalNewline": false,
+	"files.trimTrailingWhitespace": false
+}

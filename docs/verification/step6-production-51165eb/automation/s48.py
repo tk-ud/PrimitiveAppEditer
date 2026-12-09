@@ -1,0 +1,8 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+page.keyboard.press('Control+k'); page.keyboard.press('w'); time.sleep(1)
+time.sleep(2)
+view('Functions'); time.sleep(1)
+print(page.evaluate("() => document.querySelector('.part.sidebar').innerText"))
+view('Registry'); time.sleep(1)
+print(page.locator('.part.sidebar li.pae-group', has_text='Function').first.inner_text())
+shot('27-functions-registered')

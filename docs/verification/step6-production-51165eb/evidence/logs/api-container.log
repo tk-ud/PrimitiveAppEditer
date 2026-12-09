@@ -1,0 +1,610 @@
+api-1  | warn: Microsoft.AspNetCore.Hosting.Diagnostics[15]
+api-1  |       Overriding HTTP_PORTS '8080' and HTTPS_PORTS ''. Binding to values defined by URLS instead 'http://+:8080'.
+api-1  | info: Microsoft.Hosting.Lifetime[14]
+api-1  |       Now listening on: http://[::]:8080
+api-1  | info: Microsoft.Hosting.Lifetime[0]
+api-1  |       Application started. Press Ctrl+C to shut down.
+api-1  | info: Microsoft.Hosting.Lifetime[0]
+api-1  |       Hosting environment: Production
+api-1  | info: Microsoft.Hosting.Lifetime[0]
+api-1  |       Content root path: /app
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - application/json 37
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 401.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - 401 - application/problem+json 286.9693ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - application/json 44
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType3`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - 200 - application/json;+charset=utf-8 97.5325ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=x - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 401.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=x - 401 - application/problem+json 1.2719ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - application/json 76
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 400.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'HttpValidationProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - 400 - application/problem+json 4.8349ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - application/json 85
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Http.Result.CreatedResult[1]
+api-1  |       Setting HTTP status code 201.
+api-1  | info: Microsoft.AspNetCore.Http.Result.CreatedResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType2`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - 201 - application/json;+charset=utf-8 56.5140ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - application/json 85
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'HttpValidationProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-up'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-up - 409 - application/problem+json 58.7681ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - application/json 47
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType3`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/auth/sign-in'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/auth/sign-in - 200 - application/json;+charset=utf-8 52.8694ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/registry/tables - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/registry/tables'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/registry/tables'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/registry/tables - 200 - application/json;+charset=utf-8 8.9335ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/registry/enums - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/registry/enums'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 501.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/registry/enums'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/registry/enums - 501 - application/problem+json 1.1320ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/registry/dtos - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/registry/dtos'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/registry/dtos'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/registry/dtos - 200 - application/json;+charset=utf-8 6.2802ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/crud - application/json 191
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/crud'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/crud'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/crud - 200 - application/json;+charset=utf-8 23.7729ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/crud - application/json 191
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/crud'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/crud'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/crud - 200 - application/json;+charset=utf-8 1.4218ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 PATCH http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - application/json 151
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 PATCH http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - 200 - application/json;+charset=utf-8 22.1537ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 PATCH http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - application/json 142
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 400.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'HttpValidationProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 PATCH http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - 400 - application/problem+json 1.0556ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&text=Updated - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType10`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&text=Updated - 200 - application/json;+charset=utf-8 8.9297ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&dto_id=e12b73e7-4fa2-41ec-84b6-4c9e3fedd3f8&text=Updated - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType10`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&dto_id=e12b73e7-4fa2-41ec-84b6-4c9e3fedd3f8&text=Updated - 200 - application/json;+charset=utf-8 1.8854ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=355c310e-c048-4414-9b5e-1af1ab727621&start_date=2026-01-01 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 400.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'HttpValidationProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=355c310e-c048-4414-9b5e-1af1ab727621&start_date=2026-01-01 - 400 - application/problem+json 0.6318ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 DELETE http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - application/json 111
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: DELETE /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: DELETE /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 DELETE http://localhost:8080/api/crud/ab4f6a98-c351-45da-9099-2b195fa5e5eb - 200 - application/json;+charset=utf-8 7.8083ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&text=Updated - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType10`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/crud/search'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/crud/search?table_id=9aa8df72-e34d-49bf-b966-7bc902636ce7&text=Updated - 200 - application/json;+charset=utf-8 1.1017ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 DELETE http://localhost:8080/api/crud/ec2554e1-8796-45ce-909c-ccd899c2f63a - application/json 111
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: DELETE /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 501.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: DELETE /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 DELETE http://localhost:8080/api/crud/ec2554e1-8796-45ce-909c-ccd899c2f63a - 501 - application/problem+json 0.5122ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/purchase - application/json 98
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/purchase'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/purchase'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/purchase - 200 - application/json;+charset=utf-8 12.0332ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 3.7521ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/purchase - application/json 98
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/purchase'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/purchase'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/purchase - 200 - application/json;+charset=utf-8 1.2864ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 1.0798ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/sell - application/json 98
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/sell'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/sell'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/sell - 409 - application/problem+json 46.9158ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 1.1162ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/receive - application/json 150
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/receive - 200 - application/json;+charset=utf-8 11.5223ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 1.1077ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/receive - application/json 110
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/receive - 409 - application/problem+json 2.3876ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/sell - application/json 98
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/sell'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/sell'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/sell - 200 - application/json;+charset=utf-8 4.3542ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/use - application/json 129
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/use'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/use'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/use - 200 - application/json;+charset=utf-8 4.9161ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/use - application/json 98
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/use'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/use'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/use - 409 - application/problem+json 2.6415ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/lost - application/json 110
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/lost'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/lost'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/lost - 409 - application/problem+json 3.5603ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/receive - application/json 110
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/receive'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/receive - 200 - application/json;+charset=utf-8 5.6258ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/lost - application/json 110
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/lost'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/lost'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/lost - 200 - application/json;+charset=utf-8 3.9501ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/cleanup-targets - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/cleanup-targets'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/cleanup-targets'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/cleanup-targets - 200 - application/json;+charset=utf-8 2.3816ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/stocks - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/stocks'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/stocks'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/stocks - 200 - application/json;+charset=utf-8 3.9762ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - application/json 146
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - 200 - application/json;+charset=utf-8 16.0382ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - application/json 82
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 403.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - 403 - application/problem+json 1.3408ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - application/json 82
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - 200 - application/json;+charset=utf-8 11.5026ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - application/json 81
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[1]
+api-1  |       Setting HTTP status code 409.
+api-1  | info: Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult[3]
+api-1  |       Writing value of type 'ProblemDetails' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/c0b2bd3a-7cd0-431f-b6c0-be01e8538a85/decide - 409 - application/problem+json 2.1053ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - application/json 147
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - 200 - application/json;+charset=utf-8 5.8559ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/0ebbb839-35ca-4dc0-a827-8f5b3733c2b0/decide - application/json 81
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/0ebbb839-35ca-4dc0-a827-8f5b3733c2b0/decide - 200 - application/json;+charset=utf-8 4.2442ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 1.0560ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - application/json 146
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking - 200 - application/json;+charset=utf-8 5.3076ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/52e41a98-a8b5-484c-ae17-fc86efa48a31/decide - application/json 82
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/inventory/stocktaking/{id:guid}/decide'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/inventory/stocktaking/52e41a98-a8b5-484c-ae17-fc86efa48a31/decide - 200 - application/json;+charset=utf-8 5.1335ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType4`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/inventory/items'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/inventory/items?product_id=OF-010 - 200 - application/json;+charset=utf-8 0.9020ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 POST http://localhost:8080/api/functions/cabec276-407e-4a1a-8a22-044945bf087d - application/json 33
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: POST /api/functions/{binding}'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type 'JsonElement' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: POST /api/functions/{binding}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 POST http://localhost:8080/api/functions/cabec276-407e-4a1a-8a22-044945bf087d - 200 - application/json;+charset=utf-8 7.5360ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 GET http://localhost:8080/api/tables/items/users - application/json -
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: GET /api/tables/{schema}/{table}/'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type 'List`1' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: GET /api/tables/{schema}/{table}/'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 GET http://localhost:8080/api/tables/items/users - 200 - application/json;+charset=utf-8 12.1609ms
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+api-1  |       Request starting HTTP/1.1 PATCH http://localhost:8080/api/crud/33ec298d-b002-470b-acdb-2ba5e511f893 - application/json 138
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+api-1  |       Executing endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[1]
+api-1  |       Setting HTTP status code 200.
+api-1  | info: Microsoft.AspNetCore.Http.Result.OkObjectResult[3]
+api-1  |       Writing value of type '<>f__AnonymousType9`3' as Json.
+api-1  | info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+api-1  |       Executed endpoint 'HTTP: PATCH /api/crud/{id:guid}'
+api-1  | info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+api-1  |       Request finished HTTP/1.1 PATCH http://localhost:8080/api/crud/33ec298d-b002-470b-acdb-2ba5e511f893 - 200 - application/json;+charset=utf-8 4.9453ms

@@ -564,9 +564,16 @@ Column (Registry Editor の Add Column / Inspector)
 Relation
   = Inspector Property: name / label (App Editer.md §10 Human Identity)
   = Registry Editor の join: main_column / join_column の候補に Registry Column と Row Identity (表示名 "Row Identity") を含める (App Editer.md §10 Row Identity Join)
+  = join の追加・変更にも §6 Inline Validation を適用する (Registry Editor Tab の join 一覧を対象Controlとする)
+      候補選択時に Registry Service の Relation Validate (App Editer.md §10) と同じ規則で評価する
+      規則を満たさない候補は、選択前に理由を表示し、選択しても保存しない
+      Save前に判定できない規則で reject された場合は、reject理由を join 一覧の近傍に利用者向けの文言で表示する
+      理由の表示に UUID を使わない (§19)。Diagnostics への出力は残してよいが、唯一の表示手段にしない
 
 Enum
   = Inspector Property: name / label / values / group_tags
+  = Registry Editor の値一覧: 各値の label と value を区別できる表示にする (label と value を連結した1語に見せない)
+      value は label と異なる場合のみ表示する
 
 Renderer
   = Primitive Renderer Catalog (App Editer.md §27) のexecutorを選択して新規作成できる
@@ -579,6 +586,27 @@ Column
 ```
 
 registry.identity (`App Editer.md` §7) により同名の定義を作成してよい。作成後の識別はItem Identity (§19) で行う。
+
+### Registry JSON Import
+
+Registry JSON Import (App Editer.md §6 Registry JSON Import) の入口。JSON file は Project Working Directory 内の file に限る。
+
+```text
+入口
+  = Explorer の file の Context Menu "Import into Registry" (拡張子 .json の file のみ表示)
+  = Command Palette "Primitive App Editor: Import Registry JSON" (Explorer で選択中、または Active Editor の .json file を対象とする。対象が無い場合は disabled)
+  = Code OSS の既存 extension point (command 登録、MenuId.ExplorerContext / CommandPalette) を使う。OS の file dialog を必須にしない
+
+確認
+  = 実行前に確認 Dialog (対象 file の Working Directory 相対 path、登録する Table / Enum / Relation の件数)。Cancel -> 何もしない
+
+結果
+  = 成功 -> Notification (登録件数と name)。登録した定義は Primary Side Bar / Registry に表示され、最初の Table を Selection する
+  = 失敗 -> Error Notification (file 内の位置と理由、複数の場合は先頭から最大 10 件)。Registry は変更されない
+  = 理由・結果に UUID を表示しない (§19)
+
+Project 未 Open / Ready 前 -> 入口は disabled
+```
 
 ---
 
@@ -639,6 +667,36 @@ INSERT function_binding
 保存できるのは`App Editer.md §19 Function Binding`に存在するfieldとUUID Addressのみとする。`target.address`はFunction Outputの書込先であり、Asset / EntityとFunction Bindingのowner / subject relationshipとして解釈しない。Selectionから新しい所有関係を推測せず、現行Schemaで表現できない割当は保存しない。
 
 Binding Sectionの主要Mutationは`INSERT / DELETE`とする。既存Function Bindingのconstructor / execution / input / parameter / target / merge等の詳細値は対応するRegistry-driven Componentで編集する。
+
+既存Function Bindingのconstructor値は、以下の規則で編集する。Primitiveの意味論、function_registryのconstructor定義、Constructor Bindの規則（`App Editer.md` §14 / §15 Registry Conformance / §16 / §17 Catalog Primitive Rules / §22 Load）は変更しない。
+
+```text
+Constructor値の編集
+  対象
+    = 束縛先 function_registry entry の constructor 定義 (App Editer.md §14) の各要素。1要素 = 1 Control
+    = Control は kind で dispatch する (§6 Component Dispatch)
+      text の選択値 (op / phase 等) は Code Primitive が列挙した値だけを持つ select (App Editer.md §17 Catalog Primitive Rules)
+  保存値と表示
+    function_binding.constructor に key がある -> 保存値 (明示値) を表示する。state = explicit
+    key が無い (absent) -> 有効値を表示する。state = default。表示だけで保存しない
+      有効値 = function_registry の default、未指定なら Code Primitive の default (App Editer.md §15 Registry Conformance)
+  値の編集
+    = Control で選んだ・入力した値を明示値として key に保存する
+    = 既定値と同じ値 (例: bool の既定値 false と同じ false) も明示値として保存し、absent へ正規化しない
+  既定値に戻す (Reset to Default)
+    = 要素ごとの操作。function_binding.constructor から当該 key を削除する (absent)。他の key は変更しない
+    = 全 key を削除した結果は空 object {} (constructor は object、App Editer.md §19)
+    = absent と明示値は、有効値が同じ (既定値 false と明示値 false) でも別の状態として保存・表示する
+    = disabled になる場合
+        当該要素が absent (戻す明示値が無い)
+        有効値が無い (function_registry にも Code Primitive にも default が無い要素。absent は Validate reject となるため)
+  Validation (§6 Inline Validation)
+    = constructor 定義に無い name、kind に合わない値、列挙に無い text の選択値 -> Inline Message、Save disabled
+  Save
+    = UPDATE function_binding.constructor のみ (execution / inputs / parameters / target / merge は変更しない)
+  Runtime / Build
+    = absent の要素は Constructor Bind で既存規則どおり有効値になり、明示値はその値になる
+```
 
 ```text
 Function Binding Selection
@@ -810,6 +868,30 @@ Build / Export Action
 ```
 
 Seed Data / Raw Data / Assets / Functions / Scripts / Config等の対象はcheckbox list、select等の明示的Controlでinclusion / exclusionを選択できるものとする。
+
+選択の保持と新しく現れた項目は`App Editer.md` §31 Build Configuration Persistenceに従う。
+
+```text
+Surface
+  = Service が保持する Build Configuration を表示・変更する (描画・再Open・Working Directory変更で選択を初期化しない)
+  = build.configuration.json が無い (未保存) 間は初期Build Configuration (全項目 Included) を表示し、既定値の項目の区別表示をしない
+    最初の選択変更で file が作られる。それまでに新しく現れた Raw Data table も Included で表示する
+  = 保存済みの状態で新しく現れた項目は既定値 (Raw Data table = Excluded、その他 = Included) で表示し、
+    default_items に記録された項目を、利用者がまだ選択していない既定値の項目として区別して表示する (state属性とTooltip等)
+    区別表示は Included / Excluded の値から推測せず default_items だけで決め、再Open・再描画・Reconcile 後も維持する
+  = 利用者が選択を変更すると、その項目は区別表示の対象から外れる (既定値と同じ値へ戻しても区別表示に戻らない)
+  = Row は既定値の項目として区別表示しない
+  = build.configuration.json が不正な場合は、理由を Build Validation に表示し、選択Controlと Build / Export Action を disabled にする
+```
+
+Build Validationの結果には、Application Dependency Declaration (`App Editer.md` §31) の統合結果を一覧で表示する。
+
+```text
+Dependency一覧 (Validation結果の一部、読み取り専用)
+  = ecosystem (nuget / npm) / section (npm: dependencies / devDependencies) / 名前 / version / 由来 (生成 / 宣言)
+  = 宣言が include.config で選択されていない場合は「宣言は未選択」を表示する
+  = 宣言の誤り・競合は file path と key を含む Validation error として表示する
+```
 
 Editor / Preview用途のDataは独立したData分類として判別せず、Build ConfigurationでSeedへ選択しない、またはRow単位で明示的に除外する（`App Editer.md` §31 Build Configuration / Build Target Filter）。Build UIは選択されていない / 除外されたDataを`Excluded`等の状態で表示し、Tooltip / Popover等からProduction Application SeedへExportされないことを説明できるものとする。
 

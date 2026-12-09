@@ -1,0 +1,8 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+view('Explorer (Ctrl+Shift+E)')
+SRC = open(r'E:\User\AppEditer\pae-step6-r2\app-src\functions\details_set_count_total.function.json', encoding='utf-8').read()
+print(create_file('details_set_count_total.function.json', SRC))
+time.sleep(2)
+view('Functions'); time.sleep(1)
+print(page.evaluate("() => document.querySelector('.part.sidebar').innerText"))
+shot('26-functions-after-declaration')

@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+editor_click('editor.registry.add-column')
+pick('enum')
+print(quick_pick())
+shot('11-add-column-enum-pick')

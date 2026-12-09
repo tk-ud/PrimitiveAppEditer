@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+SRC = open(r'E:\User\AppEditer\pae-step6-r2\app-src\functions\details_set_count_total.function.json', encoding='utf-8').read()
+create_file('functions/details_set_count_total.function.json', SRC)
+shot('26-declaration-created')
+time.sleep(2)
+view('Functions'); time.sleep(1)
+print(page.evaluate("() => document.querySelector('.part.sidebar').innerText"))

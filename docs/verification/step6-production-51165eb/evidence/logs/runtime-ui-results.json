@@ -1,0 +1,178 @@
+[
+ {
+  "id": "U-01",
+  "name": "private page without session redirects to /auth",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-02",
+  "name": "generated root page lists the Application routes",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-03",
+  "name": "wrong pass shows the 401 message",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-04",
+  "name": "new_account toggles to the sign_up form (pass_confirm)",
+  "expected": 1,
+  "actual": 1,
+  "result": "passed"
+ },
+ {
+  "id": "U-05",
+  "name": "sign_up succeeds and returns to sign_in",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-06",
+  "name": "normal user sees no admin link",
+  "expected": 0,
+  "actual": 0,
+  "result": "passed"
+ },
+ {
+  "id": "U-07",
+  "name": "normal user /admin redirects to /search",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-08",
+  "name": "admin sign in shows the header navigation",
+  "expected": [
+   "search",
+   "calendar",
+   "todo",
+   "dashboard",
+   "inventory",
+   "admin"
+  ],
+  "actual": [
+   "search",
+   "calendar",
+   "todo",
+   "dashboard",
+   "inventory",
+   "admin"
+  ],
+  "result": "passed"
+ },
+ {
+  "id": "U-09",
+  "name": "add modal creates a row and shows the completion message",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-10",
+  "name": "text search shows one card with Aggregate count",
+  "expected": [
+   1,
+   true
+  ],
+  "actual": [
+   1,
+   true
+  ],
+  "result": "passed"
+ },
+ {
+  "id": "U-11",
+  "name": "edit_true Enter key up PATCHes the column",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-12",
+  "name": "details opens in a new tab and shows the tree",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-13",
+  "name": "delete (confirm) removes the card from the search result",
+  "expected": 0,
+  "actual": 0,
+  "result": "passed"
+ },
+ {
+  "id": "U-14",
+  "name": "inventory lists the stock_config rows",
+  "expected": 2,
+  "actual": 2,
+  "result": "passed"
+ },
+ {
+  "id": "U-15",
+  "name": "purchase from the UI issues await stock items",
+  "expected": 2,
+  "actual": 2,
+  "result": "passed"
+ },
+ {
+  "id": "U-16",
+  "name": "receive selected -> buyed",
+  "expected": 2,
+  "actual": 2,
+  "result": "passed"
+ },
+ {
+  "id": "U-17",
+  "name": "sell 1 from the UI",
+  "expected": 1,
+  "actual": 1,
+  "result": "passed"
+ },
+ {
+  "id": "U-18",
+  "name": "stocktaking request appears as pending",
+  "expected": true,
+  "actual": true,
+  "result": "passed"
+ },
+ {
+  "id": "U-19",
+  "name": "admin approve from the UI (book 3, actual 2: one buyed item -> lost)",
+  "expected": [
+   true,
+   1
+  ],
+  "actual": [
+   true,
+   1
+  ],
+  "result": "passed"
+ },
+ {
+  "id": "U-20",
+  "name": "calendar / todo / dashboard / admin reg CRUD show the blocked reason",
+  "expected": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "actual": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "result": "passed"
+ }
+]

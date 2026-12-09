@@ -1,0 +1,23 @@
+{
+	"version": 1,
+	"note": "Test cases of the issued units. Expected values come from contract.json and are fixed before implementation; they are not changed to match observed results. 'stage' follows 業務管理アプリ.md L815-855.",
+	"test_cases": [
+		{ "id": "TC-00-01", "unit": "IU-00", "stage": "json_contract", "procedure": "python -I tests/contract_test.py", "expected": "exit code 0; every check passed" },
+		{ "id": "TC-02-01", "unit": "IU-02", "stage": "build_static", "procedure": "Inspect the EF Core model (IModel) built by the Application DbContext", "expected": "An entity maps to schema 'reg', table 'table_registry', with properties for uuid, index, schema, name, columns, created_at and no other mapped column" },
+		{ "id": "TC-02-02", "unit": "IU-02", "stage": "runtime", "procedure": "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'reg' AND table_name = 'table_registry'", "expected": "uuid: uuid; index: integer; schema: text; name: text; columns: jsonb; created_at: timestamp with time zone; no other row" },
+		{ "id": "TC-02-03", "unit": "IU-02", "stage": "implementation_consistency", "procedure": "Inspect the EF Core model for entities whose schema is items or logs", "expected": "None" },
+		{ "id": "TC-04-01", "unit": "IU-04", "stage": "build_static", "procedure": "Inspect the EF Core model", "expected": "An entity maps to schema 'reg', table 'enum_registry', with properties for uuid, index, name, group_tags, created_at and no other mapped column" },
+		{ "id": "TC-04-02", "unit": "IU-04", "stage": "runtime", "procedure": "information_schema.columns for reg.enum_registry", "expected": "uuid: uuid; index: integer; name: text; group_tags: ARRAY (udt_name _text); created_at: timestamp with time zone; no other row" },
+		{ "id": "TC-10-01", "unit": "IU-10", "stage": "runtime", "procedure": "GET /api/registry/tables without Authorization", "expected": "HTTP 401 from JwtBearer; the body contains no registry row" },
+		{ "id": "TC-10-02", "unit": "IU-10", "stage": "runtime", "procedure": "GET /api/registry/tables with a valid token; compare with SELECT * FROM reg.table_registry", "expected": "HTTP 200; data has one object per row; for each row the values of uuid, index, schema, name, columns, created_at are equal" },
+		{ "id": "TC-10-03", "unit": "IU-10", "stage": "runtime", "procedure": "GET /api/registry/tables?table_id=<existing uuid> with a valid token", "expected": "HTTP 200; data has exactly one object whose uuid is the requested uuid" },
+		{ "id": "TC-10-04", "unit": "IU-10", "stage": "runtime", "procedure": "GET /api/registry/tables?table_id=<uuid not in reg.table_registry> with a valid token", "expected": "HTTP 200; data is []" },
+		{ "id": "TC-10-05", "unit": "IU-10", "stage": "implementation_consistency", "procedure": "Read the endpoint code", "expected": "Route GET /api/registry/tables, query name table_id, requires authorization, reads through the EF Core DbContext, no SQL text for reg, no use of application.definition.json" },
+		{ "id": "TC-19-01", "unit": "IU-19", "stage": "runtime", "procedure": "Sign in, open a private page in a browser, record network requests until the page settles", "expected": "Exactly one GET /api/registry/tables and one GET /api/registry/enums, each with Authorization: Bearer <token>" },
+		{ "id": "TC-19-02", "unit": "IU-19", "stage": "implementation_consistency", "procedure": "Search the UI code for table or enum names of the specification", "expected": "No hard-coded table or enum name; lists come from the registry responses" },
+		{ "id": "TC-25-01", "unit": "IU-25", "stage": "runtime", "procedure": "Click the delete icon of a card; record network requests", "expected": "A confirm dialog is visible; no DELETE request" },
+		{ "id": "TC-25-02", "unit": "IU-25", "stage": "runtime", "procedure": "Cancel the dialog", "expected": "Dialog closes; no DELETE request" },
+		{ "id": "TC-25-03", "unit": "IU-25", "stage": "runtime", "procedure": "Open the dialog again and confirm", "expected": "Exactly one DELETE /api/crud/<card uuid>; JSON body table_id equals the selected table_id and idempotency_key is a UUID" },
+		{ "id": "TC-25-04", "unit": "IU-25", "stage": "runtime", "procedure": "Confirm deletion of two different cards", "expected": "The two idempotency_key values differ" }
+	]
+}

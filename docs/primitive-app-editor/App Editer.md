@@ -148,7 +148,8 @@ Runtime
 │  └─ other/
 ├─ scripts/
 ├─ config/
-└─ build/
+├─ build/
+└─ build.configuration.json
 ```
 
 ```text
@@ -167,6 +168,9 @@ Binary Asset
 
 Output
   = build/
+
+Build / Export Selection
+  = build.configuration.json (§31 Build Configuration Persistence)
 ```
 
 ### Open
@@ -421,6 +425,94 @@ Invalid existing data
 Physical Schema
   -> Registryへ逆生成しない
 ```
+
+### Registry Validate
+
+Registry Service (§6 Transaction の Registry Validate) が既に適用している名前・Identity・参照の規則を明記する。本節は既存実装・既存テストの記述であり、規則を追加・変更しない (PR #264 Owner決定 G-3)。
+
+```text
+名前 (Physical名の規則、project.sqlite の Physical名 resolver)
+  schema           = items | logs (§4 Logical Namespace)
+  table name       = ^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$
+  column name      = ^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$
+  column name uuid = 予約 (Row Identity の Physical column、§7 Row Identity)。Registry Column にしない
+  label            = 制約なし (Human Display)
+
+Physical Table
+  = <schema>__<name>
+  = 同じ Physical Table名に resolve する Table を2つ持たない (同名でも schema が異なれば別Table)
+  = project.sqlite に同名の Physical object (Registry system / Core storage の table を含む) が有る -> reject
+  = rename / schema変更後の Physical Table名が既存と衝突する -> migration reject (§6 Table)
+
+Column
+  = 同じTable内で同じ Physical column名に resolve する Column を2つ持たない
+  = kind / element_kind / enum / unique の組合せは §8 kind / Array / Unique、§11 の規則
+
+Identity
+  = table_registry / enum_registry / relation_registry の uuid は各 Registry 内で一意
+  = 同じTable内の column uuid は一意
+  = name は一意でなくてよい (registry.identity、§7)。Physical名の衝突だけを拒否する
+
+enum_registry
+  = values[].value は空でない text で、同じEnum内で一意
+  = values[].label は text
+  = group_tags は text の List
+  = Table Column (enum / array of enum) から参照されている Enum は削除できない
+  = Raw Data に保存されている値を values から除くと、その値を持つ行の検証で migration reject (§6 Transaction)
+
+relation_registry
+  = §10 Validate
+```
+
+根拠となる既存テスト: `test/common/registryPhysicalExpansion.test.ts` (Schema Validate / Column Validate)、`test/common/registryService.test.ts` (Registry Validate: unique physical table / column names, valid column names, reserved row identity)、`test/common/projectSqlite.test.ts` (physical table names reject ambiguous or unsafe identifiers)、`test/common/tableRegistry.test.ts`、`test/common/enumRegistry.test.ts`・`test/node/enumRegistry.test.ts` (duplicate value / non-empty value / referenced enum delete)、`test/node/registryEditor.test.ts` (保存済みの値の削除拒否)、`test/common/relationRegistry.test.ts` (いずれも `src/vs/workbench/contrib/primitiveAppEditor/` 配下)。
+
+実装と本節の差異が見つかり、規則の変更が必要な場合は Owner 判断とする (本節を実装に合わせて黙って変更しない)。
+
+### Registry JSON Import
+
+Registry定義 (table_registry / enum_registry / relation_registry の entry) を JSON file から一括登録する Core 汎用機能 (PR #264 Owner決定 G-1)。JSON は入力であり正本ではない。登録後の正本は Registry (project.sqlite) であり、Import した file を参照・同期しない。Editor UI での手入力の経路 (Editor UI.md §9 Registry Definition Creation) は維持する。
+
+```json
+{
+  "format": "primitive-app-editor.registry",
+  "version": 1,
+  "enum_registry": [ { "uuid": "...", "name": "...", "label": "...", "values": [ { "value": "...", "label": "..." } ], "group_tags": [] } ],
+  "table_registry": [ { "uuid": "...", "schema": "items", "name": "...", "label": "...", "columns": [ { "uuid": "...", "name": "...", "label": "...", "kind": "text", "not_null": false, "unique": false, "writable": true, "searchable": false, "enum": null, "element_kind": null } ] } ],
+  "relation_registry": [ { "uuid": "...", "name": "...", "label": "...", "main_table": "...", "relations": [ { "join_table": "...", "main_column": { "column_uuid": "..." }, "join_column": { "row_identity": true }, "relation_type": "inner" } ] } ]
+}
+```
+
+```text
+形式
+  = UTF-8 JSON object。format / version は必須 (version 1 のみ)
+  = 3つの配列は省略可 (省略 = 空)。全て空 -> reject (登録対象なし)
+  = entry の field は §8 / §10 / §11 の field 名と型。index / created_at は指定しない (指定 -> reject)
+      index      = 既存の末尾から file 内の順に採番する
+      created_at = 登録時刻
+  = 未知の key / 型違い / 重複した JSON key -> reject
+  = function_registry / renderer_registry / Binding / Raw Data は対象外 (key が有れば reject)
+
+UUID
+  = 各 entry / column の uuid は省略可。省略 -> §7 Generate。指定 -> そのまま保持 (§7 Generate Keep)
+  = file 内の参照 (column の enum、relation の main_table / join_table / column_uuid) は uuid で書く。
+    参照される entry / column は uuid を指定する。参照先は同じ file 内または既存 Registry の entry
+  = file 内の uuid の重複 / 既存 Registry の uuid と同じ uuid -> reject (Import は追加だけを行い、既存定義を更新・置換しない)
+
+Validation
+  = Registry Service の Registry Validate (本節の前の §6 Registry Validate、§8 / §10 Validate / §11) と同じ規則。Import 専用の規則を作らない
+  = 既存 Registry の定義と合わせた状態で検証する (Physical Table名の衝突、参照の解決)
+
+Transaction
+  = enum_registry -> table_registry -> relation_registry の順に、1 つの Registry Service transaction (§6 Transaction) で
+    Registry Mutation と DDL Migration (CREATE TABLE) を行う
+  = いずれかが失敗 -> ROLLBACK。Registry / Physical Table / Raw Data を一切変更しない (部分登録しない)
+  = 成功時の結果 = 登録した Table / Enum / Relation の件数と name
+
+拒否理由
+  = file 内の位置 (例 table_registry[1].columns[2].kind) と理由。UUID を利用者向けの文言に含めない (Editor UI.md §19)
+```
+
+入口は Editor UI.md §9 Registry JSON Import。
 
 ---
 
@@ -3145,6 +3237,147 @@ Editor / Preview Data
   != Registry / Raw Data上の分類
 ```
 
+#### Build Configuration Persistence
+
+Build ConfigurationはWorking Directoryの専用fileへ永続化する。保存位置・lifetime・Authoring Dataとの照合を以下に定める (上記「保存位置とserialization形式はBuild実装の責務」を本節で具体化する。最小Contractと意味論は変更しない)。
+
+```text
+保存先
+  = <Project>/build.configuration.json (Working Directory直下)
+  = project.sqlite (Registry / Raw Data / Binding) には保存しない
+  = functions/ / scripts/ / config/ / assets/ / build/ の外に置く
+    -> Function Scan / Asset Scan / include.* / Application Output の対象にならない
+  = 内容: 最小Contract + Deploy Configuration.md 3.2 の deploy拡張 (template_id / host) + 以下の file 拡張
+  = 項目の参照は UUID (table / row / asset) と Working Directory相対path (functions / scripts / config)
+  = 選択した項目と除外した項目を両方記録する (新しく現れた項目を判定するため)
+  = serialization: UTF-8 JSON。key順・配列順を決定的に出力する (同じ選択から同じbyte列)
+```
+
+```yaml
+# build.configuration.json の file 拡張 (最小Contractの key と意味論は変更しない)
+build_configuration:
+  seed_data:
+    raw_data:
+      excluded_tables: [table_registry.uuid]      # 記録済みで Excluded の Raw Data table
+  exclude:
+    assets: [asset.uuid]                          # 記録済みで Excluded の項目
+    functions: [Working Directory relative path]
+    scripts: [Working Directory relative path]
+    config: [Working Directory relative path]
+  default_items:                                  # 既定値の項目 (下記)。利用者がまだ選択していない項目
+    - kind: raw_data_table | asset | function | script | config
+      ref: table_registry.uuid | asset.uuid | Working Directory relative path
+  deploy:                                         # Deploy Configuration.md 3.2。未選択なら key なし
+    template_id: text
+    host: text
+```
+
+```text
+file 拡張の規則
+  = 1つの項目は include (最小Contract の tables / include.*) と exclude (excluded_tables / exclude.*) のどちらか一方だけに現れる
+  = default_items の各項目は include または exclude に記録されている (記録の無い項目への参照、kind の不一致、重複は schema違反)
+  = default_items の配列順は kind、ref の序数順
+  = Row は項目として記録しない。Row の選択は既存の exclude_rows の意味論だけで決まる (Row は既定値の項目にならない)
+```
+
+```text
+Authority
+  = Build ConfigurationのAuthorityは利用者のBuild / Export Selection。正本は build.configuration.json
+  = Serviceは開いているProjectのBuild Configurationを1つ保持する
+  = Build / Export Configuration Surface (Editor UI.md §13) はServiceの保持を表示・変更する
+  = SurfaceはAuthoring DataからBuild Configurationを再生成しない (描画のたびに選択を初期化しない)
+  = Build / ExportはServiceが保持するBuild Configurationを使う
+```
+
+```text
+State (file の有無で2つの状態を区別する)
+  未保存 (build.configuration.json なし)
+    = Service は初期Build Configurationを in-memory で保持する。file を書かない
+    = 初期Build Configuration は現在の Authoring Data だけから決まる
+        seed_data.include true、全Raw Data table / 全Asset / 全functions / scripts / config を Included、exclude_rows なし
+        output_path = Build実装の既定値、deploy = 未選択 (Deploy Configuration.md 3.3)
+    = Authoring Data / Working Directory の変更 -> 初期Build Configurationを現在の Authoring Data で再計算する
+        新しく現れた Raw Data table も Included (未保存の状態では「新しく現れた項目」の既定値を適用しない)
+        default_items は常に空 (既定値の項目の区別表示なし)
+        file を書かない
+    = Project を開き直しても同じ規則で再計算する (Open の時期・Table の作成時期で結果が変わらない)
+  最初の書込 (未保存 -> 保存済み)
+    = 利用者が Surface で選択を変更した時だけ行う (Authoring Data の変更・Reconcile・Open・描画では書かない)
+    = 書く内容 = その時点の初期Build Configuration + 利用者の変更
+        全項目を include / exclude のどちらかに記録する。default_items は空
+  保存済み (build.configuration.json あり)
+    = file が正本。Service は読み込んだ内容に Reconcile を適用した結果を保持する
+    = 新しく現れた項目には下記 Reconcile の既定値を与え、default_items に記録する
+
+  Project Open (Editor Ready)
+    file なし -> 未保存。初期Build Configuration
+    file あり -> 読込 -> Reconcile -> 保存済み
+  Surfaceでの選択変更
+    -> ServiceのBuild Configurationを更新 -> fileへ書く (一時fileへ書いてrename)
+    -> 変更した項目を default_items から除く
+    -> 書込失敗: 変更前の状態を保持し (未保存なら未保存のまま)、Build Logへerror
+  Authoring Data / Working Directory の変更 (Registry / Raw Data / Asset Scan / file作成・削除)
+    未保存 -> 初期Build Configurationの再計算 (上記)
+    保存済み -> Reconcile。利用者が明示した選択は戻さない
+  build.configuration.json の外部変更 (Code Editor 等)
+    変更・作成 -> 再読込 -> Reconcile -> 保存済み
+    削除 -> 未保存へ戻る (初期Build Configuration。default_items なし)
+    Service自身の書込による変更通知で、内容が保持と同じ -> 何もしない
+  Project Switch / Close
+    -> Serviceの保持を破棄する (fileは残る)。同じProjectのre-Readyでは保持する
+```
+
+C-1 (新しく現れたRaw Data tableを Excluded とする既定値) は保存済みの状態にだけ適用する。初期Build Configuration (Project作成直後・利用者が選択を一度も変更していないProject) の全tableを Excluded にする意味ではない。初期Build Configurationが全tableを含むことで、既存のRuntime Address Validate (Bindingが参照するRowがSeedに含まれる) は初期状態で成立したままとなる。
+
+```text
+Reconcile (保存済みの Build Configuration と Authoring Data の照合)
+  既存の項目 (include / exclude に記録された項目)
+    = 記録された選択 (Included / Excluded) と default_items の記録を保持する
+  新しく現れた項目 (include にも exclude にも記録されていない項目)
+    Raw Data table               = Excluded (excluded_tables へ記録)
+    Asset / functions / scripts / config = Included (include.* へ記録)
+    = default_items へ記録する
+  Row
+    = Reconcile の対象にしない (exclude_rows に無いRowは、含めたtableで含まれる。既存意味論のまま)
+  Authoring Data から消えた項目
+    = include / exclude / default_items の記録から除く (Build Configuration Validate の存在検証の対象にしない)
+    = 除いた項目を Build Log へ記録する
+  = Reconcile の結果が保持と異なる場合だけ file へ書く (同じ内容なら書かない)
+  = Reconcile は Registry / Raw Data / Binding を変更しない
+```
+
+```text
+既定値の項目 (default_items)
+  = 保存済みの状態で Reconcile が新しく現れた項目に既定値を与え、利用者がまだ選択していない項目
+  = Included / Excluded の値から推測しない。default_items の記録だけで判定する
+  = 寿命
+    再読込・Project再Open・Reconcile -> 保持する (記録された値と default_items をそのまま使う)
+    利用者がその項目の選択を Surface で変更する -> default_items から除く
+      (明示的な選択になる。後で既定値と同じ値へ戻しても明示的な選択のまま)
+    項目が Authoring Data から消える -> default_items から除く
+    file を削除する -> 未保存へ戻るため消える
+  = 初期Build Configurationの項目、最初の書込で記録した項目は既定値の項目ではない
+  = Surface は default_items の項目を区別して表示する (Editor UI.md §13)
+```
+
+```text
+異常時
+  build.configuration.json の JSON不正 / schema違反 / 未知のkey / 型違反
+    -> Build Configuration Validate reject (file path / key / 理由を表示)
+    -> Build / Export disabled、Surfaceの選択変更 disabled
+    -> fileを自動で上書き・修復しない (Reconcile・最初の書込も行わない)
+       (利用者がCode Editorで修正する、またはfileを削除して初期Build Configurationへ戻す)
+    -> 修正後の外部変更通知で再読込 -> Reconcile -> 保存済み
+  deploy.template_id が Template Registry に存在しない
+    -> Deploy Configuration.md 3.2 Validation (既存) のとおり reject
+```
+
+```text
+Code OSS extension point
+  = file read / write / 監視は IFileService (fileService.createWatcher による correlated watcher)
+  = Workbench Core を改変しない
+```
+
 ### Build Target Filter
 
 ```text
@@ -3236,9 +3469,11 @@ Build Configurationに関するValidation：
 
 ```text
 Build Configuration Validate
+  = build.configuration.json の読込 (§31 Build Configuration Persistence 異常時)
   = build_target / runtime_storage_targetの対応
   = output_pathがbuild/配下
   = 列挙されたTable / Row / Asset / Pathが存在
+  = Application Dependency Declaration Validate (§31 Application Dependency Declaration)
 
 Function Executor Validate
   = 必要なexecutorのProgramがinclude.functionsに含まれる
@@ -3299,6 +3534,51 @@ Editor
 
 Build Outputのserializationおよび配置形式はBuild実装の責務。
 
+### Application Definition Registry Projection
+
+Application Definition (`application.definition.json`) は、Registry (table_registry / enum_registry / relation_registry) を欠落なく決定的に投影する `registry` を持つ (PR #264 Owner決定 G-2)。Application は Definition だけから Registry の定義情報を復元できる。Definition は Build Projection であり、Registry へ逆生成しない (§6 Transaction)。
+
+```json
+{
+  "tables": [ "... 既存 key (変更しない)" ],
+  "relations": [ "..." ],
+  "functions": [ "..." ],
+  "renderers": [ "..." ],
+  "bindings": { "...": "..." },
+  "registry": {
+    "tables": [ { "uuid": "...", "index": 0, "schema": "items", "name": "...", "label": "...", "created_at": "...", "columns": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "kind": "enum", "not_null": true, "unique": false, "writable": true, "searchable": false, "enum": "...", "element_kind": null } ] } ],
+    "enums": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "values": [ { "value": "...", "label": "..." } ], "group_tags": [], "created_at": "..." } ],
+    "relations": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "main_table": "...", "relations": [ { "join_table": "...", "main_column": { "column_uuid": "..." }, "join_column": { "row_identity": true }, "relation_type": "inner" } ], "created_at": "..." } ]
+  }
+}
+```
+
+```text
+対象
+  = Build Target の Schema Projection に渡す Registry 全体 (§31 Build Target Filter: Registry は filter対象外)
+  = table_registry / enum_registry / relation_registry の全 entry
+  = function_registry / renderer_registry は既存 key (functions / renderers) のまま。registry に含めない
+
+内容
+  = 各 entry の field を §8 / §10 / §11 の field 名・値のまま出力する (Registry に保存された値。補完・推測・既定値の追加をしない)
+  = label が空の場合は空文字のまま (表示用の補完をしない)
+  = values の順序、group_tags の順序、columns の順序 (保存順)、relations の順序は保存順を保つ
+
+順序 (決定性)
+  = entry: index 昇順、同じ index は uuid の ordinal 昇順
+  = object の key: 上の例の順
+  = 同じ Authoring Data + Build Configuration から byte 単位で同じ file を生成する
+
+互換
+  = 既存 key (tables / relations / functions / renderers / bindings) の名前・構造・値を変更しない
+  = registry は追加 key。生成API (Request Validation、§31 Web Application Program) は既存 key だけを使う
+
+境界
+  = Application 側の Registry 保存領域 (例: Application の reg schema)、業務 metadata、Deploy 状態、業務ロジックを
+    Definition に含めない・Core に持ち込まない
+  = Definition から Registry を逆生成しない (Editor の Authority は Registry)
+```
+
 ### Application Code Integration
 
 Application固有の処理・Web UIは、Working Directory上の手書きApplicationコード (§39 Application Code Boundary) として実装する。Buildは生成コードと手書きApplicationコードを統合したApplication Outputを出力する。
@@ -3343,6 +3623,23 @@ Extension Point (生成コードが提供する安定Contract)
 ```
 
 ```text
+Authentication / Authorization Extension (C# API)
+  Authority
+    = 認証方式 / 権限 / 保護対象の決定は Application (§39)。Core は認証方式・ライブラリを選ばない
+  Contract (生成コード)
+    = Application Module の service 登録は生成 Program.cs の Application build より前に呼ばれる
+    = Application Module が登録した認証 / 認可 (Authorization FallbackPolicy を含む) は、
+      生成endpoint (Table CRUD / Definition / Function) と Application endpoint の両方に適用される
+    = 生成endpointは自身で AllowAnonymous / 認可metadata を付けない (保護の判断を Application policy に委ねる)
+    = middleware順序: CORS -> 認証 -> 認可 -> endpoint
+      -> CORS preflight (OPTIONS) は認可より前に CORS で応答する
+    = Application Module が認証 / 認可を登録しない場合、生成endpointは認証を要求しない (現行挙動)
+  異常時
+    = Application が認証 / 認可を登録し、未認証の要求が policy を満たさない -> 生成endpointは 401 / 403 (framework標準の応答)
+    = Core は Application の認証設定を検証・補完しない
+```
+
+```text
 Rule
   = 手書きApplicationコードの正本は Working Directory とする
   = Build は Working Directory の Applicationコードを変更しない
@@ -3352,6 +3649,115 @@ Rule
 ```
 
 Previewと生成Web UIの表示一致は本節の要件としない。生成Web UIのApplication固有画面はApplicationコードの責務とする。
+
+### Application Dependency Declaration
+
+Applicationコードが使用する外部package (C# API: NuGet / Next.js UI: npm) を、ApplicationがWorking Directoryで宣言し、Buildが検証して生成project fileへ統合する。
+
+```text
+Authority
+  = 依存宣言の内容 (どのpackageをどのversionで使うか) は Application が Authority を持つ
+  = 正本は Working Directory の config/application.dependencies.json
+  = Build は宣言を読んで検証・統合するだけで、宣言fileを変更しない
+  = Registry / project.sqlite / Build Configuration には依存を保存しない
+  = Core は特定のApplication・packageを前提にしない (生成コード自身が使う依存を除き、package名をCoreに持たない)
+```
+
+```text
+入力
+  = config/application.dependencies.json (このpathのみ。他のpathの同名fileは宣言として扱わない)
+  = Build Configuration の include.config に含まれる場合のみ統合する
+    (含まれない場合は統合しない。Validationに「宣言は未選択」と表示する)
+  = include.config に含まれる宣言fileは、既存規則どおり config として Application Output へも copy する
+
+schema
+  {
+    "nuget": { "<package id>": "<version>" },
+    "npm": {
+      "dependencies":    { "<package name>": "<version>" },
+      "devDependencies": { "<package name>": "<version>" }
+    }
+  }
+  = top-level key は nuget / npm のみ。npm の key は dependencies / devDependencies のみ。各keyは省略可
+  = 未知のkey、object以外の値、空の名前、JSON内の重複keyは reject
+
+version
+  = exact version のみ
+    nuget: MAJOR.MINOR.PATCH[.REVISION][-prerelease]
+    npm  : MAJOR.MINOR.PATCH[-prerelease][+build]
+  = 範囲 (^ ~ * x > < = || 空白)、NuGet の区間表記 ([ ] ( ))、tag (latest 等)、URL / git / file / workspace 参照は reject
+
+名前
+  = nuget: NuGet package id の構文 (英数字・_ と、間の . -。100文字以内)。比較は大文字小文字を区別しない
+      宣言の nuget に大文字小文字だけが異なる同じ id が複数ある -> reject (JSONの重複keyに当たらなくても重複として扱う)
+  = npm  : npm package name の構文 (小文字、@scope/name 形式可、214文字以内、先頭 . _ 不可)
+  = 存在確認 (registry への問い合わせ) は Build で行わない
+```
+
+```text
+出力 (PostgreSQL Web Application Output)
+  nuget                -> 生成 C# API project file の PackageReference
+  npm.dependencies     -> 生成 Next.js UI の package.json dependencies
+  npm.devDependencies  -> 生成 Next.js UI の package.json devDependencies
+  = 生成コード自身の依存の後に追加する
+      順序: nuget は id の大文字小文字を区別しない序数順 (id は宣言の表記のまま出力)、npm は名前の序数順
+  = 生成依存と宣言の統合結果を Build Validation の結果に一覧表示する (Editor UI.md §13)
+
+exact version の投影 (宣言の version は範囲表記を含まない plain な version のまま書く)
+  nuget: 宣言 "1.2.3" -> <PackageReference Include="<id>" Version="[1.2.3]" />
+    = NuGet の Version="1.2.3" は最小version (>= 1.2.3) を意味し exact にならないため、
+      宣言した依存は必ず区間表記 [version] (= version 1点) へ投影する
+      (https://learn.microsoft.com/nuget/concepts/package-versioning#version-ranges)
+    = version 文字列は宣言の表記のまま [ ] で囲む (正規化・補完をしない)
+  npm: 宣言 "1.2.3" -> package.json に "1.2.3" をそのまま書く (npm では plain な version が exact)
+  = 宣言から投影した依存だけに適用する。生成依存の version 表記は Build target の生成依存方針のまま変更しない
+```
+
+```text
+生成依存との関係
+  = 生成コードが使う依存 (Build target が定義する生成依存集合) の version 方針は Build target が持ち、宣言の exact 規則の対象外
+  = 生成依存は宣言で追加・削除・変更・固定できない
+  = 宣言が生成依存と同じ名前 (nuget は大文字小文字を区別しない、npm は section を問わない) -> reject
+      version・section が生成依存と同じでも reject する
+      (no-op として受け入れると、宣言が exact を要求しているのに生成依存の version 表記で出力され、exact の要求が黙って弱まるため)
+      reject 理由に「生成依存。宣言から除く」ことを表示する
+  = npm の dependencies と devDependencies に同じ名前 -> reject
+```
+
+```text
+決定性と再現性 (区別する)
+  生成fileの決定性 (Build の保証)
+    = 同じ Authoring Data + Build Configuration + 宣言 から、生成 project file / package.json は byte 単位で同じ
+    = 再Build / 再Export で宣言は失われない (正本は Working Directory)
+    = Build は network に接続しない
+  依存解決結果の再現性 (Build の保証外)
+    = 間接依存を含む解決 (restore / install) は Build 後の実行環境 (Deploy の image build、開発環境の install) で行われる
+    = 直接依存は exact version で固定されるが、間接依存の解決結果を Build は固定・検証しない
+    = lock file (package-lock.json 等) は Application コードであり、Application Code Integration の既存配置規則に従う
+      Build は lock file を生成・更新・照合しない
+```
+
+```text
+異常時
+  = JSON不正 / schema違反 / version規則違反 / 名前の構文違反 / 生成依存と同じ名前 / 重複 (nuget の大文字小文字違い、npm の section 間)
+    -> Build Configuration Validate で reject (file path と key、理由を表示)
+    -> Build / Export を実行しない (部分的な出力をしない)
+  = 宣言した package が registry に存在しない / version が解決できない
+    -> Build では検出しない。restore / install (Deploy E2E 等) のerrorとして現れる
+```
+
+```text
+非対象
+  = private feed / registry の設定、認証情報、native 依存
+  = Dockerfile 等 Deploy Scaffold の編集による依存追加 (宣言の代替としない)
+  = 生成依存の version 変更
+```
+
+```text
+Code OSS extension point
+  = 宣言fileの読込は IFileService。Validation結果の表示は Build / Export Configuration Surface (Editor UI.md §13)
+  = Workbench Core を改変しない
+```
 
 ### PostgreSQL Web Application Output
 

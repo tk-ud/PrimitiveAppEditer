@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+open_raw('Stock config')
+page.locator('.editor-group-container.active tr, .editor-group-container.active [role=row]', has_text='Brake pad').first.click(); time.sleep(1)
+print(aux())
+print(markers('.part.auxiliarybar'))
+add = page.locator('.part.auxiliarybar [aria-label*="Add"], .part.auxiliarybar [title*="Add"]')
+print([a.get_attribute('aria-label') or a.get_attribute('title') for a in add.all()])

@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+editor_click('build.export.action'); time.sleep(4)
+print(status())
+print(page.evaluate("() => document.querySelector('.part.panel') ? document.querySelector('.part.panel').innerText.slice(0,3000) : ''"))
+shot('47-export-after-fix')

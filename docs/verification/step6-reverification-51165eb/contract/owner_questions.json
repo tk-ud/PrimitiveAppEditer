@@ -1,0 +1,215 @@
+{
+	"version": 1,
+	"note": "Items that need an Owner decision before the JSON contract of the affected units can be issued. Nothing here is filled in by the verifier. 'previous' maps to the PR #264 questions; 'recheck' records whether that question was a real gap or an oversight.",
+	"questions": [
+		{
+			"id": "OQ-01",
+			"classification": "Coreの汎用機能不足",
+			"title": "Application code cannot declare NuGet / npm dependencies",
+			"location": ["app L1-4 技術Stack", "app L495-496 EF core reg schema専用", "App Editer.md §31 Application Code Integration (Extension Point)"],
+			"missing": "The specified stack needs Npgsql.EntityFrameworkCore.PostgreSQL (EF Core), a bcrypt package, Microsoft.AspNetCore.Authentication.JwtBearer, @mui/material (and its peers, plus MUI X for datepicker / datetime picker / tree), tailwindcss with postcss. The Build generates api/PrimitiveApplication.Api.csproj with Npgsql 8.0.3 only (src/vs/workbench/contrib/primitiveAppEditor/common/webProgramProjection.ts CSPROJ) and ui/package.json with next / react / react-dom only (UI_PACKAGE_JSON). Application code maps only functions/*.cs -> api/Application/*.cs and functions/ui/* -> ui/*; functions/ui/package.json collides with the generated file and is rejected (applicationCodeIntegration.test.ts collision case). No other path reaches the csproj directory or its parents. §31 defines no dependency-declaration contract, so this is a generic capability gap, not a violation of an existing contract.",
+			"impact": "Every implementation unit is blocked at Build / Static Test: reg schema (EF Core), sign-in / sign-up (bcrypt, JwtBearer), every private API (JwtBearer) and every UI unit (MUI, Tailwind). Substituting another technology is prohibited. Deploy Configuration.md says the scaffolded Dockerfile may be edited by the user after generation; whether that path may be used to add packages is an Owner decision and is not assumed here.",
+			"decision_needed": "Record the stack as blocked and verify only what can run without it, or name a permitted route for adding the dependencies.",
+			"previous": [],
+			"recheck": "new (PR #264 substituted the stack without recording it as blocked)"
+		},
+		{
+			"id": "OQ-02",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Who creates the reg schema and the initial items / logs tables, and how the system is bootstrapped",
+			"location": ["app L372 registryを手動登録してitems,logsをfunction triggerで自動生成させる", "app L64-67 admin", "App Editer.md §4 Logical Namespace (schema: items | logs)"],
+			"missing": "The reg schema is application runtime DB (EF Core). The specification does not say how the reg schema itself is created (EF Core migration, ensure-created at startup, or an SQL script), how the first rows (users, employees, mutations, auth, items_status, items_data, aggregated, stock tables, enum values) are registered when no admin exists yet, or whether the App Editor Registry should also define items / logs tables (the Build would then create them in 001_init_postgresql.sql, duplicating the trigger). The App Editor Registry can only author items / logs, so it cannot author reg.",
+			"impact": "Bootstrap, trigger, DB, auth and admin units cannot be issued. It also decides which App Editor features are used at all (Registry / Raw Data vs Build, Code Editor and Deploy only).",
+			"decision_needed": "Creation mechanism of reg, bootstrap order and initial data path, and whether the App Editor Registry defines any items / logs table.",
+			"previous": ["Q-07", "Q-17"],
+			"recheck": "Q-07 was an oversight: the specification defines reg as application runtime DB. The remaining gap is creation / bootstrap only. Q-17 (initial admin) is a real gap."
+		},
+		{
+			"id": "OQ-03",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Function trigger contract and the columns.kind vocabulary",
+			"location": ["app L372", "app L386-396 columns jsonb", "app L201-208 / L244-251 kind dispatch", "app L421-490, inv L5-38 column types"],
+			"missing": "Kind -> PostgreSQL type mapping; the kind vocabulary (UI dispatch lists text, int, bool, date, timestamp, enum, jsonb, but the tables use uuid, float, text[], timestamptz / timestamp_tz, 'hash text', 'user name', 'config uuid', 'type'); how an enum column names its enum group (columns jsonb has no enum reference); standard columns added by the trigger (uuid default, created_at default); trigger behaviour on UPDATE / DELETE of a table_registry row; physical naming; whether schema values other than items / logs are rejected and where.",
+			"impact": "Trigger unit, all items / logs table definitions, kind validation in insert / update, and the UI kind dispatch cannot be issued.",
+			"decision_needed": "Kind vocabulary and mapping, enum linkage, trigger behaviour.",
+			"previous": ["Q-18"],
+			"recheck": "new except column_type (Q-18, real gap)."
+		},
+		{
+			"id": "OQ-04",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Column flags (not_null / writable / searchable) of the specified tables",
+			"location": ["app L386-396", "app L421-490", "inv L5-38"],
+			"missing": "The flags are columns of table_registry but no value is given for any column of users, employees, mutations, auth, items_status, items_data, aggregated, stock_config, stocks_verification, trade_unique_item (for example whether users.role or users.pass_hash is writable or searchable).",
+			"impact": "Registry rows for every table, search filtering, add / edit forms and the authorization of writes (a writable role column lets a user change their own role).",
+			"decision_needed": "Flag values per column.",
+			"previous": ["Q-06"],
+			"recheck": "real gap. The part of Q-06 about relations was an oversight: joins are defined at runtime by dto_registry.relation, so no App Editor relation is required."
+		},
+		{
+			"id": "OQ-05",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Enum values and group tags used by the logic",
+			"location": ["app L425-427, L436, L445-446, L452-453, L461-462", "app L535 default role normal", "app L67 role=admin"],
+			"missing": "Only the role values normal and admin are named. Undefined: action group values (sign in / sign up / insert / update / delete?), mutation status, auth status, items status, user and employee current_status, the literal group_tags strings ('user role group' etc.), roles beyond normal / admin (the inventory verdicter), and whether an enum column stores the enum name or the enum_registry uuid.",
+			"impact": "Auth logging, mutation logging, items_status logging, role checks, seed of enum_registry.",
+			"decision_needed": "Value lists, tag strings and storage form.",
+			"previous": ["Q-01", "Q-02", "Q-03"],
+			"recheck": "real gaps. Correction: values are rows of the application reg.enum_registry (name + group_tags), not App Editor enum_registry values."
+		},
+		{
+			"id": "OQ-06",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Authentication details",
+			"location": ["app L503-543", "app L20-50", "app L74 sign_out"],
+			"missing": "Which users column the sign-in id matches (name?) and whether it is unique; HTTP status and logs.auth record on failure; JWT claims, lifetime, signing key source; sign-up validation rules (pass == pass_confirm, duplicate id) and their responses; default current_status on sign-up; where the UI keeps the token, where it goes after sign-in / sign-up, what sign_out does; how the first admin account is created.",
+			"impact": "Sign-in, sign-up, auth UI, header sign_out, every private request.",
+			"decision_needed": "The items listed.",
+			"previous": ["Q-06", "Q-17"],
+			"recheck": "real gaps."
+		},
+		{
+			"id": "OQ-07",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Authorization of private APIs",
+			"location": ["app L546 private", "app L64-67 admin redirect"],
+			"missing": "Only 'private' (authenticated) and the admin page redirect are defined. Undefined: whether CRUD on a table is limited by role, whether a normal user may write users / reg-related data, and whether the admin restriction also applies to APIs.",
+			"impact": "CRUD units and admin unit; PR #264 observed a self role escalation that the specification neither allows nor forbids.",
+			"decision_needed": "Role rules per API.",
+			"previous": [],
+			"recheck": "new."
+		},
+		{
+			"id": "OQ-08",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Search semantics",
+			"location": ["app L84-99 kind", "app L592-631", "app L368-369 query example"],
+			"missing": "Where the kind (date only / text only / hybrid) of a table comes from (no registry column holds it); text match operator and target columns; which columns are the start / end columns; overlap boundary inclusiveness; limit / offset defaults; result shape and name collisions of dto joins; whether logically deleted rows are returned.",
+			"impact": "Search API, search UI, calendar, todo.",
+			"decision_needed": "The items listed.",
+			"previous": ["Q-08", "Q-04"],
+			"recheck": "real gaps."
+		},
+		{
+			"id": "OQ-09",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Logical delete representation",
+			"location": ["app L774-781"],
+			"missing": "No delete flag column is defined for items or logs tables. For items, it is not stated whether the items_status record alone marks deletion; for logs there is no defined representation at all.",
+			"impact": "Delete API, search / details filtering.",
+			"decision_needed": "Representation for items and logs.",
+			"previous": ["Q-05"],
+			"recheck": "real gap (PR #264 returned 501 for logs as a provisional choice)."
+		},
+		{
+			"id": "OQ-10",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Idempotency and mutation recording",
+			"location": ["app L441-447", "app L673-704, L717-747, L759-785"],
+			"missing": "'return existing mutation' must answer mutation_uuid and table_uuid, but logs.mutations has no table / table_uuid column and logs targets write no items_status / items_data; reuse of a key with another table or payload; mutation status on failure; whether a failed request records a mutation.",
+			"impact": "Insert / update / delete APIs.",
+			"decision_needed": "How table_uuid is derived and the failure rules.",
+			"previous": [],
+			"recheck": "new."
+		},
+		{
+			"id": "OQ-11",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "items_data recording format",
+			"location": ["app L465-473", "app L695-696, L739"],
+			"missing": "column_type 'type' has no type; whether one row is written per column; text serialization of jsonb / array / date values; whether insert writes all columns or the supplied ones.",
+			"impact": "Insert / update APIs.",
+			"decision_needed": "Format.",
+			"previous": ["Q-18"],
+			"recheck": "real gap."
+		},
+		{
+			"id": "OQ-12",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Registry field types and filters",
+			"location": ["app L409 search_surface", "app L582 group_tags query"],
+			"missing": "Storage type of dto_registry.search_surface ('columns[column,column,...]': text[] or jsonb); match semantics of the group_tags query (any / all / exact) and its query-string form.",
+			"impact": "dto_registry entity, GET /registry/dtos, GET /registry/enums.",
+			"decision_needed": "Type and semantics.",
+			"previous": [],
+			"recheck": "new."
+		},
+		{
+			"id": "OQ-13",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Admin reg CRUD API and redirect target",
+			"location": ["app L64-67", "app L546-588"],
+			"missing": "The admin page must do reg CRUD + search, but the API section defines only GET for the registry; write endpoints, their validation and their effect on the trigger are undefined. 'Normal top' has no path.",
+			"impact": "Admin unit; also the only defined path for manual registry registration.",
+			"decision_needed": "Endpoints and redirect path.",
+			"previous": ["Q-07"],
+			"recheck": "Q-07 was partly an oversight (reg is defined as application DB); the write API is a real gap."
+		},
+		{
+			"id": "OQ-14",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Calendar / todo data mapping",
+			"location": ["app L292-366", "app L410 calendar_todo_rendering", "app L409 search_surface"],
+			"missing": "dto_registry.calendar_todo_rendering and search_surface are defined. Undefined: which columns of a logs table are 'log start', 'log end' and 'log status' (no specified logs table has start / end columns), the status values selectable in todo, and 'calendar visible start / end' / 'todo period' defaults.",
+			"impact": "Calendar and todo units.",
+			"decision_needed": "Column mapping and status values.",
+			"previous": ["Q-04"],
+			"recheck": "Q-04 overstated the gap: the dto_registry fields exist. The column mapping is a real gap."
+		},
+		{
+			"id": "OQ-15",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Dashboard comment and server notify",
+			"location": ["app L9-10", "app L77-80"],
+			"missing": "Storage and editing path of admin_message; server notify has no UI, API or DB definition.",
+			"impact": "Dashboard and server notify units.",
+			"decision_needed": "Definitions.",
+			"previous": ["Q-09"],
+			"recheck": "real gap."
+		},
+		{
+			"id": "OQ-16",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Aggregate",
+			"location": ["app L6", "app L474-490 logs.aggregated"],
+			"missing": "No API or UI for aggregate; contents of values; when the record is created; lifecycle of status apply / send / completed.",
+			"impact": "Aggregate unit.",
+			"decision_needed": "Definitions.",
+			"previous": ["Q-10"],
+			"recheck": "real gap."
+		},
+		{
+			"id": "OQ-17",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Inventory business operations",
+			"location": ["inv L41-168"],
+			"missing": "No API or UI for purchase / receive / sale / use / stocktaking / cleanup (only generic CRUD exists, which does not enforce the state rules); the purchase / sales / maintenance business logs the items must link to are not defined; order of 'from the top'; who the verdicter is; relation between stock_config.current and trade_unique_item and which products are individually managed; non-integer diff; how await stock -> lost approval relates to the verification decision; cleanup period, databank, audit archive.",
+			"impact": "All inventory units.",
+			"decision_needed": "Definitions.",
+			"previous": ["Q-11", "Q-13", "Q-14", "Q-15", "Q-16"],
+			"recheck": "real gaps; business log tables and rule enforcement point are new."
+		},
+		{
+			"id": "OQ-18",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Specification inconsistencies to resolve",
+			"location": ["app L368-369 vs L271-277", "app L397 / L454 timestamptz vs inv L25 timestamp_tz", "inv L5-38 vs app L380-397"],
+			"missing": "The query example uses 'table' while the UI uses table_id; the details page has no route path; inventory tables lack index / created_at that the other tables carry; type spelling differs (timestamptz / timestamp_tz).",
+			"impact": "Details UI, inventory table registration.",
+			"decision_needed": "Which form is authoritative.",
+			"previous": [],
+			"recheck": "new."
+		},
+		{
+			"id": "OQ-19",
+			"classification": "Application要求仕様の不足・矛盾",
+			"title": "Error responses",
+			"location": ["app L494-786"],
+			"missing": "No API defines status codes or bodies for invalid input, missing rows, validation failures or conflicts.",
+			"impact": "Expected values of every negative test case.",
+			"decision_needed": "Error contract.",
+			"previous": [],
+			"recheck": "new."
+		}
+	]
+}

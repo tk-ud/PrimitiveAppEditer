@@ -1,0 +1,15 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+# Probe: an Application-specific npm dependency declared as functions/ui/package.json through the Code OSS Explorer.
+ok = create_file('ui/package.json', '{\n\t"name": "probe-ui",\n\t"private": true,\n\t"dependencies": {\n\t\t"@mui/material": "5.16.7"\n\t}\n}\n')
+print('saved', ok)
+time.sleep(2)
+labels = page.evaluate("() => [...document.querySelectorAll('.activitybar .action-label')].map(e => e.getAttribute('aria-label'))")
+print(labels)
+build = [l for l in labels if l and l.startswith('Build')][0]
+page.click(f'.activitybar .action-label[aria-label="{build}"]'); time.sleep(1.5)
+page.locator('.part.sidebar .monaco-list-row', has_text='Build / Export Configuration').first.click(); time.sleep(3)
+t = editor_text()
+print(t[t.find('Functions'):t.find('Output Path')])
+print('--- validation ---')
+print(t[t.find('Validation'):][:1500])
+shot('p02-probe-package-json-validation')

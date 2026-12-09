@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+page.keyboard.press('Control+j'); time.sleep(0.5)
+view('Registry'); new_def('Renderer')
+print('QP:', quick_pick())
+print(props2()); print(editor_text())

@@ -1,0 +1,13 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+pick('Text'); time.sleep(1)
+print(props2())
+def name_it(n, l):
+    set_prop('Name', n); set_prop('Label', l); page.keyboard.press('Tab'); time.sleep(0.2); save()
+    print(props2().replace(NL,'; '), '|', inline_messages())
+name_it('stock_name', 'Stock name')
+view('Registry'); new_def('Renderer'); pick('Gauge'); time.sleep(1)
+name_it('stock_current', 'Stock current')
+view('Registry'); new_def('Renderer'); pick('Gauge'); time.sleep(1)
+name_it('stock_available', 'Available unique items')
+print(editor_text())
+shot('18-renderers')

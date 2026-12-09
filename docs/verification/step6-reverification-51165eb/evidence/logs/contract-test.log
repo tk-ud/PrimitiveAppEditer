@@ -1,0 +1,1717 @@
+PASS requirements: ids unique
+PASS REQ-STK-01: lines 2-2 exist
+PASS REQ-STK-01: quote found in cited lines
+PASS REQ-STK-02: lines 3-3 exist
+PASS REQ-STK-02: quote found in cited lines
+PASS REQ-STK-03: lines 3-3 exist
+PASS REQ-STK-03: quote found in cited lines
+PASS REQ-STK-04: lines 3-3 exist
+PASS REQ-STK-04: quote found in cited lines
+PASS REQ-STK-05: lines 3-3 exist
+PASS REQ-STK-05: quote found in cited lines
+PASS REQ-STK-06: lines 4-4 exist
+PASS REQ-STK-06: quote found in cited lines
+PASS REQ-STK-07: lines 15-15 exist
+PASS REQ-STK-07: quote found in cited lines
+PASS REQ-STK-08: lines 16-16 exist
+PASS REQ-STK-08: quote found in cited lines
+PASS REQ-STK-09: lines 495-496 exist
+PASS REQ-STK-09: quote found in cited lines
+PASS REQ-FEA-01: lines 6-6 exist
+PASS REQ-FEA-01: quote found in cited lines
+PASS REQ-FEA-02: lines 7-7 exist
+PASS REQ-FEA-02: quote found in cited lines
+PASS REQ-FEA-03: lines 8-8 exist
+PASS REQ-FEA-03: quote found in cited lines
+PASS REQ-FEA-04: lines 9-9 exist
+PASS REQ-FEA-04: quote found in cited lines
+PASS REQ-FEA-05: lines 10-10 exist
+PASS REQ-FEA-05: quote found in cited lines
+PASS REQ-UI-00: lines 13-14 exist
+PASS REQ-UI-00: quote found in cited lines
+PASS REQ-UI-AUTH-01: lines 24-33 exist
+PASS REQ-UI-AUTH-01: quote found in cited lines
+PASS REQ-UI-AUTH-02: lines 35-46 exist
+PASS REQ-UI-AUTH-02: quote found in cited lines
+PASS REQ-UI-AUTH-03: lines 48-50 exist
+PASS REQ-UI-AUTH-03: quote found in cited lines
+PASS REQ-UI-MNT-01: lines 54-62 exist
+PASS REQ-UI-MNT-01: quote found in cited lines
+PASS REQ-UI-ADM-01: lines 64-67 exist
+PASS REQ-UI-ADM-01: quote found in cited lines
+PASS REQ-UI-HDR-01: lines 68-74 exist
+PASS REQ-UI-HDR-01: quote found in cited lines
+PASS REQ-UI-DSH-01: lines 77-80 exist
+PASS REQ-UI-DSH-01: quote found in cited lines
+PASS REQ-UI-CSA-01: lines 84-99 exist
+PASS REQ-UI-CSA-01: quote found in cited lines
+PASS REQ-UI-CSA-02: lines 104-119 exist
+PASS REQ-UI-CSA-02: quote found in cited lines
+PASS REQ-UI-CSA-03: lines 122-134 exist
+PASS REQ-UI-CSA-03: quote found in cited lines
+PASS REQ-UI-CSA-04: lines 137-155 exist
+PASS REQ-UI-CSA-04: quote found in cited lines
+PASS REQ-UI-CSA-05: lines 158-172 exist
+PASS REQ-UI-CSA-05: quote found in cited lines
+PASS REQ-UI-CSA-06: lines 174-176 exist
+PASS REQ-UI-CSA-06: quote found in cited lines
+PASS REQ-UI-CSA-07: lines 178-190 exist
+PASS REQ-UI-CSA-07: quote found in cited lines
+PASS REQ-UI-CSA-08: lines 193-223 exist
+PASS REQ-UI-CSA-08: quote found in cited lines
+PASS REQ-UI-CSA-09: lines 225-226 exist
+PASS REQ-UI-CSA-09: quote found in cited lines
+PASS REQ-UI-CSA-10: lines 229-268 exist
+PASS REQ-UI-CSA-10: quote found in cited lines
+PASS REQ-UI-DET-01: lines 271-289 exist
+PASS REQ-UI-DET-01: quote found in cited lines
+PASS REQ-UI-CAL-01: lines 292-321 exist
+PASS REQ-UI-CAL-01: quote found in cited lines
+PASS REQ-UI-TODO-01: lines 324-366 exist
+PASS REQ-UI-TODO-01: quote found in cited lines
+PASS REQ-UI-QEX-01: lines 368-369 exist
+PASS REQ-UI-QEX-01: quote found in cited lines
+PASS REQ-DB-00: lines 372-374 exist
+PASS REQ-DB-00: quote found in cited lines
+PASS REQ-DB-REG-01: lines 380-397 exist
+PASS REQ-DB-REG-01: quote found in cited lines
+PASS REQ-DB-REG-02: lines 399-411 exist
+PASS REQ-DB-REG-02: quote found in cited lines
+PASS REQ-DB-REG-03: lines 413-418 exist
+PASS REQ-DB-REG-03: quote found in cited lines
+PASS REQ-DB-IT-01: lines 421-428 exist
+PASS REQ-DB-IT-01: quote found in cited lines
+PASS REQ-DB-IT-02: lines 430-438 exist
+PASS REQ-DB-IT-02: quote found in cited lines
+PASS REQ-DB-LG-01: lines 441-447 exist
+PASS REQ-DB-LG-01: quote found in cited lines
+PASS REQ-DB-LG-02: lines 449-454 exist
+PASS REQ-DB-LG-02: quote found in cited lines
+PASS REQ-DB-LG-03: lines 456-463 exist
+PASS REQ-DB-LG-03: quote found in cited lines
+PASS REQ-DB-LG-04: lines 465-473 exist
+PASS REQ-DB-LG-04: quote found in cited lines
+PASS REQ-DB-LG-05: lines 474-490 exist
+PASS REQ-DB-LG-05: quote found in cited lines
+PASS REQ-API-00: lines 499-499 exist
+PASS REQ-API-00: quote found in cited lines
+PASS REQ-API-AUTH-01: lines 503-522 exist
+PASS REQ-API-AUTH-01: quote found in cited lines
+PASS REQ-API-AUTH-02: lines 524-543 exist
+PASS REQ-API-AUTH-02: quote found in cited lines
+PASS REQ-API-REG-01: lines 548-559 exist
+PASS REQ-API-REG-01: quote found in cited lines
+PASS REQ-API-REG-02: lines 562-574 exist
+PASS REQ-API-REG-02: quote found in cited lines
+PASS REQ-API-REG-03: lines 577-588 exist
+PASS REQ-API-REG-03: quote found in cited lines
+PASS REQ-API-CRUD-01: lines 592-631 exist
+PASS REQ-API-CRUD-01: quote found in cited lines
+PASS REQ-API-CRUD-02: lines 634-660 exist
+PASS REQ-API-CRUD-02: quote found in cited lines
+PASS REQ-API-CRUD-03: lines 663-704 exist
+PASS REQ-API-CRUD-03: quote found in cited lines
+PASS REQ-API-CRUD-04: lines 707-747 exist
+PASS REQ-API-CRUD-04: quote found in cited lines
+PASS REQ-API-CRUD-05: lines 750-785 exist
+PASS REQ-API-CRUD-05: quote found in cited lines
+PASS REQ-OPS-01: lines 790-813 exist
+PASS REQ-OPS-01: quote found in cited lines
+PASS REQ-OPS-02: lines 815-855 exist
+PASS REQ-OPS-02: quote found in cited lines
+PASS REQ-INV-T-01: lines 3-3 exist
+PASS REQ-INV-T-01: quote found in cited lines
+PASS REQ-INV-T-02: lines 5-18 exist
+PASS REQ-INV-T-02: quote found in cited lines
+PASS REQ-INV-T-03: lines 20-28 exist
+PASS REQ-INV-T-03: quote found in cited lines
+PASS REQ-INV-T-04: lines 30-38 exist
+PASS REQ-INV-T-04: quote found in cited lines
+PASS REQ-INV-COM-01: lines 42-47 exist
+PASS REQ-INV-COM-01: quote found in cited lines
+PASS REQ-INV-PUR-01: lines 49-55 exist
+PASS REQ-INV-PUR-01: quote found in cited lines
+PASS REQ-INV-SAL-01: lines 57-63 exist
+PASS REQ-INV-SAL-01: quote found in cited lines
+PASS REQ-INV-USE-01: lines 65-72 exist
+PASS REQ-INV-USE-01: quote found in cited lines
+PASS REQ-INV-LOST-01: lines 74-80 exist
+PASS REQ-INV-LOST-01: quote found in cited lines
+PASS REQ-INV-STK-01: lines 84-88 exist
+PASS REQ-INV-STK-01: quote found in cited lines
+PASS REQ-INV-STK-02: lines 90-91 exist
+PASS REQ-INV-STK-02: quote found in cited lines
+PASS REQ-INV-STK-03: lines 93-99 exist
+PASS REQ-INV-STK-03: quote found in cited lines
+PASS REQ-INV-STK-04: lines 101-102 exist
+PASS REQ-INV-STK-04: quote found in cited lines
+PASS REQ-INV-UNQ-01: lines 106-109 exist
+PASS REQ-INV-UNQ-01: quote found in cited lines
+PASS REQ-INV-UNQ-02: lines 111-114 exist
+PASS REQ-INV-UNQ-02: quote found in cited lines
+PASS REQ-INV-TUI-01: lines 118-146 exist
+PASS REQ-INV-TUI-01: quote found in cited lines
+PASS REQ-INV-BRG-01: lines 150-154 exist
+PASS REQ-INV-BRG-01: quote found in cited lines
+PASS REQ-INV-CLN-01: lines 158-168 exist
+PASS REQ-INV-CLN-01: quote found in cited lines
+PASS owner questions: ids unique
+PASS OQ-01: key id
+PASS OQ-01: key classification
+PASS OQ-01: key title
+PASS OQ-01: key location
+PASS OQ-01: key missing
+PASS OQ-01: key impact
+PASS OQ-01: key decision_needed
+PASS OQ-01: key previous
+PASS OQ-01: key recheck
+PASS OQ-02: key id
+PASS OQ-02: key classification
+PASS OQ-02: key title
+PASS OQ-02: key location
+PASS OQ-02: key missing
+PASS OQ-02: key impact
+PASS OQ-02: key decision_needed
+PASS OQ-02: key previous
+PASS OQ-02: key recheck
+PASS OQ-03: key id
+PASS OQ-03: key classification
+PASS OQ-03: key title
+PASS OQ-03: key location
+PASS OQ-03: key missing
+PASS OQ-03: key impact
+PASS OQ-03: key decision_needed
+PASS OQ-03: key previous
+PASS OQ-03: key recheck
+PASS OQ-04: key id
+PASS OQ-04: key classification
+PASS OQ-04: key title
+PASS OQ-04: key location
+PASS OQ-04: key missing
+PASS OQ-04: key impact
+PASS OQ-04: key decision_needed
+PASS OQ-04: key previous
+PASS OQ-04: key recheck
+PASS OQ-05: key id
+PASS OQ-05: key classification
+PASS OQ-05: key title
+PASS OQ-05: key location
+PASS OQ-05: key missing
+PASS OQ-05: key impact
+PASS OQ-05: key decision_needed
+PASS OQ-05: key previous
+PASS OQ-05: key recheck
+PASS OQ-06: key id
+PASS OQ-06: key classification
+PASS OQ-06: key title
+PASS OQ-06: key location
+PASS OQ-06: key missing
+PASS OQ-06: key impact
+PASS OQ-06: key decision_needed
+PASS OQ-06: key previous
+PASS OQ-06: key recheck
+PASS OQ-07: key id
+PASS OQ-07: key classification
+PASS OQ-07: key title
+PASS OQ-07: key location
+PASS OQ-07: key missing
+PASS OQ-07: key impact
+PASS OQ-07: key decision_needed
+PASS OQ-07: key previous
+PASS OQ-07: key recheck
+PASS OQ-08: key id
+PASS OQ-08: key classification
+PASS OQ-08: key title
+PASS OQ-08: key location
+PASS OQ-08: key missing
+PASS OQ-08: key impact
+PASS OQ-08: key decision_needed
+PASS OQ-08: key previous
+PASS OQ-08: key recheck
+PASS OQ-09: key id
+PASS OQ-09: key classification
+PASS OQ-09: key title
+PASS OQ-09: key location
+PASS OQ-09: key missing
+PASS OQ-09: key impact
+PASS OQ-09: key decision_needed
+PASS OQ-09: key previous
+PASS OQ-09: key recheck
+PASS OQ-10: key id
+PASS OQ-10: key classification
+PASS OQ-10: key title
+PASS OQ-10: key location
+PASS OQ-10: key missing
+PASS OQ-10: key impact
+PASS OQ-10: key decision_needed
+PASS OQ-10: key previous
+PASS OQ-10: key recheck
+PASS OQ-11: key id
+PASS OQ-11: key classification
+PASS OQ-11: key title
+PASS OQ-11: key location
+PASS OQ-11: key missing
+PASS OQ-11: key impact
+PASS OQ-11: key decision_needed
+PASS OQ-11: key previous
+PASS OQ-11: key recheck
+PASS OQ-12: key id
+PASS OQ-12: key classification
+PASS OQ-12: key title
+PASS OQ-12: key location
+PASS OQ-12: key missing
+PASS OQ-12: key impact
+PASS OQ-12: key decision_needed
+PASS OQ-12: key previous
+PASS OQ-12: key recheck
+PASS OQ-13: key id
+PASS OQ-13: key classification
+PASS OQ-13: key title
+PASS OQ-13: key location
+PASS OQ-13: key missing
+PASS OQ-13: key impact
+PASS OQ-13: key decision_needed
+PASS OQ-13: key previous
+PASS OQ-13: key recheck
+PASS OQ-14: key id
+PASS OQ-14: key classification
+PASS OQ-14: key title
+PASS OQ-14: key location
+PASS OQ-14: key missing
+PASS OQ-14: key impact
+PASS OQ-14: key decision_needed
+PASS OQ-14: key previous
+PASS OQ-14: key recheck
+PASS OQ-15: key id
+PASS OQ-15: key classification
+PASS OQ-15: key title
+PASS OQ-15: key location
+PASS OQ-15: key missing
+PASS OQ-15: key impact
+PASS OQ-15: key decision_needed
+PASS OQ-15: key previous
+PASS OQ-15: key recheck
+PASS OQ-16: key id
+PASS OQ-16: key classification
+PASS OQ-16: key title
+PASS OQ-16: key location
+PASS OQ-16: key missing
+PASS OQ-16: key impact
+PASS OQ-16: key decision_needed
+PASS OQ-16: key previous
+PASS OQ-16: key recheck
+PASS OQ-17: key id
+PASS OQ-17: key classification
+PASS OQ-17: key title
+PASS OQ-17: key location
+PASS OQ-17: key missing
+PASS OQ-17: key impact
+PASS OQ-17: key decision_needed
+PASS OQ-17: key previous
+PASS OQ-17: key recheck
+PASS OQ-18: key id
+PASS OQ-18: key classification
+PASS OQ-18: key title
+PASS OQ-18: key location
+PASS OQ-18: key missing
+PASS OQ-18: key impact
+PASS OQ-18: key decision_needed
+PASS OQ-18: key previous
+PASS OQ-18: key recheck
+PASS OQ-19: key id
+PASS OQ-19: key classification
+PASS OQ-19: key title
+PASS OQ-19: key location
+PASS OQ-19: key missing
+PASS OQ-19: key impact
+PASS OQ-19: key decision_needed
+PASS OQ-19: key previous
+PASS OQ-19: key recheck
+PASS units: ids unique
+PASS IU-00: key id
+PASS IU-00: key title
+PASS IU-00: key status
+PASS IU-00: key requirements
+PASS IU-00: key authority
+PASS IU-00: key target
+PASS IU-00: key inputs
+PASS IU-00: key outputs
+PASS IU-00: key required_variables
+PASS IU-00: key types
+PASS IU-00: key references
+PASS IU-00: key conditions
+PASS IU-00: key prohibitions
+PASS IU-00: key expected
+PASS IU-00: key test_cases
+PASS IU-00: key depends_on
+PASS IU-00: key open_questions
+PASS IU-00: key implementability
+PASS IU-00: status valid
+PASS IU-00: requirement REQ-OPS-01 exists
+PASS IU-00: requirement REQ-OPS-02 exists
+PASS IU-00: reference app L788-855 within file
+PASS IU-00: issued has expected values
+PASS IU-00: issued has test cases
+PASS IU-00: issued has no open question
+PASS IU-00: issued has no pending field
+PASS IU-00: implementability state valid
+PASS IU-00: blocked state names a blocker
+PASS IU-01: key id
+PASS IU-01: key title
+PASS IU-01: key status
+PASS IU-01: key requirements
+PASS IU-01: key authority
+PASS IU-01: key target
+PASS IU-01: key inputs
+PASS IU-01: key outputs
+PASS IU-01: key required_variables
+PASS IU-01: key types
+PASS IU-01: key references
+PASS IU-01: key conditions
+PASS IU-01: key prohibitions
+PASS IU-01: key expected
+PASS IU-01: key test_cases
+PASS IU-01: key depends_on
+PASS IU-01: key open_questions
+PASS IU-01: key implementability
+PASS IU-01: status valid
+PASS IU-01: requirement REQ-STK-01 exists
+PASS IU-01: requirement REQ-STK-09 exists
+PASS IU-01: requirement REQ-DB-00 exists
+PASS IU-01: question OQ-01 exists
+PASS IU-01: question OQ-02 exists
+PASS IU-01: question OQ-01 exists
+PASS IU-01: reference app L372 within file
+PASS IU-01: reference app L495-496 within file
+PASS IU-01: pending names open questions
+PASS IU-01: pending defines no expected value
+PASS IU-01: pending defines no test case
+PASS IU-01: implementability state valid
+PASS IU-01: blocked state names a blocker
+PASS IU-02: key id
+PASS IU-02: key title
+PASS IU-02: key status
+PASS IU-02: key requirements
+PASS IU-02: key authority
+PASS IU-02: key target
+PASS IU-02: key inputs
+PASS IU-02: key outputs
+PASS IU-02: key required_variables
+PASS IU-02: key types
+PASS IU-02: key references
+PASS IU-02: key conditions
+PASS IU-02: key prohibitions
+PASS IU-02: key expected
+PASS IU-02: key test_cases
+PASS IU-02: key depends_on
+PASS IU-02: key open_questions
+PASS IU-02: key implementability
+PASS IU-02: status valid
+PASS IU-02: requirement REQ-DB-REG-01 exists
+PASS IU-02: requirement REQ-STK-03 exists
+PASS IU-02: requirement REQ-STK-09 exists
+PASS IU-02: question OQ-01 exists
+PASS IU-02: depends_on IU-01 exists
+PASS IU-02: reference app L380-397 within file
+PASS IU-02: reference app L495 within file
+PASS IU-02: issued has expected values
+PASS IU-02: issued has test cases
+PASS IU-02: issued has no open question
+PASS IU-02: issued has no pending field
+PASS IU-02: implementability state valid
+PASS IU-02: blocked state names a blocker
+PASS IU-03: key id
+PASS IU-03: key title
+PASS IU-03: key status
+PASS IU-03: key requirements
+PASS IU-03: key authority
+PASS IU-03: key target
+PASS IU-03: key inputs
+PASS IU-03: key outputs
+PASS IU-03: key required_variables
+PASS IU-03: key types
+PASS IU-03: key references
+PASS IU-03: key conditions
+PASS IU-03: key prohibitions
+PASS IU-03: key expected
+PASS IU-03: key test_cases
+PASS IU-03: key depends_on
+PASS IU-03: key open_questions
+PASS IU-03: key implementability
+PASS IU-03: status valid
+PASS IU-03: requirement REQ-DB-REG-02 exists
+PASS IU-03: requirement REQ-STK-03 exists
+PASS IU-03: requirement REQ-STK-09 exists
+PASS IU-03: question OQ-12 exists
+PASS IU-03: question OQ-01 exists
+PASS IU-03: depends_on IU-01 exists
+PASS IU-03: reference app L399-411 within file
+PASS IU-03: pending names open questions
+PASS IU-03: pending defines no expected value
+PASS IU-03: pending defines no test case
+PASS IU-03: implementability state valid
+PASS IU-03: blocked state names a blocker
+PASS IU-04: key id
+PASS IU-04: key title
+PASS IU-04: key status
+PASS IU-04: key requirements
+PASS IU-04: key authority
+PASS IU-04: key target
+PASS IU-04: key inputs
+PASS IU-04: key outputs
+PASS IU-04: key required_variables
+PASS IU-04: key types
+PASS IU-04: key references
+PASS IU-04: key conditions
+PASS IU-04: key prohibitions
+PASS IU-04: key expected
+PASS IU-04: key test_cases
+PASS IU-04: key depends_on
+PASS IU-04: key open_questions
+PASS IU-04: key implementability
+PASS IU-04: status valid
+PASS IU-04: requirement REQ-DB-REG-03 exists
+PASS IU-04: requirement REQ-STK-03 exists
+PASS IU-04: requirement REQ-STK-09 exists
+PASS IU-04: question OQ-01 exists
+PASS IU-04: depends_on IU-01 exists
+PASS IU-04: reference app L413-418 within file
+PASS IU-04: reference app L495 within file
+PASS IU-04: issued has expected values
+PASS IU-04: issued has test cases
+PASS IU-04: issued has no open question
+PASS IU-04: issued has no pending field
+PASS IU-04: implementability state valid
+PASS IU-04: blocked state names a blocker
+PASS IU-05: key id
+PASS IU-05: key title
+PASS IU-05: key status
+PASS IU-05: key requirements
+PASS IU-05: key authority
+PASS IU-05: key target
+PASS IU-05: key inputs
+PASS IU-05: key outputs
+PASS IU-05: key required_variables
+PASS IU-05: key types
+PASS IU-05: key references
+PASS IU-05: key conditions
+PASS IU-05: key prohibitions
+PASS IU-05: key expected
+PASS IU-05: key test_cases
+PASS IU-05: key depends_on
+PASS IU-05: key open_questions
+PASS IU-05: key implementability
+PASS IU-05: status valid
+PASS IU-05: requirement REQ-DB-00 exists
+PASS IU-05: question OQ-02 exists
+PASS IU-05: question OQ-03 exists
+PASS IU-05: question OQ-01 exists
+PASS IU-05: depends_on IU-01 exists
+PASS IU-05: depends_on IU-02 exists
+PASS IU-05: reference app L372-374 within file
+PASS IU-05: pending names open questions
+PASS IU-05: pending defines no expected value
+PASS IU-05: pending defines no test case
+PASS IU-05: implementability state valid
+PASS IU-05: blocked state names a blocker
+PASS IU-06: key id
+PASS IU-06: key title
+PASS IU-06: key status
+PASS IU-06: key requirements
+PASS IU-06: key authority
+PASS IU-06: key target
+PASS IU-06: key inputs
+PASS IU-06: key outputs
+PASS IU-06: key required_variables
+PASS IU-06: key types
+PASS IU-06: key references
+PASS IU-06: key conditions
+PASS IU-06: key prohibitions
+PASS IU-06: key expected
+PASS IU-06: key test_cases
+PASS IU-06: key depends_on
+PASS IU-06: key open_questions
+PASS IU-06: key implementability
+PASS IU-06: status valid
+PASS IU-06: requirement REQ-DB-IT-01 exists
+PASS IU-06: requirement REQ-DB-IT-02 exists
+PASS IU-06: requirement REQ-DB-LG-01 exists
+PASS IU-06: requirement REQ-DB-LG-02 exists
+PASS IU-06: requirement REQ-DB-LG-03 exists
+PASS IU-06: requirement REQ-DB-LG-04 exists
+PASS IU-06: requirement REQ-DB-LG-05 exists
+PASS IU-06: question OQ-02 exists
+PASS IU-06: question OQ-03 exists
+PASS IU-06: question OQ-04 exists
+PASS IU-06: question OQ-05 exists
+PASS IU-06: question OQ-11 exists
+PASS IU-06: question OQ-01 exists
+PASS IU-06: depends_on IU-05 exists
+PASS IU-06: reference app L420-490 within file
+PASS IU-06: pending names open questions
+PASS IU-06: pending defines no expected value
+PASS IU-06: pending defines no test case
+PASS IU-06: implementability state valid
+PASS IU-06: blocked state names a blocker
+PASS IU-07: key id
+PASS IU-07: key title
+PASS IU-07: key status
+PASS IU-07: key requirements
+PASS IU-07: key authority
+PASS IU-07: key target
+PASS IU-07: key inputs
+PASS IU-07: key outputs
+PASS IU-07: key required_variables
+PASS IU-07: key types
+PASS IU-07: key references
+PASS IU-07: key conditions
+PASS IU-07: key prohibitions
+PASS IU-07: key expected
+PASS IU-07: key test_cases
+PASS IU-07: key depends_on
+PASS IU-07: key open_questions
+PASS IU-07: key implementability
+PASS IU-07: status valid
+PASS IU-07: requirement REQ-INV-T-01 exists
+PASS IU-07: requirement REQ-INV-T-02 exists
+PASS IU-07: requirement REQ-INV-T-03 exists
+PASS IU-07: requirement REQ-INV-T-04 exists
+PASS IU-07: question OQ-03 exists
+PASS IU-07: question OQ-04 exists
+PASS IU-07: question OQ-18 exists
+PASS IU-07: question OQ-01 exists
+PASS IU-07: depends_on IU-05 exists
+PASS IU-07: reference inv L1-38 within file
+PASS IU-07: pending names open questions
+PASS IU-07: pending defines no expected value
+PASS IU-07: pending defines no test case
+PASS IU-07: implementability state valid
+PASS IU-07: blocked state names a blocker
+PASS IU-08: key id
+PASS IU-08: key title
+PASS IU-08: key status
+PASS IU-08: key requirements
+PASS IU-08: key authority
+PASS IU-08: key target
+PASS IU-08: key inputs
+PASS IU-08: key outputs
+PASS IU-08: key required_variables
+PASS IU-08: key types
+PASS IU-08: key references
+PASS IU-08: key conditions
+PASS IU-08: key prohibitions
+PASS IU-08: key expected
+PASS IU-08: key test_cases
+PASS IU-08: key depends_on
+PASS IU-08: key open_questions
+PASS IU-08: key implementability
+PASS IU-08: status valid
+PASS IU-08: requirement REQ-API-00 exists
+PASS IU-08: requirement REQ-API-AUTH-01 exists
+PASS IU-08: requirement REQ-STK-02 exists
+PASS IU-08: requirement REQ-STK-04 exists
+PASS IU-08: requirement REQ-STK-05 exists
+PASS IU-08: question OQ-05 exists
+PASS IU-08: question OQ-06 exists
+PASS IU-08: question OQ-19 exists
+PASS IU-08: question OQ-01 exists
+PASS IU-08: depends_on IU-06 exists
+PASS IU-08: reference app L503-522 within file
+PASS IU-08: pending names open questions
+PASS IU-08: pending defines no expected value
+PASS IU-08: pending defines no test case
+PASS IU-08: implementability state valid
+PASS IU-08: blocked state names a blocker
+PASS IU-09: key id
+PASS IU-09: key title
+PASS IU-09: key status
+PASS IU-09: key requirements
+PASS IU-09: key authority
+PASS IU-09: key target
+PASS IU-09: key inputs
+PASS IU-09: key outputs
+PASS IU-09: key required_variables
+PASS IU-09: key types
+PASS IU-09: key references
+PASS IU-09: key conditions
+PASS IU-09: key prohibitions
+PASS IU-09: key expected
+PASS IU-09: key test_cases
+PASS IU-09: key depends_on
+PASS IU-09: key open_questions
+PASS IU-09: key implementability
+PASS IU-09: status valid
+PASS IU-09: requirement REQ-API-00 exists
+PASS IU-09: requirement REQ-API-AUTH-02 exists
+PASS IU-09: requirement REQ-STK-04 exists
+PASS IU-09: question OQ-05 exists
+PASS IU-09: question OQ-06 exists
+PASS IU-09: question OQ-19 exists
+PASS IU-09: question OQ-01 exists
+PASS IU-09: depends_on IU-06 exists
+PASS IU-09: reference app L524-543 within file
+PASS IU-09: pending names open questions
+PASS IU-09: pending defines no expected value
+PASS IU-09: pending defines no test case
+PASS IU-09: implementability state valid
+PASS IU-09: blocked state names a blocker
+PASS IU-10: key id
+PASS IU-10: key title
+PASS IU-10: key status
+PASS IU-10: key requirements
+PASS IU-10: key authority
+PASS IU-10: key target
+PASS IU-10: key inputs
+PASS IU-10: key outputs
+PASS IU-10: key required_variables
+PASS IU-10: key types
+PASS IU-10: key references
+PASS IU-10: key conditions
+PASS IU-10: key prohibitions
+PASS IU-10: key expected
+PASS IU-10: key test_cases
+PASS IU-10: key depends_on
+PASS IU-10: key open_questions
+PASS IU-10: key implementability
+PASS IU-10: status valid
+PASS IU-10: requirement REQ-API-00 exists
+PASS IU-10: requirement REQ-API-REG-01 exists
+PASS IU-10: requirement REQ-STK-03 exists
+PASS IU-10: requirement REQ-STK-05 exists
+PASS IU-10: requirement REQ-STK-09 exists
+PASS IU-10: question OQ-01 exists
+PASS IU-10: depends_on IU-02 exists
+PASS IU-10: depends_on IU-08 exists
+PASS IU-10: reference app L546-559 within file
+PASS IU-10: reference app L380-397 within file
+PASS IU-10: issued has expected values
+PASS IU-10: issued has test cases
+PASS IU-10: issued has no open question
+PASS IU-10: issued has no pending field
+PASS IU-10: implementability state valid
+PASS IU-10: blocked state names a blocker
+PASS IU-11: key id
+PASS IU-11: key title
+PASS IU-11: key status
+PASS IU-11: key requirements
+PASS IU-11: key authority
+PASS IU-11: key target
+PASS IU-11: key inputs
+PASS IU-11: key outputs
+PASS IU-11: key required_variables
+PASS IU-11: key types
+PASS IU-11: key references
+PASS IU-11: key conditions
+PASS IU-11: key prohibitions
+PASS IU-11: key expected
+PASS IU-11: key test_cases
+PASS IU-11: key depends_on
+PASS IU-11: key open_questions
+PASS IU-11: key implementability
+PASS IU-11: status valid
+PASS IU-11: requirement REQ-API-REG-02 exists
+PASS IU-11: question OQ-12 exists
+PASS IU-11: question OQ-01 exists
+PASS IU-11: depends_on IU-03 exists
+PASS IU-11: reference app L562-574 within file
+PASS IU-11: pending names open questions
+PASS IU-11: pending defines no expected value
+PASS IU-11: pending defines no test case
+PASS IU-11: implementability state valid
+PASS IU-11: blocked state names a blocker
+PASS IU-12: key id
+PASS IU-12: key title
+PASS IU-12: key status
+PASS IU-12: key requirements
+PASS IU-12: key authority
+PASS IU-12: key target
+PASS IU-12: key inputs
+PASS IU-12: key outputs
+PASS IU-12: key required_variables
+PASS IU-12: key types
+PASS IU-12: key references
+PASS IU-12: key conditions
+PASS IU-12: key prohibitions
+PASS IU-12: key expected
+PASS IU-12: key test_cases
+PASS IU-12: key depends_on
+PASS IU-12: key open_questions
+PASS IU-12: key implementability
+PASS IU-12: status valid
+PASS IU-12: requirement REQ-API-REG-03 exists
+PASS IU-12: question OQ-12 exists
+PASS IU-12: question OQ-01 exists
+PASS IU-12: depends_on IU-04 exists
+PASS IU-12: reference app L577-588 within file
+PASS IU-12: pending names open questions
+PASS IU-12: pending defines no expected value
+PASS IU-12: pending defines no test case
+PASS IU-12: implementability state valid
+PASS IU-12: blocked state names a blocker
+PASS IU-13: key id
+PASS IU-13: key title
+PASS IU-13: key status
+PASS IU-13: key requirements
+PASS IU-13: key authority
+PASS IU-13: key target
+PASS IU-13: key inputs
+PASS IU-13: key outputs
+PASS IU-13: key required_variables
+PASS IU-13: key types
+PASS IU-13: key references
+PASS IU-13: key conditions
+PASS IU-13: key prohibitions
+PASS IU-13: key expected
+PASS IU-13: key test_cases
+PASS IU-13: key depends_on
+PASS IU-13: key open_questions
+PASS IU-13: key implementability
+PASS IU-13: status valid
+PASS IU-13: requirement REQ-API-CRUD-01 exists
+PASS IU-13: requirement REQ-FEA-01 exists
+PASS IU-13: requirement REQ-STK-09 exists
+PASS IU-13: question OQ-08 exists
+PASS IU-13: question OQ-09 exists
+PASS IU-13: question OQ-19 exists
+PASS IU-13: question OQ-01 exists
+PASS IU-13: depends_on IU-02 exists
+PASS IU-13: depends_on IU-03 exists
+PASS IU-13: depends_on IU-05 exists
+PASS IU-13: reference app L592-631 within file
+PASS IU-13: pending names open questions
+PASS IU-13: pending defines no expected value
+PASS IU-13: pending defines no test case
+PASS IU-13: implementability state valid
+PASS IU-13: blocked state names a blocker
+PASS IU-14: key id
+PASS IU-14: key title
+PASS IU-14: key status
+PASS IU-14: key requirements
+PASS IU-14: key authority
+PASS IU-14: key target
+PASS IU-14: key inputs
+PASS IU-14: key outputs
+PASS IU-14: key required_variables
+PASS IU-14: key types
+PASS IU-14: key references
+PASS IU-14: key conditions
+PASS IU-14: key prohibitions
+PASS IU-14: key expected
+PASS IU-14: key test_cases
+PASS IU-14: key depends_on
+PASS IU-14: key open_questions
+PASS IU-14: key implementability
+PASS IU-14: status valid
+PASS IU-14: requirement REQ-API-CRUD-02 exists
+PASS IU-14: requirement REQ-FEA-01 exists
+PASS IU-14: question OQ-08 exists
+PASS IU-14: question OQ-09 exists
+PASS IU-14: question OQ-19 exists
+PASS IU-14: question OQ-01 exists
+PASS IU-14: depends_on IU-02 exists
+PASS IU-14: depends_on IU-03 exists
+PASS IU-14: depends_on IU-05 exists
+PASS IU-14: reference app L634-660 within file
+PASS IU-14: pending names open questions
+PASS IU-14: pending defines no expected value
+PASS IU-14: pending defines no test case
+PASS IU-14: implementability state valid
+PASS IU-14: blocked state names a blocker
+PASS IU-15: key id
+PASS IU-15: key title
+PASS IU-15: key status
+PASS IU-15: key requirements
+PASS IU-15: key authority
+PASS IU-15: key target
+PASS IU-15: key inputs
+PASS IU-15: key outputs
+PASS IU-15: key required_variables
+PASS IU-15: key types
+PASS IU-15: key references
+PASS IU-15: key conditions
+PASS IU-15: key prohibitions
+PASS IU-15: key expected
+PASS IU-15: key test_cases
+PASS IU-15: key depends_on
+PASS IU-15: key open_questions
+PASS IU-15: key implementability
+PASS IU-15: status valid
+PASS IU-15: requirement REQ-API-CRUD-03 exists
+PASS IU-15: requirement REQ-FEA-01 exists
+PASS IU-15: question OQ-03 exists
+PASS IU-15: question OQ-05 exists
+PASS IU-15: question OQ-07 exists
+PASS IU-15: question OQ-10 exists
+PASS IU-15: question OQ-11 exists
+PASS IU-15: question OQ-19 exists
+PASS IU-15: question OQ-01 exists
+PASS IU-15: depends_on IU-02 exists
+PASS IU-15: depends_on IU-05 exists
+PASS IU-15: depends_on IU-06 exists
+PASS IU-15: reference app L663-704 within file
+PASS IU-15: pending names open questions
+PASS IU-15: pending defines no expected value
+PASS IU-15: pending defines no test case
+PASS IU-15: implementability state valid
+PASS IU-15: blocked state names a blocker
+PASS IU-16: key id
+PASS IU-16: key title
+PASS IU-16: key status
+PASS IU-16: key requirements
+PASS IU-16: key authority
+PASS IU-16: key target
+PASS IU-16: key inputs
+PASS IU-16: key outputs
+PASS IU-16: key required_variables
+PASS IU-16: key types
+PASS IU-16: key references
+PASS IU-16: key conditions
+PASS IU-16: key prohibitions
+PASS IU-16: key expected
+PASS IU-16: key test_cases
+PASS IU-16: key depends_on
+PASS IU-16: key open_questions
+PASS IU-16: key implementability
+PASS IU-16: status valid
+PASS IU-16: requirement REQ-API-CRUD-04 exists
+PASS IU-16: requirement REQ-FEA-01 exists
+PASS IU-16: question OQ-03 exists
+PASS IU-16: question OQ-05 exists
+PASS IU-16: question OQ-07 exists
+PASS IU-16: question OQ-10 exists
+PASS IU-16: question OQ-11 exists
+PASS IU-16: question OQ-19 exists
+PASS IU-16: question OQ-01 exists
+PASS IU-16: depends_on IU-02 exists
+PASS IU-16: depends_on IU-05 exists
+PASS IU-16: depends_on IU-06 exists
+PASS IU-16: reference app L707-747 within file
+PASS IU-16: pending names open questions
+PASS IU-16: pending defines no expected value
+PASS IU-16: pending defines no test case
+PASS IU-16: implementability state valid
+PASS IU-16: blocked state names a blocker
+PASS IU-17: key id
+PASS IU-17: key title
+PASS IU-17: key status
+PASS IU-17: key requirements
+PASS IU-17: key authority
+PASS IU-17: key target
+PASS IU-17: key inputs
+PASS IU-17: key outputs
+PASS IU-17: key required_variables
+PASS IU-17: key types
+PASS IU-17: key references
+PASS IU-17: key conditions
+PASS IU-17: key prohibitions
+PASS IU-17: key expected
+PASS IU-17: key test_cases
+PASS IU-17: key depends_on
+PASS IU-17: key open_questions
+PASS IU-17: key implementability
+PASS IU-17: status valid
+PASS IU-17: requirement REQ-API-CRUD-05 exists
+PASS IU-17: requirement REQ-FEA-01 exists
+PASS IU-17: question OQ-05 exists
+PASS IU-17: question OQ-07 exists
+PASS IU-17: question OQ-09 exists
+PASS IU-17: question OQ-10 exists
+PASS IU-17: question OQ-19 exists
+PASS IU-17: question OQ-01 exists
+PASS IU-17: depends_on IU-02 exists
+PASS IU-17: depends_on IU-05 exists
+PASS IU-17: depends_on IU-06 exists
+PASS IU-17: reference app L750-785 within file
+PASS IU-17: pending names open questions
+PASS IU-17: pending defines no expected value
+PASS IU-17: pending defines no test case
+PASS IU-17: implementability state valid
+PASS IU-17: blocked state names a blocker
+PASS IU-18: key id
+PASS IU-18: key title
+PASS IU-18: key status
+PASS IU-18: key requirements
+PASS IU-18: key authority
+PASS IU-18: key target
+PASS IU-18: key inputs
+PASS IU-18: key outputs
+PASS IU-18: key required_variables
+PASS IU-18: key types
+PASS IU-18: key references
+PASS IU-18: key conditions
+PASS IU-18: key prohibitions
+PASS IU-18: key expected
+PASS IU-18: key test_cases
+PASS IU-18: key depends_on
+PASS IU-18: key open_questions
+PASS IU-18: key implementability
+PASS IU-18: status valid
+PASS IU-18: requirement REQ-UI-AUTH-01 exists
+PASS IU-18: requirement REQ-UI-AUTH-02 exists
+PASS IU-18: requirement REQ-UI-AUTH-03 exists
+PASS IU-18: requirement REQ-STK-06 exists
+PASS IU-18: requirement REQ-STK-07 exists
+PASS IU-18: requirement REQ-STK-08 exists
+PASS IU-18: question OQ-06 exists
+PASS IU-18: question OQ-01 exists
+PASS IU-18: depends_on IU-08 exists
+PASS IU-18: depends_on IU-09 exists
+PASS IU-18: reference app L19-50 within file
+PASS IU-18: pending names open questions
+PASS IU-18: pending defines no expected value
+PASS IU-18: pending defines no test case
+PASS IU-18: implementability state valid
+PASS IU-18: blocked state names a blocker
+PASS IU-19: key id
+PASS IU-19: key title
+PASS IU-19: key status
+PASS IU-19: key requirements
+PASS IU-19: key authority
+PASS IU-19: key target
+PASS IU-19: key inputs
+PASS IU-19: key outputs
+PASS IU-19: key required_variables
+PASS IU-19: key types
+PASS IU-19: key references
+PASS IU-19: key conditions
+PASS IU-19: key prohibitions
+PASS IU-19: key expected
+PASS IU-19: key test_cases
+PASS IU-19: key depends_on
+PASS IU-19: key open_questions
+PASS IU-19: key implementability
+PASS IU-19: status valid
+PASS IU-19: requirement REQ-UI-MNT-01 exists
+PASS IU-19: requirement REQ-UI-00 exists
+PASS IU-19: requirement REQ-STK-06 exists
+PASS IU-19: question OQ-01 exists
+PASS IU-19: depends_on IU-10 exists
+PASS IU-19: depends_on IU-12 exists
+PASS IU-19: reference app L53-62 within file
+PASS IU-19: issued has expected values
+PASS IU-19: issued has test cases
+PASS IU-19: issued has no open question
+PASS IU-19: issued has no pending field
+PASS IU-19: implementability state valid
+PASS IU-19: blocked state names a blocker
+PASS IU-20: key id
+PASS IU-20: key title
+PASS IU-20: key status
+PASS IU-20: key requirements
+PASS IU-20: key authority
+PASS IU-20: key target
+PASS IU-20: key inputs
+PASS IU-20: key outputs
+PASS IU-20: key required_variables
+PASS IU-20: key types
+PASS IU-20: key references
+PASS IU-20: key conditions
+PASS IU-20: key prohibitions
+PASS IU-20: key expected
+PASS IU-20: key test_cases
+PASS IU-20: key depends_on
+PASS IU-20: key open_questions
+PASS IU-20: key implementability
+PASS IU-20: status valid
+PASS IU-20: requirement REQ-UI-HDR-01 exists
+PASS IU-20: question OQ-06 exists
+PASS IU-20: question OQ-18 exists
+PASS IU-20: question OQ-01 exists
+PASS IU-20: reference app L68-74 within file
+PASS IU-20: pending names open questions
+PASS IU-20: pending defines no expected value
+PASS IU-20: pending defines no test case
+PASS IU-20: implementability state valid
+PASS IU-20: blocked state names a blocker
+PASS IU-21: key id
+PASS IU-21: key title
+PASS IU-21: key status
+PASS IU-21: key requirements
+PASS IU-21: key authority
+PASS IU-21: key target
+PASS IU-21: key inputs
+PASS IU-21: key outputs
+PASS IU-21: key required_variables
+PASS IU-21: key types
+PASS IU-21: key references
+PASS IU-21: key conditions
+PASS IU-21: key prohibitions
+PASS IU-21: key expected
+PASS IU-21: key test_cases
+PASS IU-21: key depends_on
+PASS IU-21: key open_questions
+PASS IU-21: key implementability
+PASS IU-21: status valid
+PASS IU-21: requirement REQ-UI-ADM-01 exists
+PASS IU-21: question OQ-07 exists
+PASS IU-21: question OQ-13 exists
+PASS IU-21: question OQ-01 exists
+PASS IU-21: depends_on IU-02 exists
+PASS IU-21: depends_on IU-03 exists
+PASS IU-21: depends_on IU-04 exists
+PASS IU-21: reference app L64-67 within file
+PASS IU-21: pending names open questions
+PASS IU-21: pending defines no expected value
+PASS IU-21: pending defines no test case
+PASS IU-21: implementability state valid
+PASS IU-21: blocked state names a blocker
+PASS IU-22: key id
+PASS IU-22: key title
+PASS IU-22: key status
+PASS IU-22: key requirements
+PASS IU-22: key authority
+PASS IU-22: key target
+PASS IU-22: key inputs
+PASS IU-22: key outputs
+PASS IU-22: key required_variables
+PASS IU-22: key types
+PASS IU-22: key references
+PASS IU-22: key conditions
+PASS IU-22: key prohibitions
+PASS IU-22: key expected
+PASS IU-22: key test_cases
+PASS IU-22: key depends_on
+PASS IU-22: key open_questions
+PASS IU-22: key implementability
+PASS IU-22: status valid
+PASS IU-22: requirement REQ-UI-CSA-01 exists
+PASS IU-22: requirement REQ-UI-CSA-02 exists
+PASS IU-22: requirement REQ-UI-CSA-03 exists
+PASS IU-22: requirement REQ-UI-CSA-04 exists
+PASS IU-22: requirement REQ-UI-00 exists
+PASS IU-22: question OQ-08 exists
+PASS IU-22: question OQ-01 exists
+PASS IU-22: depends_on IU-13 exists
+PASS IU-22: depends_on IU-19 exists
+PASS IU-22: reference app L83-155 within file
+PASS IU-22: pending names open questions
+PASS IU-22: pending defines no expected value
+PASS IU-22: pending defines no test case
+PASS IU-22: implementability state valid
+PASS IU-22: blocked state names a blocker
+PASS IU-23: key id
+PASS IU-23: key title
+PASS IU-23: key status
+PASS IU-23: key requirements
+PASS IU-23: key authority
+PASS IU-23: key target
+PASS IU-23: key inputs
+PASS IU-23: key outputs
+PASS IU-23: key required_variables
+PASS IU-23: key types
+PASS IU-23: key references
+PASS IU-23: key conditions
+PASS IU-23: key prohibitions
+PASS IU-23: key expected
+PASS IU-23: key test_cases
+PASS IU-23: key depends_on
+PASS IU-23: key open_questions
+PASS IU-23: key implementability
+PASS IU-23: status valid
+PASS IU-23: requirement REQ-UI-CSA-05 exists
+PASS IU-23: requirement REQ-UI-CSA-06 exists
+PASS IU-23: question OQ-18 exists
+PASS IU-23: question OQ-01 exists
+PASS IU-23: depends_on IU-22 exists
+PASS IU-23: reference app L158-176 within file
+PASS IU-23: pending names open questions
+PASS IU-23: pending defines no expected value
+PASS IU-23: pending defines no test case
+PASS IU-23: implementability state valid
+PASS IU-23: blocked state names a blocker
+PASS IU-24: key id
+PASS IU-24: key title
+PASS IU-24: key status
+PASS IU-24: key requirements
+PASS IU-24: key authority
+PASS IU-24: key target
+PASS IU-24: key inputs
+PASS IU-24: key outputs
+PASS IU-24: key required_variables
+PASS IU-24: key types
+PASS IU-24: key references
+PASS IU-24: key conditions
+PASS IU-24: key prohibitions
+PASS IU-24: key expected
+PASS IU-24: key test_cases
+PASS IU-24: key depends_on
+PASS IU-24: key open_questions
+PASS IU-24: key implementability
+PASS IU-24: status valid
+PASS IU-24: requirement REQ-UI-CSA-08 exists
+PASS IU-24: requirement REQ-UI-CSA-09 exists
+PASS IU-24: requirement REQ-UI-00 exists
+PASS IU-24: question OQ-03 exists
+PASS IU-24: question OQ-01 exists
+PASS IU-24: depends_on IU-16 exists
+PASS IU-24: depends_on IU-23 exists
+PASS IU-24: reference app L193-226 within file
+PASS IU-24: pending names open questions
+PASS IU-24: pending defines no expected value
+PASS IU-24: pending defines no test case
+PASS IU-24: implementability state valid
+PASS IU-24: blocked state names a blocker
+PASS IU-25: key id
+PASS IU-25: key title
+PASS IU-25: key status
+PASS IU-25: key requirements
+PASS IU-25: key authority
+PASS IU-25: key target
+PASS IU-25: key inputs
+PASS IU-25: key outputs
+PASS IU-25: key required_variables
+PASS IU-25: key types
+PASS IU-25: key references
+PASS IU-25: key conditions
+PASS IU-25: key prohibitions
+PASS IU-25: key expected
+PASS IU-25: key test_cases
+PASS IU-25: key depends_on
+PASS IU-25: key open_questions
+PASS IU-25: key implementability
+PASS IU-25: status valid
+PASS IU-25: requirement REQ-UI-CSA-07 exists
+PASS IU-25: requirement REQ-STK-07 exists
+PASS IU-25: question OQ-01 exists
+PASS IU-25: depends_on IU-17 exists
+PASS IU-25: depends_on IU-23 exists
+PASS IU-25: reference app L178-190 within file
+PASS IU-25: issued has expected values
+PASS IU-25: issued has test cases
+PASS IU-25: issued has no open question
+PASS IU-25: issued has no pending field
+PASS IU-25: implementability state valid
+PASS IU-25: blocked state names a blocker
+PASS IU-26: key id
+PASS IU-26: key title
+PASS IU-26: key status
+PASS IU-26: key requirements
+PASS IU-26: key authority
+PASS IU-26: key target
+PASS IU-26: key inputs
+PASS IU-26: key outputs
+PASS IU-26: key required_variables
+PASS IU-26: key types
+PASS IU-26: key references
+PASS IU-26: key conditions
+PASS IU-26: key prohibitions
+PASS IU-26: key expected
+PASS IU-26: key test_cases
+PASS IU-26: key depends_on
+PASS IU-26: key open_questions
+PASS IU-26: key implementability
+PASS IU-26: status valid
+PASS IU-26: requirement REQ-UI-CSA-10 exists
+PASS IU-26: requirement REQ-UI-00 exists
+PASS IU-26: question OQ-03 exists
+PASS IU-26: question OQ-01 exists
+PASS IU-26: depends_on IU-15 exists
+PASS IU-26: depends_on IU-19 exists
+PASS IU-26: reference app L229-268 within file
+PASS IU-26: pending names open questions
+PASS IU-26: pending defines no expected value
+PASS IU-26: pending defines no test case
+PASS IU-26: implementability state valid
+PASS IU-26: blocked state names a blocker
+PASS IU-27: key id
+PASS IU-27: key title
+PASS IU-27: key status
+PASS IU-27: key requirements
+PASS IU-27: key authority
+PASS IU-27: key target
+PASS IU-27: key inputs
+PASS IU-27: key outputs
+PASS IU-27: key required_variables
+PASS IU-27: key types
+PASS IU-27: key references
+PASS IU-27: key conditions
+PASS IU-27: key prohibitions
+PASS IU-27: key expected
+PASS IU-27: key test_cases
+PASS IU-27: key depends_on
+PASS IU-27: key open_questions
+PASS IU-27: key implementability
+PASS IU-27: status valid
+PASS IU-27: requirement REQ-UI-DET-01 exists
+PASS IU-27: requirement REQ-UI-QEX-01 exists
+PASS IU-27: question OQ-18 exists
+PASS IU-27: question OQ-01 exists
+PASS IU-27: depends_on IU-14 exists
+PASS IU-27: reference app L271-289 within file
+PASS IU-27: reference app L368-369 within file
+PASS IU-27: pending names open questions
+PASS IU-27: pending defines no expected value
+PASS IU-27: pending defines no test case
+PASS IU-27: implementability state valid
+PASS IU-27: blocked state names a blocker
+PASS IU-28: key id
+PASS IU-28: key title
+PASS IU-28: key status
+PASS IU-28: key requirements
+PASS IU-28: key authority
+PASS IU-28: key target
+PASS IU-28: key inputs
+PASS IU-28: key outputs
+PASS IU-28: key required_variables
+PASS IU-28: key types
+PASS IU-28: key references
+PASS IU-28: key conditions
+PASS IU-28: key prohibitions
+PASS IU-28: key expected
+PASS IU-28: key test_cases
+PASS IU-28: key depends_on
+PASS IU-28: key open_questions
+PASS IU-28: key implementability
+PASS IU-28: status valid
+PASS IU-28: requirement REQ-UI-CAL-01 exists
+PASS IU-28: requirement REQ-FEA-02 exists
+PASS IU-28: question OQ-08 exists
+PASS IU-28: question OQ-14 exists
+PASS IU-28: question OQ-01 exists
+PASS IU-28: depends_on IU-11 exists
+PASS IU-28: depends_on IU-13 exists
+PASS IU-28: reference app L292-321 within file
+PASS IU-28: pending names open questions
+PASS IU-28: pending defines no expected value
+PASS IU-28: pending defines no test case
+PASS IU-28: implementability state valid
+PASS IU-28: blocked state names a blocker
+PASS IU-29: key id
+PASS IU-29: key title
+PASS IU-29: key status
+PASS IU-29: key requirements
+PASS IU-29: key authority
+PASS IU-29: key target
+PASS IU-29: key inputs
+PASS IU-29: key outputs
+PASS IU-29: key required_variables
+PASS IU-29: key types
+PASS IU-29: key references
+PASS IU-29: key conditions
+PASS IU-29: key prohibitions
+PASS IU-29: key expected
+PASS IU-29: key test_cases
+PASS IU-29: key depends_on
+PASS IU-29: key open_questions
+PASS IU-29: key implementability
+PASS IU-29: status valid
+PASS IU-29: requirement REQ-UI-TODO-01 exists
+PASS IU-29: requirement REQ-FEA-03 exists
+PASS IU-29: question OQ-08 exists
+PASS IU-29: question OQ-14 exists
+PASS IU-29: question OQ-01 exists
+PASS IU-29: depends_on IU-11 exists
+PASS IU-29: depends_on IU-13 exists
+PASS IU-29: depends_on IU-16 exists
+PASS IU-29: reference app L324-366 within file
+PASS IU-29: pending names open questions
+PASS IU-29: pending defines no expected value
+PASS IU-29: pending defines no test case
+PASS IU-29: implementability state valid
+PASS IU-29: blocked state names a blocker
+PASS IU-30: key id
+PASS IU-30: key title
+PASS IU-30: key status
+PASS IU-30: key requirements
+PASS IU-30: key authority
+PASS IU-30: key target
+PASS IU-30: key inputs
+PASS IU-30: key outputs
+PASS IU-30: key required_variables
+PASS IU-30: key types
+PASS IU-30: key references
+PASS IU-30: key conditions
+PASS IU-30: key prohibitions
+PASS IU-30: key expected
+PASS IU-30: key test_cases
+PASS IU-30: key depends_on
+PASS IU-30: key open_questions
+PASS IU-30: key implementability
+PASS IU-30: status valid
+PASS IU-30: requirement REQ-UI-DSH-01 exists
+PASS IU-30: requirement REQ-FEA-05 exists
+PASS IU-30: question OQ-15 exists
+PASS IU-30: question OQ-01 exists
+PASS IU-30: reference app L77-80 within file
+PASS IU-30: pending names open questions
+PASS IU-30: pending defines no expected value
+PASS IU-30: pending defines no test case
+PASS IU-30: implementability state valid
+PASS IU-30: blocked state names a blocker
+PASS IU-31: key id
+PASS IU-31: key title
+PASS IU-31: key status
+PASS IU-31: key requirements
+PASS IU-31: key authority
+PASS IU-31: key target
+PASS IU-31: key inputs
+PASS IU-31: key outputs
+PASS IU-31: key required_variables
+PASS IU-31: key types
+PASS IU-31: key references
+PASS IU-31: key conditions
+PASS IU-31: key prohibitions
+PASS IU-31: key expected
+PASS IU-31: key test_cases
+PASS IU-31: key depends_on
+PASS IU-31: key open_questions
+PASS IU-31: key implementability
+PASS IU-31: status valid
+PASS IU-31: requirement REQ-FEA-04 exists
+PASS IU-31: question OQ-15 exists
+PASS IU-31: question OQ-01 exists
+PASS IU-31: reference app L9 within file
+PASS IU-31: pending names open questions
+PASS IU-31: pending defines no expected value
+PASS IU-31: pending defines no test case
+PASS IU-31: implementability state valid
+PASS IU-31: blocked state names a blocker
+PASS IU-32: key id
+PASS IU-32: key title
+PASS IU-32: key status
+PASS IU-32: key requirements
+PASS IU-32: key authority
+PASS IU-32: key target
+PASS IU-32: key inputs
+PASS IU-32: key outputs
+PASS IU-32: key required_variables
+PASS IU-32: key types
+PASS IU-32: key references
+PASS IU-32: key conditions
+PASS IU-32: key prohibitions
+PASS IU-32: key expected
+PASS IU-32: key test_cases
+PASS IU-32: key depends_on
+PASS IU-32: key open_questions
+PASS IU-32: key implementability
+PASS IU-32: status valid
+PASS IU-32: requirement REQ-FEA-01 exists
+PASS IU-32: requirement REQ-DB-LG-05 exists
+PASS IU-32: question OQ-16 exists
+PASS IU-32: question OQ-01 exists
+PASS IU-32: depends_on IU-06 exists
+PASS IU-32: reference app L6 within file
+PASS IU-32: reference app L474-490 within file
+PASS IU-32: pending names open questions
+PASS IU-32: pending defines no expected value
+PASS IU-32: pending defines no test case
+PASS IU-32: implementability state valid
+PASS IU-32: blocked state names a blocker
+PASS IU-33: key id
+PASS IU-33: key title
+PASS IU-33: key status
+PASS IU-33: key requirements
+PASS IU-33: key authority
+PASS IU-33: key target
+PASS IU-33: key inputs
+PASS IU-33: key outputs
+PASS IU-33: key required_variables
+PASS IU-33: key types
+PASS IU-33: key references
+PASS IU-33: key conditions
+PASS IU-33: key prohibitions
+PASS IU-33: key expected
+PASS IU-33: key test_cases
+PASS IU-33: key depends_on
+PASS IU-33: key open_questions
+PASS IU-33: key implementability
+PASS IU-33: status valid
+PASS IU-33: requirement REQ-INV-COM-01 exists
+PASS IU-33: requirement REQ-INV-PUR-01 exists
+PASS IU-33: requirement REQ-INV-TUI-01 exists
+PASS IU-33: question OQ-17 exists
+PASS IU-33: question OQ-01 exists
+PASS IU-33: depends_on IU-07 exists
+PASS IU-33: reference inv L41-55 within file
+PASS IU-33: reference inv L117-146 within file
+PASS IU-33: pending names open questions
+PASS IU-33: pending defines no expected value
+PASS IU-33: pending defines no test case
+PASS IU-33: implementability state valid
+PASS IU-33: blocked state names a blocker
+PASS IU-34: key id
+PASS IU-34: key title
+PASS IU-34: key status
+PASS IU-34: key requirements
+PASS IU-34: key authority
+PASS IU-34: key target
+PASS IU-34: key inputs
+PASS IU-34: key outputs
+PASS IU-34: key required_variables
+PASS IU-34: key types
+PASS IU-34: key references
+PASS IU-34: key conditions
+PASS IU-34: key prohibitions
+PASS IU-34: key expected
+PASS IU-34: key test_cases
+PASS IU-34: key depends_on
+PASS IU-34: key open_questions
+PASS IU-34: key implementability
+PASS IU-34: status valid
+PASS IU-34: requirement REQ-INV-SAL-01 exists
+PASS IU-34: requirement REQ-INV-USE-01 exists
+PASS IU-34: requirement REQ-INV-BRG-01 exists
+PASS IU-34: question OQ-17 exists
+PASS IU-34: question OQ-01 exists
+PASS IU-34: depends_on IU-07 exists
+PASS IU-34: reference inv L57-72 within file
+PASS IU-34: reference inv L150-154 within file
+PASS IU-34: pending names open questions
+PASS IU-34: pending defines no expected value
+PASS IU-34: pending defines no test case
+PASS IU-34: implementability state valid
+PASS IU-34: blocked state names a blocker
+PASS IU-35: key id
+PASS IU-35: key title
+PASS IU-35: key status
+PASS IU-35: key requirements
+PASS IU-35: key authority
+PASS IU-35: key target
+PASS IU-35: key inputs
+PASS IU-35: key outputs
+PASS IU-35: key required_variables
+PASS IU-35: key types
+PASS IU-35: key references
+PASS IU-35: key conditions
+PASS IU-35: key prohibitions
+PASS IU-35: key expected
+PASS IU-35: key test_cases
+PASS IU-35: key depends_on
+PASS IU-35: key open_questions
+PASS IU-35: key implementability
+PASS IU-35: status valid
+PASS IU-35: requirement REQ-INV-LOST-01 exists
+PASS IU-35: requirement REQ-INV-STK-01 exists
+PASS IU-35: requirement REQ-INV-STK-02 exists
+PASS IU-35: requirement REQ-INV-STK-03 exists
+PASS IU-35: requirement REQ-INV-STK-04 exists
+PASS IU-35: requirement REQ-INV-UNQ-01 exists
+PASS IU-35: requirement REQ-INV-UNQ-02 exists
+PASS IU-35: question OQ-05 exists
+PASS IU-35: question OQ-17 exists
+PASS IU-35: question OQ-01 exists
+PASS IU-35: depends_on IU-07 exists
+PASS IU-35: reference inv L74-114 within file
+PASS IU-35: pending names open questions
+PASS IU-35: pending defines no expected value
+PASS IU-35: pending defines no test case
+PASS IU-35: implementability state valid
+PASS IU-35: blocked state names a blocker
+PASS IU-36: key id
+PASS IU-36: key title
+PASS IU-36: key status
+PASS IU-36: key requirements
+PASS IU-36: key authority
+PASS IU-36: key target
+PASS IU-36: key inputs
+PASS IU-36: key outputs
+PASS IU-36: key required_variables
+PASS IU-36: key types
+PASS IU-36: key references
+PASS IU-36: key conditions
+PASS IU-36: key prohibitions
+PASS IU-36: key expected
+PASS IU-36: key test_cases
+PASS IU-36: key depends_on
+PASS IU-36: key open_questions
+PASS IU-36: key implementability
+PASS IU-36: status valid
+PASS IU-36: requirement REQ-INV-CLN-01 exists
+PASS IU-36: question OQ-17 exists
+PASS IU-36: question OQ-01 exists
+PASS IU-36: depends_on IU-07 exists
+PASS IU-36: reference inv L157-168 within file
+PASS IU-36: pending names open questions
+PASS IU-36: pending defines no expected value
+PASS IU-36: pending defines no test case
+PASS IU-36: implementability state valid
+PASS IU-36: blocked state names a blocker
+PASS REQ-STK-01: covered by a unit
+PASS REQ-STK-02: covered by a unit
+PASS REQ-STK-03: covered by a unit
+PASS REQ-STK-04: covered by a unit
+PASS REQ-STK-05: covered by a unit
+PASS REQ-STK-06: covered by a unit
+PASS REQ-STK-07: covered by a unit
+PASS REQ-STK-08: covered by a unit
+PASS REQ-STK-09: covered by a unit
+PASS REQ-FEA-01: covered by a unit
+PASS REQ-FEA-02: covered by a unit
+PASS REQ-FEA-03: covered by a unit
+PASS REQ-FEA-04: covered by a unit
+PASS REQ-FEA-05: covered by a unit
+PASS REQ-UI-00: covered by a unit
+PASS REQ-UI-AUTH-01: covered by a unit
+PASS REQ-UI-AUTH-02: covered by a unit
+PASS REQ-UI-AUTH-03: covered by a unit
+PASS REQ-UI-MNT-01: covered by a unit
+PASS REQ-UI-ADM-01: covered by a unit
+PASS REQ-UI-HDR-01: covered by a unit
+PASS REQ-UI-DSH-01: covered by a unit
+PASS REQ-UI-CSA-01: covered by a unit
+PASS REQ-UI-CSA-02: covered by a unit
+PASS REQ-UI-CSA-03: covered by a unit
+PASS REQ-UI-CSA-04: covered by a unit
+PASS REQ-UI-CSA-05: covered by a unit
+PASS REQ-UI-CSA-06: covered by a unit
+PASS REQ-UI-CSA-07: covered by a unit
+PASS REQ-UI-CSA-08: covered by a unit
+PASS REQ-UI-CSA-09: covered by a unit
+PASS REQ-UI-CSA-10: covered by a unit
+PASS REQ-UI-DET-01: covered by a unit
+PASS REQ-UI-CAL-01: covered by a unit
+PASS REQ-UI-TODO-01: covered by a unit
+PASS REQ-UI-QEX-01: covered by a unit
+PASS REQ-DB-00: covered by a unit
+PASS REQ-DB-REG-01: covered by a unit
+PASS REQ-DB-REG-02: covered by a unit
+PASS REQ-DB-REG-03: covered by a unit
+PASS REQ-DB-IT-01: covered by a unit
+PASS REQ-DB-IT-02: covered by a unit
+PASS REQ-DB-LG-01: covered by a unit
+PASS REQ-DB-LG-02: covered by a unit
+PASS REQ-DB-LG-03: covered by a unit
+PASS REQ-DB-LG-04: covered by a unit
+PASS REQ-DB-LG-05: covered by a unit
+PASS REQ-API-00: covered by a unit
+PASS REQ-API-AUTH-01: covered by a unit
+PASS REQ-API-AUTH-02: covered by a unit
+PASS REQ-API-REG-01: covered by a unit
+PASS REQ-API-REG-02: covered by a unit
+PASS REQ-API-REG-03: covered by a unit
+PASS REQ-API-CRUD-01: covered by a unit
+PASS REQ-API-CRUD-02: covered by a unit
+PASS REQ-API-CRUD-03: covered by a unit
+PASS REQ-API-CRUD-04: covered by a unit
+PASS REQ-API-CRUD-05: covered by a unit
+PASS REQ-OPS-01: covered by a unit
+PASS REQ-OPS-02: covered by a unit
+PASS REQ-INV-T-01: covered by a unit
+PASS REQ-INV-T-02: covered by a unit
+PASS REQ-INV-T-03: covered by a unit
+PASS REQ-INV-T-04: covered by a unit
+PASS REQ-INV-COM-01: covered by a unit
+PASS REQ-INV-PUR-01: covered by a unit
+PASS REQ-INV-SAL-01: covered by a unit
+PASS REQ-INV-USE-01: covered by a unit
+PASS REQ-INV-LOST-01: covered by a unit
+PASS REQ-INV-STK-01: covered by a unit
+PASS REQ-INV-STK-02: covered by a unit
+PASS REQ-INV-STK-03: covered by a unit
+PASS REQ-INV-STK-04: covered by a unit
+PASS REQ-INV-UNQ-01: covered by a unit
+PASS REQ-INV-UNQ-02: covered by a unit
+PASS REQ-INV-TUI-01: covered by a unit
+PASS REQ-INV-BRG-01: covered by a unit
+PASS REQ-INV-CLN-01: covered by a unit
+PASS OQ-01: referenced by a unit
+PASS OQ-02: referenced by a unit
+PASS OQ-03: referenced by a unit
+PASS OQ-04: referenced by a unit
+PASS OQ-05: referenced by a unit
+PASS OQ-06: referenced by a unit
+PASS OQ-07: referenced by a unit
+PASS OQ-08: referenced by a unit
+PASS OQ-09: referenced by a unit
+PASS OQ-10: referenced by a unit
+PASS OQ-11: referenced by a unit
+PASS OQ-12: referenced by a unit
+PASS OQ-13: referenced by a unit
+PASS OQ-14: referenced by a unit
+PASS OQ-15: referenced by a unit
+PASS OQ-16: referenced by a unit
+PASS OQ-17: referenced by a unit
+PASS OQ-18: referenced by a unit
+PASS OQ-19: referenced by a unit
+PASS test cases: ids unique
+PASS TC-00-01: unit exists and is issued
+PASS TC-00-01: stage valid
+PASS TC-00-01: expected defined
+PASS TC-02-01: unit exists and is issued
+PASS TC-02-01: stage valid
+PASS TC-02-01: expected defined
+PASS TC-02-02: unit exists and is issued
+PASS TC-02-02: stage valid
+PASS TC-02-02: expected defined
+PASS TC-02-03: unit exists and is issued
+PASS TC-02-03: stage valid
+PASS TC-02-03: expected defined
+PASS TC-04-01: unit exists and is issued
+PASS TC-04-01: stage valid
+PASS TC-04-01: expected defined
+PASS TC-04-02: unit exists and is issued
+PASS TC-04-02: stage valid
+PASS TC-04-02: expected defined
+PASS TC-10-01: unit exists and is issued
+PASS TC-10-01: stage valid
+PASS TC-10-01: expected defined
+PASS TC-10-02: unit exists and is issued
+PASS TC-10-02: stage valid
+PASS TC-10-02: expected defined
+PASS TC-10-03: unit exists and is issued
+PASS TC-10-03: stage valid
+PASS TC-10-03: expected defined
+PASS TC-10-04: unit exists and is issued
+PASS TC-10-04: stage valid
+PASS TC-10-04: expected defined
+PASS TC-10-05: unit exists and is issued
+PASS TC-10-05: stage valid
+PASS TC-10-05: expected defined
+PASS TC-19-01: unit exists and is issued
+PASS TC-19-01: stage valid
+PASS TC-19-01: expected defined
+PASS TC-19-02: unit exists and is issued
+PASS TC-19-02: stage valid
+PASS TC-19-02: expected defined
+PASS TC-25-01: unit exists and is issued
+PASS TC-25-01: stage valid
+PASS TC-25-01: expected defined
+PASS TC-25-02: unit exists and is issued
+PASS TC-25-02: stage valid
+PASS TC-25-02: expected defined
+PASS TC-25-03: unit exists and is issued
+PASS TC-25-03: stage valid
+PASS TC-25-03: expected defined
+PASS TC-25-04: unit exists and is issued
+PASS TC-25-04: stage valid
+PASS TC-25-04: expected defined
+PASS IU-00: test case list matches testcases.json
+PASS IU-01: test case list matches testcases.json
+PASS IU-02: test case list matches testcases.json
+PASS IU-03: test case list matches testcases.json
+PASS IU-04: test case list matches testcases.json
+PASS IU-05: test case list matches testcases.json
+PASS IU-06: test case list matches testcases.json
+PASS IU-07: test case list matches testcases.json
+PASS IU-08: test case list matches testcases.json
+PASS IU-09: test case list matches testcases.json
+PASS IU-10: test case list matches testcases.json
+PASS IU-11: test case list matches testcases.json
+PASS IU-12: test case list matches testcases.json
+PASS IU-13: test case list matches testcases.json
+PASS IU-14: test case list matches testcases.json
+PASS IU-15: test case list matches testcases.json
+PASS IU-16: test case list matches testcases.json
+PASS IU-17: test case list matches testcases.json
+PASS IU-18: test case list matches testcases.json
+PASS IU-19: test case list matches testcases.json
+PASS IU-20: test case list matches testcases.json
+PASS IU-21: test case list matches testcases.json
+PASS IU-22: test case list matches testcases.json
+PASS IU-23: test case list matches testcases.json
+PASS IU-24: test case list matches testcases.json
+PASS IU-25: test case list matches testcases.json
+PASS IU-26: test case list matches testcases.json
+PASS IU-27: test case list matches testcases.json
+PASS IU-28: test case list matches testcases.json
+PASS IU-29: test case list matches testcases.json
+PASS IU-30: test case list matches testcases.json
+PASS IU-31: test case list matches testcases.json
+PASS IU-32: test case list matches testcases.json
+PASS IU-33: test case list matches testcases.json
+PASS IU-34: test case list matches testcases.json
+PASS IU-35: test case list matches testcases.json
+PASS IU-36: test case list matches testcases.json
+
+1714/1714 checks passed
+wrote traceability.md

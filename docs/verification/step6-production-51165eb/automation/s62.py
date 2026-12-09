@@ -1,0 +1,6 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read()); exec(open('lib3.py', encoding='utf-8').read())
+page.locator('.editor-group-container.active [data-pae-marker="build.export.host"]').first.select_option('windows_wsl2'); time.sleep(1)
+page.locator('.editor-group-container.active [data-pae-marker="build.export.template"]').first.select_option(label='Docker Compose (default) · builtin'); time.sleep(2)
+t = editor_text(); print(t[t.find('Raw Data tables'):])
+print(markers('.editor-group-container.active').split('build.export.output-path')[1])
+shot('37-build-validation')

@@ -1,0 +1,8 @@
+exec(open('lib.py', encoding='utf-8').read())
+view('Registry')
+new_def('Enum')
+print(tree())
+print('--- aux'); print(aux()[:1500])
+print('--- props'); print(props())
+print('--- editor'); print(editor_text()[:1500])
+shot('04-enum-new')

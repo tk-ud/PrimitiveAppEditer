@@ -169,7 +169,7 @@ build_configuration:
 - **Validation:** `template_id`がRegistryに存在する（存在しないIDはreject）、Templateが§3.1に適合する、Build Target / `host`がTemplateの宣言と整合する、必須のApplication Outputが存在する。必要な必須情報の検証は、Template自身の整合性検証（§3.3）と生成物のValidation（§7.1）で行う。
 - **Scaffold:** 同じTemplate + 同じSelection + 同じApplication Outputから、決定的な内容のファイル群を生成する。出力先に既存ファイルがある場合のファイル名は§5の規則に従い、**既存ファイルを上書きしない**。
 
-**決定（§9）:** MVPのDeploy TemplateはEditor共通Template Registryに登録された組込みDefinition（`docker-compose-default`）を選択し、Selectionは§31 Build Configurationの`deploy`拡張（`template_id` / `host`）として保持する。利用者定義Templateの登録・編集UIは§3.3の契約でMVP E2E後に実装する（`build.deploy-template-registrar`）。既存の`table_registry`へDeploy metadataを混在させない。
+**決定（§9）:** MVPのDeploy TemplateはEditor共通Template Registryに登録された組込みDefinition（`docker-compose-default`）を選択し、Selectionは§31 Build Configurationの`deploy`拡張（`template_id` / `host`）として保持する。Selectionは Build Configuration の一部として `build.configuration.json` へ永続化し、Project Open時に復元する（App Editer.md §31 Build Configuration Persistence。Project Switch / CloseでのService保持の破棄、同じProjectのre-Readyでの保持は従来どおり）。利用者定義Templateの登録・編集UIは§3.3の契約でMVP E2E後に実装する（`build.deploy-template-registrar`）。既存の`table_registry`へDeploy metadataを混在させない。
 
 ### 3.3 Editor共通Template Registry
 
@@ -199,7 +199,7 @@ editor_deploy_template_registry:
   - §3.1のKey定義・型規則・未知Key / 文書形式の境界をすべて満たす（組込みTemplateにも同じ検証を適用する）。
   - ポートの重複なし（`api.host_port` ≠ `ui.host_port`）、`password_env`が`.env.example`の変数名として有効。
   - 不正なTemplateは一覧に`Invalid`として表示し、Selectionに選べない。既存SelectionがInvalid化したTemplateを参照する場合はBuild Validationで明示し、Scaffoldしない。
-- **Selectionの保持主体と寿命:** 現在のDeploy Selection（`template_id` / `host`）の保持主体は、`PrimitiveAppEditorService`の`buildDeploySelection`（Projectに紐づくセッション状態）であり、Build / Export Configuration Surface（Editor Areaタブ・Model）ではない。保持期間は**開いているProjectの寿命**（Project切替・Close時に未選択へリセット、同一Projectの再Ready・Surfaceの再描画・Tabの閉じ直しでは保持）。Surface Modelは描画ごとの生成時にServiceのSelectionを初期値として復元し、利用者の選択変更はServiceへ書き戻す。`App Editer.md` §31はBuild Configurationの保存位置とserialization形式を規定せずBuild実装の責務とするため、本節はセッション中の保持のみを規定する。永続化の有無・再Open時の復元は本節の対象外とする。
+- **Selectionの保持主体と寿命:** 現在のDeploy Selection（`template_id` / `host`）の保持主体は、`PrimitiveAppEditorService`の`buildDeploySelection`（Projectに紐づくセッション状態）であり、Build / Export Configuration Surface（Editor Areaタブ・Model）ではない。Deploy SelectionはServiceが保持するBuild Configurationの`deploy`拡張であり（§3.2）、Serviceを唯一の取得元とする。Serviceの保持（in-memory）は**開いているProjectの寿命**とする（Project切替・Close時に破棄、同一Projectの再Ready・Surfaceの再描画・Tabの閉じ直しでは保持）。永続化と再Open時の復元は`App Editer.md` §31 Build Configuration Persistenceに従う：Selectionの変更は`build.configuration.json`の`deploy`へ書き、Project Open時にfileから復元する。fileが無い、またはfileに`deploy`が無い場合は未選択とする。Surface Modelは描画ごとの生成時にServiceのSelectionを初期値として復元し、利用者の選択変更はServiceへ書き戻す（Surface Modelはfileを直接読み書きしない）。
 - **「参照中」判定の取得元:** 「参照中Selection」（Inspectorの`Referenced by Selection`、参照中Templateの削除確認）は、上記ServiceのSelectionを唯一の取得元として判定する。Surface Modelの状態を判定に使わない。これによりSurface描画状態と判定が乖離しない。
 - **編集とSelection:** Templateの編集・削除はSelectionを自動書換しない。参照中Templateの削除は確認を要し、削除後のSelectionは「Template未解決」となる。既にScaffold済みのファイルはTemplateの編集・削除の影響を受けない。
 - **Mutation経路:** 作成・編集・複製・削除はApp Editor側のDeploy Template Service経由で行い、Validationを通過した内容のみ原子的に書き込む。UIから直接保存先を書き換えない。
