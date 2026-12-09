@@ -402,7 +402,7 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 	manifest.functionDependencies['B1->B2.x'] = S.d1;
 	if (withPendingDependency) {
 		// B3: function_output of B1 without a saved function_dependency (Load / Build reject).
-		await bindings.insert(binding(S.b3, 2, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 2));
+		await bindings.insert(binding(S.b3, 2, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 2, { subtract_b: false }));
 		manifest.functionBindings.B3 = S.b3;
 	}
 
