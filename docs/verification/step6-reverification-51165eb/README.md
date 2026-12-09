@@ -7,6 +7,16 @@ PR #264 (Step 6 制作・品質検証) の監査判定 **AUDIT NG** を受け、
 - Core・Code OSS・GUI Map・Tool・roadmap.yaml・diagnosticsは変更していない。
 - 本書の時点で停止し、独立監査を待つ。Step 7 には進まない。
 
+## 0. 発見事項の確定 (追補)
+
+Step 6 の発見事項 N-01〜N-19 と OQ-01〜OQ-19 を Core 設計契約・Evidence・コードと照合して確定した結果を [triage/](triage/README.md) に置く。
+
+- [triage/README.md](triage/README.md): 発見事項の確定 (観測・原因・契約・Authority・修正要否・方針・検証条件)、PR #264 の監査指摘への対応 (旧報告の訂正)
+- [triage/core-fix-contracts.md](triage/core-fix-contracts.md): Step 7 Core 修正契約案 B-01〜B-06 (提案。roadmap.yaml には未追加)
+- [triage/application-decisions.md](triage/application-decisions.md): OQ-02〜OQ-19 の区分 (既存資料から確定可 / 技術判断 / Owner 判断)
+
+実装前監査の内容は、この §0 を追補した以外は変更していない。OQ-01 (F-01) は triage で GUI 再現した (§13 の「GUI での再現は再制作時」は triage で実施済み)。
+
 ## 1. 開始状態
 
 | 項目 | 状態 | 確認方法 |

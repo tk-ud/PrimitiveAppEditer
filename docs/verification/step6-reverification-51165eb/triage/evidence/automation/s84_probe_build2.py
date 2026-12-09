@@ -1,0 +1,6 @@
+page.locator('.part.sidebar', has_text='Build / Export Configuration').get_by_text('Build / Export Configuration', exact=True).first.click(); time.sleep(3)
+t = editor_text()
+print(t[t.find('Functions'):t.find('Output Path')])
+print('--- validation ---')
+print(t[t.find('Validation'):][:1500])
+shot('p02-probe-package-json-validation')
