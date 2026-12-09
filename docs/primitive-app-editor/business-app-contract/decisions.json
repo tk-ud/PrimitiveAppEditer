@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"note": "Owner decisions on PR #264 (Step 6 re-verification OQ-02..OQ-19) and where the spec applies them. OQ-01 is resolved by the Core Bundle build.application-dependency-declaration.",
+	"note": "Owner decisions on PR #264 (Step 6 re-verification OQ-02..OQ-19, then PR264-D1..D5 after the audit of head 8cd04c7f) and where they are applied. OQ-01 is resolved by the Core Bundle build.application-dependency-declaration.",
 	"decisions": [
 		{
 			"id": "OQ-02",
@@ -141,6 +141,45 @@
 			"applied_in": [
 				"app §15",
 				"inv §9"
+			]
+		},
+		{
+			"id": "PR264-D1",
+			"summary": "Reserve / release: buyed -> reserved -> buyed business function / API / UI for individually tracked items; current unchanged; no separate reservation log; existing FIFO / sale / maintenance / stocktaking contracts kept",
+			"applied_in": [
+				"inv §5.4",
+				"inv §10"
+			]
+		},
+		{
+			"id": "PR264-D2",
+			"summary": "Self-approval: a business_role manager may approve / reject their own stocktaking request; request_user and verdicter recorded; staff rejected; auth_role grants no business permission",
+			"applied_in": [
+				"inv §6.2"
+			]
+		},
+		{
+			"id": "PR264-D3",
+			"summary": "G-1 adopted: generic Core Bundle editor.registry-json-import; not a prerequisite of the Application (manual path kept)",
+			"applied_in": [
+				"app §16",
+				"App Editer.md §6 Registry JSON Import"
+			]
+		},
+		{
+			"id": "PR264-D4",
+			"summary": "G-2 adopted: generic Core Bundle build.application-definition-registry-projection; prerequisite of the Application Deploy",
+			"applied_in": [
+				"app §16",
+				"App Editer.md §31 Application Definition Registry Projection"
+			]
+		},
+		{
+			"id": "PR264-D5",
+			"summary": "G-3 adopted: existing Registry Validation rules documented in App Editer.md §6 Registry Validate; no rule change, no implementation Bundle",
+			"applied_in": [
+				"app §16",
+				"App Editer.md §6 Registry Validate"
 			]
 		}
 	]

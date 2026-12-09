@@ -1,8 +1,11 @@
 """Consistency test of the Sample Application JSON contract.
 
 Run from the repository root: python -I docs/primitive-app-editor/business-app-contract/tests/contract_test.py
-Checks that every requirement quote is on the cited line of the current spec, that every unit is complete
-and issued, and that units, requirements, test cases, decisions and prerequisites reference each other.
+Checks that every requirement quote is on the cited line of the current spec, that every unit is complete,
+that unit status / implementability follow the status model, that prerequisites match roadmap.yaml, and that
+units, requirements, test cases and decisions reference each other.
+
+A PASS is structural: it does not verify semantic completeness of the spec or any runtime behavior.
 """
 import json
 import pathlib
@@ -54,12 +57,16 @@ for u in contract['units']:
 	units[u['id']] = u
 	for k in keys:
 		check(k in u, f"{u['id']}: missing key {k}")
-	check(u.get('status') == 'issued', f"{u['id']}: status {u.get('status')} is not issued")
+	check(u.get('status') in contract['status_model']['status'], f"{u['id']}: unknown status {u.get('status')}")
+	if u.get('status') == 'issued':
+		check(u.get('open_decisions') == [], f"{u['id']}: issued unit with open decisions {u.get('open_decisions')}")
+	else:
+		check(bool(u.get('open_decisions')), f"{u['id']}: draft unit without open_decisions")
 	check(len(u.get('requirements', [])) > 0, f"{u['id']}: no requirements")
 	check(len(u.get('test_cases', [])) > 0, f"{u['id']}: no test cases")
 	check(len(u.get('expected', [])) == len(u.get('test_cases', [])), f"{u['id']}: expected / test_cases count differs")
 	impl = u.get('implementability', {})
-	check(impl.get('state') in ('ready', 'blocked'), f"{u['id']}: bad implementability state")
+	check(impl.get('state') in contract['status_model']['implementability'], f"{u['id']}: bad implementability state")
 	check((impl.get('state') == 'blocked') == bool(impl.get('blocked_by')), f"{u['id']}: implementability state and blocked_by disagree")
 	for b in impl.get('blocked_by', []):
 		check(b in prereq_ids, f"{u['id']}: unknown prerequisite {b}")
@@ -67,6 +74,18 @@ for u in contract['units']:
 		check(rid in reqs, f"{u['id']}: unknown requirement {rid}")
 	for ref in u.get('references', []):
 		check(re.fullmatch(r'(app|inv) §[0-9]+(\.[0-9]+)?|(app|inv) [^§].*', ref) is not None, f"{u['id']}: bad reference {ref}")
+
+# 2b. prerequisites match roadmap.yaml, and no unit is draft while the spec lists no open Owner decision
+roadmap = (REPO / 'docs/primitive-app-editor/roadmap.yaml').read_text(encoding='utf-8')
+for p in contract['prerequisites']:
+	m = re.search(r'- id: "' + re.escape(p['ref']) + r'"\n(?:.*\n)*?        status: "([^"]+)"', roadmap)
+	check(m is not None, f"{p['id']}: Bundle {p['ref']} not in roadmap.yaml")
+	if m:
+		check(m.group(1) == p['state'], f"{p['id']}: state {p['state']} != roadmap status {m.group(1)}")
+		if m.group(1) == 'implemented':
+			check(not any(p['id'] in u['implementability']['blocked_by'] for u in units.values()), f"{p['id']}: implemented but still blocks units")
+check('Owner 判断の未確定事項 = なし' in '\n'.join(lines['app']), 'spec §18 lists open Owner decisions')
+check(all(u['status'] == 'issued' for u in units.values()), 'draft units exist while spec §18 lists no open Owner decision')
 
 for u in units.values():
 	for d in u['depends_on']:
@@ -94,7 +113,8 @@ check(len(tcs) == sum(len(u['test_cases']) for u in units.values()), 'test cases
 
 # 5. decisions OQ-02..OQ-19 are applied and used
 dec_ids = [d['id'] for d in decisions['decisions']]
-check(dec_ids == [f'OQ-{n:02d}' for n in range(2, 20)], f'decisions are not exactly OQ-02..OQ-19: {dec_ids}')
+expected_ids = [f'OQ-{n:02d}' for n in range(2, 20)] + [f'PR264-D{n}' for n in range(1, 6)]
+check(dec_ids == expected_ids, f'decisions are not exactly OQ-02..OQ-19, PR264-D1..D5: {dec_ids}')
 used = {d for u in units.values() for d in u['decisions']}
 for d in dec_ids:
 	check(d in used, f'{d}: not referenced by any unit')
@@ -116,4 +136,4 @@ if failures:
 	for f in failures:
 		print('FAIL', f)
 	sys.exit(1)
-print('PASS')
+print('PASS (structural only: not a verification of implementation or runtime behavior)')

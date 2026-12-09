@@ -1929,6 +1929,32 @@ designed_pending_step6_reverification:
     markers_to_add: ["editor.registry.enum-value.label (+item)", "editor.registry.enum-value.value (+item)"]
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Sample Application Core前提)
+
+PR #264 Owner決定 G-1 で設計したCheckpointの待機block。`planned:`は roadmap.yaml section "Sample Application Core Prerequisites (PR #264 G-1 / G-2)" の未実装Bundle。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-registry-json-import) の後に tooling.gui-maps-registry-json-import が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す。
+
+GUI検証対象外 (単体 / 統合 / 契約テストの責務): Import の検証規則の網羅、ROLLBACK 後に Physical Table が残らないこと、uuid の保持・生成、Application Definition の `registry` の内容・順序・決定性 (build.application-definition-registry-projection は GUI を持たない)。
+
+```yaml
+designed_pending_sample_application_prerequisites:
+  - id: "cp.registry.json-import"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-json-import", "editor.registry-editor", "planned:tooling.gui-fixtures-registry-json-import"]
+    spec: "App Editer.md §6 Registry JSON Import / Registry Validate、Editor UI.md §9 Registry JSON Import / §19"
+    fixture: "registry-import-project"
+    steps:
+      - "Explorer で config/registry-import-invalid.json の Context Menu -> Import into Registry -> 確認 Dialog で OK -> Error Notification に 'table_registry[0].columns[1].name' と理由が表示される (UUID なし)"
+      - "Primary Side Bar / Registry に Table / Enum / Relation が追加されていない (同じ file の有効な enum も登録されない)"
+      - "config/registry-import.json の Context Menu -> Import into Registry -> 確認 Dialog に Table 2 / Enum 1 / Relation 1 -> OK -> 成功 Notification"
+      - "Side Bar / Registry に Table 'task' / 'owner'、Enum 'priority'、Relation 'task_owner' が表示され、Table 'task' が Selection される"
+      - "Table 'task' の Registry Editor Tab -> Column 'title' (text) / 'priority' (enum priority) / 'owner' (uuid) が file の順で表示される"
+      - "同じ file を再度 Import -> Error Notification (既存の定義と重複)。Side Bar / Registry の件数は不変"
+    markers_to_add: []
+    note: >-
+      Context Menu / 確認 Dialog / Notification は Code OSS の既存 UI を使い、追加の UI Marker を持たない。
+      登録結果は既存の Side Bar / Registry Editor の Marker で観測する
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -1974,6 +2000,7 @@ fixtures:
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
   declared-function-project: "empty-project + table 'item' (text name、行1件) + files functions/linear.function.json (executor Linear の Function Definition Declaration、App Editer.md §30) と functions/notes.ts (Declarationでない Program)。function_registry は空 (Fixtureは登録しない。登録はFunction Scan)"
   dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前で、生成依存と同じ名前を含まない、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
+  registry-import-project: "empty-project + files config/registry-import.json (format primitive-app-editor.registry version 1: enum 'priority' (low / high)、table 'task' (items、title text / priority enum priority / owner uuid)、table 'owner' (items、name text)、relation 'task_owner' (task.owner = owner の Row Identity)。参照される entry / column は固定 uuid) と config/registry-import-invalid.json (有効な enum 1件 + table_registry[0].columns[1].name が 'Bad Name')。Registry は空 (Fixture は Import しない)"
   uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
@@ -2471,6 +2498,12 @@ GUI検証対象外
   N-03 build.application-auth-extension-contract (生成コードの契約テスト)、操作マニュアル (docs.operation-manual-application-code)
 対象外 (現行契約どおり / 原因未確定)
   N-02 / N-06 / N-07 / N-11 / N-13 / N-14 (C-8)、N-10 (C-7)、N-12 (原因未確定。Bundle化しない)
+designed_pending Checkpoint (§17 設計済み・GUI Map未作成 (designed_pending, Sample Application Core前提)、PR #264 Owner決定 G-1)
+  cp.registry.json-import                 G-1 (editor.registry-json-import)
+Verification Fixture 追加
+  registry-import-project (tooling.gui-fixtures-registry-json-import)
+GUI検証対象外
+  G-2 build.application-definition-registry-projection (Build 出力の契約テスト)、G-3 (文書整合のみ、実装Bundleなし)
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 diagnostics.gui_debug = 変更しない (Step 6 の発見事項は GUI Debug Tool の record ではない)
 Code OSS本体 = 改変しない

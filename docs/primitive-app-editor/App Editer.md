@@ -426,6 +426,94 @@ Physical Schema
   -> Registryへ逆生成しない
 ```
 
+### Registry Validate
+
+Registry Service (§6 Transaction の Registry Validate) が既に適用している名前・Identity・参照の規則を明記する。本節は既存実装・既存テストの記述であり、規則を追加・変更しない (PR #264 Owner決定 G-3)。
+
+```text
+名前 (Physical名の規則、project.sqlite の Physical名 resolver)
+  schema           = items | logs (§4 Logical Namespace)
+  table name       = ^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$
+  column name      = ^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$
+  column name uuid = 予約 (Row Identity の Physical column、§7 Row Identity)。Registry Column にしない
+  label            = 制約なし (Human Display)
+
+Physical Table
+  = <schema>__<name>
+  = 同じ Physical Table名に resolve する Table を2つ持たない (同名でも schema が異なれば別Table)
+  = project.sqlite に同名の Physical object (Registry system / Core storage の table を含む) が有る -> reject
+  = rename / schema変更後の Physical Table名が既存と衝突する -> migration reject (§6 Table)
+
+Column
+  = 同じTable内で同じ Physical column名に resolve する Column を2つ持たない
+  = kind / element_kind / enum / unique の組合せは §8 kind / Array / Unique、§11 の規則
+
+Identity
+  = table_registry / enum_registry / relation_registry の uuid は各 Registry 内で一意
+  = 同じTable内の column uuid は一意
+  = name は一意でなくてよい (registry.identity、§7)。Physical名の衝突だけを拒否する
+
+enum_registry
+  = values[].value は空でない text で、同じEnum内で一意
+  = values[].label は text
+  = group_tags は text の List
+  = Table Column (enum / array of enum) から参照されている Enum は削除できない
+  = Raw Data に保存されている値を values から除くと、その値を持つ行の検証で migration reject (§6 Transaction)
+
+relation_registry
+  = §10 Validate
+```
+
+根拠となる既存テスト: `test/common/registryPhysicalExpansion.test.ts` (Schema Validate / Column Validate)、`test/common/registryService.test.ts` (Registry Validate: unique physical table / column names, valid column names, reserved row identity)、`test/common/projectSqlite.test.ts` (physical table names reject ambiguous or unsafe identifiers)、`test/common/tableRegistry.test.ts`、`test/common/enumRegistry.test.ts`・`test/node/enumRegistry.test.ts` (duplicate value / non-empty value / referenced enum delete)、`test/node/registryEditor.test.ts` (保存済みの値の削除拒否)、`test/common/relationRegistry.test.ts` (いずれも `src/vs/workbench/contrib/primitiveAppEditor/` 配下)。
+
+実装と本節の差異が見つかり、規則の変更が必要な場合は Owner 判断とする (本節を実装に合わせて黙って変更しない)。
+
+### Registry JSON Import
+
+Registry定義 (table_registry / enum_registry / relation_registry の entry) を JSON file から一括登録する Core 汎用機能 (PR #264 Owner決定 G-1)。JSON は入力であり正本ではない。登録後の正本は Registry (project.sqlite) であり、Import した file を参照・同期しない。Editor UI での手入力の経路 (Editor UI.md §9 Registry Definition Creation) は維持する。
+
+```json
+{
+  "format": "primitive-app-editor.registry",
+  "version": 1,
+  "enum_registry": [ { "uuid": "...", "name": "...", "label": "...", "values": [ { "value": "...", "label": "..." } ], "group_tags": [] } ],
+  "table_registry": [ { "uuid": "...", "schema": "items", "name": "...", "label": "...", "columns": [ { "uuid": "...", "name": "...", "label": "...", "kind": "text", "not_null": false, "unique": false, "writable": true, "searchable": false, "enum": null, "element_kind": null } ] } ],
+  "relation_registry": [ { "uuid": "...", "name": "...", "label": "...", "main_table": "...", "relations": [ { "join_table": "...", "main_column": { "column_uuid": "..." }, "join_column": { "row_identity": true }, "relation_type": "inner" } ] } ]
+}
+```
+
+```text
+形式
+  = UTF-8 JSON object。format / version は必須 (version 1 のみ)
+  = 3つの配列は省略可 (省略 = 空)。全て空 -> reject (登録対象なし)
+  = entry の field は §8 / §10 / §11 の field 名と型。index / created_at は指定しない (指定 -> reject)
+      index      = 既存の末尾から file 内の順に採番する
+      created_at = 登録時刻
+  = 未知の key / 型違い / 重複した JSON key -> reject
+  = function_registry / renderer_registry / Binding / Raw Data は対象外 (key が有れば reject)
+
+UUID
+  = 各 entry / column の uuid は省略可。省略 -> §7 Generate。指定 -> そのまま保持 (§7 Generate Keep)
+  = file 内の参照 (column の enum、relation の main_table / join_table / column_uuid) は uuid で書く。
+    参照される entry / column は uuid を指定する。参照先は同じ file 内または既存 Registry の entry
+  = file 内の uuid の重複 / 既存 Registry の uuid と同じ uuid -> reject (Import は追加だけを行い、既存定義を更新・置換しない)
+
+Validation
+  = Registry Service の Registry Validate (本節の前の §6 Registry Validate、§8 / §10 Validate / §11) と同じ規則。Import 専用の規則を作らない
+  = 既存 Registry の定義と合わせた状態で検証する (Physical Table名の衝突、参照の解決)
+
+Transaction
+  = enum_registry -> table_registry -> relation_registry の順に、1 つの Registry Service transaction (§6 Transaction) で
+    Registry Mutation と DDL Migration (CREATE TABLE) を行う
+  = いずれかが失敗 -> ROLLBACK。Registry / Physical Table / Raw Data を一切変更しない (部分登録しない)
+  = 成功時の結果 = 登録した Table / Enum / Relation の件数と name
+
+拒否理由
+  = file 内の位置 (例 table_registry[1].columns[2].kind) と理由。UUID を利用者向けの文言に含めない (Editor UI.md §19)
+```
+
+入口は Editor UI.md §9 Registry JSON Import。
+
 ---
 
 ## 7. UUID Identity
@@ -3445,6 +3533,51 @@ Editor
 ```
 
 Build Outputのserializationおよび配置形式はBuild実装の責務。
+
+### Application Definition Registry Projection
+
+Application Definition (`application.definition.json`) は、Registry (table_registry / enum_registry / relation_registry) を欠落なく決定的に投影する `registry` を持つ (PR #264 Owner決定 G-2)。Application は Definition だけから Registry の定義情報を復元できる。Definition は Build Projection であり、Registry へ逆生成しない (§6 Transaction)。
+
+```json
+{
+  "tables": [ "... 既存 key (変更しない)" ],
+  "relations": [ "..." ],
+  "functions": [ "..." ],
+  "renderers": [ "..." ],
+  "bindings": { "...": "..." },
+  "registry": {
+    "tables": [ { "uuid": "...", "index": 0, "schema": "items", "name": "...", "label": "...", "created_at": "...", "columns": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "kind": "enum", "not_null": true, "unique": false, "writable": true, "searchable": false, "enum": "...", "element_kind": null } ] } ],
+    "enums": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "values": [ { "value": "...", "label": "..." } ], "group_tags": [], "created_at": "..." } ],
+    "relations": [ { "uuid": "...", "index": 0, "name": "...", "label": "...", "main_table": "...", "relations": [ { "join_table": "...", "main_column": { "column_uuid": "..." }, "join_column": { "row_identity": true }, "relation_type": "inner" } ], "created_at": "..." } ]
+  }
+}
+```
+
+```text
+対象
+  = Build Target の Schema Projection に渡す Registry 全体 (§31 Build Target Filter: Registry は filter対象外)
+  = table_registry / enum_registry / relation_registry の全 entry
+  = function_registry / renderer_registry は既存 key (functions / renderers) のまま。registry に含めない
+
+内容
+  = 各 entry の field を §8 / §10 / §11 の field 名・値のまま出力する (Registry に保存された値。補完・推測・既定値の追加をしない)
+  = label が空の場合は空文字のまま (表示用の補完をしない)
+  = values の順序、group_tags の順序、columns の順序 (保存順)、relations の順序は保存順を保つ
+
+順序 (決定性)
+  = entry: index 昇順、同じ index は uuid の ordinal 昇順
+  = object の key: 上の例の順
+  = 同じ Authoring Data + Build Configuration から byte 単位で同じ file を生成する
+
+互換
+  = 既存 key (tables / relations / functions / renderers / bindings) の名前・構造・値を変更しない
+  = registry は追加 key。生成API (Request Validation、§31 Web Application Program) は既存 key だけを使う
+
+境界
+  = Application 側の Registry 保存領域 (例: Application の reg schema)、業務 metadata、Deploy 状態、業務ロジックを
+    Definition に含めない・Core に持ち込まない
+  = Definition から Registry を逆生成しない (Editor の Authority は Registry)
+```
 
 ### Application Code Integration
 

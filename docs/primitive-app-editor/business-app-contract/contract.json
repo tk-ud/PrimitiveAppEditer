@@ -1,6 +1,17 @@
 {
-	"version": 1,
+	"version": 2,
 	"note": "Implementation contract of the Sample Application, derived from 業務管理アプリ.md / 業務管理アプリ-在庫管理.md after the Owner decisions OQ-02..OQ-19. Supersedes docs/verification/step6-reverification-51165eb/contract (unapproved draft, kept as a historical record).",
+	"status_model": {
+		"status": {
+			"issued": "every requirement of the unit is approved by the Owner and finalized in the spec; open_decisions is empty",
+			"draft": "the unit contains behavior awaiting an Owner decision (listed in open_decisions); it must not be implemented"
+		},
+		"implementability": {
+			"executable": "no unimplemented Core prerequisite; implementation may start",
+			"blocked": "depends on a Core prerequisite (prerequisites[]) that is not implemented; implementation must not start"
+		},
+		"verification": "tests/contract_test.py checks structure and traceability (quotes, keys, references, coverage, prerequisite states against roadmap.yaml). It does not verify semantic completeness or runtime behavior; those are verified only by the implementation_consistency / build_static / runtime / acceptance stages after implementation."
+	},
 	"required_keys": [
 		"id",
 		"title",
@@ -19,6 +30,7 @@
 		"test_cases",
 		"depends_on",
 		"decisions",
+		"open_decisions",
 		"implementability"
 	],
 	"prerequisites": [
@@ -38,17 +50,10 @@
 		},
 		{
 			"id": "CORE-G2",
-			"kind": "core_proposal",
+			"kind": "core_bundle",
 			"ref": "build.application-definition-registry-projection",
-			"state": "awaiting Owner decision",
-			"reason": "application.definition.json lacks writable / label / index / enum entries needed to project reg"
-		},
-		{
-			"id": "CORE-G3",
-			"kind": "design_change_proposal",
-			"ref": "App Editer.md §6 / §8 Registry Validation rules",
-			"state": "awaiting Owner decision",
-			"reason": "Physical name rule exists only in the implementation"
+			"state": "not started",
+			"reason": "application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg"
 		}
 	],
 	"units": [
@@ -58,7 +63,9 @@
 			"status": "issued",
 			"requirements": [
 				"R-001",
-				"R-082"
+				"R-082",
+				"R-088",
+				"R-089"
 			],
 			"authority": "app 運用方法",
 			"target": "business-app-contract/*.json, tests/contract_test.py",
@@ -89,19 +96,22 @@
 				"no reverse completion from implementation"
 			],
 			"expected": [
-				"exit 0, all checks PASS",
+				"exit 0; a PASS means structure and traceability only, not implementation or runtime behavior",
+				"no unit is draft; every issued unit has empty open_decisions; spec §18 lists no Owner decision",
 				"no undeclared route, table, enum value or error code"
 			],
 			"test_cases": [
 				"TC-BA-00-01",
-				"TC-BA-00-02"
+				"TC-BA-00-02",
+				"TC-BA-00-03"
 			],
 			"depends_on": [],
 			"decisions": [
 				"OQ-18"
 			],
+			"open_decisions": [],
 			"implementability": {
-				"state": "ready",
+				"state": "executable",
 				"blocked_by": []
 			}
 		},
@@ -158,6 +168,7 @@
 			"decisions": [
 				"OQ-03"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -221,8 +232,10 @@
 			"decisions": [
 				"OQ-02",
 				"OQ-12",
-				"OQ-14"
+				"OQ-14",
+				"PR264-D4"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -284,8 +297,9 @@
 				"OQ-02",
 				"OQ-03"
 			],
+			"open_decisions": [],
 			"implementability": {
-				"state": "ready",
+				"state": "executable",
 				"blocked_by": []
 			}
 		},
@@ -359,6 +373,7 @@
 			"decisions": [
 				"OQ-02"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -422,6 +437,7 @@
 			"decisions": [
 				"OQ-02"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -484,10 +500,12 @@
 			"decisions": [
 				"OQ-04",
 				"OQ-05",
-				"OQ-18"
+				"OQ-18",
+				"PR264-D3"
 			],
+			"open_decisions": [],
 			"implementability": {
-				"state": "ready",
+				"state": "executable",
 				"blocked_by": []
 			}
 		},
@@ -554,6 +572,7 @@
 			"decisions": [
 				"OQ-06"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -620,6 +639,7 @@
 			"decisions": [
 				"OQ-06"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -688,6 +708,7 @@
 			"decisions": [
 				"OQ-06"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -745,6 +766,7 @@
 			"decisions": [
 				"OQ-06"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -809,6 +831,7 @@
 			"decisions": [
 				"OQ-07"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -868,6 +891,7 @@
 			"decisions": [
 				"OQ-12"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -936,14 +960,15 @@
 			],
 			"decisions": [
 				"OQ-13",
-				"OQ-03"
+				"OQ-03",
+				"PR264-D5"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
 					"CORE-B04",
-					"CORE-B05",
-					"CORE-G3"
+					"CORE-B05"
 				]
 			}
 		},
@@ -1009,6 +1034,7 @@
 				"OQ-09",
 				"OQ-04"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1069,6 +1095,7 @@
 			"decisions": [
 				"OQ-07"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1086,7 +1113,11 @@
 				"R-049",
 				"R-050",
 				"R-051",
-				"R-052"
+				"R-052",
+				"R-084",
+				"R-085",
+				"R-086",
+				"R-087"
 			],
 			"authority": "app §8",
 			"target": "logs.mutations handling for every mutating endpoint",
@@ -1109,28 +1140,43 @@
 				"request_hash": "SHA-256 hex"
 			},
 			"references": [
-				"app §8"
+				"app §8.1",
+				"app §8.2",
+				"app §8.3"
 			],
 			"conditions": [
-				"same transaction for the business change and the success record",
-				"failure recorded in a separate transaction",
-				"unique constraint + row lock"
+				"key claimed with pg_advisory_xact_lock before any business change, mutations re-read after the claim",
+				"business change and success record in one transaction",
+				"failure recorded in a separate transaction under the same claim, only on a missing row or a failure row with the same request_hash",
+				"unique constraint kept as a safety net"
 			],
 			"prohibitions": [
 				"executing a request twice",
-				"a processing status value"
+				"a processing status value",
+				"failure overwriting success",
+				"changing the record of another request / user"
 			],
 			"expected": [
 				"second returns the stored status / body, no second change (AT-08)",
 				"409 idempotency_key_conflict, no change",
 				"exactly one business change, others replay or 409 idempotency_in_progress",
-				"mutations row failure then success, business change exactly once"
+				"mutations row failure then success, business change exactly once",
+				"business function body runs once; the others return the stored response after the claim is released",
+				"409 idempotency_in_progress, no business change by the second",
+				"mutations row stays success; A failure recording does nothing; business change once",
+				"one executes, the other 409 idempotency_key_conflict; the executed record unchanged",
+				"409 idempotency_key_conflict; A record unchanged; no failure row written for B"
 			],
 			"test_cases": [
 				"TC-BA-16-01",
 				"TC-BA-16-02",
 				"TC-BA-16-03",
-				"TC-BA-16-04"
+				"TC-BA-16-04",
+				"TC-BA-16-05",
+				"TC-BA-16-06",
+				"TC-BA-16-07",
+				"TC-BA-16-08",
+				"TC-BA-16-09"
 			],
 			"depends_on": [
 				"BA-06"
@@ -1138,6 +1184,7 @@
 			"decisions": [
 				"OQ-10"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1201,6 +1248,7 @@
 			"decisions": [
 				"OQ-11"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1280,6 +1328,7 @@
 				"OQ-08",
 				"OQ-09"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1337,6 +1386,7 @@
 			"decisions": [
 				"OQ-06"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1401,6 +1451,7 @@
 				"OQ-12",
 				"OQ-19"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1458,6 +1509,7 @@
 				"OQ-11",
 				"OQ-18"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1517,6 +1569,7 @@
 				"OQ-07",
 				"OQ-12"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1576,6 +1629,7 @@
 			"decisions": [
 				"OQ-14"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1630,6 +1684,7 @@
 			"decisions": [
 				"OQ-15"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1688,6 +1743,7 @@
 			"decisions": [
 				"OQ-15"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1752,6 +1808,7 @@
 			"decisions": [
 				"OQ-16"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1809,6 +1866,7 @@
 			"decisions": [
 				"OQ-16"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1867,6 +1925,7 @@
 			"decisions": [
 				"OQ-19"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1916,6 +1975,7 @@
 			"decisions": [
 				"OQ-18"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -1975,8 +2035,9 @@
 				"OQ-05",
 				"OQ-04"
 			],
+			"open_decisions": [],
 			"implementability": {
-				"state": "ready",
+				"state": "executable",
 				"blocked_by": []
 			}
 		},
@@ -2031,6 +2092,7 @@
 			"decisions": [
 				"OQ-17"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -2092,6 +2154,7 @@
 			"decisions": [
 				"OQ-17"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -2155,6 +2218,7 @@
 			"decisions": [
 				"OQ-17"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -2174,7 +2238,13 @@
 				"R-114",
 				"R-115",
 				"R-116",
-				"R-125"
+				"R-125",
+				"R-131",
+				"R-132",
+				"R-133",
+				"R-134",
+				"R-135",
+				"R-136"
 			],
 			"authority": "inv §6",
 			"target": "POST /api/inventory/verifications, /decision",
@@ -2182,7 +2252,7 @@
 				"stock_config",
 				"location",
 				"current",
-				"lost_items?",
+				"requested_lost_items?",
 				"await_lost_items?",
 				"decision"
 			],
@@ -2202,20 +2272,25 @@
 				"inv §6"
 			],
 			"conditions": [
-				"manager decides",
+				"manager decides, including their own request",
+				"requested selections persisted at request and used at approve",
 				"diff applied on approve only",
-				"single transaction",
-				"book change since the request -> 409"
+				"book change since the request -> 409 on approve only; reject always closes a pending request",
+				"single transaction"
 			],
 			"prohibitions": [
 				"overwriting current with the count",
-				"auto-confirming an await stock loss"
+				"auto-confirming an await stock loss",
+				"a pending request that cannot be closed"
 			],
 			"expected": [
-				"one item lost, current 2, approval recorded in one transaction (INV-AT-05)",
+				"requested item and one FIFO item lost, current 1, lost_items records both, approval in one transaction (INV-AT-05)",
 				"no stock change (INV-AT-06)",
-				"lost with current unchanged / 403 (INV-AT-07)",
-				"409 stock_changed_since_request (INV-AT-08)",
+				"stored await items lost with current unchanged / unchanged / 403 (INV-AT-07)",
+				"approve 409 stock_changed_since_request with nothing changed, reject 200, new request 201 (INV-AT-08)",
+				"400 / 400 / 400 / 400 / 409 / 400, no request created (INV-AT-14)",
+				"request_user = verdicter recorded; admin (staff) 403 (INV-AT-15)",
+				"409 invalid_state_transition, nothing changed",
 				"approval_request to managers, approval_result to the requester"
 			],
 			"test_cases": [
@@ -2223,7 +2298,10 @@
 				"TC-INV-05-02",
 				"TC-INV-05-03",
 				"TC-INV-05-04",
-				"TC-INV-05-05"
+				"TC-INV-05-05",
+				"TC-INV-05-06",
+				"TC-INV-05-07",
+				"TC-INV-05-08"
 			],
 			"depends_on": [
 				"INV-04",
@@ -2232,8 +2310,10 @@
 			"decisions": [
 				"OQ-17",
 				"OQ-07",
-				"OQ-15"
+				"OQ-15",
+				"PR264-D2"
 			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [
@@ -2294,6 +2374,149 @@
 			"decisions": [
 				"OQ-17"
 			],
+			"open_decisions": [],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-07",
+			"title": "Reserve / release",
+			"status": "issued",
+			"requirements": [
+				"R-127",
+				"R-128",
+				"R-129",
+				"R-130",
+				"R-138"
+			],
+			"authority": "inv §5.4",
+			"target": "POST /api/inventory/reservations, /reservations/release",
+			"inputs": [
+				"stock_config",
+				"items"
+			],
+			"outputs": [
+				"trade_unique_item status",
+				"logs.mutations"
+			],
+			"required_variables": [
+				"items"
+			],
+			"types": {
+				"transition": "buyed -> reserved | reserved -> buyed"
+			},
+			"references": [
+				"inv §5.4"
+			],
+			"conditions": [
+				"individual tracking only",
+				"explicit items only",
+				"stock_config row lock then item row locks",
+				"all or nothing",
+				"current unchanged"
+			],
+			"prohibitions": [
+				"a separate reservation log",
+				"changing current",
+				"changing FIFO / sale / maintenance / stocktaking selection rules"
+			],
+			"expected": [
+				"statuses reserved / buyed, current unchanged, mutations inventory.reserve / inventory.release (INV-AT-13)",
+				"409 invalid_state_transition, no item changed (INV-AT-13)",
+				"400 validation_failed",
+				"400 validation_failed errors.items",
+				"one 200, the other 409 invalid_state_transition (INV-AT-13)",
+				"reserved items selected under the existing rules (INV-AT-16)"
+			],
+			"test_cases": [
+				"TC-INV-07-01",
+				"TC-INV-07-02",
+				"TC-INV-07-03",
+				"TC-INV-07-04",
+				"TC-INV-07-05",
+				"TC-INV-07-06"
+			],
+			"depends_on": [
+				"INV-03",
+				"BA-16"
+			],
+			"decisions": [
+				"PR264-D1",
+				"OQ-17"
+			],
+			"open_decisions": [],
+			"implementability": {
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-B04",
+					"CORE-B05"
+				]
+			}
+		},
+		{
+			"id": "INV-08",
+			"title": "Inventory UI",
+			"status": "issued",
+			"requirements": [
+				"R-137"
+			],
+			"authority": "inv §10",
+			"target": "Next.js /inventory, /inventory/product, /inventory/verifications",
+			"inputs": [
+				"registry",
+				"inventory API"
+			],
+			"outputs": [
+				"inventory operations"
+			],
+			"required_variables": [
+				"stock_config uuid"
+			],
+			"types": {
+				"route": "/inventory | /inventory/product?id= | /inventory/verifications"
+			},
+			"references": [
+				"inv §10"
+			],
+			"conditions": [
+				"actions shown by role",
+				"one idempotency_key per dialog",
+				"reserve / release disabled for items in other states"
+			],
+			"prohibitions": [
+				"hard-coded column names",
+				"dynamic route segments"
+			],
+			"expected": [
+				"item statuses change; current shown unchanged",
+				"stock_changed_since_request message and reject succeeds from the same view",
+				"decide only for manager, cleanup only for admin, register / tracking only for manager"
+			],
+			"test_cases": [
+				"TC-INV-08-01",
+				"TC-INV-08-02",
+				"TC-INV-08-03"
+			],
+			"depends_on": [
+				"INV-02",
+				"INV-03",
+				"INV-04",
+				"INV-05",
+				"INV-06",
+				"INV-07",
+				"BA-20"
+			],
+			"decisions": [
+				"PR264-D1",
+				"OQ-17",
+				"OQ-19"
+			],
+			"open_decisions": [],
 			"implementability": {
 				"state": "blocked",
 				"blocked_by": [

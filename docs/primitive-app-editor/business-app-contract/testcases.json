@@ -6,12 +6,20 @@
 			"id": "TC-BA-00-01",
 			"unit": "BA-00",
 			"stage": "json_contract",
-			"title": "contract test passes",
+			"title": "contract test passes (structural only)",
 			"input": "python -I tests/contract_test.py",
-			"expected": "exit 0, all checks PASS"
+			"expected": "exit 0; a PASS means structure and traceability only, not implementation or runtime behavior"
 		},
 		{
 			"id": "TC-BA-00-02",
+			"unit": "BA-00",
+			"stage": "json_contract",
+			"title": "no unresolved behavior issued",
+			"input": "units and spec §18",
+			"expected": "no unit is draft; every issued unit has empty open_decisions; spec §18 lists no Owner decision"
+		},
+		{
+			"id": "TC-BA-00-03",
 			"unit": "BA-00",
 			"stage": "implementation_consistency",
 			"title": "implementation has no vocabulary outside the JSON",
@@ -507,6 +515,46 @@
 			"expected": "mutations row failure then success, business change exactly once"
 		},
 		{
+			"id": "TC-BA-16-05",
+			"unit": "BA-16",
+			"stage": "acceptance",
+			"title": "concurrent first execution",
+			"input": "10 parallel first requests with a new key, the business function holds the claim for 1 s",
+			"expected": "business function body runs once; the others return the stored response after the claim is released"
+		},
+		{
+			"id": "TC-BA-16-06",
+			"unit": "BA-16",
+			"stage": "runtime",
+			"title": "claim timeout",
+			"input": "second request with the same key while the first holds the claim for more than 5 s",
+			"expected": "409 idempotency_in_progress, no business change by the second"
+		},
+		{
+			"id": "TC-BA-16-07",
+			"unit": "BA-16",
+			"stage": "acceptance",
+			"title": "failure versus concurrent retry",
+			"input": "request A fails and its failure recording is delayed; retry B with the same key and request succeeds first",
+			"expected": "mutations row stays success; A failure recording does nothing; business change once"
+		},
+		{
+			"id": "TC-BA-16-08",
+			"unit": "BA-16",
+			"stage": "runtime",
+			"title": "conflicting hash in parallel",
+			"input": "two parallel requests with the same key and different bodies",
+			"expected": "one executes, the other 409 idempotency_key_conflict; the executed record unchanged"
+		},
+		{
+			"id": "TC-BA-16-09",
+			"unit": "BA-16",
+			"stage": "runtime",
+			"title": "key used by another user",
+			"input": "user B sends the key already recorded by user A",
+			"expected": "409 idempotency_key_conflict; A record unchanged; no failure row written for B"
+		},
+		{
 			"id": "TC-BA-17-01",
 			"unit": "BA-17",
 			"stage": "acceptance",
@@ -847,8 +895,8 @@
 			"unit": "INV-05",
 			"stage": "acceptance",
 			"title": "decrease approve",
-			"input": "book 3, count 2, approve",
-			"expected": "one item lost, current 2, approval recorded in one transaction (INV-AT-05)"
+			"input": "book 3, count 1, requested_lost_items one item, approve",
+			"expected": "requested item and one FIFO item lost, current 1, lost_items records both, approval in one transaction (INV-AT-05)"
 		},
 		{
 			"id": "TC-INV-05-02",
@@ -863,19 +911,43 @@
 			"unit": "INV-05",
 			"stage": "acceptance",
 			"title": "await stock loss",
-			"input": "await_lost_items approved by a manager / by a staff",
-			"expected": "lost with current unchanged / 403 (INV-AT-07)"
+			"input": "request with await_lost_items, then approve by a manager / reject / decision by a staff",
+			"expected": "stored await items lost with current unchanged / unchanged / 403 (INV-AT-07)"
 		},
 		{
 			"id": "TC-INV-05-04",
 			"unit": "INV-05",
 			"stage": "acceptance",
 			"title": "book changed",
-			"input": "sale after the request, then approve",
-			"expected": "409 stock_changed_since_request (INV-AT-08)"
+			"input": "request, sale, approve, reject, new request for the same product",
+			"expected": "approve 409 stock_changed_since_request with nothing changed, reject 200, new request 201 (INV-AT-08)"
 		},
 		{
 			"id": "TC-INV-05-05",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "request selection validation",
+			"input": "item of another product / duplicate / same item in both lists / unknown uuid / sold item / more requested items than the decrease",
+			"expected": "400 / 400 / 400 / 400 / 409 / 400, no request created (INV-AT-14)"
+		},
+		{
+			"id": "TC-INV-05-06",
+			"unit": "INV-05",
+			"stage": "acceptance",
+			"title": "self-approval",
+			"input": "manager approves and another manager-requested verification is rejected by its requester; admin with business_role staff decides",
+			"expected": "request_user = verdicter recorded; admin (staff) 403 (INV-AT-15)"
+		},
+		{
+			"id": "TC-INV-05-07",
+			"unit": "INV-05",
+			"stage": "runtime",
+			"title": "stored selection no longer usable",
+			"input": "after the request the requested item is sold and a receipt of 1 item restores the book to book_current, then approve",
+			"expected": "409 invalid_state_transition, nothing changed"
+		},
+		{
+			"id": "TC-INV-05-08",
 			"unit": "INV-05",
 			"stage": "runtime",
 			"title": "notifications",
@@ -897,6 +969,78 @@
 			"title": "integrity failure",
 			"input": "tracked product with current != buyed + reserved",
 			"expected": "409 integrity_check_failed, nothing changed (INV-AT-11)"
+		},
+		{
+			"id": "TC-INV-07-01",
+			"unit": "INV-07",
+			"stage": "acceptance",
+			"title": "reserve and release",
+			"input": "reserve 2 buyed items, release 1",
+			"expected": "statuses reserved / buyed, current unchanged, mutations inventory.reserve / inventory.release (INV-AT-13)"
+		},
+		{
+			"id": "TC-INV-07-02",
+			"unit": "INV-07",
+			"stage": "acceptance",
+			"title": "invalid transition",
+			"input": "reserve with one reserved item / release with one buyed item",
+			"expected": "409 invalid_state_transition, no item changed (INV-AT-13)"
+		},
+		{
+			"id": "TC-INV-07-03",
+			"unit": "INV-07",
+			"stage": "runtime",
+			"title": "quantity managed product",
+			"input": "reserve on a product with individual_tracking false",
+			"expected": "400 validation_failed"
+		},
+		{
+			"id": "TC-INV-07-04",
+			"unit": "INV-07",
+			"stage": "runtime",
+			"title": "item validation",
+			"input": "unknown uuid / duplicate / item of another product",
+			"expected": "400 validation_failed errors.items"
+		},
+		{
+			"id": "TC-INV-07-05",
+			"unit": "INV-07",
+			"stage": "acceptance",
+			"title": "concurrent reserve",
+			"input": "two parallel reserve requests with different keys for the same item",
+			"expected": "one 200, the other 409 invalid_state_transition (INV-AT-13)"
+		},
+		{
+			"id": "TC-INV-07-06",
+			"unit": "INV-07",
+			"stage": "acceptance",
+			"title": "reserved items stay usable",
+			"input": "sale by FIFO and stocktaking decrease with reserved items",
+			"expected": "reserved items selected under the existing rules (INV-AT-16)"
+		},
+		{
+			"id": "TC-INV-08-01",
+			"unit": "INV-08",
+			"stage": "acceptance",
+			"title": "reserve from the UI",
+			"input": "select buyed items in the product detail and reserve, then release",
+			"expected": "item statuses change; current shown unchanged"
+		},
+		{
+			"id": "TC-INV-08-02",
+			"unit": "INV-08",
+			"stage": "acceptance",
+			"title": "stale request closed from the UI",
+			"input": "approve a request after a sale",
+			"expected": "stock_changed_since_request message and reject succeeds from the same view"
+		},
+		{
+			"id": "TC-INV-08-03",
+			"unit": "INV-08",
+			"stage": "runtime",
+			"title": "role-based actions",
+			"input": "staff / manager / admin open /inventory",
+			"expected": "decide only for manager, cleanup only for admin, register / tracking only for manager"
 		}
 	]
 }

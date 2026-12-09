@@ -21,15 +21,20 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | OQ-14 | app §12 | BA-02, BA-23 |
 | OQ-15 | app §13 | BA-24, BA-25, INV-05 |
 | OQ-16 | app §14 | BA-26, BA-27 |
-| OQ-17 | inv §4, inv §5, inv §6, inv §7 | INV-01, INV-02, INV-03, INV-04, INV-05, INV-06 |
+| OQ-17 | inv §4, inv §5, inv §6, inv §7 | INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08 |
 | OQ-18 | app §1 | BA-00, BA-06, BA-21, BA-29 |
-| OQ-19 | app §15, inv §9 | BA-20, BA-28 |
+| OQ-19 | app §15, inv §9 | BA-20, BA-28, INV-08 |
+| PR264-D1 | inv §5.4, inv §10 | INV-07, INV-08 |
+| PR264-D2 | inv §6.2 | INV-05 |
+| PR264-D3 | app §16, App Editer.md §6 Registry JSON Import | BA-06 |
+| PR264-D4 | app §16, App Editer.md §31 Application Definition Registry Projection | BA-02 |
+| PR264-D5 | app §16, App Editer.md §6 Registry Validate | BA-13 |
 
 ## Units
 
 | Unit | Title | Requirements | Test cases | Blocked by |
 |---|---|---|---|---|
-| BA-00 | JSON contract and test process | R-001, R-082 | 2 | - |
+| BA-00 | JSON contract and test process | R-001, R-082, R-088, R-089 | 3 | - |
 | BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | CORE-B04 |
 | BA-02 | Application Registry Metadata | R-006, R-007, R-081 | 3 | CORE-G2 |
 | BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002 | 4 | - |
@@ -42,10 +47,10 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | BA-10 | Cookie, CSRF and CORS | R-030, R-036 | 4 | CORE-B05 |
 | BA-11 | Authorization policies | R-037, R-038, R-039, R-047 | 4 | CORE-B05 |
 | BA-12 | Registry read API | R-040, R-041 | 3 | CORE-B04, CORE-B05 |
-| BA-13 | Registry admin API | R-042, R-043, R-044 | 5 | CORE-B04, CORE-B05, CORE-G3 |
+| BA-13 | Registry admin API | R-042, R-043, R-044 | 5 | CORE-B04, CORE-B05 |
 | BA-14 | Generic CRUD (details / insert / update / delete) | R-045, R-046, R-021 | 5 | CORE-B04, CORE-B05 |
 | BA-15 | User management API | R-038, R-047 | 3 | CORE-B04, CORE-B05 |
-| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052 | 4 | CORE-B04, CORE-B05 |
+| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052, R-084, R-085, R-086, R-087 | 9 | CORE-B04, CORE-B05 |
 | BA-17 | History, state reconstruction and restore | R-053, R-054, R-055 | 3 | CORE-B04, CORE-B05 |
 | BA-18 | Search API | R-056, R-057, R-058, R-059, R-060, R-022 | 5 | CORE-B04, CORE-B05 |
 | BA-19 | UI: auth and session | R-030, R-034, R-078 | 2 | CORE-B04, CORE-B05 |
@@ -63,8 +68,10 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | INV-02 | Products and tracking mode | R-108, R-109, R-110 | 2 | CORE-B04, CORE-B05 |
 | INV-03 | Purchase and receipt | R-101, R-102, R-103, R-122, R-123 | 3 | CORE-B04, CORE-B05 |
 | INV-04 | Sale and maintenance use | R-105, R-106, R-107 | 3 | CORE-B04, CORE-B05 |
-| INV-05 | Stocktaking request and decision | R-111, R-112, R-113, R-114, R-115, R-116, R-125 | 5 | CORE-B04, CORE-B05 |
+| INV-05 | Stocktaking request and decision | R-111, R-112, R-113, R-114, R-115, R-116, R-125, R-131, R-132, R-133, R-134, R-135, R-136 | 8 | CORE-B04, CORE-B05 |
 | INV-06 | Cleanup | R-117, R-118, R-119, R-120, R-126 | 2 | CORE-B04, CORE-B05 |
+| INV-07 | Reserve / release | R-127, R-128, R-129, R-130, R-138 | 6 | CORE-B04, CORE-B05 |
+| INV-08 | Inventory UI | R-137 | 3 | CORE-B04, CORE-B05 |
 
 ## Prerequisites (Core)
 
@@ -72,15 +79,14 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 |---|---|---|---|---|
 | CORE-B04 | core_bundle | build.application-dependency-declaration | not started | NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind) |
 | CORE-B05 | core_bundle | build.application-auth-extension-contract | not started | authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order |
-| CORE-G2 | core_proposal | build.application-definition-registry-projection | awaiting Owner decision | application.definition.json lacks writable / label / index / enum entries needed to project reg |
-| CORE-G3 | design_change_proposal | App Editer.md §6 / §8 Registry Validation rules | awaiting Owner decision | Physical name rule exists only in the implementation |
+| CORE-G2 | core_bundle | build.application-definition-registry-projection | not started | application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg |
 
 ## Test cases by stage
 
 | Stage | Count |
 |---|---|
-| acceptance | 36 |
+| acceptance | 46 |
 | build_static | 3 |
 | implementation_consistency | 4 |
-| json_contract | 4 |
-| runtime | 65 |
+| json_contract | 5 |
+| runtime | 72 |

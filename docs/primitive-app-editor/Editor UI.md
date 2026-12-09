@@ -587,6 +587,27 @@ Column
 
 registry.identity (`App Editer.md` §7) により同名の定義を作成してよい。作成後の識別はItem Identity (§19) で行う。
 
+### Registry JSON Import
+
+Registry JSON Import (App Editer.md §6 Registry JSON Import) の入口。JSON file は Project Working Directory 内の file に限る。
+
+```text
+入口
+  = Explorer の file の Context Menu "Import into Registry" (拡張子 .json の file のみ表示)
+  = Command Palette "Primitive App Editor: Import Registry JSON" (Explorer で選択中、または Active Editor の .json file を対象とする。対象が無い場合は disabled)
+  = Code OSS の既存 extension point (command 登録、MenuId.ExplorerContext / CommandPalette) を使う。OS の file dialog を必須にしない
+
+確認
+  = 実行前に確認 Dialog (対象 file の Working Directory 相対 path、登録する Table / Enum / Relation の件数)。Cancel -> 何もしない
+
+結果
+  = 成功 -> Notification (登録件数と name)。登録した定義は Primary Side Bar / Registry に表示され、最初の Table を Selection する
+  = 失敗 -> Error Notification (file 内の位置と理由、複数の場合は先頭から最大 10 件)。Registry は変更されない
+  = 理由・結果に UUID を表示しない (§19)
+
+Project 未 Open / Ready 前 -> 入口は disabled
+```
+
 ---
 
 ## 10. Editor Area Regulation
