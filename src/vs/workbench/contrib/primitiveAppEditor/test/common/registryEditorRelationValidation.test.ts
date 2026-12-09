@@ -87,7 +87,8 @@ suite('PrimitiveAppEditor Registry Editor Relation join Inline Validation (edito
 		// the Registry Service (resolveRelation) rejects exactly these pairs with its unchanged message
 		const entry = (mainColumn: object, joinColumn: object) => createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'r', main_table: VERIFICATION, relations: [{ join_table: CONFIG, main_column: mainColumn as never, join_column: joinColumn as never, relation_type: 'left' }] }, undefined, now);
 		const tables = context().tables;
-		assert.throws(() => resolveRelation(entry({ column_uuid: COUNT }, { row_identity: true }), tables), (error: Error) => error instanceof RelationRegistryError && /main_column 'count' \(kind int\) is joined with the Row Identity and must be kind uuid/.test(error.message));
+		assert.throws(() => resolveRelation(entry({ column_uuid: COUNT }, { row_identity: true }), tables), RelationRegistryError);
+		assert.throws(() => resolveRelation(entry({ column_uuid: COUNT }, { row_identity: true }), tables), /main_column 'count' \(kind int\) is joined with the Row Identity and must be kind uuid/);
 		assert.throws(() => resolveRelation(entry({ row_identity: true }, { column_uuid: CONFIG_KEY }), tables), /join_column 'key' \(kind text\) is joined with the Row Identity and must be kind uuid/);
 		assert.throws(() => resolveRelation(entry({ column_uuid: TAGS }, { column_uuid: CONFIG_KEY }), tables), /main_column 'tags' \(kind array\) is an array \/ json column and cannot be joined/);
 		assert.ok(resolveRelation(entry({ column_uuid: TARGET }, { row_identity: true }), tables));
