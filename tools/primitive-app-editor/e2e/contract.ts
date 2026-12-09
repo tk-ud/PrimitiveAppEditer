@@ -5,10 +5,14 @@
  *  Requires the .NET 8 SDK (NuGet restore of Npgsql). No Docker / PostgreSQL: the generated Request Validation
  *  and Response Value code is compiled as is and exercised against the generated Application Definition.
  *  Specification: App Editer.md 31. Request Validation / 8. Date / Timestamp / 11. Usage / 8. Array / 8. Unique.
+ *  build.application-auth-extension-contract: the full generated api/ project is built and run (no database) with and
+ *  without a test-only Application Module registering framework-provided authentication (App Editer.md 31. Application
+ *  Code Integration, Authentication / Authorization Extension).
  *--------------------------------------------------------------------------------------------*/
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -73,6 +77,100 @@ var unique = cases.RootElement.GetProperty("constraints").EnumerateArray()
 	.ToArray();
 Console.WriteLine(JsonSerializer.Serialize(new { validation, response, unique }, options));
 `;
+
+/**
+ * Test-only Application Module (Authentication / Authorization Extension): framework-provided BearerToken authentication
+ * (shared framework, no extra package) and an Authorization FallbackPolicy requiring an authenticated user. The token
+ * endpoint is the Application's own AllowAnonymous endpoint; nothing here is generated code.
+ */
+const AUTH_MODULE_CS = `using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+
+namespace PrimitiveApplication.Api.Application;
+
+public sealed class ContractAuthModule : IApplicationModule
+{
+	public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+	{
+		services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+		services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+	}
+
+	public void MapEndpoints(IEndpointRouteBuilder endpoints)
+	{
+		endpoints.MapPost("/api/application/token", () => Results.SignIn(
+			new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "contract")], BearerTokenDefaults.AuthenticationScheme)),
+			authenticationScheme: BearerTokenDefaults.AuthenticationScheme)).AllowAnonymous();
+		endpoints.MapGet("/api/application/me", (ClaimsPrincipal user) => Results.Ok(new { name = user.Identity?.Name }));
+	}
+}
+`;
+
+const UI_ORIGIN = 'http://localhost:3000';
+const ROW = '00000000-0000-4000-8000-000000000001';
+
+function freePort(): Promise<number> {
+	return new Promise((resolvePort, reject) => {
+		const server = createServer();
+		server.once('error', reject);
+		server.listen(0, '127.0.0.1', () => {
+			const { port } = server.address() as { port: number };
+			server.close(() => resolvePort(port));
+		});
+	});
+}
+
+/** Builds the generated api/ project in `apiDir`, runs it without a database and hands its base URL to `probe`. */
+async function withRunningApi(name: string, apiDir: string, probe: (base: string) => Promise<void>) {
+	const bin = join(apiDir, 'bin-contract');
+	const build = spawnSync('dotnet', ['build', '-c', 'Release', '-nologo', '-v', 'q', '-o', bin], { cwd: apiDir, encoding: 'utf8' });
+	check(`${name}: generated api/ project compiles`, build.status === 0, `${build.stdout}${build.stderr}`.slice(-2000));
+	if (build.status !== 0) { return; }
+	const port = await freePort();
+	const base = `http://127.0.0.1:${port}`;
+	let log = '';
+	const server = spawn('dotnet', [join(bin, 'PrimitiveApplication.Api.dll')], {
+		cwd: bin,
+		env: { ...process.env, ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: 'Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1' },
+		stdio: ['ignore', 'pipe', 'pipe'],
+	});
+	server.stdout.on('data', chunk => { log += chunk; });
+	server.stderr.on('data', chunk => { log += chunk; });
+	try {
+		const deadline = Date.now() + 60_000;
+		while (!log.includes('Now listening')) {
+			if (server.exitCode !== null || Date.now() > deadline) { throw new Error(`${name}: API did not start\n${log.slice(-2000)}`); }
+			await new Promise(r => setTimeout(r, 200));
+		}
+		await probe(base);
+	} finally {
+		server.kill();
+	}
+}
+
+async function request(base: string, method: string, path: string, headers: Record<string, string> = {}, body?: unknown) {
+	const response = await fetch(`${base}${path}`, { method, headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+	return { status: response.status, headers: response.headers, text: await response.text() };
+}
+
+/** Generated endpoints (Table CRUD / Definition / Function), each with a request that needs no database to reach a non-auth result. */
+const GENERATED_ENDPOINTS: { method: string; path: string; body?: unknown; reached: number }[] = [
+	{ method: 'GET', path: '/api/definition', reached: 200 },
+	{ method: 'POST', path: '/api/tables/items/player', body: [], reached: 400 },
+	{ method: 'PUT', path: `/api/tables/items/player/${ROW}`, body: [], reached: 400 },
+	{ method: 'GET', path: '/api/tables/items/unknown', reached: 404 },
+	{ method: 'GET', path: `/api/tables/items/unknown/${ROW}`, reached: 404 },
+	{ method: 'DELETE', path: `/api/tables/items/unknown/${ROW}`, reached: 404 },
+	{ method: 'POST', path: '/api/functions/unknown-binding', body: {}, reached: 404 },
+];
+
+async function checkPreflight(name: string, base: string) {
+	const preflight = await request(base, 'OPTIONS', '/api/tables/items/player', { Origin: UI_ORIGIN, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' });
+	check(`${name}: CORS preflight (OPTIONS) is answered by CORS -> 204 with CORS headers`,
+		preflight.status === 204 && preflight.headers.get('access-control-allow-origin') === UI_ORIGIN && /authorization/i.test(preflight.headers.get('access-control-allow-headers') ?? '') && /GET/.test(preflight.headers.get('access-control-allow-methods') ?? ''),
+		`${preflight.status} ${JSON.stringify(Object.fromEntries(preflight.headers))}`);
+}
 
 /** Request bodies and the error keys the generated Request Validation must report (all violations in one response). */
 const VALIDATE: { name: string; insert: boolean; body: unknown; errors: string[] }[] = [
@@ -157,6 +255,43 @@ try {
 		check('UniqueViolation: the UNIQUE constraint of the unique column maps to its column (409 errors)', JSON.stringify(observed.unique[0]) === JSON.stringify(['code']), JSON.stringify(observed.unique));
 		check('UniqueViolation: another constraint (primary key) / no constraint is not translated', observed.unique[1] === null && observed.unique[2] === null, JSON.stringify(observed.unique));
 	}
+	// build.application-auth-extension-contract: the full generated api/ project, run without a database.
+	const plainApi = join(work, 'api-plain');
+	const authApi = join(work, 'api-auth');
+	for (const target of [plainApi, authApi]) {
+		cpSync(join(outDir, 'api'), target, { recursive: true });
+		writeFileSync(join(target, 'PrimitiveApplication.Api.csproj'), files['api/PrimitiveApplication.Api.csproj'].replace(`../${'application.definition.json'}`, join(outDir, 'application.definition.json')));
+	}
+	mkdirSync(join(authApi, 'Application'), { recursive: true });
+	writeFileSync(join(authApi, 'Application', 'ContractAuthModule.cs'), AUTH_MODULE_CS);
+
+	await withRunningApi('Auth (no Application registration)', plainApi, async base => {
+		for (const e of GENERATED_ENDPOINTS) {
+			const r = await request(base, e.method, e.path, {}, e.body);
+			check(`Auth (no Application registration): unauthenticated ${e.method} ${e.path} is not challenged -> ${e.reached}`, r.status === e.reached, `${r.status} ${r.text.slice(0, 200)}`);
+		}
+		await checkPreflight('Auth (no Application registration)', base);
+	});
+
+	await withRunningApi('Auth (Application Module)', authApi, async base => {
+		for (const e of GENERATED_ENDPOINTS) {
+			const r = await request(base, e.method, e.path, {}, e.body);
+			check(`Auth (Application Module): unauthenticated ${e.method} ${e.path} -> 401`, r.status === 401, `${r.status} ${r.text.slice(0, 200)}`);
+		}
+		const me = await request(base, 'GET', '/api/application/me');
+		check('Auth (Application Module): unauthenticated Application endpoint -> 401 (FallbackPolicy)', me.status === 401, String(me.status));
+		const token = await request(base, 'POST', '/api/application/token');
+		check('Auth (Application Module): Application AllowAnonymous endpoint issues a token -> 200', token.status === 200, `${token.status} ${token.text.slice(0, 200)}`);
+		const bearer = token.status === 200 ? { Authorization: `Bearer ${JSON.parse(token.text).accessToken}` } : {};
+		for (const e of GENERATED_ENDPOINTS) {
+			const r = await request(base, e.method, e.path, bearer, e.body);
+			check(`Auth (Application Module): authenticated ${e.method} ${e.path} reaches the endpoint -> ${e.reached}`, r.status === e.reached, `${r.status} ${r.text.slice(0, 200)}`);
+		}
+		const meAuthenticated = await request(base, 'GET', '/api/application/me', bearer);
+		check('Auth (Application Module): authenticated Application endpoint -> 200', meAuthenticated.status === 200 && JSON.parse(meAuthenticated.text).name === 'contract', `${meAuthenticated.status} ${meAuthenticated.text}`);
+		await checkPreflight('Auth (Application Module)', base);
+	});
+
 	console.log(failures === 0 ? '\nContract OK' : `\nContract FAILED: ${failures} check(s)`);
 	process.exitCode = failures === 0 ? 0 : 1;
 } catch (error: any) {

@@ -38,6 +38,8 @@ import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
  * C# API      IApplicationFunction  every implementation in the assembly is registered and resolved by executor
  *             IApplicationModule    discovered by the generated Program.cs (assembly scan, FullName order):
  *                                   ConfigureServices(services, configuration) / MapEndpoints(endpoints)
+ *             Authentication / Authorization: the Module's registration (incl. a FallbackPolicy) applies to generated
+ *                                   and Application endpoints; pipeline CORS -> authentication -> authorization -> endpoints
  * Next.js UI  ui/app/<route>/page.tsx                     Application pages, routed by the App Router
  *             ui/application/renderers.(tsx|ts)           export rendererComponents (executor -> component)
  *             ui/lib/application.ts (generated)           applicationRendererComponents / applicationRoutes
@@ -677,6 +679,12 @@ builder.Services.AddSingleton(NpgsqlDataSource.Create(builder.Configuration.GetC
 builder.Services.AddSingleton<TableRuntime>();
 builder.Services.AddSingleton<FunctionRuntime>();
 ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
+// Authentication / Authorization Extension: only the framework services the pipeline below needs. No scheme, default
+// or policy is chosen here; with no Application registration every endpoint stays anonymous.
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+// Application Module service registration runs before the application is built (authentication / authorization
+// including an Authorization FallbackPolicy are the Application's decision).
 foreach (var module in applicationModules)
 {
 \tmodule.ConfigureServices(builder.Services, builder.Configuration);
@@ -685,7 +693,12 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 \t.WithOrigins(builder.Configuration["Ui:Origin"] ?? "http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
+// CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
+// Application policy applies to them and to Application endpoints alike.
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Application Runtime: HTTP Request -> Query / CRUD | Function Runtime -> PostgreSQL -> Result.
 app.MapGet("/api/definition", (ApplicationDefinition definition) => Results.Ok(new

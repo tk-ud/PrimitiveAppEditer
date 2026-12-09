@@ -207,6 +207,28 @@ suite('Primitive App Editor - Application Code Integration', () => {
 		assert.ok(!file(result.files, 'api/PrimitiveApplication.Api.csproj').includes('Compile Remove'), 'api/Application/**/*.cs is compiled by the default SDK glob');
 	});
 
+	test('Authentication / Authorization Extension: Module services before build, CORS -> authentication -> authorization -> endpoints, no auth metadata on generated endpoints', () => {
+		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
+		const program = file(result.files, 'api/Program.cs');
+		const at = (text: string) => { const index = program.indexOf(text); assert.ok(index >= 0, `missing '${text}'`); return index; };
+		// Application Module service registration runs before the generated application is built.
+		assert.ok(at('module.ConfigureServices(builder.Services, builder.Configuration)') < at('var app = builder.Build();'));
+		// Middleware order: CORS -> authentication -> authorization -> endpoints (preflight answered before authorization).
+		assert.ok(at('var app = builder.Build();') < at('app.UseCors();'));
+		assert.ok(at('app.UseCors();') < at('app.UseAuthentication();'));
+		assert.ok(at('app.UseAuthentication();') < at('app.UseAuthorization();'));
+		assert.ok(at('app.UseAuthorization();') < at('app.MapGet("/api/definition"'));
+		assert.ok(at('app.UseAuthorization();') < at('module.MapEndpoints(app)'));
+		assert.strictEqual(program.match(/app\.Use(Cors|Authentication|Authorization)\(/g)?.length, 3, 'each middleware once');
+		// Core selects no scheme / policy: only the framework services the pipeline needs are registered.
+		assert.match(program, /builder\.Services\.AddAuthentication\(\);/);
+		assert.match(program, /builder\.Services\.AddAuthorization\(\);/);
+		const code = program.split('\n').filter(line => !line.trimStart().startsWith('//')).join('\n');
+		for (const forbidden of [/AllowAnonymous/, /RequireAuthorization/, /\[Authorize/, /FallbackPolicy\s*=/, /DefaultScheme/, /AddAuthentication\([^)]/, /AddAuthorization\([^)]/, /\.Add(JwtBearer|Cookie|BearerToken|Negotiate|OpenIdConnect)\(/]) {
+			assert.doesNotMatch(code, forbidden);
+		}
+	});
+
 	test('the generated Next.js UI routes Application pages and takes Application rendererComponents first', () => {
 		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
 		const application = file(result.files, 'ui/lib/application.ts');
