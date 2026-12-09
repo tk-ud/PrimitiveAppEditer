@@ -4368,8 +4368,16 @@ section:
               - "§19 UI Marker Regulation"
         depends_on:
           - "editor.registry-editor"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/browser/primitiveAppEditorRegistryEditor.ts: each Enum value item (li.pae-enum-value, marker editor.registry.enum-value) renders the label as span.pae-label (marker editor.registry.enum-value.label) and, only when value differs from label (rule kept), the value as a separate code.pae-enum-value-value element (marker editor.registry.enum-value.value); both carry data-pae-item = the enum value (unique within the enum, no UUID; Editor UI 19 non-UUID item). Markers are fixed strings without Raw Data values."
+          - "src/vs/workbench/contrib/primitiveAppEditor/browser/media/primitiveAppEditor.css: .pae-editor li.pae-enum-value is a flex row with gap 8px; .pae-enum-value-value uses var(--monaco-monospace-font, monospace) with a code-block background, so label and value are never seen as one concatenated word (e.g. 'Adminadmin')."
+          - "test/browser/primitiveAppEditorRegistryEditor.test.ts new test 'Enum value list shows label and value as separate, visually distinct elements; the value only when it differs from the label (Editor UI 9 Enum)': separate label / value elements with markers and item, no element with text 'Firefire', value is a CODE element whose computed font-family (DOM.getComputedStyle) differs from the label, 'water' (no label) shows only the label with no value element."
+          - "Local run: esbuild bundle of the Registry Editor browser test suite executed with mocha (tdd) in Playwright Chromium: 7 passing, 0 failing; the new test fails against the previous rendering (regression check)."
+          - "Layout check in Chromium with primitiveAppEditor.css applied: li display flex, 8px between the label and value boxes, value font monospace."
+          - "CI fix on PR #273: Compile & Hygiene eslint reported the global getComputedStyle in the new test (multi-window rule); the test imports getComputedStyle from base/browser/dom.js (getWindow(el)) - commit 38047082; suite re-run 7 passing. Progress record bbd3b60d reverted (8158ffc6) and re-recorded with this evidence."
+          - "Raw Data row order (N-10) not touched (Owner decision C-7). No earlier producer bundle required an integration fix."
+          - "Commits af145902, 38047082 on branch claude/nice-sagan-qt4f80."
         remaining: []
 
       - id: "docs.operation-manual-application-code"
