@@ -1852,6 +1852,79 @@ tooling.gui-maps-production-fixes で全10件のGUI Map YAMLを作成し、「�
 designed_pending: []
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証)
+
+GUI Verification Cycle step 7 (Step 6 再検証 main 51165eb、PR #264 Owner決定) で設計したCheckpointの待機block。`bundles`の`planned:`はroadmap.yaml section "Step 6 Re-verification Fixes (51165eb)" に登録した未実装の修正Bundleを示す。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-step6-reverification-fixes) の後に tooling.gui-maps-step6-reverification-fixes が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。
+
+GUI検証対象外 (契約テスト / Deploy E2E の責務): 除外したRaw DataがSeedへ出力されないこと (Export内容)、依存宣言の生成project fileへの統合内容と決定性、認証拡張点とCORS順序 (build.application-auth-extension-contract は GUI を持たない)、操作マニュアルの内容。
+
+```yaml
+designed_pending_step6_reverification:
+  - id: "cp.build.export-selection-persistence"
+    writes: "working-directory"
+    bundles: ["planned:build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance", "build.deploy-selection-lifecycle", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
+    spec: "App Editer.md §31 Build Configuration Persistence、Editor UI.md §13"
+    fixture: "seeded-project -> seeded-project-b (Project Switch)"
+    steps:
+      - "Build / Export Configuration Open -> Raw Data table 'team' を Excluded (rows.state / tables.state data-pae-state Excluded)"
+      - "Explorer の New File で scripts/extra.ts を作成・保存 -> 'team' は Excluded のまま。Scripts に extra.ts が Included で、既定値の項目として区別表示 (data-pae-default true)"
+      - "Surface を閉じて再Open -> 'team' は Excluded のまま"
+      - "Side Bar Table Group の New で Table を作成 -> Raw Data tables に新Tableが Excluded、既定値の項目として区別表示"
+      - "新Tableを Included に変更 -> 区別表示が消える"
+      - "Project Switch (seeded-project-b) -> 元の Project へ戻る -> 'team' Excluded、新Table Included (build.configuration.json から復元)"
+    markers_to_add: ["build.export.<section>.state (+item, data-pae-state Included | Excluded、既定値の項目は data-pae-default true)"]
+    note: >-
+      Seed出力の内容 (除外したtableが 002_seed_data.sql に無いこと) と build.configuration.json の内容・決定性は契約テストの責務とし、GUIで観測しない
+
+  - id: "cp.inspector.function-binding-constructor"
+    writes: "working-directory"
+    bundles: ["planned:editor.function-binding-constructor", "editor.inspector-surface"]
+    spec: "Editor UI.md §11 Binding Section Authoring / §6 Component Dispatch、App Editer.md §15 / §19"
+    fixture: "seeded-project"
+    steps:
+      - "Function Binding B1 (Linear) を選択 -> Inspector に constructor 'subtract_b' (bool) が既定値 false の表示で出る (保存値ではない)"
+      - "subtract_b を true -> Save -> 別のSelection -> B1 再選択 -> true が保持される"
+      - "subtract_b を既定値に戻す操作 -> Save -> 既定値の表示に戻る"
+    markers_to_add: ["inspector.function-binding.constructor (+item constructor name)"]
+    note: >-
+      text の列挙値 (select)、定義に無い名前の拒否、Build Definition への反映は単体 / 統合テストの責務
+
+  - id: "cp.registry.relation-join-validation"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-editor-relation-inline-validation", "editor.relation-identity-ui"]
+    spec: "Editor UI.md §6 Inline Validation / §9 Relation / §19、App Editer.md §10 Validate"
+    fixture: "uuid-relation-project"
+    steps:
+      - "Relation 'Account Ref' の Registry Editor Tab -> Add Join -> main column 'user' (uuid) を選択"
+      - "join column 候補で text 列 'name' に型が合わない理由が表示される (UUIDなし)"
+      - "'name' を選択 -> join 一覧の件数は不変、join 一覧近傍に理由の Inline Message (editor.registry.relation-joins.message)"
+      - "'Row Identity' を選択 -> join が追加され、Inline Message が消える"
+    markers_to_add: ["editor.registry.relation-joins.message"]
+
+  - id: "cp.build.application-dependencies"
+    writes: "working-directory"
+    bundles: ["planned:build.application-dependency-declaration", "build.application-code-integration", "build.deploy-ui-conformance", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
+    spec: "App Editer.md §31 Application Dependency Declaration / Build Validation、Editor UI.md §13"
+    fixture: "dependency-declaration-project"
+    steps:
+      - "Build / Export Configuration Open -> Template 'docker-compose-default' 選択 -> validation valid、Dependency一覧に生成依存 (由来 生成) と宣言の nuget 1件 / npm 1件 (由来 宣言)"
+      - "Config の config/application.dependencies.json を Excluded -> Dependency一覧に「宣言は未選択」、宣言の項目なし"
+      - "再度 Included -> 宣言の項目が戻る"
+      - "Code Editor で宣言の npm version を範囲指定 (^ 付き) に変更して保存 -> validation invalid、file path と key を含む diagnostic、Build / Export Action disabled"
+      - "version を exact に戻して保存 -> validation valid"
+    markers_to_add: ["build.export.dependencies", "build.export.dependency (+item ecosystem:name)"]
+    note: >-
+      生成 project file / package.json への統合内容・順序・決定性、生成依存との競合の判定は契約テストの責務
+
+  - id: "cp.registry.enum-value-display"
+    bundles: ["planned:editor.registry-editor-enum-value-display", "editor.registry-editor"]
+    spec: "Editor UI.md §9 Enum"
+    fixture: "seeded-project"
+    steps:
+      - "Enum 'Job' の Registry Editor Tab -> 値 'Warrior' の label と value 'warrior' が別要素で表示され、連結した1語 'Warriorwarrior' として表示されない"
+    markers_to_add: ["editor.registry.enum-value.label (+item)", "editor.registry.enum-value.value (+item)"]
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -1896,6 +1969,7 @@ fixtures:
   seeded-project-pending-dependency: "seeded-project + B3 (function_output of B1、function_dependency未保存)。Function Graph.md §8によりGraphは実行可能にならずLoad / Buildを拒否する状態。cp.function-graph.edge-editのみが使用し、Load / Build / Previewの正常系Checkpointでは使用しない"
   seeded-project-b: "seeded-projectと異なる名前・行数のTable 1件"
   declared-function-project: "empty-project + table 'item' (text name、行1件) + files functions/linear.function.json (executor Linear の Function Definition Declaration、App Editer.md §30) と functions/notes.ts (Declarationでない Program)。function_registry は空 (Fixtureは登録しない。登録はFunction Scan)"
+  dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
   uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
@@ -2372,4 +2446,28 @@ diagnostics.gui_debug: record gd-20261208T141505Z-cp.data.value-display-s06 を 
 検証条件: 期待値・比較精度は維持する。stepを削除せず、assertを緩和しない
 製品コード / 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
 Code OSS本体 = 改変しない (segmented input の year 桁数は Chromium 既存動作)
+```
+
+### 解決済み: Step 6 再検証 (51165eb) 発見事項の設計反映 (設計変更, GUI Verification Cycle step 7 / PR #264 Owner決定)
+
+```text
+Step 6 再検証 (docs/verification/step6-reverification-51165eb/triage) の発見事項を Owner決定 C-1〜C-9 に従って設計SSOTへ反映した。
+修正Bundleは roadmap.yaml section "Step 6 Re-verification Fixes (51165eb)" に追加した (status not started)
+
+designed_pending Checkpoint (§17 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証))
+  cp.build.export-selection-persistence   N-01 (build.export-configuration-selection-lifecycle)
+  cp.inspector.function-binding-constructor N-04 (editor.function-binding-constructor)
+  cp.registry.relation-join-validation    N-09 (editor.registry-editor-relation-inline-validation)
+  cp.build.application-dependencies       N-05 / OQ-01 (build.application-dependency-declaration)
+  cp.registry.enum-value-display          N-08 (editor.registry-editor-enum-value-display)
+Verification Fixture 追加
+  dependency-declaration-project (tooling.gui-fixtures-step6-reverification-fixes)
+
+GUI検証対象外
+  N-03 build.application-auth-extension-contract (生成コードの契約テスト)、操作マニュアル (docs.operation-manual-application-code)
+対象外 (現行契約どおり / 原因未確定)
+  N-02 / N-06 / N-07 / N-11 / N-13 / N-14 (C-8)、N-10 (C-7)、N-12 (原因未確定。Bundle化しない)
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない
+diagnostics.gui_debug = 変更しない (Step 6 の発見事項は GUI Debug Tool の record ではない)
+Code OSS本体 = 改変しない
 ```

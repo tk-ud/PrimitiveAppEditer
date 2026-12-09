@@ -7,6 +7,8 @@ PR #264 (Step 6 制作・品質検証) の監査判定 **AUDIT NG** を受け、
 - Core・Code OSS・GUI Map・Tool・roadmap.yaml・diagnosticsは変更していない。
 - 本書の時点で停止し、独立監査を待つ。Step 7 には進まない。
 
+> **位置付け (Step 7 design_change 時点の追記):** 本ディレクトリの実装前監査資料 (本書、`contract/` の requirements / owner_questions / contract / testcases、`tests/contract_test.py`、`traceability.md`) と JSON Contract は **未承認の検討資料** であり、確定済みの Application 実装契約ではない。Application 要求仕様の補完・JSON Contract の確定・Application の再制作は、Core 修正 (roadmap.yaml section "Step 6 Re-verification Fixes (51165eb)") とは別の工程で扱う。
+
 ## 0. 発見事項の確定 (追補)
 
 Step 6 の発見事項 N-01〜N-19 と OQ-01〜OQ-19 を Core 設計契約・Evidence・コードと照合して確定した結果を [triage/](triage/README.md) に置く。

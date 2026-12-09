@@ -4164,6 +4164,255 @@ section:
           - "Record targeted: gd-20261208T141505Z-cp.data.value-display-s06 (resolution confirmed by the GUI re-verification, not by this Bundle)"
         remaining: []
 
+  - name: "Step 6 Re-verification Fixes (51165eb)"
+    # GUI Verification Cycle step 7 (owner_triage) after the Step 6 re-verification on main 51165eb
+    # (docs/verification/step6-reverification-51165eb/triage, PR #264 Owner decisions C-1..C-9). Added by design_change.
+    bundle:
+      - id: "build.export-configuration-selection-lifecycle"
+        title: "Build Configuration persistence and selection lifecycle (App Editer.md §31 Build Configuration Persistence, Editor UI.md §13): the Service holds one Build Configuration for the open Project (seed include, raw_data tables / excluded tables / exclude_rows, include.* with their excluded items, output_path, deploy template_id / host) and persists it to <Project>/build.configuration.json (UTF-8 JSON, deterministic key / array order, UUID / Working Directory relative path references, written through a temporary file + rename, never to project.sqlite); the Build / Export Configuration Surface displays and edits the Service state and no longer rebuilds the selection from Authoring Data on render; Project Open without the file creates the initial configuration (all selected, as now) and writes the file on the first user change; with the file it loads and Reconciles: recorded Included / Excluded kept, newly appearing Raw Data tables Excluded, other new items (rows, assets, functions / scripts / config) Included, new items marked as default-valued in the Surface (data-pae-default) until the user changes them, vanished items dropped and logged to the Build Log; Authoring Data / Working Directory changes and external edits of the file (correlated IFileService watcher) Reconcile without resetting explicit choices; Project Switch / Close drop the Service state, re-Ready of the same Project keeps it; an invalid file (JSON / schema / unknown key / type) is a Build Configuration Validate reject with path / key / reason, disables selection controls and Build / Export, and is never overwritten; Deploy Selection (Deploy Configuration.md 3.2) is persisted and restored as part of the file; Build Configuration never writes Registry / Raw Data / Binding. Tests: unit (serialization determinism, Reconcile of existing / new / vanished items per kind, initial configuration, invalid file handling without overwrite, Project switch / Close reset and re-Ready keep, Deploy Selection restore), integration (Working Directory change and Surface re-render keep an explicit table exclusion; Export after the exclusion has no row of the excluded table in 002_seed_data.sql; reopen restores from the file), contract (no Registry / Raw Data / Binding write by Build Configuration). Completion: every rule above holds in the tests; markers build.export.<section>.state carry data-pae-default for default-valued items. Evidence: test names / results, CI, commit; GUI observation belongs to cp.build.export-selection-persistence (GUI Debug Tool.md §17) and is not a completion condition - fix of build.deploy-ui-conformance / build.deploy-selection-lifecycle (Step 6 re-verification N-01; Owner decisions C-1 / C-2)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Build Configuration Persistence"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§13 Export / Build Configuration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§3 Project Working Directory"
+              - "§31 Build Target Filter"
+              - "§31 Build Validation"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "3.2 Selection"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "build.deploy-selection-lifecycle"
+          - "build.deploy-ui-conformance"
+          - "build.validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.function-binding-constructor"
+        title: "Function Binding constructor editing in the Registry Driven Inspector (Editor UI.md §11 Binding Section Authoring: existing Function Binding constructor values are edited by Registry-driven Components): the Function Binding component patch gains constructor; one control per constructor argument of the bound function_registry entry, dispatched by kind (Editor UI.md §6 Component Dispatch; a text argument whose values the Code Primitive enumerates is a select of exactly those values, App Editer.md §17); an absent value shows the Registry / Code Primitive default without storing it (§6 Empty Value, App Editer.md §15 Registry Conformance); a name not defined by the function_registry entry or a value invalid for the kind is rejected as an Inline Message with Save disabled (§6 Inline Validation); Save UPDATEs function_binding.constructor only; Binding Section INSERT / DELETE and execution / inputs / parameters / merge editing unchanged; marker inspector.function-binding.constructor (+item constructor name). Tests: unit (patch apply / merge with other components, kind validation, enumerated select values, unknown name rejection, default display not stored), integration (Inspector Save -> function_binding UPDATE -> reload keeps the value -> Build Application Definition carries the constructor value). Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; GUI observation belongs to cp.inspector.function-binding-constructor and is not a completion condition - fix of editor.inspector-surface (its scope omitted constructor; Step 6 re-verification N-04)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§11 Binding Section Authoring"
+              - "§6 Component Dispatch"
+              - "§6 Empty Value"
+              - "§6 Inline Validation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§15 Registry Conformance"
+              - "§19 Function Binding"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "editor.inspector-surface"
+          - "function.registry"
+          - "binding.function"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.registry-editor-relation-inline-validation"
+        title: "Inline Validation of Relation joins in the Registry Editor Tab (Editor UI.md §9 Relation, §6 Inline Validation): when adding or changing a join, main_column / join_column candidates are evaluated with the Registry Service Relation Validate rules (App Editer.md §10 Validate, no UI-specific rule); a candidate violating a rule shows its reason before selection and is not saved when selected; a Save rejected for a rule not checkable beforehand shows a user-facing reason next to the join list (marker editor.registry.relation-joins.message); reasons never show UUIDs (Editor UI.md §19); Diagnostics output may remain but is not the only display; Relation Validate rules unchanged. Tests: unit (candidate evaluation for kind mismatch and Row Identity joins with the Registry Service rules, reason text without UUID), integration (Registry Editor model: an invalid join leaves the join list unchanged and exposes the inline reason; a valid join clears it). Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; GUI observation belongs to cp.registry.relation-join-validation and is not a completion condition - fix of editor.registry-editor / editor.relation-identity-ui (Step 6 re-verification N-09)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§9 Registry Definition Creation"
+              - "§6 Inline Validation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§10 Validate"
+              - "§10 Row Identity Join"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "editor.registry-editor"
+          - "editor.relation-identity-ui"
+          - "editor.inspector-inline-validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.application-dependency-declaration"
+        title: "Application Dependency Declaration (App Editer.md §31 Application Dependency Declaration): Build reads config/application.dependencies.json (only that path, only when selected by include.config; otherwise the Validation shows the declaration as not selected) with schema { nuget: { id: version }, npm: { dependencies, devDependencies } }; Build Configuration Validate rejects invalid JSON, unknown keys, non-object values, empty names, duplicate JSON keys, non-exact versions (ranges, NuGet intervals, tags, URL / git / file / workspace), names violating the NuGet id / npm package name syntax, a declaration equal in name to a generated dependency with a different version or npm section (NuGet ids compared case-insensitively), and a name in both npm sections, with file path / key / reason, before any output is written; same name / version / section as a generated dependency is a no-op; valid declarations are added to the generated C# API project file (PackageReference) and Next.js package.json (dependencies / devDependencies) after the generated dependencies in ordinal name order, the generated dependency set being defined once by the Build target (no package name of any Application in Core); generated files are byte-identical for the same Authoring Data + Build Configuration + declaration, Build makes no network access and never modifies the declaration; transitive resolution (restore / install) is outside the Build guarantee and lock files stay Application code under the existing Application Code Integration rules; the Build / Export Configuration Validation shows the integrated dependency list (ecosystem / section / name / version / origin generated | declared, markers build.export.dependencies / build.export.dependency (+item)); the existing collision rejection of Application code against generated files (e.g. functions/ui/package.json) is kept; Dockerfile / Deploy Scaffold editing is not a substitute. Tests: unit (schema / version / name validation per rule, generated dependency conflict and no-op, npm section duplicate, ordering, determinism, not-selected declaration not integrated), integration (Working Directory declaration -> Build / Export -> generated project file and package.json content; re-Export keeps it; invalid declaration writes nothing), contract (existing Application Code Integration collision tests still pass; no Application package name in Core sources outside the generated dependency set). Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; a Deploy E2E image build with a declared dependency is recorded when the environment has registry access (network prerequisite stated), otherwise recorded as not executed - not replaced by a GUI result; GUI observation belongs to cp.build.application-dependencies and is not a completion condition - new generic capability (Step 6 re-verification N-05 / OQ-01; Owner decisions C-3 / C-4 / C-5)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Application Dependency Declaration"
+              - "§31 Build Validation"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§13 Export / Build Configuration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Configuration"
+              - "§31 Application Code Integration"
+              - "§31 Web Application Program"
+              - "§39 Application Code Boundary"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§5 Docker Projection / Scaffold"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "build.application-code-integration"
+          - "build.web-program"
+          - "build.validation"
+          - "build.export-configuration-selection-lifecycle"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.application-auth-extension-contract"
+        title: "Authentication / Authorization extension contract of the generated C# API (App Editer.md §31 Application Code Integration, Authentication / Authorization Extension): Application Module service registration runs before the generated application is built; authentication / authorization registered by the Application (including an Authorization FallbackPolicy) applies to generated endpoints (Table CRUD / Definition / Function) and Application endpoints; generated endpoints carry no AllowAnonymous or authorization metadata of their own; the generated Program.cs orders the middleware CORS -> authentication -> authorization -> endpoints so CORS preflight (OPTIONS) is answered by CORS before authorization; without Application authentication / authorization registration the generated endpoints require no authentication (current behaviour); Core selects no authentication scheme or library and does not validate or complete the Application's settings. Tests: generated-code contract tests building the generated API with a test-only Application Module using framework-provided authentication handler types only: unauthenticated requests to generated endpoints return 401, authenticated requests reach them, preflight returns 204 with CORS headers, and the same API without the Module keeps the current unauthenticated behaviour; generated Program.cs middleware order asserted. Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; no GUI Checkpoint (generated code contract) - contract formalisation and CORS order fix of build.application-code-integration (Step 6 re-verification N-03, probe docs/verification/step6-reverification-51165eb/triage/evidence/probe-n03; Owner decision C-6)"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Application Code Integration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Web Application Program"
+              - "§39 Application Code Boundary"
+              - "§34 Boundary Rules"
+        depends_on:
+          - "build.application-code-integration"
+          - "build.web-program"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.registry-editor-enum-value-display"
+        title: "Enum value list display in the Registry Editor Tab (Editor UI.md §9 Enum): each value shows its label and value as distinguishable elements (never rendered as one concatenated word such as 'Adminadmin'); the value is shown only when it differs from the label (current rule kept); markers editor.registry.enum-value.label / editor.registry.enum-value.value (+item); Raw Data row order (N-10) is out of scope (Owner decision C-7). Tests: browser DOM test (separate label / value elements with a visual separator style, value omitted when equal to the label). Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; GUI observation belongs to cp.registry.enum-value-display and is not a completion condition - fix of editor.registry-editor (Step 6 re-verification N-08)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§9 Registry Definition Creation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "editor.registry-editor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "docs.operation-manual-application-code"
+        title: "Operation manual for Application code production (README.md Documentation manual: no specification authority; content follows the design SSOT and implemented behaviour): docs/operation-manual adds or updates (1) Application Code Integration (functions/*.cs -> C# API, functions/ui/** -> Next.js UI, Application Module / Application Function / rendererComponents / routes, rejection of paths colliding with generated files), (2) Function Definition Declaration (functions/**/*.function.json), (3) unique / array columns, (4) the actual Deploy procedure of the generated output (replacing the 'not confirmed' text of 08-build-deploy.md §10 with the procedure recorded by the Deploy E2E harness), (5) Application Dependency Declaration (config/application.dependencies.json), (6) protecting generated endpoints with the authentication / authorization extension and CORS; 11-findings.md updated for the resolved Step 6 findings. Tests: link / path check of the manual (every referenced file, section and command exists in the repository). Completion: the six topics exist and match the referenced SSOT sections and the implemented contract tests; screenshots are optional and GUI observation is not a completion condition. Evidence: changed manual files, the Deploy E2E run the procedure was taken from (or a not-executed note with the reason), commit - manual gap (Step 6 re-verification N-15; Owner decision C-9)"
+        reference:
+          - source: "../../README.md"
+            role: "implementation"
+            sections:
+              - "Documentation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Application Code Integration"
+              - "§31 Application Dependency Declaration"
+              - "§30 Function Definition Declaration"
+              - "§8 Unique"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§7 Build Validation / E2E"
+        depends_on:
+          - "build.application-dependency-declaration"
+          - "build.application-auth-extension-contract"
+          - "build.application-code-integration"
+          - "function.declaration-scan-registration"
+          - "editor.column-unique-array-ui"
+          - "completion.end-to-end"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-fixtures-step6-reverification-fixes"
+        title: "Verification Fixture for the Step 6 re-verification designed Checkpoints (GUI Debug Tool.md §17 Verification Fixture): dependency-declaration-project (empty-project + table 'item' with 1 row + config/application.dependencies.json with one NuGet and one npm dependency under fixture-only names and exact versions, validated at generation with the Build declaration validator), generated only through existing Services and file writes into the new Working Directory with fixed UUIDs; gui_debugger FIXTURE_NAMES extended; existing fixtures unchanged; generator tests (content, determinism, Fixture Plan)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Application Dependency Declaration"
+        depends_on:
+          - "tooling.gui-fixtures"
+          - "build.application-dependency-declaration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-step6-reverification-fixes"
+        title: "GUI Map YAML for the Step 6 re-verification designed_pending Checkpoints (GUI Debug Tool.md §17 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証)), moving them into the §17 designed block once their maps exist: cp.build.export-selection-persistence, cp.inspector.function-binding-constructor, cp.registry.relation-join-validation, cp.build.application-dependencies, cp.registry.enum-value-display, with markers as implemented by their bundles; maps valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended, Step 6 re-verification block emptied); GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-fixtures-step6-reverification-fixes"
+          - "tooling.gui-maps-production-fixes"
+          - "build.export-configuration-selection-lifecycle"
+          - "editor.function-binding-constructor"
+          - "editor.registry-editor-relation-inline-validation"
+          - "build.application-dependency-declaration"
+          - "editor.registry-editor-enum-value-display"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"

@@ -169,7 +169,7 @@ build_configuration:
 - **Validation:** `template_id`がRegistryに存在する（存在しないIDはreject）、Templateが§3.1に適合する、Build Target / `host`がTemplateの宣言と整合する、必須のApplication Outputが存在する。必要な必須情報の検証は、Template自身の整合性検証（§3.3）と生成物のValidation（§7.1）で行う。
 - **Scaffold:** 同じTemplate + 同じSelection + 同じApplication Outputから、決定的な内容のファイル群を生成する。出力先に既存ファイルがある場合のファイル名は§5の規則に従い、**既存ファイルを上書きしない**。
 
-**決定（§9）:** MVPのDeploy TemplateはEditor共通Template Registryに登録された組込みDefinition（`docker-compose-default`）を選択し、Selectionは§31 Build Configurationの`deploy`拡張（`template_id` / `host`）として保持する。利用者定義Templateの登録・編集UIは§3.3の契約でMVP E2E後に実装する（`build.deploy-template-registrar`）。既存の`table_registry`へDeploy metadataを混在させない。
+**決定（§9）:** MVPのDeploy TemplateはEditor共通Template Registryに登録された組込みDefinition（`docker-compose-default`）を選択し、Selectionは§31 Build Configurationの`deploy`拡張（`template_id` / `host`）として保持する。Selectionは Build Configuration の一部として `build.configuration.json` へ永続化し、Project Open時に復元する（App Editer.md §31 Build Configuration Persistence。Project Switch / CloseでのService保持の破棄、同じProjectのre-Readyでの保持は従来どおり）。利用者定義Templateの登録・編集UIは§3.3の契約でMVP E2E後に実装する（`build.deploy-template-registrar`）。既存の`table_registry`へDeploy metadataを混在させない。
 
 ### 3.3 Editor共通Template Registry
 

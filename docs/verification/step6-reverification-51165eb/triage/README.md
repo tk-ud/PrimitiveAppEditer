@@ -111,6 +111,8 @@ N-06 は、前回 Application の reg を App Editor の Definition で代替し
 
 ## 6. 次工程
 
+> **更新 (Step 7 design_change):** 1 と 2 は PR #264 で実施した。Owner 決定 C-1〜C-9 に従い、修正契約を設計SSOTと roadmap.yaml section "Step 6 Re-verification Fixes (51165eb)" に追加した (9 Bundle、status not started)。N-12 は原因未確定のため Bundle に含めず、観測事実を本書 §2.3 に保持する。OQ-02〜OQ-19 は本PRの対象外。
+
 1. 本書と [core-fix-contracts.md](core-fix-contracts.md) / [application-decisions.md](application-decisions.md) の独立監査と、Owner 判断を待つ。
 2. 承認後、Core 修正契約を design_change PR で設計資料と roadmap.yaml に追加する (本PRでは追加しない)。
 3. design_change のマージ後、Tool First (roadmap.next → 実装 → テスト → roadmap.complete) で 1 Bundle ずつローカルで実装する。

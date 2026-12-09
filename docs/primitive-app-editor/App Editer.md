@@ -148,7 +148,8 @@ Runtime
 │  └─ other/
 ├─ scripts/
 ├─ config/
-└─ build/
+├─ build/
+└─ build.configuration.json
 ```
 
 ```text
@@ -167,6 +168,9 @@ Binary Asset
 
 Output
   = build/
+
+Build / Export Selection
+  = build.configuration.json (§31 Build Configuration Persistence)
 ```
 
 ### Open
@@ -3145,6 +3149,85 @@ Editor / Preview Data
   != Registry / Raw Data上の分類
 ```
 
+#### Build Configuration Persistence
+
+Build ConfigurationはWorking Directoryの専用fileへ永続化する。保存位置・lifetime・Authoring Dataとの照合を以下に定める (上記「保存位置とserialization形式はBuild実装の責務」を本節で具体化する。最小Contractと意味論は変更しない)。
+
+```text
+保存先
+  = <Project>/build.configuration.json (Working Directory直下)
+  = project.sqlite (Registry / Raw Data / Binding) には保存しない
+  = functions/ / scripts/ / config/ / assets/ / build/ の外に置く
+    -> Function Scan / Asset Scan / include.* / Application Output の対象にならない
+  = 内容: 最小Contract + Deploy Configuration.md 3.2 の deploy拡張 (template_id / host)
+  = 項目の参照は UUID (table / row / asset) と Working Directory相対path (functions / scripts / config)
+  = 選択した項目と除外した項目を両方記録する (新しく現れた項目を判定するため)
+  = serialization: UTF-8 JSON。key順・配列順を決定的に出力する (同じ選択から同じbyte列)
+```
+
+```text
+Authority
+  = Build ConfigurationのAuthorityは利用者のBuild / Export Selection。正本は build.configuration.json
+  = Serviceは開いているProjectのBuild Configurationを1つ保持する
+  = Build / Export Configuration Surface (Editor UI.md §13) はServiceの保持を表示・変更する
+  = SurfaceはAuthoring DataからBuild Configurationを再生成しない (描画のたびに選択を初期化しない)
+  = Build / ExportはServiceが保持するBuild Configurationを使う
+```
+
+```text
+State
+  Project Open (Editor Ready)
+    build.configuration.json なし
+      -> 初期Build Configuration
+         = seed_data.include true、全Raw Data table / 全Asset / 全functions / scripts / config を選択、exclude_rows なし
+         = output_path / deploy は Build実装の既定値
+      -> fileは利用者が選択を初めて変更した時点で書く
+    build.configuration.json あり
+      -> 読込 -> Reconcile
+  Surfaceでの選択変更
+    -> ServiceのBuild Configurationを更新 -> fileへ書く (一時fileへ書いてrename)
+    -> 書込失敗: 変更前の状態を保持し、Build Logへerror
+  Authoring Data / Working Directory の変更 (Registry / Raw Data / Asset Scan / file作成・削除)
+    -> Reconcile。利用者が明示した選択は戻さない
+  build.configuration.json の外部変更 (Code Editor 等)
+    -> 再読込 -> Reconcile
+  Project Switch / Close
+    -> Serviceの保持を破棄する (fileは残る)。同じProjectのre-Readyでは保持する
+```
+
+```text
+Reconcile (Build Configuration と Authoring Data の照合)
+  既存の項目
+    = 記録された選択 (Included / Excluded) を保持する
+  新しく現れた項目 (選択にも除外にも記録されていない項目)
+    Raw Data table               = Excluded (seed_data.raw_data.tables へ加えない)
+    Row (含めたtable内)          = Included (exclude_rows に無いRowは含まれる。既存意味論のまま)
+    Asset / functions / scripts / config = Included
+    = 既定値で追加された項目であることを Surface で区別して表示する (Editor UI.md §13)
+  Authoring Data から消えた項目
+    = 選択・除外の記録から除く (Build Configuration Validate の存在検証の対象にしない)
+    = 除いた項目を Build Log へ記録する
+  = Reconcile の結果は file へ書く
+  = Reconcile は Registry / Raw Data / Binding を変更しない
+```
+
+```text
+異常時
+  build.configuration.json の JSON不正 / schema違反 / 未知のkey / 型違反
+    -> Build Configuration Validate reject (file path / key / 理由を表示)
+    -> Build / Export disabled、Surfaceの選択変更 disabled
+    -> fileを自動で上書き・修復しない
+       (利用者がCode Editorで修正する、またはfileを削除して初期Build Configurationへ戻す)
+  deploy.template_id が Template Registry に存在しない
+    -> Deploy Configuration.md 3.2 Validation (既存) のとおり reject
+```
+
+```text
+Code OSS extension point
+  = file read / write / 監視は IFileService (fileService.createWatcher による correlated watcher)
+  = Workbench Core を改変しない
+```
+
 ### Build Target Filter
 
 ```text
@@ -3236,9 +3319,11 @@ Build Configurationに関するValidation：
 
 ```text
 Build Configuration Validate
+  = build.configuration.json の読込 (§31 Build Configuration Persistence 異常時)
   = build_target / runtime_storage_targetの対応
   = output_pathがbuild/配下
   = 列挙されたTable / Row / Asset / Pathが存在
+  = Application Dependency Declaration Validate (§31 Application Dependency Declaration)
 
 Function Executor Validate
   = 必要なexecutorのProgramがinclude.functionsに含まれる
@@ -3343,6 +3428,23 @@ Extension Point (生成コードが提供する安定Contract)
 ```
 
 ```text
+Authentication / Authorization Extension (C# API)
+  Authority
+    = 認証方式 / 権限 / 保護対象の決定は Application (§39)。Core は認証方式・ライブラリを選ばない
+  Contract (生成コード)
+    = Application Module の service 登録は生成 Program.cs の Application build より前に呼ばれる
+    = Application Module が登録した認証 / 認可 (Authorization FallbackPolicy を含む) は、
+      生成endpoint (Table CRUD / Definition / Function) と Application endpoint の両方に適用される
+    = 生成endpointは自身で AllowAnonymous / 認可metadata を付けない (保護の判断を Application policy に委ねる)
+    = middleware順序: CORS -> 認証 -> 認可 -> endpoint
+      -> CORS preflight (OPTIONS) は認可より前に CORS で応答する
+    = Application Module が認証 / 認可を登録しない場合、生成endpointは認証を要求しない (現行挙動)
+  異常時
+    = Application が認証 / 認可を登録し、未認証の要求が policy を満たさない -> 生成endpointは 401 / 403 (framework標準の応答)
+    = Core は Application の認証設定を検証・補完しない
+```
+
+```text
 Rule
   = 手書きApplicationコードの正本は Working Directory とする
   = Build は Working Directory の Applicationコードを変更しない
@@ -3352,6 +3454,102 @@ Rule
 ```
 
 Previewと生成Web UIの表示一致は本節の要件としない。生成Web UIのApplication固有画面はApplicationコードの責務とする。
+
+### Application Dependency Declaration
+
+Applicationコードが使用する外部package (C# API: NuGet / Next.js UI: npm) を、ApplicationがWorking Directoryで宣言し、Buildが検証して生成project fileへ統合する。
+
+```text
+Authority
+  = 依存宣言の内容 (どのpackageをどのversionで使うか) は Application が Authority を持つ
+  = 正本は Working Directory の config/application.dependencies.json
+  = Build は宣言を読んで検証・統合するだけで、宣言fileを変更しない
+  = Registry / project.sqlite / Build Configuration には依存を保存しない
+  = Core は特定のApplication・packageを前提にしない (生成コード自身が使う依存を除き、package名をCoreに持たない)
+```
+
+```text
+入力
+  = config/application.dependencies.json (このpathのみ。他のpathの同名fileは宣言として扱わない)
+  = Build Configuration の include.config に含まれる場合のみ統合する
+    (含まれない場合は統合しない。Validationに「宣言は未選択」と表示する)
+  = include.config に含まれる宣言fileは、既存規則どおり config として Application Output へも copy する
+
+schema
+  {
+    "nuget": { "<package id>": "<version>" },
+    "npm": {
+      "dependencies":    { "<package name>": "<version>" },
+      "devDependencies": { "<package name>": "<version>" }
+    }
+  }
+  = top-level key は nuget / npm のみ。npm の key は dependencies / devDependencies のみ。各keyは省略可
+  = 未知のkey、object以外の値、空の名前、JSON内の重複keyは reject
+
+version
+  = exact version のみ
+    nuget: MAJOR.MINOR.PATCH[.REVISION][-prerelease]
+    npm  : MAJOR.MINOR.PATCH[-prerelease][+build]
+  = 範囲 (^ ~ * x > < = || 空白)、NuGet の区間表記 ([ ] ( ))、tag (latest 等)、URL / git / file / workspace 参照は reject
+
+名前
+  = nuget: NuGet package id の構文 (英数字・_ と、間の . -。100文字以内)。比較は大文字小文字を区別しない
+  = npm  : npm package name の構文 (小文字、@scope/name 形式可、214文字以内、先頭 . _ 不可)
+  = 存在確認 (registry への問い合わせ) は Build で行わない
+```
+
+```text
+出力 (PostgreSQL Web Application Output)
+  nuget                -> 生成 C# API project file の PackageReference
+  npm.dependencies     -> 生成 Next.js UI の package.json dependencies
+  npm.devDependencies  -> 生成 Next.js UI の package.json devDependencies
+  = 生成コード自身の依存の後に、名前の序数順で追加する
+  = 生成依存と宣言の統合結果を Build Validation の結果に一覧表示する (Editor UI.md §13)
+```
+
+```text
+生成依存との関係
+  = 生成コードが使う依存 (Build target が定義する生成依存集合) は宣言で削除・変更できない
+  = 宣言が生成依存と同じ名前 (nuget は大文字小文字を区別しない)
+      version と npm section が同じ -> no-op (統合結果では生成依存として表示)
+      version または section が異なる -> reject (競合)
+  = npm の dependencies と devDependencies に同じ名前 -> reject
+```
+
+```text
+決定性と再現性 (区別する)
+  生成fileの決定性 (Build の保証)
+    = 同じ Authoring Data + Build Configuration + 宣言 から、生成 project file / package.json は byte 単位で同じ
+    = 再Build / 再Export で宣言は失われない (正本は Working Directory)
+    = Build は network に接続しない
+  依存解決結果の再現性 (Build の保証外)
+    = 間接依存を含む解決 (restore / install) は Build 後の実行環境 (Deploy の image build、開発環境の install) で行われる
+    = 直接依存は exact version で固定されるが、間接依存の解決結果を Build は固定・検証しない
+    = lock file (package-lock.json 等) は Application コードであり、Application Code Integration の既存配置規則に従う
+      Build は lock file を生成・更新・照合しない
+```
+
+```text
+異常時
+  = JSON不正 / schema違反 / version規則違反 / 名前の構文違反 / 生成依存との競合 / 重複
+    -> Build Configuration Validate で reject (file path と key、理由を表示)
+    -> Build / Export を実行しない (部分的な出力をしない)
+  = 宣言した package が registry に存在しない / version が解決できない
+    -> Build では検出しない。restore / install (Deploy E2E 等) のerrorとして現れる
+```
+
+```text
+非対象
+  = private feed / registry の設定、認証情報、native 依存
+  = Dockerfile 等 Deploy Scaffold の編集による依存追加 (宣言の代替としない)
+  = 生成依存の version 変更
+```
+
+```text
+Code OSS extension point
+  = 宣言fileの読込は IFileService。Validation結果の表示は Build / Export Configuration Surface (Editor UI.md §13)
+  = Workbench Core を改変しない
+```
 
 ### PostgreSQL Web Application Output
 

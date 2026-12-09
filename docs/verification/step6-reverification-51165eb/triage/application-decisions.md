@@ -2,6 +2,8 @@
 
 OQ-02〜OQ-19 はサンプル Application の要求仕様の不足・矛盾であり、Core の roadmap には入れない (roadmap.yaml `sample_application_verification`: Application 固有の要件は Core の実装要件にしない)。
 
+> **位置付け (Step 7 design_change 時点):** 本書は未承認の検討資料である。OQ-02〜OQ-19 は Step 7 Core 修正 (PR #264 design_change) の対象外とし、Application 要求仕様の補完・JSON Contract の確定・Application の再制作は別工程で扱う。本書の判断案は採用されていない。
+
 各論点を次の3区分に分けた。
 
 | 区分 | 意味 | 扱い |

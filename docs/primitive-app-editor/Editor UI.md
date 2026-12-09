@@ -564,9 +564,16 @@ Column (Registry Editor の Add Column / Inspector)
 Relation
   = Inspector Property: name / label (App Editer.md §10 Human Identity)
   = Registry Editor の join: main_column / join_column の候補に Registry Column と Row Identity (表示名 "Row Identity") を含める (App Editer.md §10 Row Identity Join)
+  = join の追加・変更にも §6 Inline Validation を適用する (Registry Editor Tab の join 一覧を対象Controlとする)
+      候補選択時に Registry Service の Relation Validate (App Editer.md §10) と同じ規則で評価する
+      規則を満たさない候補は、選択前に理由を表示し、選択しても保存しない
+      Save前に判定できない規則で reject された場合は、reject理由を join 一覧の近傍に利用者向けの文言で表示する
+      理由の表示に UUID を使わない (§19)。Diagnostics への出力は残してよいが、唯一の表示手段にしない
 
 Enum
   = Inspector Property: name / label / values / group_tags
+  = Registry Editor の値一覧: 各値の label と value を区別できる表示にする (label と value を連結した1語に見せない)
+      value は label と異なる場合のみ表示する
 
 Renderer
   = Primitive Renderer Catalog (App Editer.md §27) のexecutorを選択して新規作成できる
@@ -810,6 +817,26 @@ Build / Export Action
 ```
 
 Seed Data / Raw Data / Assets / Functions / Scripts / Config等の対象はcheckbox list、select等の明示的Controlでinclusion / exclusionを選択できるものとする。
+
+選択の保持と新しく現れた項目は`App Editer.md` §31 Build Configuration Persistenceに従う。
+
+```text
+Surface
+  = Service が保持する Build Configuration を表示・変更する (描画・再Open・Working Directory変更で選択を初期化しない)
+  = 新しく現れた項目は既定値 (Raw Data table = Excluded、その他 = Included) で表示し、
+    利用者がまだ選択していない既定値の項目であることを区別して表示する (state属性とTooltip等)
+  = 利用者が選択を変更すると、その項目は区別表示の対象から外れる
+  = build.configuration.json が不正な場合は、理由を Build Validation に表示し、選択Controlと Build / Export Action を disabled にする
+```
+
+Build Validationの結果には、Application Dependency Declaration (`App Editer.md` §31) の統合結果を一覧で表示する。
+
+```text
+Dependency一覧 (Validation結果の一部、読み取り専用)
+  = ecosystem (nuget / npm) / section (npm: dependencies / devDependencies) / 名前 / version / 由来 (生成 / 宣言)
+  = 宣言が include.config で選択されていない場合は「宣言は未選択」を表示する
+  = 宣言の誤り・競合は file path と key を含む Validation error として表示する
+```
 
 Editor / Preview用途のDataは独立したData分類として判別せず、Build ConfigurationでSeedへ選択しない、またはRow単位で明示的に除外する（`App Editer.md` §31 Build Configuration / Build Target Filter）。Build UIは選択されていない / 除外されたDataを`Excluded`等の状態で表示し、Tooltip / Popover等からProduction Application SeedへExportされないことを説明できるものとする。
 

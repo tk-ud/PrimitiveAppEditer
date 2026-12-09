@@ -2,7 +2,13 @@
 
 [README.md](README.md) で Core の修正が必要と判定した発見事項について、修正契約の案を示す。
 
-- **本書は提案であり、設計資料・roadmap.yaml には追加していない。** Owner 判断と独立監査の後に design_change PR で追加し、そのマージ後に Tool First で実装する。
+> **確定 (Step 7 design_change, PR #264):** Owner は B-01〜B-06 の採用と C-1〜C-9 を決定した (§4)。確定した契約は設計SSOT (App Editer.md §3 / §31、Editor UI.md §9 / §13、Deploy Configuration.md 3.2、GUI Debug Tool.md §17) と roadmap.yaml section "Step 6 Re-verification Fixes (51165eb)" に反映した。**以後の正は設計SSOTと roadmap.yaml であり、本書は提案時点の記録として残す。** 提案からの変更は次のとおり。
+>
+> - B-01: 選択を `<Project>/build.configuration.json` に永続化する (C-2)。新しく現れた Raw Data table は Excluded、その他は Included (C-1)。Deploy Selection も同じ file に含める。
+> - B-04: 宣言の配置は `config/application.dependencies.json` (include.config で選択, C-3)、exact version のみ (C-4)、統合結果を Validation に一覧表示する (C-5)。生成fileの決定性 (Build の保証) と、間接依存を含む依存解決結果の再現性 (Build の保証外) を区別した。
+> - B-05: 採用 (C-6)。B-06: 行順 (N-10) は含めない (C-7)。
+> - 追加 Bundle: `docs.operation-manual-application-code` (マニュアル, C-9)、`tooling.gui-fixtures-step6-reverification-fixes`、`tooling.gui-maps-step6-reverification-fixes`。
+> - 下記の「本書は提案であり…」は提案時点の記述である。
 - Application 固有の要件 (サンプル仕様の業務・ライブラリ名) を Core の実装要件にしない。B-04 も特定の Application やライブラリを Core にハードコードしない汎用契約とする。
 - Bundle ID は案である。roadmap.yaml の既存 ID と重複しないことを確認した。
 
