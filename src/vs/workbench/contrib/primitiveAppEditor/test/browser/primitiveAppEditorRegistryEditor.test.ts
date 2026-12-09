@@ -44,11 +44,14 @@ function context(): IDynamicResolveContext {
 suite('PrimitiveAppEditor Registry Editor Tab', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean } = {}) {
+	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean; readonly reject?: Error } = {}) {
 		const ctx = context();
 		const requests: { readonly operation: string; readonly request: IResolverOperationRequest }[] = [];
 		const record = (operation: ResolverOperation) => async (request: IResolverOperationRequest) => {
 			requests.push({ operation, request });
+			if (options.reject) {
+				throw options.reject;
+			}
 			const created = request.target.kind === 'column' ? { entry: { ...ctx.tables[0], columns: [...ctx.tables[0].columns, { ...col('00000000-0000-4000-8000-0000000000c9', 2, 'column_3', TableColumnKind.Int) }] } } : { entry: { uuid: '00000000-0000-4000-8000-0000000000aa' } };
 			return { operation, kind: String(request.target.kind), result: created };
 		};
@@ -57,19 +60,20 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 		const container = document.createElement('div');
 		const picks = [...(options.picks ?? [])];
 		const pickTitles: string[] = [];
+		const pickDescriptions: (string | undefined)[][] = [];
 		const confirmations: string[] = [];
 		const changes: number[] = [];
 		const reports: string[] = [];
 		appendRegistryEditor(container, ctx, createRegistryEditorView(ctx, uuid)!, model, {
 			selection,
-			pick: async (title, choices) => { pickTitles.push(`${title}: ${choices.map(choice => choice.label).join(', ')}`); return picks.shift(); },
+			pick: async (title, choices) => { pickTitles.push(`${title}: ${choices.map(choice => choice.label).join(', ')}`); pickDescriptions.push(choices.map(choice => choice.description)); return picks.shift(); },
 			confirmDelete: async (kindLabel, label) => { confirmations.push(`${kindLabel} ${label}`); return options.confirm ?? true; },
 			changed: () => changes.push(1),
 			report: message => reports.push(message),
 		});
 		const all = (name: string, item?: string) => [...container.querySelectorAll<HTMLButtonElement>(`[data-pae-marker="${name}"]${item === undefined ? '' : `[data-pae-item="${item}"]`}`)];
 		const settle = async () => { for (let i = 0; i < 10; i++) { await new Promise(resolve => setTimeout(resolve, 0)); } };
-		return { requests, selection, container, pickTitles, confirmations, changes, reports, all, settle };
+		return { requests, selection, container, pickTitles, pickDescriptions, confirmations, changes, reports, all, settle };
 	}
 
 	test('Table: columns with Item Identity, Icon Buttons for add / move / remove and the destructive Delete; UUIDs never displayed', async () => {
@@ -159,7 +163,7 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 	});
 
 	test('Relation Tab shows the Relation name / label, and Add Join offers Row Identity next to the Registry Columns (editor.relation-identity-ui)', async () => {
-		const tab = render(RELATION, { picks: [TEAM, HP, ROW_IDENTITY_JOIN_CHOICE, 'left'] });
+		const tab = render(RELATION, { picks: [TEAM, ROW_IDENTITY_JOIN_CHOICE, TEAM_ID, 'left'] });
 		assert.strictEqual(tab.container.querySelector('h2')!.textContent, 'relation_1', 'the Relation name, not the main table name');
 		assert.strictEqual(tab.confirmations.length, 0);
 		tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].click();
@@ -168,7 +172,45 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 			'Add Join: select the main table column: Name, hp, Row Identity',
 			'Add Join: select the column of team: id, Row Identity',
 		]);
-		assert.deepStrictEqual((tab.requests[0].request.payload as { relations: unknown[] }).relations[1], { join_table: TEAM, main_column: { column_uuid: HP }, join_column: { row_identity: true }, relation_type: 'left' });
+		assert.deepStrictEqual((tab.requests[0].request.payload as { relations: unknown[] }).relations[1], { join_table: TEAM, main_column: { row_identity: true }, join_column: { column_uuid: TEAM_ID }, relation_type: 'left' });
 		assert.ok(!tab.container.textContent!.includes(RELATION), 'a UUID is never displayed');
+	});
+
+	test('Add Join Inline Validation: a violating candidate shows its reason in the Quick Pick and, selected anyway, is not saved; the reason is shown next to the join list (editor.registry-editor-relation-inline-validation)', async () => {
+		const tab = render(RELATION, { picks: [TEAM, HP, ROW_IDENTITY_JOIN_CHOICE, 'left'] });
+		const message = tab.all(REGISTRY_EDITOR_MARKERS.relationJoinsMessage)[0];
+		assert.ok(message && message.hidden, 'no reason before a join edit');
+		assert.strictEqual(message.getAttribute('data-pae-state'), 'valid');
+		assert.strictEqual(message.previousElementSibling?.getAttribute('data-pae-marker'), REGISTRY_EDITOR_MARKERS.relationJoins, 'next to the join list');
+		tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].click();
+		await tab.settle();
+		// the join_column candidates evaluated against the chosen main column (hp, kind int)
+		assert.deepStrictEqual(tab.pickTitles[2], 'Add Join: select the column of team: id, Row Identity');
+		assert.deepStrictEqual(tab.pickDescriptions[2], [undefined, 'hp is of kind int: Row Identity can only be joined with a uuid column.']);
+		// selected anyway: no relation alter, no relation type pick, the join list unchanged, the reason next to it
+		assert.deepStrictEqual(tab.requests, []);
+		assert.strictEqual(tab.pickTitles.length, 3);
+		assert.deepStrictEqual(tab.all(REGISTRY_EDITOR_MARKERS.relationJoin).map(item => item.textContent), ['Player > Name = team > id (left)']);
+		assert.ok(!message.hidden);
+		assert.strictEqual(message.textContent, 'hp is of kind int: Row Identity can only be joined with a uuid column.');
+		assert.strictEqual(message.getAttribute('data-pae-state'), 'invalid');
+		assert.strictEqual(tab.all(REGISTRY_EDITOR_MARKERS.relationJoins)[0].getAttribute('aria-invalid'), 'true');
+		for (const uuid of [PLAYER, TEAM, NAME, HP, TEAM_ID, RELATION]) {
+			assert.ok(!tab.container.textContent!.includes(uuid), 'a UUID is never displayed');
+		}
+		assert.strictEqual(tab.changes.length, 0);
+	});
+
+	test('Add Join rejected by the Registry Service on Save: the reason is shown next to the join list without UUID; Diagnostics also get it', async () => {
+		const tab = render(RELATION, { picks: [TEAM, ROW_IDENTITY_JOIN_CHOICE, TEAM_ID, 'left'], reject: new Error(`Primitive App Editor relation_registry: relation '${RELATION}' relations[1]: join_table '${TEAM}' does not exist in table_registry`) });
+		tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].click();
+		await tab.settle();
+		assert.strictEqual(tab.requests.length, 1);
+		const message = tab.all(REGISTRY_EDITOR_MARKERS.relationJoinsMessage)[0];
+		assert.strictEqual(message.textContent, `The join was not saved: relation 'relation_1' relations[1]: join_table 'team' does not exist in table_registry`);
+		assert.strictEqual(message.getAttribute('data-pae-state'), 'invalid');
+		assert.strictEqual(tab.reports.length, 1, 'Diagnostics output remains');
+		assert.strictEqual(tab.changes.length, 0);
+		assert.ok(!tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].disabled, 'the Add Join button is enabled again');
 	});
 });

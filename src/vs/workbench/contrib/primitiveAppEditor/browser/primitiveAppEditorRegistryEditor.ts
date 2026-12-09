@@ -8,7 +8,7 @@ import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import { DataEditorSelection } from '../common/dataEditor.js';
 import { IDynamicResolveContext } from '../common/dynamicResolve.js';
-import { IRegistryEditorView, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
+import { IRegistryEditorView, IRelationJoinColumnChoice, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
 import { relationTypes } from '../common/relationRegistry.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { TableColumnElementKind, tableColumnElementKinds, TableColumnKind, tableColumnKinds } from '../common/tableRegistry.js';
@@ -27,6 +27,8 @@ export const REGISTRY_EDITOR_MARKERS = Object.freeze({
 	removeEnumValue: 'editor.registry.remove-enum-value',
 	moveEnumValue: 'editor.registry.move-enum-value',
 	relationJoins: 'editor.registry.relation-joins',
+	/** Inline reason of a join edit that was not saved, next to the join list (Editor UI 9 / 6 Inline Validation). */
+	relationJoinsMessage: 'editor.registry.relation-joins.message',
 	relationJoin: 'editor.registry.relation-join',
 	addRelationJoin: 'editor.registry.add-relation-join',
 	removeRelationJoin: 'editor.registry.remove-relation-join',
@@ -152,8 +154,26 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 		case RegistryDefinitionKind.Relation: {
 			const addLabel = localize('primitiveAppEditor.registryEditor.addJoin', "Add Join");
 			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addRelationJoin);
-			add.addEventListener('click', () => void addJoin(view.uuid, model, host, add, run));
 			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoins }));
+			// Inline Validation of the join list (Editor UI 9 / 6): why the last join edit was not saved; no UUID.
+			const message = append(parent, $('.pae-inline-message', { role: 'alert', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoinsMessage }));
+			const showMessage = () => {
+				const text = model.relationJoinMessage(view.uuid);
+				message.textContent = text ?? '';
+				message.hidden = text === undefined;
+				message.setAttribute('data-pae-state', text === undefined ? 'valid' : 'invalid');
+				if (text === undefined) {
+					list.removeAttribute('aria-invalid');
+				} else {
+					list.setAttribute('aria-invalid', 'true');
+				}
+			};
+			showMessage();
+			const runJoin: Run = async (button, work) => {
+				await run(button, work);
+				showMessage();
+			};
+			add.addEventListener('click', () => void addJoin(view.uuid, model, host, add, runJoin, showMessage));
 			for (const join of view.joins) {
 				const item = append(list, $('li', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoin }));
 				append(item, $('span.pae-label', undefined, join.label));
@@ -161,9 +181,9 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveJoinUp', "Move join {0} up", join.position + 1), REGISTRY_EDITOR_MARKERS.moveRelationJoin, undefined, { disabled: join.first });
 				const down = iconButton(actions, 'arrow-down', localize('primitiveAppEditor.registryEditor.moveJoinDown', "Move join {0} down", join.position + 1), REGISTRY_EDITOR_MARKERS.moveRelationJoin, undefined, { disabled: join.last });
 				const remove = iconButton(actions, 'trash', localize('primitiveAppEditor.registryEditor.removeJoin', "Remove join {0}", join.position + 1), REGISTRY_EDITOR_MARKERS.removeRelationJoin, undefined, { destructive: true });
-				up.addEventListener('click', () => void run(up, () => model.moveRelationJoin(view.uuid, join.position, -1)));
-				down.addEventListener('click', () => void run(down, () => model.moveRelationJoin(view.uuid, join.position, 1)));
-				remove.addEventListener('click', () => void run(remove, () => model.removeRelationJoin(view.uuid, join.position)));
+				up.addEventListener('click', () => void runJoin(up, () => model.moveRelationJoin(view.uuid, join.position, -1)));
+				down.addEventListener('click', () => void runJoin(down, () => model.moveRelationJoin(view.uuid, join.position, 1)));
+				remove.addEventListener('click', () => void runJoin(remove, () => model.removeRelationJoin(view.uuid, join.position)));
 			}
 			break;
 		}
@@ -241,8 +261,17 @@ async function addColumn(context: IDynamicResolveContext, tableUuid: string, mod
 	});
 }
 
-/** Add Join: join table, main column, join column and relation type are chosen with the Workbench Quick Pick. */
-async function addJoin(relationUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run): Promise<void> {
+/** Quick Pick items of join column candidates: a candidate violating a Relation Validate rule shows its reason before selection. */
+function joinColumnItems(columns: readonly IRelationJoinColumnChoice[]) {
+	return columns.map(column => ({ label: column.label, value: column.value, ...(column.invalidReason === undefined ? {} : { description: column.invalidReason }) }));
+}
+
+/**
+ * Add Join: join table, main column, join column and relation type are chosen with the Workbench Quick Pick. Every
+ * column candidate is evaluated with the Relation Validate rules (Editor UI 9): its reason is shown in the Quick Pick,
+ * and a violating candidate selected anyway is not saved — the reason is shown next to the join list instead.
+ */
+async function addJoin(relationUuid: string, model: RegistryEditorModel, host: IRegistryEditorHost, button: HTMLButtonElement, run: Run, showMessage: () => void): Promise<void> {
 	let choices;
 	try {
 		choices = model.joinChoices(relationUuid);
@@ -260,14 +289,23 @@ async function addJoin(relationUuid: string, model: RegistryEditorModel, host: I
 		return;
 	}
 	// Candidates are the Registry Columns and the Row Identity (Editor UI 9 / App Editer 10 Row Identity Join).
-	const mainPicked = await host.pick(localize('primitiveAppEditor.registryEditor.mainColumn', "Add Join: select the main table column"), choices.mainColumns.map(column => ({ label: column.label, value: column.value })));
+	const mainPicked = await host.pick(localize('primitiveAppEditor.registryEditor.mainColumn', "Add Join: select the main table column"), joinColumnItems(choices.mainColumns));
 	const mainColumn = choices.mainColumns.find(candidate => candidate.value === mainPicked);
 	if (mainColumn === undefined) {
 		return;
 	}
-	const joinPicked = await host.pick(localize('primitiveAppEditor.registryEditor.joinColumn', "Add Join: select the column of {0}", table.label), table.columns.map(column => ({ label: column.label, value: column.value })));
-	const joinColumn = table.columns.find(candidate => candidate.value === joinPicked);
+	if (!model.selectRelationJoinCandidate(relationUuid, mainColumn)) {
+		showMessage();
+		return;
+	}
+	const joinColumns = model.joinColumnChoices(relationUuid, table.uuid, mainColumn.reference);
+	const joinPicked = await host.pick(localize('primitiveAppEditor.registryEditor.joinColumn', "Add Join: select the column of {0}", table.label), joinColumnItems(joinColumns));
+	const joinColumn = joinColumns.find(candidate => candidate.value === joinPicked);
 	if (joinColumn === undefined) {
+		return;
+	}
+	if (!model.selectRelationJoinCandidate(relationUuid, joinColumn)) {
+		showMessage();
 		return;
 	}
 	const relationType = await host.pick(localize('primitiveAppEditor.registryEditor.relationType', "Add Join: select the relation type"), relationTypes.map(type => ({ label: type, value: type })));

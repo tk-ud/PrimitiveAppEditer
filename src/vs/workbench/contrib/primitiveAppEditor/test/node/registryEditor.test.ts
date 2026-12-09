@@ -582,4 +582,47 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		await assert.rejects((await editor()).addRelationJoin(relation, { joinTable: config, mainColumn: ROW_IDENTITY_JOIN_CHOICE, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'left' }));
 		assert.strictEqual((await loadContext()).relations.find(entry => entry.uuid === relation)!.relations.length, 1);
 	});
+	test('Relation join Inline Validation: an invalid join leaves the join list unchanged and exposes the inline reason; a valid join clears it (editor.registry-editor-relation-inline-validation)', async () => {
+		const { editor, loadContext, resolver } = await open();
+		const config = await (await editor()).create(RegistryDefinitionKind.Table);
+		const verification = await (await editor()).create(RegistryDefinitionKind.Table);
+		const target = await (await editor()).addColumn(verification, { kind: TableColumnKind.Uuid });
+		const count = await (await editor()).addColumn(verification, { kind: TableColumnKind.Int });
+		const relation = await (await editor()).create(RegistryDefinitionKind.Relation, { mainTable: verification });
+		const joins = async () => (await loadContext()).relations.find(entry => entry.uuid === relation)!.relations;
+		const noUuid = (text: string | undefined) => {
+			assert.ok(text);
+			assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+		};
+
+		// kind mismatch with the Row Identity: shown before selection, not saved when selected
+		const model = await editor();
+		const candidate = model.joinColumnChoices(relation, config, count).find(column => column.value === ROW_IDENTITY_JOIN_CHOICE)!;
+		assert.strictEqual(candidate.invalidReason, 'column_2 is of kind int: Row Identity can only be joined with a uuid column.');
+		assert.strictEqual(model.selectRelationJoinCandidate(relation, candidate), false);
+		await assert.rejects(model.addRelationJoin(relation, { joinTable: config, mainColumn: count, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'left' }));
+		assert.deepStrictEqual(await joins(), [], 'the join list is unchanged');
+		assert.strictEqual(model.relationJoinMessage(relation), 'column_2 is of kind int: Row Identity can only be joined with a uuid column.');
+		noUuid(model.relationJoinMessage(relation));
+
+		// a valid join (uuid column = Row Identity) is saved and clears the reason
+		await model.addRelationJoin(relation, { joinTable: config, mainColumn: target, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'left' });
+		assert.deepStrictEqual((await joins()).map(join => [join.join_table, join.main_column, join.join_column]), [[config, { column_uuid: target }, { row_identity: true }]]);
+		assert.strictEqual(model.relationJoinMessage(relation), undefined);
+
+		// a reject the snapshot cannot foresee (the join table was deleted meanwhile): the Registry Service rejects the
+		// Save, the stored join list is kept and the reason is user-facing without UUID
+		const stale = await editor();
+		const other = await (await editor()).create(RegistryDefinitionKind.Table);
+		const staleChoices = (await editor()).joinChoices(relation);
+		assert.ok(staleChoices.tables.some(table => table.uuid === other));
+		const staleModel = new RegistryEditorModel(resolver, { ...(await loadContext()) });
+		await (await editor()).delete(other);
+		await assert.rejects(staleModel.addRelationJoin(relation, { joinTable: other, mainColumn: target, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'inner' }));
+		assert.strictEqual((await joins()).length, 1, 'the stored join list is kept');
+		const message = staleModel.relationJoinMessage(relation);
+		assert.match(message!, /^The join was not saved: /);
+		noUuid(message);
+		assert.strictEqual(stale.relationJoinMessage(relation), undefined);
+	});
 });
