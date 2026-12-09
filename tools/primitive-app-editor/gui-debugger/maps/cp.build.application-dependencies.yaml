@@ -1,0 +1,298 @@
+# Checkpoint: Build / Export Configuration lists the integrated Application dependencies (generated + the Application
+# Dependency Declaration config/application.dependencies.json), follows the Config selection of the declaration and
+# rejects a non-exact declared version edited in the Code Editor (App Editer.md §31 Application Dependency Declaration /
+# Build Validation, Editor UI.md §13; GUI Debug Tool.md §17 designed cp.build.application-dependencies).
+# Fixture dependency-declaration-project (tools/primitive-app-editor/gui-fixtures/fixtures.ts FIXTURE_DECLARED_DEPENDENCIES):
+# config/application.dependencies.json (JSON.stringify(_, undefined, '\t') + '\n') =
+#   1 {
+#   2 	"nuget": {
+#   3 		"PrimitiveAppEditor.Fixture.Declared": "1.0.0"
+#   4 	},
+#   5 	"npm": {
+#   6 		"dependencies": {
+#   7 			"primitive-app-editor-fixture-declared": "1.0.0"
+#   8 		}
+#   9 	}
+#  10 }
+# Dependency list (common/buildExportConfiguration.ts dependencySurfaceNodes): `build.export.dependencies` (data-pae-state
+# integrated | declaration-not-selected) inside the Validation; one `build.export.dependency` per entry with Item Identity
+# `<ecosystem>:<name>`, data-pae-state = origin (generated | declared) and text
+# `<ecosystem> · [<section> · ]<name> <version> · <origin>`. The generated set is WEB_PROGRAM_GENERATED_DEPENDENCIES
+# (common/applicationDependencies.ts: nuget Npgsql, npm next / react / react-dom, npm dev @types/node / @types/react /
+# typescript); only Npgsql is asserted as a generated entry.
+# The Config checklist item of the declaration is identified by its Working Directory path (Config section item identity).
+# Code Editor edit: the declaration is opened through the Code OSS standard Explorer (App Editer.md §39: file editing is the
+# Code OSS Explorer / Code Editor's; the App Explorer lists functions/ and scripts/ only). The Explorer is shown by its
+# keybinding (Ctrl/Cmd+Shift+E): its Command Palette label is not one of the confirmed labels of the shipped GUI Maps.
+# A double click opens the file with focus in the Code Editor (cursor at 1:1 of the newly opened file); the cursor is moved
+# by keys to just before the npm version (line 7, 6 characters left of the line end) and '^' is pressed, so no
+# auto-closing / auto-indent of the Code Editor takes part. A re-opened editor keeps its cursor, so Backspace reverts it.
+# With a rejected declaration and a Template selected the Build Configuration Validate fails and the dependency list is not
+# shown (preview(): BuildConfiguration stage); only the diagnostic / action state are asserted then.
+# Scope: Build / Export / Scaffold is not executed; writes are build.configuration.json (Config toggle) and the declaration.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.application-dependencies"
+    title: "Build / Export lists generated and declared dependencies and rejects a non-exact declared version"
+    bundles:
+      - "build.application-dependency-declaration"
+      - "build.application-code-integration"
+      - "build.deploy-ui-conformance"
+      - "tooling.gui-fixtures-step6-reverification-fixes"
+    condition:
+      require:
+        - { bundle: "build.application-dependency-declaration", status: ["implemented"] }
+        - { bundle: "build.application-code-integration", status: ["implemented"] }
+        - { bundle: "build.deploy-ui-conformance", status: ["implemented"] }
+        - { bundle: "tooling.gui-fixtures-step6-reverification-fixes", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:dependency-declaration-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+
+    surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
+    config.item: { kind: "marker", value: "build.export.config.item", within: "surface" }
+    config.toggle: { kind: "marker", value: "build.export.config.toggle", within: "surface" }
+    config.state: { kind: "marker", value: "build.export.config.state", within: "surface" }
+    template: { kind: "marker", value: "build.export.template", within: "surface" }
+    validation: { kind: "marker", value: "build.export.validation", within: "surface" }
+    diagnostic: { kind: "marker", value: "build.export.diagnostic", within: "validation" }
+    dependencies: { kind: "marker", value: "build.export.dependencies", within: "validation" }
+    dependency: { kind: "marker", value: "build.export.dependency", within: "dependencies" }
+    action: { kind: "marker", value: "build.export.action", within: "surface" }
+    tab.build: { kind: "role", value: "tab:Build / Export Configuration", within: "editor" }
+
+    # Code OSS standard Explorer (View Container DOM id) and its file tree rows (ARIA treeitem named by the file name,
+    # contrib/files/browser/views/explorerViewer.ts getAriaLabel).
+    view.code-explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
+    explorer.config: { kind: "role", value: "treeitem:config", within: "view.code-explorer" }
+    explorer.declaration: { kind: "role", value: "treeitem:application.dependencies.json", within: "view.code-explorer" }
+    code-editor.focused:
+      kind: "css"
+      value: ".monaco-editor.focused"
+      within: "editor"
+      justification: >-
+        The Code OSS Code Editor has no part / view / status id and no Marker, and its input element differs by input mode
+        (EditContext / textarea). The editor root carries the structural class 'focused' while its input has focus
+        (editor/browser/view.ts _getEditorClassName); it is the synchronization point before keys are sent to the editor.
+
+  inputs:
+    builtin_template: "Docker Compose (default) · builtin"
+    builtin_template_id: "docker-compose-default"
+    # Working Directory path = Config checklist item identity.
+    declaration_file: "config/application.dependencies.json"
+    # Dependency Item Identity `<ecosystem>:<name>`.
+    generated_nuget: "nuget:Npgsql"
+    declared_nuget: "nuget:PrimitiveAppEditor.Fixture.Declared"
+    declared_npm: "npm:primitive-app-editor-fixture-declared"
+    declared_nuget_text: "nuget · PrimitiveAppEditor.Fixture.Declared 1.0.0 · declared"
+    declared_npm_text: "npm · dependencies · primitive-app-editor-fixture-declared 1.0.0 · declared"
+    not_selected_text: "The dependency declaration (config/application.dependencies.json) is not selected."
+    declared_npm_key: "npm.dependencies.primitive-app-editor-fixture-declared"
+    range_version_reason: "version '^1.0.0' is a version range"
+
+  steps:
+    # The view is opened through its View Container command (clicking an active Activity Bar item would collapse it).
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Build / Export Configuration lists the declaration as an Included Config item"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build / Export Configuration" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "count", target: "config.item", item: { identity: "{{ inputs.declaration_file }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "config.state", item: { identity: "{{ inputs.declaration_file }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+      report:
+        summary: "Build / Export Config checklist does not list config/application.dependencies.json"
+        category: "build-checklist"
+        suspected_bundles: ["build.deploy-ui-conformance", "tooling.gui-fixtures-step6-reverification-fixes"]
+
+    # --- Designed step 1: Template 'docker-compose-default' -> valid; generated + declared nuget 1 / npm 1 ---
+    - id: "s03"
+      title: "With Template docker-compose-default the configuration is valid and lists generated and declared dependencies"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "text_equals", target: "template", source: "input_value", value: "{{ inputs.builtin_template_id }}" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "action" }
+        - { assert: "attribute", target: "dependencies", name: "data-pae-state", op: "equals", value: "integrated" }
+        - { assert: "count", target: "dependency", op: "ge", value: 3 }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.generated_nuget }}" }, name: "data-pae-state", op: "equals", value: "generated" }
+        - { assert: "count", target: "dependency", item: { identity: "{{ inputs.declared_nuget }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.declared_nuget }}" }, name: "data-pae-state", op: "equals", value: "declared" }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" }, name: "data-pae-state", op: "equals", value: "declared" }
+        - { assert: "text_equals", target: "dependency", item: { identity: "{{ inputs.declared_nuget }}" }, value: "{{ inputs.declared_nuget_text }}" }
+        - { assert: "text_equals", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" }, value: "{{ inputs.declared_npm_text }}" }
+      report:
+        summary: "Build / Export Validation does not list the generated and declared dependencies"
+        category: "build-dependencies"
+        suspected_bundles: ["build.application-dependency-declaration", "build.application-code-integration"]
+
+    # --- Designed step 2: Config Excluded -> "declaration not selected", no declared items ---
+    - id: "s04"
+      title: "Excluding the declaration in Config shows it as not selected and drops the declared dependencies"
+      action: "click"
+      target: "config.toggle"
+      item: { identity: "{{ inputs.declaration_file }}" }
+      expect:
+        - { assert: "attribute", target: "config.state", item: { identity: "{{ inputs.declaration_file }}" }, name: "data-pae-state", op: "equals", value: "Excluded" }
+        - { assert: "attribute", target: "dependencies", name: "data-pae-state", op: "equals", value: "declaration-not-selected" }
+        - { assert: "text_contains", target: "dependencies", value: "{{ inputs.not_selected_text }}" }
+        - { assert: "absent", target: "dependency", item: { identity: "{{ inputs.declared_nuget }}" } }
+        - { assert: "absent", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" } }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.generated_nuget }}" }, name: "data-pae-state", op: "equals", value: "generated" }
+      report:
+        summary: "An excluded dependency declaration is still integrated or not shown as not selected"
+        category: "build-dependencies"
+        suspected_bundles: ["build.application-dependency-declaration"]
+
+    # --- Designed step 3: Included again -> declared items back ---
+    - id: "s05"
+      title: "Including the declaration again brings the declared dependencies back"
+      action: "click"
+      target: "config.toggle"
+      item: { identity: "{{ inputs.declaration_file }}" }
+      expect:
+        - { assert: "attribute", target: "config.state", item: { identity: "{{ inputs.declaration_file }}" }, name: "data-pae-state", op: "equals", value: "Included" }
+        - { assert: "attribute", target: "dependencies", name: "data-pae-state", op: "equals", value: "integrated" }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.declared_nuget }}" }, name: "data-pae-state", op: "equals", value: "declared" }
+        - { assert: "attribute", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" }, name: "data-pae-state", op: "equals", value: "declared" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+      report:
+        summary: "A re-included dependency declaration is not integrated again"
+        category: "build-dependencies"
+        suspected_bundles: ["build.application-dependency-declaration"]
+
+    # --- Designed step 4: edit the npm version to a range (^) in the Code Editor and save -> invalid ---
+    - id: "s06"
+      title: "Show the Code OSS Explorer (keybinding)"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.code-explorer" }
+        - { assert: "count", target: "explorer.config", op: "eq", value: 1 }
+      report:
+        summary: "Code OSS Explorer does not list the Working Directory folder config"
+        category: "code-editor"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - id: "s07"
+      title: "Expand the config folder"
+      action: "click"
+      target: "explorer.config"
+      expect:
+        - { assert: "attribute", target: "explorer.config", name: "aria-expanded", op: "equals", value: "true" }
+        - { assert: "count", target: "explorer.declaration", op: "eq", value: 1 }
+      report:
+        summary: "Code OSS Explorer does not list config/application.dependencies.json"
+        category: "code-editor"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - id: "s08"
+      title: "Open the declaration in the Code Editor with focus (double click)"
+      action: "double_click"
+      target: "explorer.declaration"
+      expect:
+        - { assert: "visible", target: "code-editor.focused" }
+      report:
+        summary: "config/application.dependencies.json does not open in the Code Editor"
+        category: "code-editor"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - { id: "s09a", title: "Line 2", action: "press", value: "ArrowDown" }
+    - { id: "s09b", title: "Line 3", action: "press", value: "ArrowDown" }
+    - { id: "s09c", title: "Line 4", action: "press", value: "ArrowDown" }
+    - { id: "s09d", title: "Line 5", action: "press", value: "ArrowDown" }
+    - { id: "s09e", title: "Line 6", action: "press", value: "ArrowDown" }
+    - { id: "s09f", title: "Line 7 (the npm dependency entry)", action: "press", value: "ArrowDown" }
+    - { id: "s09g", title: "End of line 7 (after the closing quote of \"1.0.0\")", action: "press", value: "End" }
+    - { id: "s09h", title: "Before the closing quote", action: "press", value: "ArrowLeft" }
+    - { id: "s09i", title: "Before the last '0'", action: "press", value: "ArrowLeft" }
+    - { id: "s09j", title: "Before the second '.'", action: "press", value: "ArrowLeft" }
+    - { id: "s09k", title: "Before the middle '0'", action: "press", value: "ArrowLeft" }
+    - { id: "s09l", title: "Before the first '.'", action: "press", value: "ArrowLeft" }
+    - { id: "s09m", title: "Before '1' (just after the opening quote)", action: "press", value: "ArrowLeft" }
+    - id: "s10"
+      title: "Make the npm version a range: \"^1.0.0\""
+      action: "press"
+      value: "^"
+    - id: "s11"
+      title: "Save the declaration"
+      action: "press"
+      value: "ControlOrMeta+S"
+    - id: "s12"
+      title: "The range version is rejected with the file path and key; the Build / Export action is disabled"
+      action: "click"
+      target: "tab.build"
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "count", target: "diagnostic", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "diagnostic", value: "{{ inputs.declaration_file }}" }
+        - { assert: "text_contains", target: "diagnostic", value: "{{ inputs.declared_npm_key }}" }
+        - { assert: "text_contains", target: "diagnostic", value: "{{ inputs.range_version_reason }}" }
+        - { assert: "disabled", target: "action" }
+      report:
+        summary: "A non-exact declared version is not rejected with file path and key by Build Validation"
+        category: "build-validation"
+        suspected_bundles: ["build.application-dependency-declaration"]
+
+    # --- Designed step 5: back to the exact version and save -> valid ---
+    - id: "s13"
+      title: "Return to the declaration in the Code Editor (cursor kept after '^')"
+      action: "double_click"
+      target: "explorer.declaration"
+      expect:
+        - { assert: "visible", target: "code-editor.focused" }
+      report:
+        summary: "config/application.dependencies.json cannot be re-opened in the Code Editor"
+        category: "code-editor"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - id: "s14"
+      title: "Delete '^' (the version is exact again)"
+      action: "press"
+      value: "Backspace"
+    - id: "s15"
+      title: "Save the declaration"
+      action: "press"
+      value: "ControlOrMeta+S"
+    - id: "s16"
+      title: "The exact version validates again and the declared npm dependency is listed"
+      action: "click"
+      target: "tab.build"
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "diagnostic" }
+        - { assert: "enabled", target: "action" }
+        - { assert: "text_equals", target: "dependency", item: { identity: "{{ inputs.declared_npm }}" }, value: "{{ inputs.declared_npm_text }}" }
+      report:
+        summary: "The declaration with an exact version again is not valid"
+        category: "build-validation"
+        suspected_bundles: ["build.application-dependency-declaration"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Application dependency declaration check failed"
+    category: "build-dependencies"
+    suspected_bundles: ["build.application-dependency-declaration"]

@@ -1827,6 +1827,91 @@ designed:
       - "App Explorer に file作成 Action がない"
     markers_to_add: []
 
+
+  # --- GUI Verification Cycle step 7 (Step 6 再検証 51165eb、PR #264) の修正Bundle。designed_pending_step6_reverificationから移動 (tooling.gui-maps-step6-reverification-fixes) ---
+  - id: "cp.build.export-selection-persistence"
+    writes: "working-directory"
+    bundles: ["planned:build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance", "build.deploy-selection-lifecycle", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
+    spec: "App Editer.md §31 Build Configuration Persistence、Editor UI.md §13"
+    fixture: "seeded-project -> seeded-project-b (Project Switch)"
+    steps:
+      - "Build / Export Configuration Open (fixture は build.configuration.json なし = 未保存) -> 全 Raw Data table が Included、data-pae-default の項目なし"
+      - "Raw Data table 'team' を Excluded (rows.state / tables.state data-pae-state Excluded。最初の選択変更で保存済みになる)"
+      - "Explorer の New File で scripts/extra.ts を作成・保存 -> 'team' は Excluded のまま。Scripts に extra.ts が Included で、既定値の項目として区別表示 (data-pae-default true)"
+      - "Surface を閉じて再Open -> 'team' は Excluded のまま"
+      - "Side Bar Table Group の New で Table を作成 -> Raw Data tables に新Tableが Excluded、既定値の項目として区別表示"
+      - "新Tableを Included に変更 -> 区別表示が消える"
+      - "Project Switch (seeded-project-b) -> 元の Project へ戻る -> 'team' Excluded、新Table Included で区別表示なし、extra.ts は Included で区別表示あり (build.configuration.json の default_items から復元)"
+    markers_to_add: ["build.export.<section>.state (+item, data-pae-state Included | Excluded、既定値の項目は data-pae-default true)"]
+    note: >-
+      Seed出力の内容 (除外したtableが 002_seed_data.sql に無いこと)、build.configuration.json の内容・決定性・default_items、
+      未保存の状態で新しく現れたtableが Included になり file が書かれないことは単体 / 契約テストの責務とし、GUIで観測しない
+    markers_as_implemented: ["build.export.raw-data.state (+item table uuid、data-pae-state Included | Excluded、既定値の項目は data-pae-default true)", "build.export.scripts.state (+item Working Directory path)"]
+    marker_note: "Raw Data tables の checklist は build.export.raw-data.* として実装された (tables section は無い)。除外した table の行は rows checklist から除かれる (Excluded 表示ではない) ため、GUI Map は 'team' 行の件数 0 で観測する"
+    operation_note: "Explorer の New File は Enter で空 file を書き込むため保存操作を持たない。Code OSS Explorer は Command Palette label の確認済み一覧に無いため keybinding (ControlOrMeta+Shift+E) で表示する"
+
+  - id: "cp.inspector.function-binding-constructor"
+    writes: "working-directory"
+    bundles: ["planned:editor.function-binding-constructor", "editor.inspector-surface"]
+    spec: "Editor UI.md §11 Binding Section Authoring (Constructor値の編集) / §6 Component Dispatch、App Editer.md §14 / §15 / §16 / §19"
+    fixture: "seeded-project"
+    steps:
+      - "Function Binding B1 (Linear) を選択 -> Inspector に constructor 'subtract_b' (bool) が有効値 false、state default で出る (保存値ではない)。Reset to Default は disabled"
+      - "subtract_b を true -> Save -> 別のSelection -> B1 再選択 -> true、state explicit が保持される"
+      - "subtract_b を false -> Save -> 再選択 -> false、state explicit (既定値と同じ値でも明示値のまま)"
+      - "Reset to Default -> Save -> 再選択 -> 有効値 false、state default に戻る。Reset to Default は disabled"
+    markers_to_add: ["inspector.function-binding.constructor (+item constructor name、data-pae-state explicit | default)", "inspector.function-binding.constructor.reset (+item constructor name)"]
+    note: >-
+      text の列挙値 (select)、定義に無い名前の拒否、保存値が absent ({} を含む) / 明示値 false であることの判定、
+      default の無い要素で Reset が disabled になること、Build Definition への反映は単体 / 統合テストの責務
+    markers_as_implemented: ["inspector.function-binding.constructor (bool は checkbox、+item constructor name、data-pae-state explicit | default)", "inspector.function-binding.constructor.reset (+item constructor name)"]
+    marker_note: "bool の値は DOM の checked property (checked 属性なし、input_value は 'on') で §9 Expectation が読めないため、constructor Marker の :checked を css locator (justification付き) で数える (1 = true / 0 = false)"
+    fixture_note: "seeded-project の B1 は constructor 値を保存しない ({}: subtract_b は Registry 既定値 false を表示)。B2 は subtract_b false を明示保存する (tooling.gui-maps-step6-reverification-fixes の integration fix)"
+
+  - id: "cp.registry.relation-join-validation"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-editor-relation-inline-validation", "editor.relation-identity-ui"]
+    spec: "Editor UI.md §6 Inline Validation / §9 Relation / §19、App Editer.md §10 Validate"
+    fixture: "uuid-relation-project"
+    steps:
+      - "Relation 'Account Ref' の Registry Editor Tab -> Add Join -> join table 'account' -> main column 'Row Identity' を選択"
+      - "join column 候補で text 列 'name' に Row Identity は uuid 列とのみ結合できる理由、'Row Identity' に両方を Row Identity にできない理由が表示される (UUIDなし)"
+      - "'name' を選択 -> join 一覧の件数は不変、join 一覧近傍に理由の Inline Message (editor.registry.relation-joins.message)"
+      - "Add Join -> join table 'account' -> main column 'user' (uuid) -> join column 'Row Identity' -> relation type を選択 -> join が追加され、Inline Message が消える"
+    markers_to_add: ["editor.registry.relation-joins.message"]
+    note: >-
+      期待結果の Authority は App Editer.md §10 Validate (Issue #269 Owner判断)。kind 不一致による拒否は
+      一方が Row Identity で他方が非 uuid 列の組のみを対象とし、Registry Column 同士の kind 不一致 (例: uuid 列 'user' と text 列 'name') は
+      現行契約で受理されるため reject を期待しない。array / json 列の拒否、Save時 reject の文言、UUID を含まないことは単体 / 統合テストの責務
+    markers_as_implemented: ["editor.registry.relation-joins.message (data-pae-state valid | invalid)"]
+    marker_note: "join column の理由は Workbench Quick Pick の候補 description として表示され、候補は role option + accessible name '<label>, <理由>' で特定する。table / column は表示 label ('Account' / 'Name' / 'User') で特定する。追加した join は fixture の既存 join と同じ表示 text を持つ (重複 join は Registry が受理する) ため、件数 2 で観測する"
+
+  - id: "cp.build.application-dependencies"
+    writes: "working-directory"
+    bundles: ["planned:build.application-dependency-declaration", "build.application-code-integration", "build.deploy-ui-conformance", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
+    spec: "App Editer.md §31 Application Dependency Declaration / Build Validation、Editor UI.md §13"
+    fixture: "dependency-declaration-project"
+    steps:
+      - "Build / Export Configuration Open -> Template 'docker-compose-default' 選択 -> validation valid、Dependency一覧に生成依存 (由来 生成) と宣言の nuget 1件 / npm 1件 (由来 宣言)"
+      - "Config の config/application.dependencies.json を Excluded -> Dependency一覧に「宣言は未選択」、宣言の項目なし"
+      - "再度 Included -> 宣言の項目が戻る"
+      - "Code Editor で宣言の npm version を範囲指定 (^ 付き) に変更して保存 -> validation invalid、file path と key を含む diagnostic、Build / Export Action disabled"
+      - "version を exact に戻して保存 -> validation valid"
+    markers_to_add: ["build.export.dependencies", "build.export.dependency (+item ecosystem:name)"]
+    note: >-
+      生成 project file / package.json への統合内容・順序・決定性、生成依存との競合の判定は契約テストの責務
+    markers_as_implemented: ["build.export.dependencies (data-pae-state integrated | declaration-not-selected)", "build.export.dependency (+item ecosystem:name、data-pae-state generated | declared)"]
+    marker_note: "宣言が reject された状態の Build Configuration Validate は Dependency一覧を出さず invalid を返すため、invalid の step は diagnostic (build.export.diagnostic) と Action disabled のみを観測する"
+    operation_note: "宣言 file は Code OSS 標準 Explorer (ControlOrMeta+Shift+E) から Code Editor で開き、cursor key と '^' 1文字の入力で version を編集する (Fixture の行構成に依存)"
+
+  - id: "cp.registry.enum-value-display"
+    bundles: ["planned:editor.registry-editor-enum-value-display", "editor.registry-editor"]
+    spec: "Editor UI.md §9 Enum"
+    fixture: "seeded-project"
+    steps:
+      - "Enum 'Job' の Registry Editor Tab -> 値 'Warrior' の label と value 'warrior' が別要素で表示され、連結した1語 'Warriorwarrior' として表示されない"
+    markers_to_add: ["editor.registry.enum-value.label (+item)", "editor.registry.enum-value.value (+item)"]
+    markers_as_implemented: ["editor.registry.enum-value.label (+item enum value)", "editor.registry.enum-value.value (+item enum value、label と異なる場合のみ)"]
 ```
 
 ```text
@@ -1858,79 +1943,10 @@ GUI Verification Cycle step 7 (Step 6 再検証 main 51165eb、PR #264 Owner決�
 
 GUI検証対象外 (契約テスト / Deploy E2E の責務): 除外したRaw DataがSeedへ出力されないこと (Export内容)、依存宣言の生成project fileへの統合内容と決定性、認証拡張点とCORS順序 (build.application-auth-extension-contract は GUI を持たない)、操作マニュアルの内容。
 
+tooling.gui-maps-step6-reverification-fixes で全5件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 32)。
+
 ```yaml
-designed_pending_step6_reverification:
-  - id: "cp.build.export-selection-persistence"
-    writes: "working-directory"
-    bundles: ["planned:build.export-configuration-selection-lifecycle", "build.deploy-ui-conformance", "build.deploy-selection-lifecycle", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
-    spec: "App Editer.md §31 Build Configuration Persistence、Editor UI.md §13"
-    fixture: "seeded-project -> seeded-project-b (Project Switch)"
-    steps:
-      - "Build / Export Configuration Open (fixture は build.configuration.json なし = 未保存) -> 全 Raw Data table が Included、data-pae-default の項目なし"
-      - "Raw Data table 'team' を Excluded (rows.state / tables.state data-pae-state Excluded。最初の選択変更で保存済みになる)"
-      - "Explorer の New File で scripts/extra.ts を作成・保存 -> 'team' は Excluded のまま。Scripts に extra.ts が Included で、既定値の項目として区別表示 (data-pae-default true)"
-      - "Surface を閉じて再Open -> 'team' は Excluded のまま"
-      - "Side Bar Table Group の New で Table を作成 -> Raw Data tables に新Tableが Excluded、既定値の項目として区別表示"
-      - "新Tableを Included に変更 -> 区別表示が消える"
-      - "Project Switch (seeded-project-b) -> 元の Project へ戻る -> 'team' Excluded、新Table Included で区別表示なし、extra.ts は Included で区別表示あり (build.configuration.json の default_items から復元)"
-    markers_to_add: ["build.export.<section>.state (+item, data-pae-state Included | Excluded、既定値の項目は data-pae-default true)"]
-    note: >-
-      Seed出力の内容 (除外したtableが 002_seed_data.sql に無いこと)、build.configuration.json の内容・決定性・default_items、
-      未保存の状態で新しく現れたtableが Included になり file が書かれないことは単体 / 契約テストの責務とし、GUIで観測しない
-
-  - id: "cp.inspector.function-binding-constructor"
-    writes: "working-directory"
-    bundles: ["planned:editor.function-binding-constructor", "editor.inspector-surface"]
-    spec: "Editor UI.md §11 Binding Section Authoring (Constructor値の編集) / §6 Component Dispatch、App Editer.md §14 / §15 / §16 / §19"
-    fixture: "seeded-project"
-    steps:
-      - "Function Binding B1 (Linear) を選択 -> Inspector に constructor 'subtract_b' (bool) が有効値 false、state default で出る (保存値ではない)。Reset to Default は disabled"
-      - "subtract_b を true -> Save -> 別のSelection -> B1 再選択 -> true、state explicit が保持される"
-      - "subtract_b を false -> Save -> 再選択 -> false、state explicit (既定値と同じ値でも明示値のまま)"
-      - "Reset to Default -> Save -> 再選択 -> 有効値 false、state default に戻る。Reset to Default は disabled"
-    markers_to_add: ["inspector.function-binding.constructor (+item constructor name、data-pae-state explicit | default)", "inspector.function-binding.constructor.reset (+item constructor name)"]
-    note: >-
-      text の列挙値 (select)、定義に無い名前の拒否、保存値が absent ({} を含む) / 明示値 false であることの判定、
-      default の無い要素で Reset が disabled になること、Build Definition への反映は単体 / 統合テストの責務
-
-  - id: "cp.registry.relation-join-validation"
-    writes: "working-directory"
-    bundles: ["planned:editor.registry-editor-relation-inline-validation", "editor.relation-identity-ui"]
-    spec: "Editor UI.md §6 Inline Validation / §9 Relation / §19、App Editer.md §10 Validate"
-    fixture: "uuid-relation-project"
-    steps:
-      - "Relation 'Account Ref' の Registry Editor Tab -> Add Join -> join table 'account' -> main column 'Row Identity' を選択"
-      - "join column 候補で text 列 'name' に Row Identity は uuid 列とのみ結合できる理由、'Row Identity' に両方を Row Identity にできない理由が表示される (UUIDなし)"
-      - "'name' を選択 -> join 一覧の件数は不変、join 一覧近傍に理由の Inline Message (editor.registry.relation-joins.message)"
-      - "Add Join -> join table 'account' -> main column 'user' (uuid) -> join column 'Row Identity' -> relation type を選択 -> join が追加され、Inline Message が消える"
-    markers_to_add: ["editor.registry.relation-joins.message"]
-    note: >-
-      期待結果の Authority は App Editer.md §10 Validate (Issue #269 Owner判断)。kind 不一致による拒否は
-      一方が Row Identity で他方が非 uuid 列の組のみを対象とし、Registry Column 同士の kind 不一致 (例: uuid 列 'user' と text 列 'name') は
-      現行契約で受理されるため reject を期待しない。array / json 列の拒否、Save時 reject の文言、UUID を含まないことは単体 / 統合テストの責務
-
-  - id: "cp.build.application-dependencies"
-    writes: "working-directory"
-    bundles: ["planned:build.application-dependency-declaration", "build.application-code-integration", "build.deploy-ui-conformance", "planned:tooling.gui-fixtures-step6-reverification-fixes"]
-    spec: "App Editer.md §31 Application Dependency Declaration / Build Validation、Editor UI.md §13"
-    fixture: "dependency-declaration-project"
-    steps:
-      - "Build / Export Configuration Open -> Template 'docker-compose-default' 選択 -> validation valid、Dependency一覧に生成依存 (由来 生成) と宣言の nuget 1件 / npm 1件 (由来 宣言)"
-      - "Config の config/application.dependencies.json を Excluded -> Dependency一覧に「宣言は未選択」、宣言の項目なし"
-      - "再度 Included -> 宣言の項目が戻る"
-      - "Code Editor で宣言の npm version を範囲指定 (^ 付き) に変更して保存 -> validation invalid、file path と key を含む diagnostic、Build / Export Action disabled"
-      - "version を exact に戻して保存 -> validation valid"
-    markers_to_add: ["build.export.dependencies", "build.export.dependency (+item ecosystem:name)"]
-    note: >-
-      生成 project file / package.json への統合内容・順序・決定性、生成依存との競合の判定は契約テストの責務
-
-  - id: "cp.registry.enum-value-display"
-    bundles: ["planned:editor.registry-editor-enum-value-display", "editor.registry-editor"]
-    spec: "Editor UI.md §9 Enum"
-    fixture: "seeded-project"
-    steps:
-      - "Enum 'Job' の Registry Editor Tab -> 値 'Warrior' の label と value 'warrior' が別要素で表示され、連結した1語 'Warriorwarrior' として表示されない"
-    markers_to_add: ["editor.registry.enum-value.label (+item)", "editor.registry.enum-value.value (+item)"]
+designed_pending_step6_reverification: []
 ```
 
 ### 設計済み・GUI Map未作成 (designed_pending, Sample Application Core前提)
