@@ -77,6 +77,9 @@
 .pae-inline-message { font-size: 0.9em; color: var(--vscode-errorForeground); }
 .pae-inspector .pae-binding-argument > .pae-description { overflow-wrap: anywhere; }
 .pae-editor .pae-grid-actions { display: flex; gap: 4px; margin: 0 0 4px; }
+/* Registry Editor Enum value: label and value are visibly separate (Editor UI 9 Enum), never one concatenated word. */
+.pae-editor li.pae-enum-value { display: flex; align-items: center; gap: 8px; }
+.pae-editor .pae-enum-value-value { font-family: var(--monaco-monospace-font, monospace); padding: 0 4px; border-radius: 2px; background: var(--vscode-textCodeBlock-background); opacity: 0.8; }
 .pae-editor .pae-asset-preview img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; image-rendering: auto; }
 .pae-editor .pae-asset-preview pre { max-height: 60vh; overflow: auto; margin: 0 0 4px; font-family: var(--monaco-monospace-font); white-space: pre; }
 .pae-editor .pae-icon-button { background: none; border: none; color: var(--vscode-icon-foreground); cursor: pointer; padding: 2px; }
