@@ -270,7 +270,15 @@ suite('Primitive App Editor - Build Configuration persistence', () => {
 		const reject = (defaults: unknown, pattern: RegExp) => {
 			const document = structuredClone(valid);
 			document.build_configuration.default_items = defaults;
-			assert.throws(() => parseBuildConfiguration(JSON.stringify(document)), (error: unknown) => error instanceof BuildConfigurationFileError && pattern.test(error.message) && error.file === BUILD_CONFIGURATION_FILE);
+			let rejection: unknown;
+			try {
+				parseBuildConfiguration(JSON.stringify(document));
+			} catch (error) {
+				rejection = error;
+			}
+			assert.ok(rejection instanceof BuildConfigurationFileError, `rejects ${JSON.stringify(defaults)}`);
+			assert.match(rejection.message, pattern);
+			assert.strictEqual(rejection.file, BUILD_CONFIGURATION_FILE);
 		};
 		reject([{ kind: 'raw_data_table', ref: ITEM }], /default_items\[0\]\.ref: .* is not recorded/);
 		reject([{ kind: 'function', ref: PLAYER }], /default_items\[0\]\.ref: .* is not recorded as a function/);
