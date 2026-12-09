@@ -1,0 +1,114 @@
+# Checkpoint: the Registry Editor Tab of an Enum shows each value's label and value as distinguishable elements, never as
+# one concatenated word (Editor UI.md §9 Enum; GUI Debug Tool.md §17 designed cp.registry.enum-value-display).
+# Read-only: the run opens the Enum and observes its value list; nothing is saved.
+# Fixture seeded-project: enum job (label 'Job', uuid fixed(0x300)) with values warrior ('Warrior') / mage ('Mage').
+# UUIDs are transcribed from gui-fixtures/fixtures.ts `S` (fixture.manifest.json enums.job).
+# Notes on the implemented UI (primitiveAppEditorRegistryEditor.ts, editor.registry-editor-enum-value-display):
+#   - Each value is an item editor.registry.enum-value holding the label element editor.registry.enum-value.label and,
+#     only when the value differs from the label, a separate monospace value element editor.registry.enum-value.value.
+#     Both carry the stored enum value as Item Identity (data-pae-item), so label and value of 'warrior' are resolved
+#     individually; the display text of each element is compared exactly.
+#   - The text of the whole item element is not compared: innerText of adjacent inline elements has no separator even
+#     though they are displayed apart, so distinguishability is observed as two elements with their own exact text.
+#   - Clicking the Enum node in the Registry view selects it and opens its Registry Editor Tab (pinned, title 'Job').
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.enum-value-display"
+    title: "Enum values show their label and value as distinguishable elements in the Registry Editor Tab"
+    bundles:
+      - "editor.registry-editor-enum-value-display"
+      - "editor.registry-editor"
+    condition:
+      require:
+        - { bundle: "editor.registry-editor-enum-value-display", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (enum job: warrior / mage; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    # Registry Editor Tab of the Enum (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.enum-values: { kind: "marker", value: "editor.registry.enum-values", within: "surface.registry" }
+    registry.enum-value: { kind: "marker", value: "editor.registry.enum-value", within: "registry.enum-values" }
+    registry.enum-value.label: { kind: "marker", value: "editor.registry.enum-value.label", within: "registry.enum-values" }
+    registry.enum-value.value: { kind: "marker", value: "editor.registry.enum-value.value", within: "registry.enum-values" }
+    # Code OSS Editor Area tab (no Marker): Registry Editor tabs are pinned, so the accessible name is the tab title.
+    tab.job: { kind: "role", value: "tab:Job", within: "editor" }
+
+  inputs:
+    enum_job: "00000000-0000-4000-8000-000000000300"  # manifest enums.job
+    enum_label: "Job"
+    value_warrior: "warrior"
+    label_warrior: "Warrior"
+    value_mage: "mage"
+    label_mage: "Mage"
+    concatenated: "Warriorwarrior"
+
+  steps:
+    - id: "s01"
+      title: "Open the Registry view; Enum 'Job' is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.enum_job }}" }, value: "{{ inputs.enum_label }}" }
+    - id: "s02"
+      title: "Open Enum 'Job': its Registry Editor Tab lists the values warrior / mage"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enum_job }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "tab.job", op: "eq", value: 1 }
+        - { assert: "count", target: "registry.enum-value", op: "eq", value: 2 }
+      report:
+        summary: "Opening the Enum does not show its Registry Editor Tab with its values"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor"]
+    # --- Designed step 1: label 'Warrior' and value 'warrior' are separate elements, not the word 'Warriorwarrior' ---
+    - id: "s03"
+      title: "Value 'warrior' shows its label 'Warrior' and its value 'warrior' as two separate elements"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "registry.enum-value.value", item: { identity: "{{ inputs.value_warrior }}" }, op: "eq", value: 1 }
+        - { assert: "visible", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" } }
+        - { assert: "visible", target: "registry.enum-value.value", item: { identity: "{{ inputs.value_warrior }}" } }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" }, value: "{{ inputs.label_warrior }}" }
+        - { assert: "text_equals", target: "registry.enum-value.value", item: { identity: "{{ inputs.value_warrior }}" }, value: "{{ inputs.value_warrior }}" }
+        - { assert: "count", target: "registry.enum-value.label", item: { text: "{{ inputs.concatenated }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "registry.enum-value.value", item: { text: "{{ inputs.concatenated }}" }, op: "eq", value: 0 }
+      report:
+        summary: "The Enum value label and value are not shown as distinguishable elements (concatenated into one word)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor-enum-value-display"]
+    - id: "s04"
+      title: "Value 'mage' is shown the same way (label 'Mage', value 'mage')"
+      action: "wait"
+      expect:
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_mage }}" }, value: "{{ inputs.label_mage }}" }
+        - { assert: "text_equals", target: "registry.enum-value.value", item: { identity: "{{ inputs.value_mage }}" }, value: "{{ inputs.value_mage }}" }
+      report:
+        summary: "The Enum value label and value are not shown as distinguishable elements (concatenated into one word)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor-enum-value-display"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Enum value label / value display check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-editor-enum-value-display", "editor.registry-editor"]

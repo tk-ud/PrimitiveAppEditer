@@ -1,0 +1,215 @@
+# Checkpoint: Add Join evaluates every join column candidate with the Relation Validate column pair rules before
+# selection: a violating candidate shows its reason in the Quick Pick, selecting it anyway adds no join and shows the
+# reason next to the join list (Inline Message), and a valid Add Join afterwards adds the join and clears the message
+# (App Editer.md §10 Validate, Editor UI.md §6 Inline Validation / §9 Relation / §19;
+# GUI Debug Tool.md §17 designed cp.registry.relation-join-validation).
+# Writes the Working Directory (project.sqlite relation_registry): a fixture directory generated for this run only.
+# Fixture uuid-relation-project: Tables account (text Name / text Code, rows Alice / Bob), member (uuid User),
+# verification (uuid Target), enum role, and Relation account_ref (label 'Account Ref', one join
+# member.user = account Row Identity, relation type left).
+# UUIDs are transcribed from gui-fixtures/fixtures.ts `U` (fixture.manifest.json relations.account_ref).
+# Reason texts (registryEditor.ts relationJoinViolationReason; never a UUID):
+#   - RowIdentityCounterpartNotUuid: "<column text> is of kind <kind>: Row Identity can only be joined with a uuid column."
+#   - BothRowIdentity: "Row Identity cannot be joined with Row Identity: one side must be a uuid column."
+# Notes on the implemented UI:
+#   - Add Join (editor.registry.add-relation-join) chooses join table / main column / join column / relation type in four
+#     consecutive Workbench Quick Picks (primitiveAppEditorRegistryEditor.ts addJoin). The Quick Pick list has no DOM id /
+#     UI Marker; it is resolved by ARIA role listbox + accessible name "<placeHolder> - <title>" and its candidates by
+#     role option + accessible name. A candidate with a reason carries it as the Quick Pick item description
+#     (joinColumnItems), so its option accessible name is "<label>, <reason>" (quickInputList.ts saneAriaLabel =
+#     [label, description, detail].join(', ')); a valid candidate's accessible name is its label only.
+#   - The main column candidates are evaluated alone (joinChoices: validateRelationJoinColumns(column, undefined)), which
+#     only rejects array / json columns, so 'Row Identity' is offered as a main column without a reason.
+#   - The join column candidates are evaluated as the pair with the chosen main column (joinColumnChoices). With main
+#     'Row Identity', text 'Name' / 'Code' violate RowIdentityCounterpartNotUuid and 'Row Identity' violates BothRowIdentity.
+#     With main 'User' (uuid) no candidate violates a rule: Registry Column kind mismatch (uuid 'User' vs text 'Name') is
+#     accepted by the current contract, so it is not expected to be rejected (design note, Issue #269).
+#   - Selecting a violating candidate (selectRelationJoinCandidate) ends the Add Join without dispatching a Save; the
+#     reason is shown by the Inline Message editor.registry.relation-joins.message (role alert, data-pae-state invalid,
+#     the join list aria-invalid="true"). A saved join edit clears it (alterJoins): hidden, data-pae-state valid.
+#   - Relation joins have no UUID: a join item (editor.registry.relation-join) is identified by its display text
+#     "<main table> > <main column> = <join table> > <join column> (<relation type>)" (registryEditor.ts); the fixture's
+#     join and the added join have the same text (duplicate joins are not rejected).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.relation-join-validation"
+    title: "Add Join shows the reason of a violating join column candidate before selection and adds no join for it"
+    bundles:
+      - "editor.registry-editor-relation-inline-validation"
+      - "editor.relation-identity-ui"
+    condition:
+      require:
+        - { bundle: "editor.registry-editor-relation-inline-validation", status: ["implemented"] }
+        - { bundle: "editor.relation-identity-ui", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:uuid-relation-project (disposable Per-Checkpoint copy; Relation account_ref on member.user with one Row Identity join; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    # Registry Editor Tab of the Relation (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.add-join: { kind: "marker", value: "editor.registry.add-relation-join", within: "surface.registry" }
+    registry.joins: { kind: "marker", value: "editor.registry.relation-joins", within: "surface.registry" }
+    registry.join: { kind: "marker", value: "editor.registry.relation-join", within: "registry.joins" }
+    registry.joins-message: { kind: "marker", value: "editor.registry.relation-joins.message", within: "surface.registry" }
+    tab.account-ref: { kind: "role", value: "tab:Account Ref", within: "editor" }
+
+    # Code OSS Workbench Quick Picks (PrimitiveAppEditorService.pickRegistryEditorChoice: title = placeHolder), list
+    # accessible name "<placeHolder> - <title>"; an option's accessible name is "<label>[, <description>]".
+    pick.join-table: { kind: "role", value: "listbox:Add Join: select the join table - Add Join: select the join table" }
+    pick.join-table.account: { kind: "role", value: "option:Account", within: "pick.join-table" }
+    pick.main-column: { kind: "role", value: "listbox:Add Join: select the main table column - Add Join: select the main table column" }
+    pick.main-column.user: { kind: "role", value: "option:User", within: "pick.main-column" }
+    pick.main-column.row-identity: { kind: "role", value: "option:Row Identity", within: "pick.main-column" }
+    pick.join-column: { kind: "role", value: "listbox:Add Join: select the column of Account - Add Join: select the column of Account" }
+    # Valid candidates (no description): accessible name = label.
+    pick.join-column.name: { kind: "role", value: "option:Name", within: "pick.join-column" }
+    pick.join-column.row-identity: { kind: "role", value: "option:Row Identity", within: "pick.join-column" }
+    # Candidates violating a rule with main column 'Row Identity': accessible name = "<label>, <reason>".
+    pick.join-column.name-invalid: { kind: "role", value: "option:Name, Name is of kind text: Row Identity can only be joined with a uuid column.", within: "pick.join-column" }
+    pick.join-column.code-invalid: { kind: "role", value: "option:Code, Code is of kind text: Row Identity can only be joined with a uuid column.", within: "pick.join-column" }
+    pick.join-column.row-identity-invalid: { kind: "role", value: "option:Row Identity, Row Identity cannot be joined with Row Identity: one side must be a uuid column.", within: "pick.join-column" }
+    pick.relation-type: { kind: "role", value: "listbox:Add Join: select the relation type - Add Join: select the relation type" }
+    pick.relation-type.left: { kind: "role", value: "option:left", within: "pick.relation-type" }
+
+  inputs:
+    account_ref: "00000000-0000-4000-8000-000000000d70"  # manifest relations.account_ref (main member.user)
+    account_ref_label: "Account Ref"
+    join_text: "Member > User = Account > Row Identity (left)"
+    name_reason: "Name is of kind text: Row Identity can only be joined with a uuid column."
+
+  steps:
+    # --- Designed step 1: Registry Editor Tab of 'Account Ref' -> Add Join -> account -> main column 'Row Identity' ---
+    - id: "s01"
+      title: "Open the Registry view; the Relation 'Account Ref' is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.account_ref }}" }, value: "{{ inputs.account_ref_label }}" }
+    - id: "s02"
+      title: "Open 'Account Ref': its Registry Editor Tab shows one join and no Inline Message"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.account_ref }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "tab.account-ref", op: "eq", value: 1 }
+        - { assert: "visible", target: "registry.add-join" }
+        - { assert: "count", target: "registry.join", op: "eq", value: 1 }
+        - { assert: "count", target: "registry.join", item: { text: "{{ inputs.join_text }}" }, op: "eq", value: 1 }
+        - { assert: "hidden", target: "registry.joins-message" }
+        - { assert: "attribute", target: "registry.joins-message", name: "data-pae-state", op: "equals", value: "valid" }
+      report:
+        summary: "The Registry Editor Tab of the Relation does not show its join list / hidden Inline Message"
+        category: "registry-structure"
+        suspected_bundles: ["editor.registry-editor-relation-inline-validation"]
+    - id: "s03"
+      title: "Add Join asks for the join table"
+      action: "click"
+      target: "registry.add-join"
+      expect:
+        - { assert: "visible", target: "pick.join-table.account" }
+    - id: "s04"
+      title: "Pick join table 'Account': the main column candidates offer 'Row Identity' without a reason"
+      action: "click"
+      target: "pick.join-table.account"
+      expect:
+        - { assert: "visible", target: "pick.main-column.user" }
+        - { assert: "visible", target: "pick.main-column.row-identity" }
+
+    # --- Designed step 2: join column candidates show their reasons before selection ---
+    - id: "s05"
+      title: "Pick main column 'Row Identity': 'Name' / 'Code' show the uuid-only reason and 'Row Identity' the both-Row-Identity reason"
+      action: "click"
+      target: "pick.main-column.row-identity"
+      expect:
+        - { assert: "visible", target: "pick.join-column.name-invalid" }
+        - { assert: "visible", target: "pick.join-column.code-invalid" }
+        - { assert: "visible", target: "pick.join-column.row-identity-invalid" }
+        - { assert: "count", target: "pick.join-column.name", op: "eq", value: 0 }
+        - { assert: "count", target: "pick.join-column.row-identity", op: "eq", value: 0 }
+      report:
+        summary: "Join column candidates violating a Relation Validate rule do not show their reason before selection"
+        category: "registry-validation"
+        suspected_bundles: ["editor.registry-editor-relation-inline-validation"]
+
+    # --- Designed step 3: selecting 'Name' adds no join; the reason is shown next to the join list ---
+    - id: "s06"
+      title: "Pick 'Name' anyway: no join is added and the Inline Message shows the reason"
+      action: "click"
+      target: "pick.join-column.name-invalid"
+      expect:
+        - { assert: "absent", target: "pick.join-column" }
+        - { assert: "absent", target: "pick.relation-type" }
+        - { assert: "count", target: "registry.join", op: "eq", value: 1 }
+        - { assert: "visible", target: "registry.joins-message" }
+        - { assert: "text_contains", target: "registry.joins-message", value: "{{ inputs.name_reason }}" }
+        - { assert: "attribute", target: "registry.joins-message", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "registry.joins", name: "aria-invalid", op: "equals", value: "true" }
+      report:
+        summary: "Selecting a violating join column candidate adds a join or shows no Inline Message with its reason"
+        category: "registry-validation"
+        suspected_bundles: ["editor.registry-editor-relation-inline-validation"]
+
+    # --- Designed step 4: a valid Add Join adds the join and clears the Inline Message ---
+    - id: "s07"
+      title: "Add Join again asks for the join table"
+      action: "click"
+      target: "registry.add-join"
+      expect:
+        - { assert: "visible", target: "pick.join-table.account" }
+    - id: "s08"
+      title: "Pick join table 'Account': the main column is asked"
+      action: "click"
+      target: "pick.join-table.account"
+      expect:
+        - { assert: "visible", target: "pick.main-column.user" }
+    - id: "s09"
+      title: "Pick main column 'User' (uuid): 'Row Identity' and 'Name' are offered without a reason"
+      action: "click"
+      target: "pick.main-column.user"
+      expect:
+        - { assert: "visible", target: "pick.join-column.row-identity" }
+        - { assert: "visible", target: "pick.join-column.name" }
+        - { assert: "count", target: "pick.join-column.row-identity-invalid", op: "eq", value: 0 }
+    - id: "s10"
+      title: "Pick join column 'Row Identity': the relation type is asked"
+      action: "click"
+      target: "pick.join-column.row-identity"
+      expect:
+        - { assert: "visible", target: "pick.relation-type.left" }
+    - id: "s11"
+      title: "Pick relation type 'left': the join is added and the Inline Message is cleared"
+      action: "click"
+      target: "pick.relation-type.left"
+      expect:
+        - { assert: "count", target: "registry.join", op: "eq", value: 2 }
+        - { assert: "count", target: "registry.join", item: { text: "{{ inputs.join_text }}" }, op: "eq", value: 2 }
+        - { assert: "hidden", target: "registry.joins-message" }
+        - { assert: "attribute", target: "registry.joins-message", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "attribute", target: "registry.joins", name: "aria-invalid", op: "absent" }
+      report:
+        summary: "A valid Add Join after a rejected candidate does not add the join or keeps the Inline Message"
+        category: "registry-validation"
+        suspected_bundles: ["editor.registry-editor-relation-inline-validation", "editor.relation-identity-ui"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Relation join column Inline Validation check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-editor-relation-inline-validation", "editor.relation-identity-ui"]

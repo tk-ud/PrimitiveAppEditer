@@ -1,0 +1,226 @@
+# Checkpoint: the constructor value of a Selected Function Binding is edited in the Registry Driven Inspector, kept as an
+# explicit value (also when it equals the default) and reset to the effective default (Editor UI.md §11 Binding Section
+# Authoring / §6 Component Dispatch, App Editer.md §14 / §15 / §16 / §19; GUI Debug Tool.md §17
+# cp.inspector.function-binding-constructor).
+# Fixture: seeded-project. Function Binding B1 / B2 = linear (function_registry Linear: constructor subtract_b, kind bool,
+# Registry default false). UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Header Save = UPDATE function_binding.constructor of B1 in the Per-Checkpoint copy.
+# Locators (browser/primitiveAppEditorInspectorBinding.ts appendConstructorRow):
+#   - inspector.function-binding.constructor is on the Control itself; for a bool element it is
+#     <input type="checkbox"> with data-pae-item = the constructor name (subtract_b, not a UUID) and
+#     data-pae-state = explicit | default (title "subtract_b: stored value" | "subtract_b: default value (not stored)").
+#     The value commits on the checkbox `change` event (a `click` toggles it) and the Inspector re-renders.
+#   - inspector.function-binding.constructor.reset is the Reset to Default Icon Button (+item subtract_b, aria-label
+#     "Reset subtract_b to Default"), disabled while the key is absent (state default).
+# Bool value: the checkbox state is the DOM `checked` property (set by `input.checked = ...`, no `checked` attribute) and
+# input_value of a checkbox is its value attribute ('on'), so neither `attribute` nor `text_equals` can observe it. The
+# value is observed by counting the constructor Control matched by the `:checked` pseudo-class (css locator
+# fb.constructor.checked, + item subtract_b): 1 = true, 0 = false. Each count is paired with an assertion that resolves
+# the constructor Control uniquely, so 0 never means "Control missing".
+# Reselect: B2 (also linear, subtract_b stored explicitly in the fixture) is selected between Saves, then B1 again; B2
+# stays explicit throughout, which shows the Inspector switched Selection.
+# Fixture: seeded-project stores B1 without a constructor value ({}: absent key, effective Registry default false) and B2
+# with subtract_b false explicitly (gui-fixtures/fixtures.ts), so B1 starts in the designed initial state (state default).
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.function-binding-constructor"
+    title: "Inspector edits, keeps and resets the constructor value of a Function Binding"
+    writes: "working-directory"
+    bundles:
+      - "editor.function-binding-constructor"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.function-binding-constructor", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+
+    surface.function-graph: { kind: "marker", value: "editor.function_graph", within: "editor" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    fb.constructor: { kind: "marker", value: "inspector.function-binding.constructor", within: "inspector" }
+    fb.constructor.reset: { kind: "marker", value: "inspector.function-binding.constructor.reset", within: "inspector" }
+    fb.constructor.checked:
+      kind: "css"
+      value: "[data-pae-marker=\"inspector.function-binding.constructor\"]:checked"
+      within: "inspector"
+      justification: >-
+        The bool constructor Control is a checkbox whose value is the DOM `checked` property (no `checked` attribute,
+        input_value is 'on'), and no §9 Expectation kind reads it. The `:checked` pseudo-class on the constructor Marker
+        (+ item = constructor name) is the only non-positional way to observe the value (count 1 = true, 0 = false).
+
+  inputs:
+    binding_b1: "00000000-0000-4000-8000-000000000600"
+    binding_b2: "00000000-0000-4000-8000-000000000601"
+    constructor_name: "subtract_b"
+    title_explicit: "subtract_b: stored value"
+    title_default: "subtract_b: default value (not stored)"
+
+  steps:
+    - id: "s01"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+    # --- Designed step 1: B1 -> effective false, state default (not a stored value), Reset disabled ---
+    - id: "s02"
+      title: "Select Function Binding B1: subtract_b is a checkbox presenting the effective default false, state default, Reset disabled"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b1 }}" }
+      expect:
+        - { assert: "visible", target: "surface.function-graph" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "type", op: "equals", value: "checkbox" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "default" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "title", op: "equals", value: "{{ inputs.title_default }}" }
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 0 }
+        - { assert: "disabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "An absent constructor key is not presented as the effective default (state default, Reset disabled)"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.function-binding-constructor"]
+
+    # --- Designed step 2: true -> Save -> other Selection -> B1 -> true, explicit ---
+    - id: "s03"
+      title: "Set subtract_b to true"
+      action: "click"
+      target: "fb.constructor"
+      item: { identity: "{{ inputs.constructor_name }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+        - { assert: "enabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s04"
+      title: "Save"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s05"
+      title: "Select B2"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b2 }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 0 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+    - id: "s06"
+      title: "Reselect B1: true, state explicit"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b1 }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "title", op: "equals", value: "{{ inputs.title_explicit }}" }
+        - { assert: "enabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "The saved constructor value true is not kept as an explicit value"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.function-binding-constructor"]
+
+    # --- Designed step 3: false -> Save -> reselect -> false, explicit (explicit even though it equals the default) ---
+    - id: "s07"
+      title: "Set subtract_b to false"
+      action: "click"
+      target: "fb.constructor"
+      item: { identity: "{{ inputs.constructor_name }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 0 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s08"
+      title: "Save"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s09"
+      title: "Select B2"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b2 }}" }
+      expect:
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+    - id: "s10"
+      title: "Reselect B1: false, still state explicit (same value as the default)"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b1 }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 0 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "title", op: "equals", value: "{{ inputs.title_explicit }}" }
+        - { assert: "enabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "An explicit constructor value equal to the default is not kept as explicit"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.function-binding-constructor"]
+
+    # --- Designed step 4: Reset to Default -> Save -> reselect -> effective false, state default, Reset disabled ---
+    - id: "s11"
+      title: "Reset to Default"
+      action: "click"
+      target: "fb.constructor.reset"
+      item: { identity: "{{ inputs.constructor_name }}" }
+      expect:
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "default" }
+        - { assert: "disabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s12"
+      title: "Save"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s13"
+      title: "Select B2"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b2 }}" }
+      expect:
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "explicit" }
+    - id: "s14"
+      title: "Reselect B1: effective false, state default, Reset disabled"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ inputs.binding_b1 }}" }
+      expect:
+        - { assert: "count", target: "fb.constructor.checked", item: { identity: "{{ inputs.constructor_name }}" }, op: "eq", value: 0 }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "data-pae-state", op: "equals", value: "default" }
+        - { assert: "attribute", target: "fb.constructor", item: { identity: "{{ inputs.constructor_name }}" }, name: "title", op: "equals", value: "{{ inputs.title_default }}" }
+        - { assert: "disabled", target: "fb.constructor.reset", item: { identity: "{{ inputs.constructor_name }}" } }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "Reset to Default does not return the constructor to the effective default (state default)"
+        category: "inspector-function-binding"
+        suspected_bundles: ["editor.function-binding-constructor"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Inspector Function Binding constructor check failed"
+    category: "inspector-function-binding"
+    suspected_bundles: ["editor.function-binding-constructor", "editor.inspector-surface"]

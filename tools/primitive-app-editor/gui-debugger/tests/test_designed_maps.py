@@ -58,13 +58,32 @@ STEP7_CHECKPOINTS = (
 )
 
 
-def designed_pending_checkpoints() -> list[dict]:
-	"""The `designed_pending:` YAML block of GUI Debug Tool.md §17 (step 7 Checkpoints whose GUI Maps are not created yet)."""
+STEP6_REVERIFICATION_CHECKPOINTS = (
+	"cp.build.export-selection-persistence",
+	"cp.inspector.function-binding-constructor",
+	"cp.registry.relation-join-validation",
+	"cp.build.application-dependencies",
+	"cp.registry.enum-value-display",
+)
+
+
+def pending_block(heading: str, key: str) -> list[dict]:
+	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
-	section = text.split("### 設計済み・GUI Map未作成 (designed_pending)", 1)[1]
-	block = re.search(r"```yaml\n(designed_pending:.*?)```", section, re.S)
-	assert block, "designed_pending YAML block not found in GUI Debug Tool.md §17"
-	return yaml.safe_load(block.group(1))["designed_pending"] or []
+	section = text.split(f"### {heading}\n", 1)[1]
+	block = re.search(rf"```yaml\n({key}:.*?)```", section, re.S)
+	assert block, f"{key} YAML block not found in GUI Debug Tool.md §17"
+	return yaml.safe_load(block.group(1))[key] or []
+
+
+def designed_pending_checkpoints() -> list[dict]:
+	"""The `designed_pending:` block (step 7 Checkpoints, tooling.gui-maps-production-fixes)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending)", "designed_pending")
+
+
+def designed_pending_step6_reverification_checkpoints() -> list[dict]:
+	"""The `designed_pending_step6_reverification:` block (Step 6 re-verification Checkpoints, tooling.gui-maps-step6-reverification-fixes)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証)", "designed_pending_step6_reverification")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -116,8 +135,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 27)
-		self.assertEqual(len({d["id"] for d in self.designed}), 27)
+		self.assertEqual(len(self.designed), 32)
+		self.assertEqual(len({d["id"] for d in self.designed}), 32)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -127,6 +146,29 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_step6_reverification_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-step6-reverification-fixes: the Step 6 re-verification Checkpoints are designed (with GUI Maps)
+		and none stays pending."""
+		self.assertEqual(designed_pending_step6_reverification_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in STEP6_REVERIFICATION_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_enum_value_display_observes_label_and_value_as_separate_elements(self):
+		"""Editor UI.md §9 Enum (editor.registry-editor-enum-value-display): label and value are resolved as their own
+		elements by the enum value Item Identity, never as the concatenated word."""
+		gm = self.load("cp.registry.enum-value-display")
+		self.assertIsNone(gm.writes)
+		self.assertEqual(gm.markers["registry.enum-value.label"]["value"], "editor.registry.enum-value.label")
+		self.assertEqual(gm.markers["registry.enum-value.value"]["value"], "editor.registry.enum-value.value")
+		s03 = next(s for s in gm.steps if s["id"] == "s03")
+		warrior = {"identity": "{{ inputs.value_warrior }}"}
+		self.assertIn({"assert": "text_equals", "target": "registry.enum-value.label", "item": warrior, "value": "{{ inputs.label_warrior }}"}, s03["expect"])
+		self.assertIn({"assert": "text_equals", "target": "registry.enum-value.value", "item": warrior, "value": "{{ inputs.value_warrior }}"}, s03["expect"])
+		self.assertEqual(gm.inputs["concatenated"], "Warriorwarrior")
 
 	def test_every_designed_checkpoint_has_a_valid_map_following_its_design(self):
 		for design in self.designed:
