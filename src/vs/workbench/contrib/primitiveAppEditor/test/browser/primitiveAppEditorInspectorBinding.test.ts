@@ -7,7 +7,8 @@ import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
-	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
+	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER,
+	INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
 	INSPECTOR_FUNCTION_BINDING_KEY_MARKER, INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorBinding.js';
 import { INSPECTOR_PROPERTY_CONTROL_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
@@ -17,7 +18,7 @@ import { DataEditorSelection, DataEditorTabs } from '../../common/dataEditor.js'
 import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../common/functionBinding.js';
-import { saveDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
+import { compareDefinition, compareOperators, linearDefinition, saveDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry, IFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { RegistryDrivenInspector } from '../../common/inspector.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
@@ -35,6 +36,8 @@ const REND = '00000000-0000-4000-8000-0000000000e2';
 const SAVE_FN = '00000000-0000-4000-8000-0000000000f2';
 const PROFILE = '00000000-0000-4000-8000-0000000000c4';
 const SAVED = '00000000-0000-4000-8000-0000000000c5';
+const LINEAR_FN = '00000000-0000-4000-8000-0000000000f3';
+const COMPARE_FN = '00000000-0000-4000-8000-0000000000f4';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const now = () => new Date('2026-11-29T00:00:00Z');
 
@@ -328,6 +331,94 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		]);
 		assert.deepStrictEqual(Object.keys(inserted).sort(), ['constructor', 'created_at', 'execution', 'function', 'index', 'inputs', 'parameters', 'target', 'uuid'], 'no trigger / operation / persistence field');
 		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_MARKER).map(item => item.textContent), ['save → Player > saved']);
+		view.model.dispose();
+	});
+
+	test('Function Binding constructor: one Control per constructor element (kind dispatch, enumerated select), explicit / default state markers, Reset to Default per element -> Header Save = UPDATE constructor only (editor.function-binding-constructor)', async () => {
+		const view = createView({
+			functions: [
+				// subtract_b without a Registry default: the Code Primitive default (false) is the effective value
+				createFunctionRegistryEntry({ ...toFunctionRegistryEntryInput(linearDefinition, 1), uuid: LINEAR_FN, constructor: [{ name: 'subtract_b', kind: 'bool' }] }, undefined, now),
+				createFunctionRegistryEntry({ ...toFunctionRegistryEntryInput(compareDefinition, 2), uuid: COMPARE_FN }, undefined, now),
+			],
+		});
+		await view.show(ROW, PLAYER);
+		const linear = await view.model.insertFunctionBinding({ functionUuid: LINEAR_FN, columnUuid: FATIGUE, inputs: { x: { source: 'time' } }, parameters: { a: { source: 'constant', value: 1 } } });
+		const compare = await view.model.insertFunctionBinding({ functionUuid: COMPARE_FN, columnUuid: FATIGUE, inputs: { a: { source: 'time' } }, constructor_: { op: 'ge' } });
+		const save = () => view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+		const control = <T extends HTMLElement>(name: string) => view.marker<T>(INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER, name)!;
+		const reset = (name: string) => view.marker<HTMLButtonElement>(INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, name)!;
+
+		// Absent key: the effective default is presented (state default), Reset disabled, nothing stored
+		await view.show(linear);
+		let subtract = control<HTMLInputElement>('subtract_b');
+		assert.deepStrictEqual([subtract.tagName, subtract.type, subtract.checked, subtract.getAttribute('data-pae-state'), reset('subtract_b').disabled, save().disabled], ['INPUT', 'checkbox', false, 'default', true, true]);
+		assert.deepStrictEqual([reset('subtract_b').getAttribute('aria-label'), reset('subtract_b').classList.contains('codicon-discard')], ['Reset subtract_b to Default', true]);
+		assert.strictEqual(view.all(INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER).length, 1, 'one Control per constructor element');
+		assert.ok(!UUID.test(view.container.textContent ?? ''), 'no UUID is displayed');
+
+		// Check then uncheck: the value equal to the default is an explicit key (not normalised to absent)
+		subtract.checked = true;
+		subtract.dispatchEvent(new Event('change'));
+		subtract = control<HTMLInputElement>('subtract_b');
+		subtract.checked = false;
+		subtract.dispatchEvent(new Event('change'));
+		assert.deepStrictEqual([control('subtract_b').getAttribute('data-pae-state'), reset('subtract_b').disabled, save().disabled], ['explicit', false, false]);
+		assert.deepStrictEqual(view.project.requests.filter(r => r.operation === 'update'), [], 'Edit Values are not Mutations');
+		save().click();
+		await view.settle();
+		const updates = () => view.project.requests.filter(r => r.operation === 'update').map(r => r.request.payload);
+		assert.deepStrictEqual(updates(), [{ constructor: { subtract_b: false } }], 'Save UPDATEs constructor only');
+		assert.deepStrictEqual(view.project.functionBindings().find(b => b.uuid === linear)!.constructor, { subtract_b: false });
+		assert.deepStrictEqual([control('subtract_b').getAttribute('data-pae-state'), save().disabled], ['explicit', true]);
+
+		// Reset to Default -> Save: the key is deleted ({}), the default is presented again
+		reset('subtract_b').click();
+		assert.deepStrictEqual([control('subtract_b').getAttribute('data-pae-state'), reset('subtract_b').disabled, save().disabled], ['default', true, false]);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(updates()[1], { constructor: {} });
+		assert.deepStrictEqual(view.project.functionBindings().find(b => b.uuid === linear)!.constructor, {});
+		assert.deepStrictEqual([control('subtract_b').getAttribute('data-pae-state'), (control<HTMLInputElement>('subtract_b')).checked], ['default', false]);
+
+		// Enumerated text: a select of exactly the Code Primitive values; Reset keeps only the other keys (none here -> {})
+		await view.show(compare);
+		const op = control<HTMLSelectElement>('op');
+		assert.deepStrictEqual([op.tagName, [...op.options].map(o => o.value), op.value, op.getAttribute('data-pae-state')], ['SELECT', compareOperators, 'ge', 'explicit']);
+		view.choose(op, 'eq');
+		assert.deepStrictEqual([control('op').getAttribute('data-pae-state'), control<HTMLSelectElement>('op').value, save().disabled], ['explicit', 'eq', false], 'the default value chosen stays explicit');
+		reset('op').click();
+		assert.deepStrictEqual([control('op').getAttribute('data-pae-state'), control<HTMLSelectElement>('op').value], ['default', 'eq']);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(view.project.functionBindings().find(b => b.uuid === compare)!.constructor, {});
+		view.model.dispose();
+	});
+
+	test('Function Binding constructor: a value invalid for the kind is an Inline Message next to the Control, Save disabled (editor.function-binding-constructor)', async () => {
+		const view = createView({
+			functions: [createFunctionRegistryEntry({
+				uuid: LINEAR_FN, index: 1, name: 'scaled', label: 'Scaled', executor: 'math.identity',
+				input: [{ name: 'x', kind: 'double' }], constructor: [{ name: 'scale', kind: 'double', default: 2 }], parameters: [], output: { kind: 'double' },
+			}, undefined, now)],
+		});
+		await view.show(ROW, PLAYER);
+		const binding = await view.model.insertFunctionBinding({ functionUuid: LINEAR_FN, columnUuid: FATIGUE, inputs: { x: { source: 'time' } } });
+		await view.show(binding);
+		const scale = () => view.marker<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER, 'scale')!;
+		const save = () => view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+		assert.deepStrictEqual([scale().value, scale().getAttribute('data-pae-state')], ['2', 'default']);
+		scale().value = 'abc';
+		scale().dispatchEvent(new Event('change'));
+		const message = scale().parentElement!.querySelector('[role="alert"]');
+		assert.ok(message && /scale/.test(message.textContent ?? '') && !UUID.test(message.textContent ?? ''), `Inline Message next to the Control: ${message?.textContent}`);
+		assert.deepStrictEqual([scale().value, scale().getAttribute('aria-invalid'), save().disabled], ['abc', 'true', true], 'the rejected draft stays presented, Save disabled');
+		scale().value = '2.5';
+		scale().dispatchEvent(new Event('change'));
+		assert.deepStrictEqual([scale().getAttribute('data-pae-state'), save().disabled], ['explicit', false]);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(view.project.functionBindings()[0].constructor, { scale: 2.5 });
 		view.model.dispose();
 	});
 });
