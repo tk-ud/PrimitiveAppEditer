@@ -24,6 +24,7 @@ import { FileOperationResult, toFileOperationResult } from '../../../src/vs/plat
 import { FileService } from '../../../src/vs/platform/files/common/fileService.js';
 import { DiskFileSystemProvider } from '../../../src/vs/platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../src/vs/platform/log/common/log.js';
+import { APPLICATION_DEPENDENCIES_FILE, parseApplicationDependencyDeclaration, WEB_PROGRAM_GENERATED_DEPENDENCIES } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/applicationDependencies.js';
 import { createAssetScanStep, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
 import { BuildExportConfigurationModel, createExecutorProgramResolver } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildExportConfiguration.js';
 import { IBuildAuthoringData, IBuildRawDataTable } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
@@ -78,6 +79,7 @@ export const enum FixtureName {
 	SeededProjectB = 'seeded-project-b',
 	DeclaredFunctionProject = 'declared-function-project',
 	UuidRelationProject = 'uuid-relation-project',
+	DependencyDeclarationProject = 'dependency-declaration-project',
 }
 
 export const fixtureNames: readonly FixtureName[] = Object.freeze([
@@ -89,6 +91,7 @@ export const fixtureNames: readonly FixtureName[] = Object.freeze([
 	FixtureName.SeededProjectB,
 	FixtureName.DeclaredFunctionProject,
 	FixtureName.UuidRelationProject,
+	FixtureName.DependencyDeclarationProject,
 ]);
 
 export const enum ProfileName {
@@ -569,6 +572,45 @@ async function seedUuidRelation(writer: IFixtureWriter): Promise<void> {
 	manifest.tables.verification = { uuid: U.verification, name: 'verification', columns: { target: U.verificationTarget }, rows: [...U.verificationRows] };
 }
 
+/**
+ * The Application Dependency Declaration of dependency-declaration-project (App Editer.md §31): one NuGet and one npm
+ * `dependencies` entry with exact versions. The package names are fixture-only names that are not assumed to exist in
+ * any registry and are not generated dependencies of the Build target. Nothing is resolved or restored.
+ */
+export const FIXTURE_DECLARED_DEPENDENCIES = Object.freeze({
+	nuget: Object.freeze({ 'PrimitiveAppEditor.Fixture.Declared': '1.0.0' }),
+	npm: Object.freeze({ dependencies: Object.freeze({ 'primitive-app-editor-fixture-declared': '1.0.0' }) }),
+});
+
+export function applicationDependencyDeclarationDocument(): string {
+	return `${JSON.stringify(FIXTURE_DECLARED_DEPENDENCIES, undefined, '\t')}\n`;
+}
+
+/**
+ * empty-project + table 'item' (text name, 1 row) + file `config/application.dependencies.json`. The declaration is
+ * checked at generation by the Build declaration validator against the generated dependency set of the Build target
+ * (`PostgreSQL Web Application Output`), so the fixture is a valid declaration that the Build integrates.
+ */
+async function seedDependencyDeclaration(writer: IFixtureWriter): Promise<void> {
+	const database = writer.storage.database;
+	const registry = new RegistryService(database, { generateUuid: noGeneratedUuid, now });
+	const rawData = new RawDataService(database, { generateUuid: noGeneratedUuid });
+	const item = fixed(0xe00), name = fixed(0xe01), row = fixed(0xe10);
+	await registry.create({
+		uuid: item, index: 0, schema: LogicalNamespace.Items, name: 'item', label: 'Item', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(name, 0, 'name', 'Name', TableColumnKind.Text)],
+	});
+	await rawData.insert(item, { uuid: row, [name]: 'Potion' });
+	writer.manifest.tables.item = { uuid: item, name: 'item', columns: { name }, rows: [row] };
+
+	const declaration = applicationDependencyDeclarationDocument();
+	const declared = parseApplicationDependencyDeclaration(declaration, WEB_PROGRAM_GENERATED_DEPENDENCIES); // throws when rejected
+	if (declared.nuget.length !== 1 || declared.npm.dependencies.length !== 1 || declared.npm.devDependencies.length !== 0) {
+		throw new Error(`gui-fixtures: ${APPLICATION_DEPENDENCIES_FILE} must declare one NuGet and one npm dependency: ${JSON.stringify(declared)}`);
+	}
+	await writeFile(writer, APPLICATION_DEPENDENCIES_FILE, VSBuffer.fromString(declaration));
+}
+
 // #endregion
 
 // #region Profile (Editor-wide Template Registry, Workbench user settings)
@@ -711,6 +753,9 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 				case FixtureName.UuidRelationProject:
 					await seedUuidRelation(writer);
 					break;
+				case FixtureName.DependencyDeclarationProject:
+					await seedDependencyDeclaration(writer);
+					break;
 			}
 		} finally {
 			await project.storage.close();
@@ -760,6 +805,11 @@ export interface IFixtureInspection {
 	 * Workbench initializes it) with the built-in Deploy Template: `valid`, or the rejecting stage and diagnostics.
 	 */
 	readonly buildValidation: { readonly valid: boolean; readonly stage?: string; readonly diagnostics: readonly string[] };
+	/**
+	 * The integrated dependency list of that Build Validation (`<origin>:<ecosystem>[.<section>]:<name>@<version>`, output
+	 * order; App Editer.md §31 Application Dependency Declaration); undefined when the Build Validation rejected it.
+	 */
+	readonly buildDependencies?: { readonly declarationNotSelected: boolean; readonly entries: readonly string[] };
 }
 
 async function listWorkingDirectoryFiles(fileService: FileService, directory: URI, prefix: string): Promise<string[]> {
@@ -804,6 +854,10 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 	for (const directory of ['functions', 'scripts', 'config']) {
 		workingDirectoryPaths.push(...await listWorkingDirectoryFiles(fileService, joinPath(root, directory), directory));
 	}
+	// Application Dependency Declaration (App Editer.md §31): read as the Workbench does, only this path, never written.
+	const applicationDependencyDeclaration = workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE)
+		? (await fileService.readFile(joinPath(root, ...APPLICATION_DEPENDENCIES_FILE.split('/')))).value.toString()
+		: undefined;
 	return {
 		tables: registry.tables,
 		enums: registry.enums,
@@ -816,6 +870,7 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 		assets: project.assets ?? [],
 		rawData,
 		workingDirectoryPaths,
+		applicationDependencyDeclaration,
 		executorCatalog,
 		resolveExecutorProgram: createExecutorProgramResolver(project.functionScan?.programs ?? []),
 	};
@@ -829,6 +884,18 @@ async function validateBuildWithBuiltinTemplate(authoring: IBuildAuthoringData):
 	model.selectTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
 	const { report } = model.preview();
 	return { valid: report.valid, ...(report.stage !== undefined ? { stage: report.stage } : {}), diagnostics: [...report.diagnostics] };
+}
+
+/** The integrated dependency list of the Build Validation result with the built-in Deploy Template (App Editer.md §31). */
+async function buildDependenciesWithBuiltinTemplate(authoring: IBuildAuthoringData): Promise<IFixtureInspection['buildDependencies']> {
+	const templates = new DeployTemplateService(new InMemoryDeployTemplateStore());
+	await templates.load();
+	const model = new BuildExportConfigurationModel(authoring, templates.registry);
+	model.selectTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
+	const dependencies = model.preview().report.dependencies;
+	return dependencies
+		? { declarationNotSelected: dependencies.declarationNotSelected, entries: dependencies.entries.map(entry => `${entry.origin}:${entry.ecosystem}${entry.section ? `.${entry.section}` : ''}:${entry.name}@${entry.version}`) }
+		: undefined;
 }
 
 export interface IInspectOptions {
@@ -866,7 +933,9 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 			} catch (error) {
 				executionPlan = { ok: false, error: error instanceof Error ? error.message : String(error) };
 			}
-			const buildValidation = await validateBuildWithBuiltinTemplate(await loadBuildAuthoringData(fileService, root, project));
+			const authoring = await loadBuildAuthoringData(fileService, root, project);
+			const buildValidation = await validateBuildWithBuiltinTemplate(authoring);
+			const buildDependencies = await buildDependenciesWithBuiltinTemplate(authoring);
 			let profileTemplates: IFixtureInspection['profileTemplates'];
 			if (profileDirectory) {
 				const service = new DeployTemplateService(deployTemplateStore(fileService, URI.file(resolve(profileDirectory))));
@@ -894,6 +963,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				declarations: (project.functionScan?.declarations ?? []).map(declaration => `${declaration.source}:${declaration.name}:${declaration.executor}`),
 				...(profileTemplates ? { profileTemplates } : {}),
 				buildValidation,
+				...(buildDependencies ? { buildDependencies } : {}),
 			};
 		} finally {
 			await project.storage.close();
