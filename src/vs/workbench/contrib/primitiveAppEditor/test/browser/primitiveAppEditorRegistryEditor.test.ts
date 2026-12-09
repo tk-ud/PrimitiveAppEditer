@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { getComputedStyle } from '../../../../../base/browser/dom.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { appendRegistryEditor, REGISTRY_EDITOR_MARKERS } from '../../browser/primitiveAppEditorRegistryEditor.js';
 import { DataEditorSelection } from '../../common/dataEditor.js';
