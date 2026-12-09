@@ -66,7 +66,7 @@
 | 目的・責務 | **Function Scan**: `functions/` の Program を発見し、function_registry の executor が Code の Primitive に解決できるか検証する。解決できない executor は Load / Build を拒否する。**Function Primitive Catalog**: Catalog には Math / State / Input / Spatial / Event / Story / Data / Persistence の名前が並ぶが、Code に定義・実装されている executor は `Linear` と Persistence 用の `Save` / `Load` の 3 つのみ (それ以外は未実装で、function_registry の検証で拒否される)。**Dispatcher**: 関数名 → executor の選択と引数の受け渡しのみを行い、実行順序や状態は持たない。 |
 | 使い方 | Project Open 時に自動実行。Program は App Explorer で編集する ([W-07](01-workbench-project.md#w-07-app-explorer-と-code-editor))。 |
 | 確認状況 | 内部機能。Linear の評価は Debug Viewer で間接的に確認。 |
-| 仕様との差異 | 設計では function_registry の登録 Authority は Function Scan だが、実装の Function Scan は検証のみで function_registry に登録しない ([11 §1 #4](11-findings.md#1-不具合仕様不整合))。 |
+| 仕様との差異 | なし。以前は Function Scan が検証のみで function_registry に登録しなかったが ([11 §1 #4](11-findings.md#1-不具合仕様不整合))、Bundle `function.declaration-scan-registration` で Function Definition Declaration (`functions/**/*.function.json`) を登録するようになった ([C-02](12-application-code.md#c-02-function-definition-declaration))。 |
 | 設計資料 | DOC `App Editer.md` §13–§18, §30 Function / Program Scan |
 | 実装 | SRC `common/functionProgramScan.ts`, `common/functionPrimitive.ts`, `common/functionRegistry.ts`, `common/functionDispatcher.ts` |
 

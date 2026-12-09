@@ -222,7 +222,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | `Functions` > `Function Registry` のノードをクリックすると Function Graph Tab が開き、Inspector にその Function の Bindings が表示される (確認済)。`Registry` > `Function` ノードのクリック結果は未確認。 |
-| 操作上の制約 | `Function` グループには `New` ボタンが無い。設計上 function_registry の登録 Authority は Function Scan だが (DOC `App Editer.md` §30)、実装の Function Scan は検証のみで登録しない。**GUI からも Project Open 時にも function_registry は作られない** ため、新規 Project では Function Binding を作れない。確認できた登録経路は開発ツールの fixture generator のみ ([11 §1 #4](11-findings.md#1-不具合仕様不整合))。 |
-| 未確認 | 利用者が新規 Project に Function を登録する正規の手順 (AI / Repository 操作経由を含む)。 |
+| 操作上の制約 | `Function` グループには `New` ボタンが無い (GUI では作成しない)。function_registry の登録 Authority は Function Scan で、`functions/**/*.function.json` の Function Definition Declaration を Project Open 時と Declaration の変更検知時に登録する。手順は [C-02](12-application-code.md#c-02-function-definition-declaration) (【契約テスト】。以前の「登録経路が無い」不具合は解決済み: [11 §1 #4](11-findings.md#1-不具合仕様不整合))。 |
+| 未確認 | Declaration で登録した Function が Side Bar に表示されるまでの実機 GUI 操作。 |
 | 設計資料 | DOC `App Editer.md` §13–§17, §30 |
 | 実装 | SRC `common/functionRegistry.ts`, `common/functionProgramScan.ts` |
