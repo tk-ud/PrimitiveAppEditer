@@ -4664,8 +4664,19 @@ section:
           - "build.deploy-inspector-reveal"
           - "build.deploy-selection-lifecycle"
           - "build.deploy-template-registrar"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Implementation commit 5a7669df."
+          - "common/workbenchViews.ts subscribeInspectorDeployTemplateSync(views, onDidChangeBuildConfiguration, rerender): on the Service Build Configuration change notification it re-renders only while a Deploy Template is shown (views.deployTemplateSelection.selection !== undefined); no re-render / reveal while a Registry Selection is shown or nothing is selected; returns an IDisposable."
+          - "common/buildExportConfiguration.ts resolveDeployTemplateInspectorView(templateId, registry, service): 'Referenced by Selection' is judged from the Service Selection only (isBuildDeploySelectionReferenced); no Surface Model / select DOM value / selection argument, no copy held by the Inspector."
+          - "browser/primitiveAppEditorViews.ts PrimitiveAppEditorInspectorView.renderBody registers subscribeInspectorDeployTemplateSync(appEditor.views, appEditor.onDidChangeBuildConfiguration, refresh) in the View's Disposable lifecycle and renders the Template through resolveDeployTemplateInspectorView. Inspector Reveal triggers / lazy registration, exclusive Selection rules, Template Registry Authority, Build Configuration Persistence write rules, Code OSS extension points unchanged."
+          - "Project Switch: the existing BuildConfigurationStore epoch discards a previous Project's write (no notification, no Selection change); verified by test."
+          - "New suite 'Primitive App Editor - Inspector Selection Sync (Deploy Configuration 4)' in test/common/buildConfigurationPersistence.test.ts with a DelayedFile write stand-in, 6 passing: (1) Template select -> write completes -> Yes; no Yes before completion (ordered renders [No] then [Yes]); (2) failed write keeps the Service Selection, never Yes, Build Log error; (3) referenced Template changed to another one: old Template shown No only after the write completes; (4) two consecutive selections complete in Sequencer order and the final display matches the last Selection; (5) Project Switch during a write: the previous Project's completed write does not change the new Project's Inspector; (6) notification while a Registry Selection is shown: no re-render, no reveal."
+          - "Regression check: with the sync condition disabled, 3 of the new tests fail."
+          - "Existing Inspector Reveal tests (workbenchViews.test.ts 'Inspector reveal on Registry Selection and Deploy Template Selection', 7 tests) kept and passing."
+          - "Local: esbuild bundle + mocha tdd of all primitiveAppEditor test/common files: 495 passing, 0 failing; targeted tsc (src/tsconfig.base.json) on the changed files: no errors in changed code (only environment errors from missing @types/node / @types/mocha and pre-existing assert-narrowing lines). CI result is reported on the PR."
+          - "No earlier producer bundle required an integration fix beyond wiring the Inspector to the existing Service notification."
+          - "GUI observation (cp.build.deploy-template-registrar s18) is not a completion condition."
         remaining: []
 
       - id: "tooling.gui-debugger-command-focus"

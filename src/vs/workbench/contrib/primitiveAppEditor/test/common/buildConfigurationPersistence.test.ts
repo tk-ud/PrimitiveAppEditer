@@ -10,16 +10,16 @@ import {
 	BUILD_CONFIGURATION_FILE, BuildConfigurationFileError, BuildConfigurationItemKind, buildConfigurationInventory, BuildConfigurationLogSeverity, BuildConfigurationState, BuildConfigurationStore,
 	DEFAULT_BUILD_OUTPUT_PATH, IBuildConfigurationFileAccess, IBuildConfigurationInventory, initialBuildConfiguration, parseBuildConfiguration, serializeBuildConfiguration,
 } from '../../common/buildConfigurationPersistence.js';
-import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, isBuildExportApplicationCodeFile } from '../../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, isBuildExportApplicationCodeFile, resolveDeployTemplateInspectorView } from '../../common/buildExportConfiguration.js';
 import { IBuildAuthoringData } from '../../common/buildValidation.js';
-import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, DeployHost } from '../../common/deployProjection.js';
+import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, DeployHost } from '../../common/deployProjection.js';
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { POSTGRESQL_SEED_FILE } from '../../common/postgresqlProjection.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
-import { WorkbenchViewsModel } from '../../common/workbenchViews.js';
+import { InspectorRevealer, subscribeInspectorDeployTemplateSync, subscribeInspectorRevealTriggers, WorkbenchViewsModel } from '../../common/workbenchViews.js';
 
 const PLAYER = '00000000-0000-4000-8000-0000000000a1';
 const ENEMY = '00000000-0000-4000-8000-0000000000a2';
@@ -453,5 +453,174 @@ suite('Primitive App Editor - Build Configuration persistence (integration with 
 		assert.ok(file.writes.length > 0);
 		// The only write capability the Build Configuration has is its file (no database / Registry Service is reachable).
 		assert.deepStrictEqual(Object.keys(file).sort(), ['content', 'fail', 'path', 'writes']);
+	});
+});
+
+/** `build.configuration.json` whose writes stay pending until the test completes (`release`) or fails (`reject`) them in order. */
+class DelayedFile implements IBuildConfigurationFileAccess {
+	readonly path = BUILD_CONFIGURATION_FILE;
+	content: string | undefined;
+	private readonly pending: { content: string; resolve: () => void; reject: (error: Error) => void }[] = [];
+	private readonly waiters: (() => void)[] = [];
+	async read(): Promise<string | undefined> { return this.content; }
+	write(content: string): Promise<void> {
+		return new Promise<void>((resolve, reject) => {
+			this.pending.push({ content, resolve, reject });
+			this.waiters.splice(0).forEach(waiter => waiter());
+		});
+	}
+	/** Resolves once a write is pending. */
+	async started(): Promise<void> {
+		if (this.pending.length === 0) {
+			await new Promise<void>(resolve => this.waiters.push(resolve));
+		}
+	}
+	release(): void {
+		const write = this.pending.shift()!;
+		this.content = write.content;
+		write.resolve();
+	}
+	reject(): void {
+		this.pending.shift()!.reject(new Error('disk full'));
+	}
+}
+
+const OTHER_TEMPLATE_ID = 'other-template';
+const SELECTION_YES = 'Yes (Build / Export Configuration)';
+
+suite('Primitive App Editor - Inspector Selection Sync (Deploy Configuration 4)', () => {
+	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
+
+	/**
+	 * Service stand-in (Build Configuration store + views + Template Registry) and an Inspector stand-in subscribed like
+	 * PrimitiveAppEditorInspectorView: it re-renders on the Deploy Template selection and on the Build Configuration
+	 * change notification, and renders "Referenced by Selection" from the Service Selection only.
+	 */
+	async function harness() {
+		const file = new DelayedFile();
+		const log: ILogEntry[] = [];
+		const store = disposables.add(new BuildConfigurationStore((text, severity) => log.push({ text, severity })));
+		const views = new WorkbenchViewsModel();
+		store.applyProjectState(views, true, 'file:///a', file);
+		await store.sync(buildConfigurationInventory(authoring()));
+		const registry = createDeployTemplateRegistry([{ source: `${OTHER_TEMPLATE_ID}.yaml`, text: BUILTIN_DEPLOY_TEMPLATE_DOCUMENT.replace(`id: ${BUILTIN_DEPLOY_TEMPLATE_ID}`, `id: ${OTHER_TEMPLATE_ID}`).replace('label: "Docker Compose (default)"', 'label: "Other"') }]);
+		const service = { isBuildDeploySelectionReferenced: (id: string) => store.isReferenced(id) };
+		/** Each render records [template id, Referenced by Selection] (undefined when no Deploy Template is shown). */
+		const renders: (readonly [string, string] | undefined)[] = [];
+		const render = () => {
+			const templateId = views.deployTemplateSelection.selection;
+			const view = resolveDeployTemplateInspectorView(templateId, registry, service);
+			renders.push(view ? [templateId!, view.rows.at(-1)![1]] : undefined);
+		};
+		const offTemplate = views.deployTemplateSelection.onDidChange(() => render());
+		disposables.add(subscribeInspectorDeployTemplateSync(views, store.onDidChange, render));
+		const reveals = { count: 0 };
+		const revealer = new InspectorRevealer(() => { }, async () => { reveals.count++; });
+		const offReveal = subscribeInspectorRevealTriggers(views, () => { void revealer.reveal(); });
+		disposables.add({ dispose: () => { offTemplate(); offReveal(); } });
+		/** The Build / Export Surface Template select: sets the Deploy Template selection without waiting for the Service write. */
+		const selectOnSurface = (templateId: string) => {
+			const written = store.change({ kind: 'deploy', deploy: { template_id: templateId, host: DeployHost.Linux } }, DeployHost.Linux);
+			views.selectDeployTemplate(templateId);
+			return written;
+		};
+		const shown = () => renders.at(-1);
+		return { file, log, store, views, renders, reveals, selectOnSurface, shown };
+	}
+
+	test('Template select -> write completes -> Inspector shows Yes; no Yes is rendered before the write completes (ordered)', async () => {
+		const { file, store, renders, selectOnSurface, shown } = await harness();
+		const written = selectOnSurface(BUILTIN_DEPLOY_TEMPLATE_ID);
+		await file.started();
+		// Writing: the Service still holds the previous Selection and the Inspector does not render Yes.
+		assert.strictEqual(store.isReferenced(BUILTIN_DEPLOY_TEMPLATE_ID), false);
+		assert.deepStrictEqual(renders, [[BUILTIN_DEPLOY_TEMPLATE_ID, 'No']]);
+		file.release();
+		assert.strictEqual(await written, true);
+		// The change notification after the Service kept the new Selection re-renders the Inspector with Yes.
+		assert.deepStrictEqual(renders, [[BUILTIN_DEPLOY_TEMPLATE_ID, 'No'], [BUILTIN_DEPLOY_TEMPLATE_ID, SELECTION_YES]]);
+		assert.deepStrictEqual(shown(), [BUILTIN_DEPLOY_TEMPLATE_ID, SELECTION_YES]);
+	});
+
+	test('a failed write keeps the Service Selection and the Inspector never renders Yes', async () => {
+		const { file, log, store, renders, selectOnSurface } = await harness();
+		const written = selectOnSurface(BUILTIN_DEPLOY_TEMPLATE_ID);
+		await file.started();
+		file.reject();
+		assert.strictEqual(await written, false);
+		assert.strictEqual(store.isReferenced(BUILTIN_DEPLOY_TEMPLATE_ID), false);
+		assert.strictEqual(store.deploySelection.templateId, undefined);
+		assert.ok(renders.every(render => render?.[1] !== SELECTION_YES), JSON.stringify(renders));
+		assert.ok(log.some(entry => entry.severity === 'error'));
+	});
+
+	test('changing from the referenced Template to another one shows the old Template as No only after the write completes', async () => {
+		const { file, views, store, renders, selectOnSurface, shown } = await harness();
+		const first = selectOnSurface(BUILTIN_DEPLOY_TEMPLATE_ID);
+		await file.started();
+		file.release();
+		await first;
+		// The Inspector shows the referenced Template (e.g. selected again from the Build Side Bar) while the Surface changes the Selection.
+		const second = store.change({ kind: 'deploy', deploy: { template_id: OTHER_TEMPLATE_ID, host: DeployHost.Linux } }, DeployHost.Linux);
+		await file.started();
+		assert.deepStrictEqual(shown(), [BUILTIN_DEPLOY_TEMPLATE_ID, SELECTION_YES]);
+		const before = renders.length;
+		file.release();
+		assert.strictEqual(await second, true);
+		assert.deepStrictEqual(renders.slice(before), [[BUILTIN_DEPLOY_TEMPLATE_ID, 'No']]);
+		views.selectDeployTemplate(OTHER_TEMPLATE_ID);
+		assert.deepStrictEqual(shown(), [OTHER_TEMPLATE_ID, SELECTION_YES]);
+	});
+
+	test('two consecutive selections complete in Sequencer order and the final display matches the last Selection', async () => {
+		const { file, store, selectOnSurface, shown } = await harness();
+		const first = selectOnSurface(BUILTIN_DEPLOY_TEMPLATE_ID);
+		const second = selectOnSurface(OTHER_TEMPLATE_ID);
+		await file.started();
+		file.release();
+		assert.strictEqual(await first, true);
+		// The first write completed: the Inspector (showing the second Template) still renders No for it.
+		assert.deepStrictEqual(shown(), [OTHER_TEMPLATE_ID, 'No']);
+		await file.started();
+		file.release();
+		assert.strictEqual(await second, true);
+		assert.strictEqual(store.deploySelection.templateId, OTHER_TEMPLATE_ID);
+		assert.deepStrictEqual(shown(), [OTHER_TEMPLATE_ID, SELECTION_YES]);
+	});
+
+	test('a write of the previous Project completing after a Project Switch does not change the Inspector of the new Project', async () => {
+		const { file, store, views, renders, selectOnSurface, shown } = await harness();
+		const written = selectOnSurface(BUILTIN_DEPLOY_TEMPLATE_ID);
+		await file.started();
+		const next = new DelayedFile();
+		store.applyProjectState(views, true, 'file:///b', next);
+		// The new Project's Open sync is queued behind the previous Project's pending write.
+		const opened = store.sync(buildConfigurationInventory(authoring()));
+		// The new Project's Inspector shows the Template from its own (unselected) Service Selection.
+		views.selectDeployTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
+		assert.deepStrictEqual(shown(), [BUILTIN_DEPLOY_TEMPLATE_ID, 'No']);
+		const before = renders.length;
+		file.release();
+		assert.strictEqual(await written, false, 'the previous Project write is discarded');
+		await opened;
+		assert.strictEqual(store.isReferenced(BUILTIN_DEPLOY_TEMPLATE_ID), false);
+		assert.strictEqual(next.content, undefined);
+		assert.ok(renders.slice(before).every(render => render?.[1] === 'No'), JSON.stringify(renders.slice(before)));
+		assert.deepStrictEqual(shown(), [BUILTIN_DEPLOY_TEMPLATE_ID, 'No']);
+	});
+
+	test('a Build Configuration change notification while a Registry Selection is shown changes nothing and does not reveal', async () => {
+		const { file, store, views, renders, reveals } = await harness();
+		views.selection.select({ uuid: PLAYER });
+		const revealsBefore = reveals.count;
+		const rendersBefore = renders.length;
+		const written = store.change({ kind: 'deploy', deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: DeployHost.Linux } }, DeployHost.Linux);
+		await file.started();
+		file.release();
+		assert.strictEqual(await written, true);
+		assert.strictEqual(renders.length, rendersBefore);
+		assert.strictEqual(reveals.count, revealsBefore);
+		assert.deepStrictEqual(views.selection.selection, { uuid: PLAYER });
+		assert.strictEqual(views.deployTemplateSelection.selection, undefined);
 	});
 });
