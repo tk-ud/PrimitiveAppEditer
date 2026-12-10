@@ -1,0 +1,5 @@
+s01 | Open the Registry view | passed
+s02 | Selecting Table A selects only A and the Inspector presents A | passed
+s03 | Selecting Table B selects only B and the Inspector presents B | passed
+s04 | Inspector Open shows B's definition in one Editor Area tab | passed
+s05 | Opening again reuses the definition tab | passed

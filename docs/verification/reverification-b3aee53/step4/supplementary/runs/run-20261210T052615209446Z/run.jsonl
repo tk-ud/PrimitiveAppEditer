@@ -1,0 +1,34 @@
+{"ts": "2026-12-10T05:26:15.219446+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-checklists", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-checklists\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.build.deploy-template-registrar/empty-project+invalid-template"}
+{"ts": "2026-12-10T05:26:21.049802+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-checklists", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-checklists\\seeded-project"}
+{"ts": "2026-12-10T05:26:25.972304+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-checklists", "writes": null, "workspace": "fixture:seeded-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:26:25.992302+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s01"}
+{"ts": "2026-12-10T05:26:26.615805+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:26:26.615805+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s02"}
+{"ts": "2026-12-10T05:26:27.058802+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:26:27.059302+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s03"}
+{"ts": "2026-12-10T05:26:27.332279+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:26:27.332279+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s04"}
+{"ts": "2026-12-10T05:26:27.630364+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:26:27.630865+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s05"}
+{"ts": "2026-12-10T05:26:28.021429+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:26:28.021429+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s06"}
+{"ts": "2026-12-10T05:26:28.149428+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:26:28.149927+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s06b"}
+{"ts": "2026-12-10T05:26:28.384542+00:00", "event": "step_passed", "step": "s06b"}
+{"ts": "2026-12-10T05:26:28.385041+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s07"}
+{"ts": "2026-12-10T05:26:28.673122+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:26:28.673122+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s08"}
+{"ts": "2026-12-10T05:26:28.724623+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:26:28.724623+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s09"}
+{"ts": "2026-12-10T05:26:28.732124+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:26:28.732124+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s10"}
+{"ts": "2026-12-10T05:26:28.738623+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:26:28.739124+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s11"}
+{"ts": "2026-12-10T05:26:28.924625+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:26:28.924625+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s12"}
+{"ts": "2026-12-10T05:26:28.981123+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:26:28.981623+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s13"}
+{"ts": "2026-12-10T05:26:29.620123+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:26:29.620123+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s14"}
+{"ts": "2026-12-10T05:26:34.969775+00:00", "event": "step_failed", "step": "s14", "kind": "expectation_failed", "marker": "validation", "expected": "data-pae-state equals 'valid'", "actual": "'invalid'", "error": "expectation attribute on 'validation' failed"}
+{"ts": "2026-12-10T05:26:36.999117+00:00", "event": "stopped", "checkpoint": "cp.build.export-checklists"}

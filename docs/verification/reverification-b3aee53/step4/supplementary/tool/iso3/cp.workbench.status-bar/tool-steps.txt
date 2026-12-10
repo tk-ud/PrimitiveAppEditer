@@ -1,0 +1,9 @@
+s01 | Runtime is Stopped and Build is Not Built for the opened Project | passed
+s02 | Open the App Debug view | passed
+s03 | Open the Debug Viewer (Preview not stepped yet) | passed
+s04 | A Preview step changes the Runtime status (Paused after the frame) | passed
+s05 | Open the Build view | passed
+s06 | Open Build / Export Configuration | passed
+s07 | A valid selection keeps Build Not Built | passed
+s08 | A successful Build / Export shows Exported | passed
+s09 | An invalid Validation shows Invalid | passed

@@ -1,0 +1,61 @@
+[
+ {
+  "t": "14:26:13",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "14:26:14",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9298"
+  ]
+ },
+ {
+  "t": "14:26:14",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "14:26:34",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Deploy host / Template selection is not kept when the Surface is re-opened', 'category': 'build-selection', 'suspected_bundles': ['build.deploy', 'build.deploy-ui-conformance']}\n[expectation_failed] expectation attribute on 'validation' failed\nexpected: data-pae-state equals 'valid'\nactual: 'invalid'\nmarker: validation (marker:build.export.validation)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052615209446Z\\screenshots\\cp.build.export-checklists\\s14.png"
+  ]
+ },
+ {
+  "t": "14:26:37",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Deploy host / Template selection is not kept when the Surface is re-opened', 'category': 'build-selection', 'suspected_bundles': ['build.deploy', 'build.deploy-ui-conformance']}\n[expectation_failed] expectation attribute on 'validation' failed\nexpected: data-pae-state equals 'valid'\nactual: 'invalid'\nmarker: validation (marker:build.export.validation)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052615209446Z\\screenshots\\cp.build.export-checklists\\s14.png"
+  ]
+ },
+ {
+  "t": "14:26:37",
+  "kind": "log",
+  "v": [
+   "cp.build.export-checklists: Stopped -> failed"
+  ]
+ },
+ {
+  "t": "14:26:39",
+  "kind": "status",
+  "v": [
+   "diagnostics: written 1 record(s)"
+  ]
+ },
+ {
+  "t": "14:26:39",
+  "kind": "detail",
+  "v": [
+   "[expectation_failed] expectation attribute on 'validation' failed\nexpected: data-pae-state equals 'valid'\nactual: 'invalid'\nmarker: validation (marker:build.export.validation)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052615209446Z\\screenshots\\cp.build.export-checklists\\s14.png"
+  ]
+ }
+]

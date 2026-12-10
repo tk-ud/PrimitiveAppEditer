@@ -1,0 +1,21 @@
+{"ts": "2026-12-10T05:29:53.895918+00:00", "event": "workspace_open", "checkpoint": "cp.function.declaration-registration", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.function.declaration-registration\\declared-function-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.function-graph.edge-edit/seeded-project-pending-dependency"}
+{"ts": "2026-12-10T05:29:59.649367+00:00", "event": "workspace_opened", "checkpoint": "cp.function.declaration-registration", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.function.declaration-registration\\declared-function-project"}
+{"ts": "2026-12-10T05:30:04.639370+00:00", "event": "workspace_precondition", "checkpoint": "cp.function.declaration-registration", "writes": null, "workspace": "fixture:declared-function-project (no function_registry rows; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:30:04.659366+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s01"}
+{"ts": "2026-12-10T05:30:05.477868+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:30:05.478368+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s02"}
+{"ts": "2026-12-10T05:30:05.529866+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:30:05.529866+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s03"}
+{"ts": "2026-12-10T05:30:05.543366+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:30:05.543866+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s04"}
+{"ts": "2026-12-10T05:30:06.322366+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:30:06.322865+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s05"}
+{"ts": "2026-12-10T05:30:06.875388+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:30:06.875388+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s06"}
+{"ts": "2026-12-10T05:30:07.117730+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:30:07.117730+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s07"}
+{"ts": "2026-12-10T05:30:07.328490+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:30:07.328988+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s08"}
+{"ts": "2026-12-10T05:30:07.456388+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:30:07.456388+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s09"}
+{"ts": "2026-12-10T05:30:07.549890+00:00", "event": "step_passed", "step": "s09"}

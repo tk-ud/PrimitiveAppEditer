@@ -1,0 +1,38 @@
+run: run-20261210T053459500730Z
+checkpoints:
+- checkpoint: cp.renderer.asset-navigation
+  result: passed
+  message: ''
+  steps:
+  - id: s01
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s02
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s03
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s04
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []

@@ -1,0 +1,4 @@
+s01 | Renderer view lists Renderer Registry and Renderer Binding | passed
+s02 | Renderer click updates the Inspector and opens the Renderer Editor tab | passed
+s03 | Assets view shows the Asset Tree | passed
+s04 | Asset click opens the Asset Editor tab with kind / source | passed

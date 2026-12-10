@@ -1,0 +1,40 @@
+{"ts": "2026-12-10T05:25:47.401794+00:00", "event": "workspace_open", "checkpoint": "cp.build.deploy-template-registrar", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.deploy-template-registrar\\empty-project+invalid-template", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.build.application-dependencies/dependency-declaration-project"}
+{"ts": "2026-12-10T05:25:52.988914+00:00", "event": "workspace_opened", "checkpoint": "cp.build.deploy-template-registrar", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.deploy-template-registrar\\empty-project+invalid-template"}
+{"ts": "2026-12-10T05:25:57.628912+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.deploy-template-registrar", "writes": "profile", "workspace": "fixture:empty-project (generated with --profile-kind invalid-template; opened by the Tool with --fixtures)", "profile": "invalid-template", "problem": null}
+{"ts": "2026-12-10T05:25:57.644413+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s01"}
+{"ts": "2026-12-10T05:25:58.365912+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:25:58.365912+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s02"}
+{"ts": "2026-12-10T05:25:58.482912+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:25:58.483412+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s03"}
+{"ts": "2026-12-10T05:25:58.849911+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:25:58.849911+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s04"}
+{"ts": "2026-12-10T05:25:59.157911+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:25:59.157911+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s05"}
+{"ts": "2026-12-10T05:25:59.230431+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:25:59.230431+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s06"}
+{"ts": "2026-12-10T05:25:59.343430+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:25:59.343930+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s07"}
+{"ts": "2026-12-10T05:25:59.419851+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:25:59.419851+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s08"}
+{"ts": "2026-12-10T05:25:59.495849+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:25:59.496349+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s09"}
+{"ts": "2026-12-10T05:25:59.550350+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:25:59.550853+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s10"}
+{"ts": "2026-12-10T05:25:59.557350+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:25:59.557851+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s11"}
+{"ts": "2026-12-10T05:25:59.563350+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:25:59.563851+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s12"}
+{"ts": "2026-12-10T05:25:59.645933+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:25:59.645933+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s13"}
+{"ts": "2026-12-10T05:25:59.756433+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:25:59.756433+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s14"}
+{"ts": "2026-12-10T05:25:59.912387+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:25:59.912887+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s15"}
+{"ts": "2026-12-10T05:26:00.031968+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:26:00.032470+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s16"}
+{"ts": "2026-12-10T05:26:00.174507+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:26:00.175008+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s17"}
+{"ts": "2026-12-10T05:26:00.376149+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-10T05:26:00.376149+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s18"}
+{"ts": "2026-12-10T05:26:05.839147+00:00", "event": "step_failed", "step": "s18", "kind": "expectation_failed", "marker": "inspector.template", "expected": "text contains 'Yes (Build / Export Configuration)'", "actual": "'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'", "error": "expectation text_contains on 'inspector.template' failed"}
+{"ts": "2026-12-10T05:26:07.871880+00:00", "event": "stopped", "checkpoint": "cp.build.deploy-template-registrar"}

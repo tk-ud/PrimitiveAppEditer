@@ -1,0 +1,19 @@
+s01 | Open the Registry view | passed
+s02 | Select Table A (name enemy) | passed
+s03 | Focus the Name Control | passed
+s04 | Move to the end of 'enemy' | passed
+s04a | Clear 'enemy' (1/5) | passed
+s04b | Clear 'enemy' (2/5) | passed
+s04c | Clear 'enemy' (3/5) | passed
+s04d | Clear 'enemy' (4/5) | passed
+s04e | Clear 'enemy' (5/5) | passed
+s05 | Enter the uppercase name 'Enemy' | passed
+s06 | Commit: the name rule is an Inline Message and Save is disabled | passed
+s07 | Select Table B (name enemy_2) | passed
+s08 | Focus the Name Control | passed
+s09 | Move to the end of 'enemy_2' | passed
+s09a | Delete '2' | passed
+s09b | Delete '_' (the value is now 'enemy') | passed
+s10 | Commit: the physical name collision is an Inline Message and Save is disabled | passed
+s11 | Select Table A again: its stored name is presented without a message | passed
+s12 | Select Table B again: its stored name is presented without a message | passed

@@ -1,0 +1,16 @@
+s01 | Open the Debug view | passed
+s02 | The Application Canvas shows the one Renderer Binding as a DOM item | passed
+s03 | Canvas item click shows the renderer binding in the Inspector | passed
+s04 | Camera reset shows the identity view transform | passed
+s05 | Camera pan moves the view | passed
+s06 | Camera zoom scales the view | passed
+s07 | Camera reset returns to the identity view transform | passed
+s08 | Open the Build view | passed
+s09 | Open the Bottom Panel | passed
+s10 | Focus the writable Fatigue value of Alice | passed
+s11 | Select the current value | passed
+s12 | Enter the new Runtime value | passed
+s13 | Commit the Direct Manipulation: Runtime State panel and Canvas reflect it | passed
+s14 | Preview step advances a frame and writes Runtime State / Function Output / Event Log entries | passed
+s15 | Open the Data view | passed
+s16 | Raw Data in the Data Grid is unchanged (Runtime writes never reach SQLite) | passed

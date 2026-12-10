@@ -1,0 +1,107 @@
+{"ts": "2026-12-10T05:32:09.532249+00:00", "event": "workspace_open", "checkpoint": "cp.registry.column-unique-array", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.column-unique-array\\uuid-relation-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.inspector.save-pointer/seeded-project"}
+{"ts": "2026-12-10T05:32:15.258081+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.column-unique-array", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.column-unique-array\\uuid-relation-project"}
+{"ts": "2026-12-10T05:32:20.129081+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.column-unique-array", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:32:20.149081+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s01"}
+{"ts": "2026-12-10T05:32:20.940583+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:32:20.940583+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s02"}
+{"ts": "2026-12-10T05:32:21.282643+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:32:21.283141+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s03"}
+{"ts": "2026-12-10T05:32:21.387728+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:32:21.387728+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s04"}
+{"ts": "2026-12-10T05:32:21.742215+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:32:21.742215+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s05"}
+{"ts": "2026-12-10T05:32:21.802215+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:32:21.802215+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s06"}
+{"ts": "2026-12-10T05:32:22.143465+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:32:22.143465+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s07"}
+{"ts": "2026-12-10T05:32:22.347329+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:32:22.347329+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s07b"}
+{"ts": "2026-12-10T05:32:22.417829+00:00", "event": "step_passed", "step": "s07b"}
+{"ts": "2026-12-10T05:32:22.417829+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s08"}
+{"ts": "2026-12-10T05:32:22.436830+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:32:22.437329+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09"}
+{"ts": "2026-12-10T05:32:22.441830+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:32:22.442329+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09a"}
+{"ts": "2026-12-10T05:32:22.448328+00:00", "event": "step_passed", "step": "s09a"}
+{"ts": "2026-12-10T05:32:22.448829+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09b"}
+{"ts": "2026-12-10T05:32:22.455329+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-10T05:32:22.455329+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09c"}
+{"ts": "2026-12-10T05:32:22.461330+00:00", "event": "step_passed", "step": "s09c"}
+{"ts": "2026-12-10T05:32:22.461828+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09d"}
+{"ts": "2026-12-10T05:32:22.467830+00:00", "event": "step_passed", "step": "s09d"}
+{"ts": "2026-12-10T05:32:22.468330+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09e"}
+{"ts": "2026-12-10T05:32:22.474832+00:00", "event": "step_passed", "step": "s09e"}
+{"ts": "2026-12-10T05:32:22.475330+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09f"}
+{"ts": "2026-12-10T05:32:22.480831+00:00", "event": "step_passed", "step": "s09f"}
+{"ts": "2026-12-10T05:32:22.480831+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09g"}
+{"ts": "2026-12-10T05:32:22.486330+00:00", "event": "step_passed", "step": "s09g"}
+{"ts": "2026-12-10T05:32:22.486330+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09h"}
+{"ts": "2026-12-10T05:32:22.492830+00:00", "event": "step_passed", "step": "s09h"}
+{"ts": "2026-12-10T05:32:22.493330+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s10"}
+{"ts": "2026-12-10T05:32:22.548350+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:32:22.548350+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s11"}
+{"ts": "2026-12-10T05:32:22.592348+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:32:22.592848+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s12"}
+{"ts": "2026-12-10T05:32:22.892398+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:32:22.892900+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s13"}
+{"ts": "2026-12-10T05:32:23.037899+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:32:23.037899+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s14"}
+{"ts": "2026-12-10T05:32:23.136342+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:32:23.136342+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s15"}
+{"ts": "2026-12-10T05:32:23.370958+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:32:23.370958+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s16"}
+{"ts": "2026-12-10T05:32:23.945024+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:32:23.945522+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s17"}
+{"ts": "2026-12-10T05:32:24.157080+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-10T05:32:24.157581+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s18"}
+{"ts": "2026-12-10T05:32:24.469648+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-10T05:32:24.470148+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s19"}
+{"ts": "2026-12-10T05:32:24.542168+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-10T05:32:24.542168+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s20"}
+{"ts": "2026-12-10T05:32:24.588633+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-10T05:32:24.588633+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s21"}
+{"ts": "2026-12-10T05:32:24.629634+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-10T05:32:24.629634+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s22"}
+{"ts": "2026-12-10T05:32:24.736201+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-10T05:32:24.736201+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s23"}
+{"ts": "2026-12-10T05:32:24.783008+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-10T05:32:24.783510+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s24"}
+{"ts": "2026-12-10T05:32:24.858508+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-10T05:32:24.859007+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s25"}
+{"ts": "2026-12-10T05:32:25.095111+00:00", "event": "step_passed", "step": "s25"}
+{"ts": "2026-12-10T05:32:25.095111+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s26"}
+{"ts": "2026-12-10T05:32:25.306132+00:00", "event": "step_passed", "step": "s26"}
+{"ts": "2026-12-10T05:32:25.306631+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s27"}
+{"ts": "2026-12-10T05:32:25.326632+00:00", "event": "step_passed", "step": "s27"}
+{"ts": "2026-12-10T05:32:25.327133+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28"}
+{"ts": "2026-12-10T05:32:25.332132+00:00", "event": "step_passed", "step": "s28"}
+{"ts": "2026-12-10T05:32:25.332632+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28a"}
+{"ts": "2026-12-10T05:32:25.338131+00:00", "event": "step_passed", "step": "s28a"}
+{"ts": "2026-12-10T05:32:25.338631+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28b"}
+{"ts": "2026-12-10T05:32:25.344132+00:00", "event": "step_passed", "step": "s28b"}
+{"ts": "2026-12-10T05:32:25.344132+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28c"}
+{"ts": "2026-12-10T05:32:25.350632+00:00", "event": "step_passed", "step": "s28c"}
+{"ts": "2026-12-10T05:32:25.351132+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28d"}
+{"ts": "2026-12-10T05:32:25.357134+00:00", "event": "step_passed", "step": "s28d"}
+{"ts": "2026-12-10T05:32:25.357631+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28e"}
+{"ts": "2026-12-10T05:32:25.362631+00:00", "event": "step_passed", "step": "s28e"}
+{"ts": "2026-12-10T05:32:25.363132+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s29"}
+{"ts": "2026-12-10T05:32:25.415640+00:00", "event": "step_passed", "step": "s29"}
+{"ts": "2026-12-10T05:32:25.416141+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s30"}
+{"ts": "2026-12-10T05:32:25.653639+00:00", "event": "step_passed", "step": "s30"}
+{"ts": "2026-12-10T05:32:25.654140+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s31"}
+{"ts": "2026-12-10T05:32:26.291649+00:00", "event": "step_passed", "step": "s31"}
+{"ts": "2026-12-10T05:32:26.292149+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s32"}
+{"ts": "2026-12-10T05:32:26.608576+00:00", "event": "step_passed", "step": "s32"}
+{"ts": "2026-12-10T05:32:26.609077+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s33"}
+{"ts": "2026-12-10T05:32:26.681133+00:00", "event": "step_passed", "step": "s33"}
+{"ts": "2026-12-10T05:32:26.681133+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s34"}
+{"ts": "2026-12-10T05:32:26.727996+00:00", "event": "step_passed", "step": "s34"}
+{"ts": "2026-12-10T05:32:26.727996+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s35"}
+{"ts": "2026-12-10T05:32:26.799496+00:00", "event": "step_passed", "step": "s35"}
+{"ts": "2026-12-10T05:32:26.799496+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s36"}
+{"ts": "2026-12-10T05:32:26.905311+00:00", "event": "step_passed", "step": "s36"}
+{"ts": "2026-12-10T05:32:26.905311+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s37"}
+{"ts": "2026-12-10T05:32:27.180672+00:00", "event": "step_passed", "step": "s37"}
+{"ts": "2026-12-10T05:32:27.181175+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s38"}
+{"ts": "2026-12-10T05:32:27.493184+00:00", "event": "step_passed", "step": "s38"}

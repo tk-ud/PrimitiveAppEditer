@@ -1,0 +1,18 @@
+s01 | Open the Registry view; Table / Relation / Enum / Renderer offer New | passed
+s01b | Hover the Enum group row; its New Enum action is shown | passed
+s02 | New Enum creates enum_1, selects it and opens its Registry Editor tab titled enum_1 | passed
+s03 | Focus the Inspector name Control | passed
+s04 | Select the stored name | passed
+s05 | Delete the stored name | passed
+s06 | Enter the name 'status' | passed
+s07 | Commit the name; Save becomes enabled | passed
+s08 | Save the name; the Registry Editor tab is retitled 'status' | passed
+s09 | Hover the Enum group row again | passed
+s10 | New Enum creates a second Enum (default name enum_1 again) in its own tab | passed
+s11 | Focus the Inspector name Control of the second Enum | passed
+s12 | Select the stored name | passed
+s13 | Delete the stored name | passed
+s14 | Enter the name 'priority' | passed
+s15 | Commit the name; Save becomes enabled | passed
+s16 | Save the name; tabs 'status' and 'priority' are open and no 'enum_1' tab remains | passed
+s17 | Reopen 'status' from the Side Bar; its existing tab is reused | passed

@@ -1,0 +1,7 @@
+requirements 133, units 38, test cases 136, decisions 23
+FAIL CORE-B04: state not started != roadmap status implemented
+FAIL CORE-B04: implemented but still blocks units
+FAIL CORE-B05: state not started != roadmap status implemented
+FAIL CORE-B05: implemented but still blocks units
+FAIL CORE-G2: state not started != roadmap status implemented
+FAIL CORE-G2: implemented but still blocks units

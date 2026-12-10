@@ -1,0 +1,24 @@
+s01 | Open the Registry view: no imported definition is listed | passed
+s02 | Show the Code OSS Explorer (keybinding) | passed
+s03 | Expand config: both Import files are listed | passed
+s04 | Clear the notifications before the Import | passed
+s05 | The Context Menu of config/registry-import-invalid.json offers Import into Registry | passed
+s06 | Import into Registry asks for confirmation with the relative path and the counts | passed
+s07 | Confirming the invalid file shows an Error Notification with the column position and its reason | passed
+s08 | Registry view: neither the invalid file's Table nor its valid Enum is registered | passed
+s09 | Show the Code OSS Explorer again | passed
+s10 | Clear the notifications before the Import | passed
+s11 | The Context Menu of config/registry-import.json offers Import into Registry | passed
+s12 | The confirmation Dialog shows the relative path and Tables: 2, Enums: 1, Relations: 1 | passed
+s13 | Confirming imports the file and shows the success Notification with counts and names | passed
+s14 | Registry view lists the imported Tables, Enum and Relation and Table 'task' is Selected | passed
+s15 | Open Table 'task': its Registry Editor Tab lists the three columns with their kinds | passed
+s16 | Column 'title' is first (Move up disabled) | passed
+s17 | Column 'priority' is in the middle (moves both ways) | passed
+s18 | Column 'owner' is last (Move down disabled) | passed
+s19 | Show the Code OSS Explorer again | passed
+s20 | Clear the notifications before the Import | passed
+s21 | The Context Menu of config/registry-import.json offers Import into Registry | passed
+s22 | Import into Registry asks for confirmation again | passed
+s23 | Confirming the same file again shows an Error Notification (uuids already used by the Registry) | passed
+s24 | Registry view: each imported definition is still listed once | passed

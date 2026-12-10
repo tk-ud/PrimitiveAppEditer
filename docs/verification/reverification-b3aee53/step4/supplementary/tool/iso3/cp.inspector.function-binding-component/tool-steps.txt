@@ -1,0 +1,20 @@
+s01 | Open the Functions view | passed
+s02 | Selecting Function Binding B1 shows its component (and opens the Function Graph) | passed
+s03 | execution.kind -> event | passed
+s04 | Source of input x -> time | passed
+s05 | Focus the constant value of parameter a (label click) | passed
+s06 | Move to the end of the stored value | passed
+s07 | Clear the stored value '1' | passed
+s08 | Enter 2 | passed
+s09 | Commit the parameter Edit Value | passed
+s10 | merge -> overlay; the edited component can be saved | passed
+s11 | Header Save updates the Function Graph Node | passed
+s12 | Source of input x -> input: the key field appears and Save waits for a key | passed
+s13 | Enter the key (label click focuses the key input) | passed
+s14 | Commit the key Edit Value | passed
+s15 | Header Save stores source input with key 'jump' | passed
+s16 | The Functions view Input list shows 'jump' referenced by B1 | passed
+s17 | Open the Data view | passed
+s18 | Raw Data 'Player' opens the Data Grid | passed
+s19 | Select row Alice | passed
+s20 | Add Binding offers the Registry Function candidates; nothing is saved without a candidate | passed

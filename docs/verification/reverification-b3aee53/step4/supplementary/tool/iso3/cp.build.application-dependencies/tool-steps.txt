@@ -1,0 +1,28 @@
+s01 | Open the Build view | passed
+s02 | Build / Export Configuration lists the declaration as an Included Config item | passed
+s03 | With Template docker-compose-default the configuration is valid and lists generated and declared dependencies | passed
+s04 | Excluding the declaration in Config shows it as not selected and drops the declared dependencies | passed
+s05 | Including the declaration again brings the declared dependencies back | passed
+s06 | Show the Code OSS Explorer (keybinding) | passed
+s07 | Expand the config folder | passed
+s08 | Open the declaration in the Code Editor with focus (double click) | passed
+s09a | Line 2 | passed
+s09b | Line 3 | passed
+s09c | Line 4 | passed
+s09d | Line 5 | passed
+s09e | Line 6 | passed
+s09f | Line 7 (the npm dependency entry) | passed
+s09g | End of line 7 (after the closing quote of "1.0.0") | passed
+s09h | Before the closing quote | passed
+s09i | Before the last '0' | passed
+s09j | Before the second '.' | passed
+s09k | Before the middle '0' | passed
+s09l | Before the first '.' | passed
+s09m | Before '1' (just after the opening quote) | passed
+s10 | Make the npm version a range: "^1.0.0" | passed
+s11 | Save the declaration | passed
+s12 | The range version is rejected with the file path and key; the Build / Export action is disabled | passed
+s13 | Return to the declaration in the Code Editor (cursor kept after '^') | passed
+s14 | Delete '^' (the version is exact again) | passed
+s15 | Save the declaration | passed
+s16 | The exact version validates again and the declared npm dependency is listed | passed

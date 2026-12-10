@@ -1,0 +1,14 @@
+s01 | Open the Registry view; Table / Relation / Enum / Renderer offer New | passed
+s01b | Hover the Table group row; its New Table action is shown | passed
+s02 | New Table creates table_1, selects it and opens its Registry Editor tab | passed
+s03 | The Inspector schema Select defaults to items; the Registry Editor Tab shows Schema: items | passed
+s04 | Choose schema logs in the Inspector; Save becomes enabled | passed
+s05 | Save moves the Table to logs; the Registry Editor Tab shows Schema: logs | passed
+s06 | Open the Data view; the Table keeps its identity (Physical Table and Raw Data nodes) | passed
+s07 | Select the Raw Data of table_1 (opens its Data Grid tab) | passed
+s08 | Inspector Open shows the Physical Table definition in the logs namespace | passed
+s09 | Choose schema items again in the Inspector | passed
+s10 | Save moves the Table back to items; the Physical Table definition follows | passed
+s11 | Close the Physical Table tab | passed
+s12 | Close the Data Grid tab; the Registry Editor Tab of table_1 is active again | passed
+s13 | The Registry Editor Tab shows Schema: items | passed

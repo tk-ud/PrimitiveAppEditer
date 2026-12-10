@@ -1,0 +1,4 @@
+[expectation_failed] expectation text_contains on 'inspector.template' failed
+expected: text contains 'Yes (Build / Export Configuration)'
+actual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'
+marker: inspector.template (marker:inspector.deploy-template)

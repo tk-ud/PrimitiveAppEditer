@@ -1,0 +1,46 @@
+== gen iso3 2026-12-10T05:24:35Z
+gen 0
+E:\tmp\pae-reverify-b3aee53-iso3\empty-project+invalid-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-reverify-b3aee53-iso3\seeded-project+timezone-tokyo.user-data\User\settings.json {"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo", "files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+== phase A
+ready 9298
+cp.build.application-dependencies log cp.build.application-dependencies: Finished -> passed
+cp.build.deploy-template-registrar 
+cp.build.export-checklists 
+cp.build.export-configuration log cp.build.export-configuration: Finished -> passed
+cp.build.export-scaffold log cp.build.export-scaffold: Finished -> passed
+cp.completion.authoring-flow log cp.completion.authoring-flow: Finished -> passed
+cp.data.grid-selection log cp.data.grid-selection: Finished -> passed
+cp.data.grid-structural-edit log cp.data.grid-structural-edit: Finished -> passed
+cp.data.uuid-column-input log cp.data.uuid-column-input: Finished -> passed
+cp.debug-viewer.canvas-preview log cp.debug-viewer.canvas-preview: Finished -> passed
+cp.editor.surfaces log cp.editor.surfaces: Finished -> passed
+cp.editor.surfaces-content log cp.editor.surfaces-content: Finished -> passed
+cp.function-graph.edge-edit log cp.function-graph.edge-edit: Finished -> passed
+cp.function.declaration-registration log cp.function.declaration-registration: Finished -> passed
+cp.inspector.binding-section log cp.inspector.binding-section: Finished -> passed
+cp.inspector.function-binding-component log cp.inspector.function-binding-component: Finished -> passed
+cp.inspector.function-binding-constructor log cp.inspector.function-binding-constructor: Finished -> passed
+cp.inspector.property-edit log cp.inspector.property-edit: Finished -> passed
+cp.inspector.registry-name-validation log cp.inspector.registry-name-validation: Finished -> passed
+cp.inspector.save-pointer log cp.inspector.save-pointer: Finished -> passed
+cp.registry.column-unique-array log cp.registry.column-unique-array: Finished -> passed
+cp.registry.definition-edit log cp.registry.definition-edit: Finished -> passed
+cp.registry.duplicate-name-selection log cp.registry.duplicate-name-selection: Finished -> passed
+cp.registry.enum-value-display log cp.registry.enum-value-display: Finished -> passed
+cp.registry.json-import log cp.registry.json-import: Finished -> passed
+cp.registry.relation-identity log cp.registry.relation-identity: Finished -> passed
+cp.registry.relation-join-validation log cp.registry.relation-join-validation: Finished -> passed
+cp.registry.table-namespace log cp.registry.table-namespace: Finished -> passed
+cp.renderer.asset-navigation log cp.renderer.asset-navigation: Finished -> passed
+cp.workbench.app-explorer-programs log cp.workbench.app-explorer-programs: Finished -> passed
+cp.workbench.project-open log cp.workbench.project-open: Finished -> passed
+cp.workbench.project-switch log cp.workbench.project-switch: Finished -> passed
+cp.workbench.status-bar log cp.workbench.status-bar: Finished -> passed
+cp.workbench.tab-title-rename log cp.workbench.tab-title-rename: Finished -> passed
+cp.workbench.views log cp.workbench.views: Finished -> passed
+cp.build.export-selection-persistence 
+== phase B
+ready 9299
+cp.data.value-display log cp.data.value-display: Finished -> passed
+== done iso3 2026-12-10T05:38:22Z

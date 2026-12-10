@@ -1,0 +1,11 @@
+s01 | Open the Registry view; the Relation 'Account Ref' is listed | passed
+s02 | Open 'Account Ref': its Registry Editor Tab shows one join and no Inline Message | passed
+s03 | Add Join asks for the join table | passed
+s04 | Pick join table 'Account': the main column candidates offer 'Row Identity' without a reason | passed
+s05 | Pick main column 'Row Identity': 'Name' / 'Code' show the uuid-only reason and 'Row Identity' the both-Row-Identity reason | passed
+s06 | Pick 'Name' anyway: no join is added and the Inline Message shows the reason | passed
+s07 | Add Join again asks for the join table | passed
+s08 | Pick join table 'Account': the main column is asked | passed
+s09 | Pick main column 'User' (uuid): 'Row Identity' and 'Name' are offered without a reason | passed
+s10 | Pick join column 'Row Identity': the relation type is asked | passed
+s11 | Pick relation type 'left': the join is added and the Inline Message is cleared | passed

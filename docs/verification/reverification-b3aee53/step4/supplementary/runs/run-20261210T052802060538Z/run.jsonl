@@ -1,0 +1,25 @@
+{"ts": "2026-12-10T05:28:02.071040+00:00", "event": "workspace_open", "checkpoint": "cp.data.grid-structural-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.data.grid-structural-edit\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.data.grid-selection/seeded-project"}
+{"ts": "2026-12-10T05:28:07.819746+00:00", "event": "workspace_opened", "checkpoint": "cp.data.grid-structural-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.data.grid-structural-edit\\seeded-project"}
+{"ts": "2026-12-10T05:28:12.834246+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.grid-structural-edit", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable copy generated for this run; player 3 rows; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:28:12.857745+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s01"}
+{"ts": "2026-12-10T05:28:13.463745+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:28:13.463745+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s02"}
+{"ts": "2026-12-10T05:28:13.858245+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:28:13.858245+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s03"}
+{"ts": "2026-12-10T05:28:14.099262+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:28:14.099262+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s04"}
+{"ts": "2026-12-10T05:28:14.186263+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:28:14.186763+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s05"}
+{"ts": "2026-12-10T05:28:14.231263+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:28:14.231763+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s06"}
+{"ts": "2026-12-10T05:28:14.554927+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:28:14.554927+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s06b"}
+{"ts": "2026-12-10T05:28:14.592928+00:00", "event": "step_passed", "step": "s06b"}
+{"ts": "2026-12-10T05:28:14.593426+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s07"}
+{"ts": "2026-12-10T05:28:14.690426+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:28:14.690426+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s08"}
+{"ts": "2026-12-10T05:28:14.882446+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:28:14.882446+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s09"}
+{"ts": "2026-12-10T05:28:15.089473+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:28:15.089473+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s10"}
+{"ts": "2026-12-10T05:28:15.295217+00:00", "event": "step_passed", "step": "s10"}

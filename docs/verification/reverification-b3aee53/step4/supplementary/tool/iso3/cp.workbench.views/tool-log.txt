@@ -1,0 +1,2 @@
+connected 127.0.0.1:9298
+cp.workbench.views: Finished -> passed

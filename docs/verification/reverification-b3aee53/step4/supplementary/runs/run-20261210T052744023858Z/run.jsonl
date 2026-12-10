@@ -1,0 +1,17 @@
+{"ts": "2026-12-10T05:27:44.033858+00:00", "event": "workspace_open", "checkpoint": "cp.data.grid-selection", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.data.grid-selection\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.completion.authoring-flow/empty-project"}
+{"ts": "2026-12-10T05:27:49.784111+00:00", "event": "workspace_opened", "checkpoint": "cp.data.grid-selection", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.data.grid-selection\\seeded-project"}
+{"ts": "2026-12-10T05:27:54.720610+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.grid-selection", "writes": null, "workspace": "fixture:seeded-project (player 3 rows / team 2 rows, enum job, relation player -> team; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:27:54.755612+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s01"}
+{"ts": "2026-12-10T05:27:55.383122+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:27:55.383122+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s02"}
+{"ts": "2026-12-10T05:27:55.811123+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:27:55.811123+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s03"}
+{"ts": "2026-12-10T05:27:55.891622+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:27:55.891622+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s04"}
+{"ts": "2026-12-10T05:27:56.181919+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:27:56.182420+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s05"}
+{"ts": "2026-12-10T05:27:56.471811+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:27:56.471811+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s06"}
+{"ts": "2026-12-10T05:27:56.538321+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:27:56.538321+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s07"}
+{"ts": "2026-12-10T05:27:56.626853+00:00", "event": "step_passed", "step": "s07"}

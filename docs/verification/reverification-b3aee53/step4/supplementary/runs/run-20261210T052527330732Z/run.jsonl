@@ -1,0 +1,59 @@
+{"ts": "2026-12-10T05:25:27.342731+00:00", "event": "workspace_open", "checkpoint": "cp.build.application-dependencies", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.application-dependencies\\dependency-declaration-project", "previous": "E:/tmp/pae-reverify-b3aee53-iso3/cp.build.deploy-template-registrar/empty-project+invalid-template"}
+{"ts": "2026-12-10T05:25:33.019320+00:00", "event": "workspace_opened", "checkpoint": "cp.build.application-dependencies", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.application-dependencies\\dependency-declaration-project"}
+{"ts": "2026-12-10T05:25:37.803321+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.application-dependencies", "writes": "working-directory", "workspace": "fixture:dependency-declaration-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:25:37.826319+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s01"}
+{"ts": "2026-12-10T05:25:38.514320+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:25:38.514320+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s02"}
+{"ts": "2026-12-10T05:25:38.916820+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:25:38.916820+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s03"}
+{"ts": "2026-12-10T05:25:39.396820+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:25:39.396820+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s04"}
+{"ts": "2026-12-10T05:25:39.709664+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:25:39.710166+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s05"}
+{"ts": "2026-12-10T05:25:40.097888+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:25:40.098388+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s06"}
+{"ts": "2026-12-10T05:25:40.166388+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:25:40.166888+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s07"}
+{"ts": "2026-12-10T05:25:40.252914+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:25:40.253415+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s08"}
+{"ts": "2026-12-10T05:25:40.623928+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:25:40.623928+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09a"}
+{"ts": "2026-12-10T05:25:40.655928+00:00", "event": "step_passed", "step": "s09a"}
+{"ts": "2026-12-10T05:25:40.655928+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09b"}
+{"ts": "2026-12-10T05:25:40.682427+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-10T05:25:40.682926+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09c"}
+{"ts": "2026-12-10T05:25:40.709926+00:00", "event": "step_passed", "step": "s09c"}
+{"ts": "2026-12-10T05:25:40.710427+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09d"}
+{"ts": "2026-12-10T05:25:40.736928+00:00", "event": "step_passed", "step": "s09d"}
+{"ts": "2026-12-10T05:25:40.737430+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09e"}
+{"ts": "2026-12-10T05:25:40.767927+00:00", "event": "step_passed", "step": "s09e"}
+{"ts": "2026-12-10T05:25:40.767927+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09f"}
+{"ts": "2026-12-10T05:25:40.788927+00:00", "event": "step_passed", "step": "s09f"}
+{"ts": "2026-12-10T05:25:40.789427+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09g"}
+{"ts": "2026-12-10T05:25:40.812928+00:00", "event": "step_passed", "step": "s09g"}
+{"ts": "2026-12-10T05:25:40.813427+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09h"}
+{"ts": "2026-12-10T05:25:40.833928+00:00", "event": "step_passed", "step": "s09h"}
+{"ts": "2026-12-10T05:25:40.834427+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09i"}
+{"ts": "2026-12-10T05:25:40.863928+00:00", "event": "step_passed", "step": "s09i"}
+{"ts": "2026-12-10T05:25:40.864429+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09j"}
+{"ts": "2026-12-10T05:25:40.888425+00:00", "event": "step_passed", "step": "s09j"}
+{"ts": "2026-12-10T05:25:40.888924+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09k"}
+{"ts": "2026-12-10T05:25:40.899428+00:00", "event": "step_passed", "step": "s09k"}
+{"ts": "2026-12-10T05:25:40.899928+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09l"}
+{"ts": "2026-12-10T05:25:40.908925+00:00", "event": "step_passed", "step": "s09l"}
+{"ts": "2026-12-10T05:25:40.908925+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09m"}
+{"ts": "2026-12-10T05:25:40.930428+00:00", "event": "step_passed", "step": "s09m"}
+{"ts": "2026-12-10T05:25:40.930927+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s10"}
+{"ts": "2026-12-10T05:25:40.959926+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:25:40.960428+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s11"}
+{"ts": "2026-12-10T05:25:40.973927+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:25:40.974426+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s12"}
+{"ts": "2026-12-10T05:25:41.409925+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:25:41.409925+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s13"}
+{"ts": "2026-12-10T05:25:41.614926+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:25:41.614926+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s14"}
+{"ts": "2026-12-10T05:25:41.632926+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:25:41.633428+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s15"}
+{"ts": "2026-12-10T05:25:41.645927+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:25:41.646429+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s16"}
+{"ts": "2026-12-10T05:25:41.998935+00:00", "event": "step_passed", "step": "s16"}

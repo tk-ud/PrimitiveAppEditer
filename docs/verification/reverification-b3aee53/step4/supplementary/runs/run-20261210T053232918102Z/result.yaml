@@ -1,0 +1,246 @@
+run: run-20261210T053232918102Z
+checkpoints:
+- checkpoint: cp.registry.definition-edit
+  result: passed
+  message: ''
+  steps:
+  - id: s01
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s01b
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s02
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s03
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s04
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s05
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s06
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s07
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s08
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s09
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s09b
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s10
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s11
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s12
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s12b
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s13
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s14
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s15
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s16
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s17
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s18
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s19
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s20
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s21
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s22
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s23
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s24
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s25
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s26
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s27
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []

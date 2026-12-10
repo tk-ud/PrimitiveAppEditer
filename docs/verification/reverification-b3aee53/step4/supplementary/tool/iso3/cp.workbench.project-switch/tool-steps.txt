@@ -1,0 +1,17 @@
+s01 | Open the Build view | passed
+s02 | Open Build / Export Configuration | passed
+s03 | Select the built-in Deploy Template | passed
+s04 | Open the Data view | passed
+s05 | Raw Data 'Player' opens the Data Grid tab | passed
+s06 | Selecting a row shows it in the Inspector | passed
+s07 | Run File: Open Folder... (simple dialog) | passed
+s08 | Select the proposed path | passed
+s09 | Clear the proposed path | passed
+s10 | Enter the seeded-project-b fixture path (one input event) | passed
+s10b | The dialog lists the entries of seeded-project-b (its folder 'assets') | passed
+s11 | Open the folder (the Workbench window reloads) | passed
+s12 | seeded-project-b reaches Project: Ready | passed
+s13 | No Selection, Template Inspector or tab of the previous Project remains | passed
+s14 | Registry lists only the seeded-project-b table | passed
+s15 | Open the Build view | passed
+s16 | Build / Export Configuration has no Deploy Template selected | passed

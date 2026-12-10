@@ -1,0 +1,2 @@
+connected 127.0.0.1:9298
+cp.data.grid-selection: Finished -> passed

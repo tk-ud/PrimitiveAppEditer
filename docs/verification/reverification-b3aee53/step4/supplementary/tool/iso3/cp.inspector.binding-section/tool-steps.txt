@@ -1,0 +1,19 @@
+s01 | Open the Data view | passed
+s02 | Raw Data 'Player' opens the Data Grid (the Physical Table node of the same table reads 'Player 10 columns') | passed
+s03 | Row Carol has no Bindings; Add is a collapsed Icon Button | passed
+s04 | Add opens the candidate select; Save Binding is disabled until a candidate is chosen | passed
+s05 | Choose the Function candidate: its Initial Binding Definition appears | passed
+s06 | Write target: Carol's Fatigue column | passed
+s07 | Input x reads Carol's Fatigue (state) | passed
+s08 | Save Binding inserts the Function Binding | passed
+s08b | The new Function Binding is listed with a destructive Delete Icon Button | passed
+s09 | Open the Functions view | passed
+s10 | The Function Graph has one more Node, the new Binding | passed
+s11 | Delete the new Function Binding | passed
+s12 | Add opens the candidate select again | passed
+s13 | Choose the Renderer candidate: its input select appears | passed
+s14 | Renderer input 'value' reads Carol's Fatigue | passed
+s15 | Save Binding inserts the Renderer Binding | passed
+s15b | The new Renderer Binding is listed with a destructive Delete Icon Button | passed
+s16 | The Renderer view lists the new Renderer Binding | passed
+s17 | Delete the new Renderer Binding | passed

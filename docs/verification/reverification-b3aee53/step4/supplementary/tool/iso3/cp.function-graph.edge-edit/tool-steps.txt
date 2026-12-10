@@ -1,0 +1,5 @@
+s01 | Open the Functions view | passed
+s02 | The unsaved Dependency B1 -> B3 is a candidate, the Graph is not executable, Nodes show their detail | passed
+s03 | Connect saves the Dependency: Edge +1 and the Graph becomes executable | passed
+s04 | Edge Delete returns it to a candidate and the Graph is not executable again | passed
+s05 | No cycle diagnostic is shown for the acyclic Graph | passed

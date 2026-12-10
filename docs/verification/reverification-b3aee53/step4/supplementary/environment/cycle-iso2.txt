@@ -1,0 +1,7 @@
+== gen iso2 2026-12-10T05:14:02Z
+gen 0
+E:\tmp\pae-reverify-b3aee53-iso2\empty-project+invalid-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-reverify-b3aee53-iso2\seeded-project+timezone-tokyo.user-data\User\settings.json {"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo", "files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+== phase A
+ready 9296
+cp.build.application-dependencies log cp.build.application-dependencies: Finished -> passed

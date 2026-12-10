@@ -1,0 +1,39 @@
+{"ts": "2026-12-10T05:36:41.396804+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.tab-title-rename", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.workbench.tab-title-rename\\empty-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.workbench.status-bar/seeded-project"}
+{"ts": "2026-12-10T05:36:47.099635+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.tab-title-rename", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.workbench.tab-title-rename\\empty-project"}
+{"ts": "2026-12-10T05:36:52.125638+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.tab-title-rename", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:36:52.146637+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s01"}
+{"ts": "2026-12-10T05:36:52.966137+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:36:52.966137+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s01b"}
+{"ts": "2026-12-10T05:36:53.132135+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-10T05:36:53.132135+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s02"}
+{"ts": "2026-12-10T05:36:53.443488+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:36:53.443488+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s03"}
+{"ts": "2026-12-10T05:36:53.507489+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:36:53.507991+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s04"}
+{"ts": "2026-12-10T05:36:53.516989+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:36:53.516989+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s05"}
+{"ts": "2026-12-10T05:36:53.524988+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:36:53.524988+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s06"}
+{"ts": "2026-12-10T05:36:53.612488+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:36:53.612989+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s07"}
+{"ts": "2026-12-10T05:36:53.716988+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:36:53.716988+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s08"}
+{"ts": "2026-12-10T05:36:53.943687+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:36:53.944185+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s09"}
+{"ts": "2026-12-10T05:36:54.026228+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:36:54.026728+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s10"}
+{"ts": "2026-12-10T05:36:54.251596+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:36:54.251596+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s11"}
+{"ts": "2026-12-10T05:36:54.310097+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:36:54.310596+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s12"}
+{"ts": "2026-12-10T05:36:54.317597+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:36:54.317597+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s13"}
+{"ts": "2026-12-10T05:36:54.324598+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:36:54.324598+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s14"}
+{"ts": "2026-12-10T05:36:54.381654+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:36:54.381654+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s15"}
+{"ts": "2026-12-10T05:36:54.453155+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:36:54.453654+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s16"}
+{"ts": "2026-12-10T05:36:54.694310+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:36:54.694811+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s17"}
+{"ts": "2026-12-10T05:36:54.901810+00:00", "event": "step_passed", "step": "s17"}

@@ -1,0 +1,11 @@
+target_commit: b3aee5363629b06180afb5bf5cc30fda301c41f0 (origin/main b3aee5363629b06180afb5bf5cc30fda301c41f0)
+open_pr: 0
+open_issue: 0
+bundles: 127 {'implemented': 127}
+diagnostics.gui_debug before run (git HEAD): 16 resolved / 7 wontfix / 0 open|planned
+gui_maps: 37 files, regression:true 37
+host: Microsoft Windows [Version 10.0.19045.6466], python 3.12.0 PySide6 6.8.1, node v24.18.0
+b3aee536362 Code OSS success
+b3aee536362 Monaco Editor checks success
+b3aee536362 Component Fixtures success
+b3aee536362 CodeQL success

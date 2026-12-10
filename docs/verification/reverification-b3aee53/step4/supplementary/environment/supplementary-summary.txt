@@ -1,0 +1,41 @@
+run-20261210T051338561229Z cp.data.value-display passed {'passed': 33}
+run-20261210T051454442624Z cp.build.application-dependencies passed {'passed': 28}
+run-20261210T051514319746Z (no result.yaml: aborted iso2 run, Tool process stopped)
+run-20261210T052527330732Z cp.build.application-dependencies passed {'passed': 28}
+run-20261210T052547391294Z cp.build.deploy-template-registrar failed {'passed': 17, 'failed': 1, 'pending': 5}
+run-20261210T052615209446Z cp.build.export-checklists failed {'passed': 14, 'failed': 1}
+run-20261210T052644407106Z cp.build.export-configuration passed {'passed': 5}
+run-20261210T052702011963Z cp.build.export-scaffold passed {'passed': 8}
+run-20261210T052721442869Z cp.completion.authoring-flow passed {'passed': 23}
+run-20261210T052744023858Z cp.data.grid-selection passed {'passed': 7}
+run-20261210T052802060538Z cp.data.grid-structural-edit passed {'passed': 11}
+run-20261210T052820617944Z cp.data.uuid-column-input passed {'passed': 13}
+run-20261210T052839433389Z cp.debug-viewer.canvas-preview passed {'passed': 16}
+run-20261210T052859051886Z cp.editor.surfaces passed {'passed': 6}
+run-20261210T052916772083Z cp.editor.surfaces-content passed {'passed': 9}
+run-20261210T052936055597Z cp.function-graph.edge-edit passed {'passed': 5}
+run-20261210T052953885919Z cp.function.declaration-registration passed {'passed': 9}
+run-20261210T053012844045Z cp.inspector.binding-section passed {'passed': 19}
+run-20261210T053033407397Z cp.inspector.function-binding-component passed {'passed': 20}
+run-20261210T053053521750Z cp.inspector.function-binding-constructor passed {'passed': 14}
+run-20261210T053112956764Z cp.inspector.property-edit passed {'passed': 22}
+run-20261210T053132852036Z cp.inspector.registry-name-validation passed {'passed': 19}
+run-20261210T053151547321Z cp.inspector.save-pointer passed {'passed': 8}
+run-20261210T053209522249Z cp.registry.column-unique-array passed {'passed': 52}
+run-20261210T053232918102Z cp.registry.definition-edit passed {'passed': 30}
+run-20261210T053256537712Z cp.registry.duplicate-name-selection passed {'passed': 5}
+run-20261210T053314168035Z cp.registry.enum-value-display passed {'passed': 4}
+run-20261210T053331811799Z cp.registry.json-import passed {'passed': 24}
+run-20261210T053356201132Z cp.registry.relation-identity passed {'passed': 21}
+run-20261210T053418460491Z cp.registry.relation-join-validation passed {'passed': 11}
+run-20261210T053439094504Z cp.registry.table-namespace passed {'passed': 14}
+run-20261210T053459500730Z cp.renderer.asset-navigation passed {'passed': 4}
+run-20261210T053517947623Z cp.workbench.app-explorer-programs passed {'passed': 3}
+run-20261210T053534985921Z cp.workbench.project-open passed {'passed': 2}
+run-20261210T053551436549Z cp.workbench.project-switch passed {'passed': 17}
+run-20261210T053621831587Z cp.workbench.status-bar passed {'passed': 9}
+run-20261210T053641382305Z cp.workbench.tab-title-rename passed {'passed': 18}
+run-20261210T053700370849Z cp.workbench.views passed {'passed': 10}
+run-20261210T053718721935Z cp.build.export-selection-persistence failed {'passed': 7, 'failed': 1, 'pending': 26}
+run-20261210T053814077795Z cp.data.value-display passed {'passed': 33}
+iso3 totals checkpoints {'passed': 34, 'failed': 3} steps {'passed': 537, 'failed': 3, 'pending': 31}

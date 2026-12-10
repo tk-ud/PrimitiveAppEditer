@@ -1,0 +1,23 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9298
+status connection: connected
+detail report: {'summary': 'Deploy host / Template selection is not kept when the Surface is re-opened', 'category': 'build-selection', 'suspected_bundles': ['build.deploy', 'build.deploy-ui-conformance']}
+[expectation_failed] expectation attribute on 'validation' failed
+expected: data-pae-state equals 'valid'
+actual: 'invalid'
+marker: validation (marker:build.export.validation) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052615209446Z\screenshots\cp.build.export-checklists\s14.png
+detail report: {'summary': 'Deploy host / Template selection is not kept when the Surface is re-opened', 'category': 'build-selection', 'suspected_bundles': ['build.deploy', 'build.deploy-ui-conformance']}
+[expectation_failed] expectation attribute on 'validation' failed
+expected: data-pae-state equals 'valid'
+actual: 'invalid'
+marker: validation (marker:build.export.validation) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052615209446Z\screenshots\cp.build.export-checklists\s14.png
+log cp.build.export-checklists: Stopped -> failed
+status diagnostics: written 1 record(s)
+detail [expectation_failed] expectation attribute on 'validation' failed
+expected: data-pae-state equals 'valid'
+actual: 'invalid'
+marker: validation (marker:build.export.validation) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052615209446Z\screenshots\cp.build.export-checklists\s14.png
+detail [expectation_failed] expectation attribute on 'validation' failed
+expected: data-pae-state equals 'valid'
+actual: 'invalid'
+marker: validation (marker:build.export.validation) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052615209446Z\screenshots\cp.build.export-checklists\s14.png

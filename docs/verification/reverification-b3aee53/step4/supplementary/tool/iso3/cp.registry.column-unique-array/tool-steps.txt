@@ -1,0 +1,52 @@
+s01 | Open the Registry view | passed
+s02 | Open the Registry Editor tab of Table 'account' | passed
+s03 | Add Column asks for the column kind | passed
+s04 | Filter the kind Quick Pick to 'array' | passed
+s05 | Pick 'array': the element kind is asked next | passed
+s06 | Filter the element kind Quick Pick to 'text' | passed
+s07 | Pick 'text': column_1 (array of text) is added and selected | passed
+s07b | The new column is an array of text | passed
+s08 | Focus the Name Control of the new column | passed
+s09 | Move to the end of 'column_1' | passed
+s09a | Clear 'column_1' (1/8) | passed
+s09b | Clear 'column_1' (2/8) | passed
+s09c | Clear 'column_1' (3/8) | passed
+s09d | Clear 'column_1' (4/8) | passed
+s09e | Clear 'column_1' (5/8) | passed
+s09f | Clear 'column_1' (6/8) | passed
+s09g | Clear 'column_1' (7/8) | passed
+s09h | Clear 'column_1' (8/8) | passed
+s10 | Enter the name 'tags' | passed
+s11 | Commit the name; Save becomes enabled | passed
+s12 | Save the name: the Registry Editor Tab lists column 'tags' (array of text) | passed
+s13 | Select column 'code' | passed
+s14 | Turn Unique on | passed
+s15 | Save: column 'code' is unique | passed
+s16 | Open the Data view | passed
+s17 | Raw Data 'Account' opens the Data Grid | passed
+s18 | Select row Alice: 'tags' is an empty array editor | passed
+s19 | Add the first element | passed
+s20 | Enter the first element | passed
+s21 | Commit the first element | passed
+s22 | Add the second element | passed
+s23 | Enter the second element | passed
+s24 | Commit the second element: the array is valid and Save is enabled | passed
+s25 | Save: the Grid shows the element List summary | passed
+s26 | Select row Bob | passed
+s27 | Focus the Code Control | passed
+s28 | Move to the end of 'B-002' | passed
+s28a | Clear 'B-002' (1/5) | passed
+s28b | Clear 'B-002' (2/5) | passed
+s28c | Clear 'B-002' (3/5) | passed
+s28d | Clear 'B-002' (4/5) | passed
+s28e | Clear 'B-002' (5/5) | passed
+s29 | Enter the code Alice already holds | passed
+s30 | The duplicate is an Inline Message, Save is disabled and the Grid keeps the stored code | passed
+s31 | Open the Registry view | passed
+s32 | Select Enum 'role': Group tags is an empty array editor | passed
+s33 | Add a group tag element | passed
+s34 | Enter the tag | passed
+s35 | Commit the tag; Save becomes enabled | passed
+s36 | Save the group tags | passed
+s37 | Select another definition (Table 'account') | passed
+s38 | Reselect Enum 'role': the saved group tag is kept | passed

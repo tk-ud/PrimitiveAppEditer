@@ -1,0 +1,13 @@
+s01 | Open the Data view | passed
+s02 | Raw Data 'Verification' opens the Data Grid with its one row | passed
+s03 | Selecting the row shows 'Target' as a UUID text field and no Control for the row's own Row Identity | passed
+s04 | Enter a value that is not a UUID | passed
+s05 | Commit: an Inline Message is shown and Save is disabled | passed
+s06 | Focus the Target Control again | passed
+s07 | Select the invalid text | passed
+s08 | Delete the invalid text | passed
+s09 | Enter the Row Identity of account row 'Alice' (fixture manifest value) | passed
+s10 | Commit: the value is valid and Save becomes enabled | passed
+s11 | Save: the Data Grid shows the UUID value (uuid_field display) | passed
+s12 | Raw Data 'Member' opens the Data Grid; the related row label is shown | passed
+s13 | Selecting the row shows 'User' as a select of the account rows' labels and no Row Identity Control | passed

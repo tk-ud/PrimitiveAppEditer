@@ -1,0 +1,34 @@
+s01 | Open the Build view | passed
+s02 | Unsaved Build / Export Configuration: player / team Included, no item marked as default-valued | passed
+s03 | Excluding Raw Data table 'team' shows it Excluded and removes its rows from the row checklist | passed
+s04 | Show the Code OSS Explorer (keybinding); its New File action is offered | passed
+s05 | Explorer New File opens the inline file name input | passed
+s06 | Enter the file path scripts/extra.ts (one input event) | passed
+s07 | Enter creates scripts/extra.ts in the Working Directory | passed
+s08 | Open the Build view | failed
+s09 | Reconciled: 'team' stays Excluded, scripts/extra.ts is Included and marked as default-valued | pending
+s10 | Close the Build / Export Configuration tab | pending
+s11 | Re-opened Surface keeps 'team' Excluded and scripts/extra.ts default-valued | pending
+s12 | Open the Registry view | pending
+s12b | Hover the Table group row; its New Table action is shown | pending
+s13 | New Table creates a Table definition and opens its Registry Editor tab | pending
+s14 | Open the Build view | pending
+s15 | The new Table is listed Excluded and marked as default-valued; 'team' stays Excluded | pending
+s16 | Including the new Table removes its default-valued mark | pending
+s17 | Run File: Open Folder... (simple dialog) | pending
+s18 | Select the proposed path | pending
+s19 | Clear the proposed path | pending
+s20 | Enter the seeded-project-b fixture path (one input event) | pending
+s20b | The dialog lists the entries of seeded-project-b (its folder 'assets') | pending
+s21 | Open seeded-project-b (the Workbench window reloads) | pending
+s22 | seeded-project-b reaches Project: Ready | pending
+s23 | Registry lists the seeded-project-b table (the switch happened) | pending
+s24 | Run File: Open Folder... (simple dialog) | pending
+s25 | Select the proposed path | pending
+s26 | Clear the proposed path | pending
+s27 | Enter the original seeded-project fixture path (one input event) | pending
+s27b | The dialog lists the entries of seeded-project (its folder 'assets') | pending
+s28 | Open the original seeded-project again (the Workbench window reloads) | pending
+s29 | seeded-project reaches Project: Ready | pending
+s30 | Open the Build view | pending
+s31 | Restored: 'team' Excluded, new Table Included without mark, scripts/extra.ts Included and default-valued | pending

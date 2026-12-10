@@ -1,0 +1,4 @@
+[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms
+expected: action command
+actual: failed
+marker:  ()

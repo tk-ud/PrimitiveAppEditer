@@ -1,0 +1,23 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9298
+status connection: connected
+detail report: {'summary': 'Build / Export selection persistence check failed', 'category': 'build-selection', 'suspected_bundles': ['build.export-configuration-selection-lifecycle']}
+[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms
+expected: action command
+actual: failed
+marker:  () E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T053718721935Z\screenshots\cp.build.export-selection-persistence\s08.png
+detail report: {'summary': 'Build / Export selection persistence check failed', 'category': 'build-selection', 'suspected_bundles': ['build.export-configuration-selection-lifecycle']}
+[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms
+expected: action command
+actual: failed
+marker:  () E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T053718721935Z\screenshots\cp.build.export-selection-persistence\s08.png
+log cp.build.export-selection-persistence: Stopped -> failed
+status diagnostics: written 1 record(s)
+detail [operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms
+expected: action command
+actual: failed
+marker:  () E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T053718721935Z\screenshots\cp.build.export-selection-persistence\s08.png
+detail [operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms
+expected: action command
+actual: failed
+marker:  () E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T053718721935Z\screenshots\cp.build.export-selection-persistence\s08.png

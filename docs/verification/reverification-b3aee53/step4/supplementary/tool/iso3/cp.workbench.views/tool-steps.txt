@@ -1,0 +1,10 @@
+s00 | Start from a known Activity Bar state | passed
+s01 | Explorer shows the Working Directory with its functions / scripts Groups | passed
+s02 | Registry shows Table / Column / Relation / Enum / Function / Renderer | passed
+s03 | Data shows Physical Table / Raw Data | passed
+s04 | Assets shows the Asset Tree | passed
+s05 | Functions shows Function Registry / Function Binding / Dependency Graph | passed
+s06 | Renderer view is shown | passed
+s07 | Debug view is shown | passed
+s08 | Build view navigates to Build / Export Configuration and Deploy Templates | passed
+s09 | Bottom Panel shows Console / Build Log / Runtime State / Event Log / Function Output / Diagnostics | passed

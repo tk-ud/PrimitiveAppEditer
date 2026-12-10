@@ -1,0 +1,61 @@
+[
+ {
+  "t": "14:25:46",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "14:25:46",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9298"
+  ]
+ },
+ {
+  "t": "14:25:46",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "14:26:05",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Inspector does not reveal the selected user Template as Referenced by Selection', 'category': 'inspector', 'suspected_bundles': ['build.deploy-inspector-reveal', 'build.deploy-selection-lifecycle']}\n[expectation_failed] expectation text_contains on 'inspector.template' failed\nexpected: text contains 'Yes (Build / Export Configuration)'\nactual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'\nmarker: inspector.template (marker:inspector.deploy-template)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052547391294Z\\screenshots\\cp.build.deploy-template-registrar\\s18.png"
+  ]
+ },
+ {
+  "t": "14:26:07",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Inspector does not reveal the selected user Template as Referenced by Selection', 'category': 'inspector', 'suspected_bundles': ['build.deploy-inspector-reveal', 'build.deploy-selection-lifecycle']}\n[expectation_failed] expectation text_contains on 'inspector.template' failed\nexpected: text contains 'Yes (Build / Export Configuration)'\nactual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'\nmarker: inspector.template (marker:inspector.deploy-template)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052547391294Z\\screenshots\\cp.build.deploy-template-registrar\\s18.png"
+  ]
+ },
+ {
+  "t": "14:26:07",
+  "kind": "log",
+  "v": [
+   "cp.build.deploy-template-registrar: Stopped -> failed"
+  ]
+ },
+ {
+  "t": "14:26:09",
+  "kind": "status",
+  "v": [
+   "diagnostics: written 1 record(s)"
+  ]
+ },
+ {
+  "t": "14:26:09",
+  "kind": "detail",
+  "v": [
+   "[expectation_failed] expectation text_contains on 'inspector.template' failed\nexpected: text contains 'Yes (Build / Export Configuration)'\nactual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'\nmarker: inspector.template (marker:inspector.deploy-template)",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T052547391294Z\\screenshots\\cp.build.deploy-template-registrar\\s18.png"
+  ]
+ }
+]

@@ -1,0 +1,2 @@
+connected 127.0.0.1:9298
+cp.renderer.asset-navigation: Finished -> passed
