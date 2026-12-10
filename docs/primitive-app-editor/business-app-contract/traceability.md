@@ -35,51 +35,51 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | Unit | Title | Requirements | Test cases | Blocked by |
 |---|---|---|---|---|
 | BA-00 | JSON contract and test process | R-001, R-082, R-088, R-089 | 3 | - |
-| BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | CORE-B04 |
-| BA-02 | Application Registry Metadata and Definition registry input | R-006, R-007, R-081, R-090, R-091, R-092, R-093, R-094 | 6 | CORE-G2 |
+| BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | - |
+| BA-02 | Application Registry Metadata and Definition registry input | R-006, R-007, R-081, R-090, R-091, R-092, R-093, R-094 | 6 | - |
 | BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002 | 4 | - |
-| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095 | 8 | CORE-G2, CORE-B04 |
-| BA-05 | Initial admin bootstrap | R-017, R-018 | 4 | CORE-B04 |
+| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095 | 8 | - |
+| BA-05 | Initial admin bootstrap | R-017, R-018 | 4 | - |
 | BA-06 | Editor Registry definition of the Application tables | R-019, R-020, R-023, R-024, R-025, R-075, R-074 | 3 | - |
-| BA-07 | Sign in / sign up / me | R-026, R-027, R-033, R-083 | 5 | CORE-B04, CORE-B05 |
-| BA-08 | JWT and signing key | R-028, R-035 | 3 | CORE-B04, CORE-B05 |
-| BA-09 | Refresh token, rotation, session restore, sign out | R-029, R-031, R-032, R-034 | 4 | CORE-B04, CORE-B05 |
-| BA-10 | Cookie, CSRF and CORS | R-030, R-036 | 4 | CORE-B05 |
-| BA-11 | Authorization policies | R-037, R-038, R-039, R-047 | 4 | CORE-B05 |
-| BA-12 | Registry read API | R-040, R-041 | 3 | CORE-B04, CORE-B05 |
-| BA-13 | Registry admin API | R-042, R-043, R-044 | 5 | CORE-B04, CORE-B05 |
-| BA-14 | Generic CRUD (details / insert / update / delete) | R-045, R-046, R-021 | 5 | CORE-B04, CORE-B05 |
-| BA-15 | User management API | R-038, R-047 | 3 | CORE-B04, CORE-B05 |
-| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052, R-084, R-085, R-086, R-087 | 9 | CORE-B04, CORE-B05 |
-| BA-17 | History, state reconstruction and restore | R-053, R-054, R-055 | 3 | CORE-B04, CORE-B05 |
-| BA-18 | Search API | R-056, R-057, R-058, R-059, R-060, R-022 | 5 | CORE-B04, CORE-B05 |
-| BA-19 | UI: auth and session | R-030, R-034, R-078 | 2 | CORE-B04, CORE-B05 |
-| BA-20 | UI: search, card list, add, edit, delete | R-062, R-079, R-080, R-061 | 3 | CORE-B04, CORE-B05 |
-| BA-21 | UI: details, history and restore | R-076, R-055 | 1 | CORE-B04, CORE-B05 |
-| BA-22 | UI: admin | R-042, R-038 | 2 | CORE-B04, CORE-B05 |
-| BA-23 | Calendar / Todo | R-063 | 2 | CORE-B04, CORE-B05 |
-| BA-24 | Dashboard | R-064 | 2 | CORE-B04, CORE-B05 |
-| BA-25 | Server Notify | R-065, R-066 | 2 | CORE-B04, CORE-B05 |
-| BA-26 | Aggregate engine and API | R-067, R-068, R-069 | 3 | CORE-B04, CORE-B05 |
-| BA-27 | Aggregate status transitions | R-070 | 3 | CORE-B04, CORE-B05 |
-| BA-28 | Error responses | R-071, R-072, R-073 | 2 | CORE-B04, CORE-B05 |
-| BA-29 | Dependency declaration of the stack | R-077 | 1 | CORE-B04 |
+| BA-07 | Sign in / sign up / me | R-026, R-027, R-033, R-083 | 5 | - |
+| BA-08 | JWT and signing key | R-028, R-035 | 3 | - |
+| BA-09 | Refresh token, rotation, session restore, sign out | R-029, R-031, R-032, R-034 | 4 | - |
+| BA-10 | Cookie, CSRF and CORS | R-030, R-036 | 4 | - |
+| BA-11 | Authorization policies | R-037, R-038, R-039, R-047 | 4 | - |
+| BA-12 | Registry read API | R-040, R-041 | 3 | - |
+| BA-13 | Registry admin API | R-042, R-043, R-044 | 5 | - |
+| BA-14 | Generic CRUD (details / insert / update / delete) | R-045, R-046, R-021 | 5 | - |
+| BA-15 | User management API | R-038, R-047 | 3 | - |
+| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052, R-084, R-085, R-086, R-087 | 9 | - |
+| BA-17 | History, state reconstruction and restore | R-053, R-054, R-055 | 3 | - |
+| BA-18 | Search API | R-056, R-057, R-058, R-059, R-060, R-022 | 5 | - |
+| BA-19 | UI: auth and session | R-030, R-034, R-078 | 2 | - |
+| BA-20 | UI: search, card list, add, edit, delete | R-062, R-079, R-080, R-061 | 3 | - |
+| BA-21 | UI: details, history and restore | R-076, R-055 | 1 | - |
+| BA-22 | UI: admin | R-042, R-038 | 2 | - |
+| BA-23 | Calendar / Todo | R-063 | 2 | - |
+| BA-24 | Dashboard | R-064 | 2 | - |
+| BA-25 | Server Notify | R-065, R-066 | 2 | - |
+| BA-26 | Aggregate engine and API | R-067, R-068, R-069 | 3 | - |
+| BA-27 | Aggregate status transitions | R-070 | 3 | - |
+| BA-28 | Error responses | R-071, R-072, R-073 | 2 | - |
+| BA-29 | Dependency declaration of the stack | R-077 | 1 | - |
 | INV-01 | Inventory Registry tables and enums | R-121, R-124, R-104 | 3 | - |
-| INV-02 | Products and tracking mode | R-108, R-109, R-110 | 2 | CORE-B04, CORE-B05 |
-| INV-03 | Purchase and receipt | R-101, R-102, R-103, R-122, R-123 | 3 | CORE-B04, CORE-B05 |
-| INV-04 | Sale and maintenance use | R-105, R-106, R-107 | 3 | CORE-B04, CORE-B05 |
-| INV-05 | Stocktaking request and decision | R-111, R-112, R-113, R-114, R-115, R-116, R-125, R-131, R-132, R-133, R-134, R-135, R-136 | 8 | CORE-B04, CORE-B05 |
-| INV-06 | Cleanup | R-117, R-118, R-119, R-120, R-126 | 2 | CORE-B04, CORE-B05 |
-| INV-07 | Reserve / release | R-127, R-128, R-129, R-130, R-138 | 6 | CORE-B04, CORE-B05 |
-| INV-08 | Inventory UI | R-137 | 3 | CORE-B04, CORE-B05 |
+| INV-02 | Products and tracking mode | R-108, R-109, R-110 | 2 | - |
+| INV-03 | Purchase and receipt | R-101, R-102, R-103, R-122, R-123 | 3 | - |
+| INV-04 | Sale and maintenance use | R-105, R-106, R-107 | 3 | - |
+| INV-05 | Stocktaking request and decision | R-111, R-112, R-113, R-114, R-115, R-116, R-125, R-131, R-132, R-133, R-134, R-135, R-136 | 8 | - |
+| INV-06 | Cleanup | R-117, R-118, R-119, R-120, R-126 | 2 | - |
+| INV-07 | Reserve / release | R-127, R-128, R-129, R-130, R-138 | 6 | - |
+| INV-08 | Inventory UI | R-137 | 3 | - |
 
 ## Prerequisites (Core)
 
 | ID | Kind | Ref | State | Reason |
 |---|---|---|---|---|
-| CORE-B04 | core_bundle | build.application-dependency-declaration | not started | NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind) |
-| CORE-B05 | core_bundle | build.application-auth-extension-contract | not started | authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order |
-| CORE-G2 | core_bundle | build.application-definition-registry-projection | not started | application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg |
+| CORE-B04 | core_bundle | build.application-dependency-declaration | implemented | NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind) |
+| CORE-B05 | core_bundle | build.application-auth-extension-contract | implemented | authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order |
+| CORE-G2 | core_bundle | build.application-definition-registry-projection | implemented | application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg |
 
 ## Test cases by stage
 

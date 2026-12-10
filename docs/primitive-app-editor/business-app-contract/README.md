@@ -22,15 +22,15 @@
 | implementability | executable | 未実装の Core 前提が無い。実装に着手できる |
 | implementability | blocked | 未実装の Core 前提 (`blocked_by`) に依存する。前提が実装されるまで着手しない |
 
-現時点: 全 38 単位が issued (仕様書 §18 に Owner 判断の未確定事項なし)。Core 前提に依存しない単位 (BA-00 / BA-03 / BA-06 / INV-01) だけが executable、他は blocked。
+現時点: 全 38 単位が issued (仕様書 §18 に Owner 判断の未確定事項なし)。Core 前提 (CORE-B04 / CORE-B05 / CORE-G2) は roadmap.yaml で全て implemented のため、全 38 単位が executable (blocked の単位なし。Issue #283 P-1)。
 
 ## Core 前提条件 (`prerequisites`)
 
 | ID | Bundle | roadmap status |
 |---|---|---|
-| CORE-B04 | build.application-dependency-declaration | not started |
-| CORE-B05 | build.application-auth-extension-contract | not started |
-| CORE-G2 | build.application-definition-registry-projection | not started |
+| CORE-B04 | build.application-dependency-declaration | implemented |
+| CORE-B05 | build.application-auth-extension-contract | implemented |
+| CORE-G2 | build.application-definition-registry-projection | implemented |
 
 - G-1 (editor.registry-json-import) は採用・roadmap 登録済みだが、手入力の経路があるため Application の前提にしない。
 - G-3 は App Editer.md §6 Registry Validate への明記 (文書整合のみ) で完了しており、前提にしない。

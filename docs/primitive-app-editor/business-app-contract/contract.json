@@ -38,21 +38,21 @@
 			"id": "CORE-B04",
 			"kind": "core_bundle",
 			"ref": "build.application-dependency-declaration",
-			"state": "not started",
+			"state": "implemented",
 			"reason": "NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind)"
 		},
 		{
 			"id": "CORE-B05",
 			"kind": "core_bundle",
 			"ref": "build.application-auth-extension-contract",
-			"state": "not started",
+			"state": "implemented",
 			"reason": "authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order"
 		},
 		{
 			"id": "CORE-G2",
 			"kind": "core_bundle",
 			"ref": "build.application-definition-registry-projection",
-			"state": "not started",
+			"state": "implemented",
 			"reason": "application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg"
 		}
 	],
@@ -170,10 +170,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -251,10 +249,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-G2"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -396,11 +392,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-G2",
-					"CORE-B04"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -460,10 +453,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -595,11 +586,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -662,11 +650,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -731,11 +716,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -789,10 +771,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -854,10 +834,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -914,11 +892,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -986,11 +961,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1057,11 +1029,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1118,11 +1087,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1207,11 +1173,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1271,11 +1234,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1351,11 +1311,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1409,11 +1366,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1474,11 +1428,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1532,11 +1483,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1592,11 +1540,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1652,11 +1597,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1707,11 +1649,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1766,11 +1705,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1831,11 +1767,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1889,11 +1822,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1948,11 +1878,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -1998,10 +1925,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2115,11 +2040,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2177,11 +2099,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2241,11 +2160,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2336,11 +2252,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2397,11 +2310,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2472,11 +2382,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{
@@ -2539,11 +2446,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-B04",
-					"CORE-B05"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		}
 	]
