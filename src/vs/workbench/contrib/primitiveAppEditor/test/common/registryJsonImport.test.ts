@@ -105,7 +105,7 @@ suite('Primitive App Editor - Registry JSON Import format', () => {
 			`table_registry[0].columns[0].kind: duplicate JSON key 'kind'`,
 		]);
 		// A UTF-8 BOM is accepted.
-		assert.strictEqual(readRegistryJsonImportFile('﻿' + document({ enum_registry: [{ name: 'e', values: [] }] })).enums.length, 1);
+		assert.strictEqual(readRegistryJsonImportFile('\ufeff' + document({ enum_registry: [{ name: 'e', values: [] }] })).enums.length, 1);
 	});
 
 	test('unknown keys, wrong JSON types, index / created_at and other registries / Binding / Raw Data are rejected with their position', () => {

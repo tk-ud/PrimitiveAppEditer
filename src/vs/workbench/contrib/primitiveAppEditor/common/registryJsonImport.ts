@@ -305,7 +305,7 @@ export function decodeRegistryJsonImport(bytes: Uint8Array): string {
 }
 
 /**
- * Format of a Registry JSON Import file (App Editer 6 Registry JSON Import 形式): a UTF-8 JSON object with
+ * Format of a Registry JSON Import file (App Editer 6 Registry JSON Import, format): a UTF-8 JSON object with
  * `format` / `version` (1), optional `enum_registry` / `table_registry` / `relation_registry` lists (absent = empty,
  * all empty rejects), entry fields with the 8 / 10 / 11 names and JSON types and nothing else (no `index` /
  * `created_at`, no other registry / Binding / Raw Data). Every reason is collected; throws
