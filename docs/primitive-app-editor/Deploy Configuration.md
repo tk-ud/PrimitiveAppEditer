@@ -308,6 +308,61 @@ GUI回帰（GUI Debug Tool Regression Run。Bundle完了条件ではない）
   - GUI Map cp.build.export-configuration をs05を含めて再実行する
 ```
 
+### Inspector Selection Sync
+
+Inspectorの`Referenced by Selection`（§3.3「参照中」判定）が、Build Configurationの非同期永続化（`App Editer.md` §31 Build Configuration Persistence）の完了後のServiceのSelectionを表示するための契約。GUI Verification Cycle step 5（GUI再検証 main b3aee53、PR #281 F-1、record `gd-20261210T043251Z-cp.build.deploy-template-registrar-s18`、Issue #283 Owner承認）による設計変更である。
+
+```text
+不具合 (main b3aee53)
+  = Surface の Template select は Service の Selection 変更 (Build Configuration の file 書込後に保持を更新する非同期処理) の
+    完了を待たずに deployTemplateSelection を設定し、Inspector はその時点 (書込前) の Service の Selection で
+    'Referenced by Selection: No' を描画する。Inspector は Build Configuration の変更通知を購読しないため、書込完了後に再描画しない
+
+取得元 (変更しない)
+  = 'Referenced by Selection' は Service の Selection (§3.3) だけから判定する。Surface Model / select の DOM 値 /
+    Template 選択の引数を判定に使わない。Inspector が Selection の写しを持たない
+
+再描画 trigger
+  = 既存: deployTemplateSelection の変更 (Inspector Reveal)
+  = 追加: Service の Build Configuration 変更通知 (IPrimitiveAppEditorService.onDidChangeBuildConfiguration)
+    -> Inspector が Deploy Template を表示中なら、その時点の Service の Selection で 'Referenced by Selection' を再判定して描画する
+    -> Deploy Template を表示していない (Registry Selection 表示中 / 未選択) 場合は描画内容を変えない。reveal しない
+  = 購読解除は Inspector View の既存ライフサイクル (Disposable 登録)
+
+非同期書込の契約 (App Editer.md §31 Surfaceでの選択変更)
+  書込中   = Service の保持は変更前。Inspector は変更前の Selection を表示してよい (書込完了前に Yes を表示しない)
+  書込成功 = Service の保持を更新した後の変更通知で Inspector が 'Yes (Build / Export Configuration)' を描画する
+  書込失敗 = Service は変更前の状態を保持し (Build Log へ error)、Inspector は変更前の Selection で判定した表示のまま。
+             失敗した選択を Yes と表示しない
+  連続した選択 = Service の Sequencer の順に確定し、Inspector の最終表示は最後に確定した Selection と一致する
+
+Project 切替 / Close
+  = 切替前 Project の書込完了・変更通知で、切替後 Project の Inspector 表示を変えない
+    (通知時点の Service が保持する現在 Project の Selection で判定する。切替後は Service の保持を破棄済み)
+  = Project Switch 後の Inspector の表示は切替後 Project の Service の Selection に従う
+
+変更しない
+  = Inspector Reveal の trigger / 遅延登録、Shared Selection Context と Deploy Template Selection の排他規則、
+    Template Registry の Authority (§3.3)、Build Configuration Persistence の書込規則、Code OSS extension point と Code OSS 本体
+```
+
+検証（Bundle完了条件は自動テストとevidence。GUI実機結果はREADME GUI Verification Cycleに従いBundle完了条件に含めない）:
+
+```text
+単体 / 統合
+  - Template 選択 -> file 書込完了 -> Inspector 'Referenced by Selection' が Yes (Build / Export Configuration) になる
+    (書込を遅延させた stand-in で、書込完了前は Yes を描画しないことと、完了後に再描画されることを順序つきで検証)
+  - 書込失敗で Service の Selection が変わらず、Inspector が Yes を描画しない
+  - 参照中 Template から別 Template へ変更 -> 元 Template の Inspector 表示は書込完了後に No になる
+  - 連続した2回の選択で、Inspector の最終表示が最後の Selection と一致する
+  - 書込中の Project Switch で、切替前 Project の書込完了通知が切替後 Project の Inspector 表示を変えない
+  - Registry Selection 表示中の Build Configuration 変更通知で Inspector の表示が変わらず reveal されない
+  - 既存の Inspector Reveal の単体 / 統合テストを維持する
+
+GUI回帰（GUI Debug Tool Regression Run。Bundle完了条件ではない）
+  - GUI Map cp.build.deploy-template-registrar を s18 を含めて再実行する
+```
+
 ## 5. Docker Projection / Scaffold
 
 ```text

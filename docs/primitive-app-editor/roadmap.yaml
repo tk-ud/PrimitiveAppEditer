@@ -4634,6 +4634,154 @@ section:
           - "commit c348ae4c"
         remaining: []
 
+  - name: "GUI Re-verification Fixes (b3aee53)"
+    # GUI Verification Cycle step 5 (owner_triage) after the GUI re-verification Step 4 on main b3aee53
+    # (docs/verification/reverification-b3aee53, PR #281; Issue #283 Owner approval F-1..F-4 / P-3). Added by design_change.
+    bundle:
+      - id: "build.deploy-inspector-configuration-sync"
+        title: "Inspector Selection Sync (Deploy Configuration.md §4 Inspector Selection Sync): the Inspector View re-renders 'Referenced by Selection' on the Service Build Configuration change notification (IPrimitiveAppEditorService.onDidChangeBuildConfiguration) while it shows a Deploy Template, judging it only from the Service Selection (§3.3; no Surface Model / select DOM value / selection argument, no copy held by the Inspector); asynchronous write contract of App Editer.md §31: no Yes before the write completes, Yes (Build / Export Configuration) after the Service keeps the new Selection, unchanged display on write failure, last confirmed Selection wins for consecutive selections; a notification of the previous Project never changes the Inspector after a Project Switch; Registry Selection display and Inspector Reveal triggers unchanged, no reveal on the notification. Tests: unit / integration with a delayed write stand-in (no Yes before completion, Yes after, ordered), write failure, change to another Template (old one No after completion), two consecutive selections, Project Switch during a write, notification while a Registry Selection is shown, existing Inspector Reveal tests kept. Completion: the rules above hold in the tests. Evidence: test names / results, CI, commit; GUI observation belongs to cp.build.deploy-template-registrar s18 and is not a completion condition - fix of build.export-configuration-selection-lifecycle / build.deploy-inspector-reveal (GUI Verification Cycle step 5 after the GUI re-verification on b3aee53: record gd-20261210T043251Z-cp.build.deploy-template-registrar-s18, F-1)"
+        reference:
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "§4 Inspector Selection Sync"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "3.3 Editor共通Template Registry"
+              - "§4 Inspector Reveal"
+              - "§4 Template Registrar"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Configuration Persistence"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "build.export-configuration-selection-lifecycle"
+          - "build.deploy-inspector-reveal"
+          - "build.deploy-selection-lifecycle"
+          - "build.deploy-template-registrar"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-debugger-command-focus"
+        title: "GUI Map action command enters value only into a confirmed Command Palette (GUI Debug Tool.md §9 Action command の Command Palette 確認): after F1 the Driver waits within the step timeout until the Code OSS Quick Input widget is visible and its input element holds focus (document.activeElement), enters value into that input element (never as page-wide key events to whatever has focus), confirms the input value equals value (without the '>' prefix, whitespace-normalized) and only then performs the exact-label candidate selection of tooling.gui-debugger-command-exact; widget / focus not confirmed within the timeout, or the widget closed / focus lost while entering -> operation_error with the palette closed, nothing run and no character sent outside the Quick Input; no fixed sleep or retry; the Per-Checkpoint Workspace File: Open Folder... entry goes through the same confirmation. Stand-in contract tests: an editor that opens and takes focus right after F1 receives no character and the step is operation_error; palette that never opens -> operation_error and nothing typed; focus lost during entry -> nothing run; normal path unchanged (exact entry run); Open Folder uses the confirmed palette. Completion: the rules above hold in the tests; existing command / workspace tests kept. Evidence: test names / results, commit - fix of tooling.gui-debugger-command-exact (GUI Verification Cycle step 5 after the GUI re-verification on b3aee53: record gd-20261210T043402Z-cp.build.export-selection-persistence-s08, F-3)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§9 Action"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 Prohibited"
+              - "§10 Step Error"
+              - "§11 Execution Result"
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-command-exact"
+          - "tooling.gui-debugger-workspace-switch"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-debugger-checkpoint-isolation"
+        title: "Checkpoint isolation of unsaved editors (GUI Debug Tool.md §17 Per-Checkpoint Workspace, Checkpoint間の未保存Editorの分離): with --fixtures only, before the next Checkpoint's Open Folder the Tool detects dirty editors left by the previous Checkpoint and, only when the connected Workbench folder is the Fixture Working Directory this Tool session opened for that Checkpoint (manifest generator tooling.gui-fixtures, checkpoint id) and every dirty resource lies inside it, first records evidence (run.jsonl workspace_isolation with the relative paths, screenshots/<previous checkpoint>/isolation-dirty.png) after the previous Checkpoint's result and Run Artifact are final, then closes each without saving through Code OSS 'View: Revert and Close Editor' (tab resolved by resource, never by position; §9 command action with the Command Palette confirmation), and observes that no dirty editor remains before Open Folder; outside that scope (untitled / outside-fixture resources, no --fixtures) nothing is discarded; isolation failure -> the next Checkpoint is precondition_failed with reason 'workspace isolation failed' recorded in run.jsonl and Tool Detail, never success; the Regression Run continues; previous results / diagnostics unchanged; no File: Save, no fixed sleep or retry, no Code OSS setting added. Stand-in contract tests: an intentionally failed Checkpoint leaving a dirty editor in its fixture is followed by a Checkpoint whose steps run; a passed Checkpoint leaving one likewise; failure evidence written before and unchanged by the isolation; workspace_isolation / isolation-dirty.png recorded first; untitled / outside-fixture dirty editors kept and the next Checkpoint precondition_failed; no handling without --fixtures; no save command run. Completion: the rules above hold in the tests. Evidence: test names / results, commit - fix of tooling.gui-debugger-workspace-switch (GUI Verification Cycle step 5 after the GUI re-verification on b3aee53: F-4, 30 Checkpoints precondition_failed after F-3; no diagnostics record)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Per-Checkpoint Workspace"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 Prohibited"
+              - "§9 Action"
+              - "§10 Step Error"
+              - "§11 Execution Result"
+              - "§12 Write Rule"
+              - "§13 Run Artifacts"
+              - "§14 Boundary"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-command-focus"
+          - "tooling.gui-debugger-workspace-switch"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-reverification-b3aee53"
+        title: "GUI Map conformance after the GUI re-verification on main b3aee53 (GUI Debug Tool.md §17 Designed Checkpoint Operation Conformance, GUI再検証 (main b3aee53) の期待値・操作同期の整合): cp.build.export-checklists s14 keeps its host / template expects and expects output-path input_value '' , validation data-pae-state 'invalid' (was 'valid') and action disabled (F-2, App Editer.md §31 Build Configuration Persistence); cp.build.export-selection-persistence gains wait step s07b observing the Code OSS Editor tab 'extra.ts' visible with aria-selected 'true' and its Monaco editor (css .monaco-editor[data-uri$=\"/scripts/extra.ts\"], justified) focused before s08 (F-3); cp.build.deploy-template-registrar bundles / condition.require gain build.deploy-inspector-configuration-sync together with the §17 designed bundles (steps / expects unchanged, F-1); no step removed, no assert weakened, existing step ids / targets kept, no fixed sleep; map header comments follow; maps valid under the GUI Map loader (§9 Validation); tests/test_designed_maps.py covers the changed expectations and the designed / map bundle equality. Completion: the rules above hold in the tests. Evidence: test names / results, commit; GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition - fix of tooling.gui-maps-designed / tooling.gui-maps-step6-reverification-fixes (GUI Verification Cycle step 5: records gd-20261210T043314Z-cp.build.export-checklists-s14, gd-20261210T043402Z-cp.build.export-selection-persistence-s08, gd-20261210T043251Z-cp.build.deploy-template-registrar-s18)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Designed Checkpoint Operation Conformance"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Action"
+              - "§9 Validation"
+              - "§14 Boundary"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Configuration Persistence"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§4 Inspector Selection Sync"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.gui-debugger-command-focus"
+          - "build.deploy-inspector-configuration-sync"
+          - "tooling.gui-maps-registry-json-import"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "docs.operation-manual-registry-json-import"
+        title: "Operation manual for Registry JSON Import (README.md Documentation manual: no specification authority; content follows App Editer.md §6 Registry JSON Import / Editor UI.md §9 Registry JSON Import and the implemented behaviour): docs/operation-manual/02-registry.md adds the regular operations (Explorer Context Menu 'Import into Registry' on a .json file in the Working Directory, Command Palette 'Primitive App Editor: Import Registry JSON' for the selected / active .json file, both disabled before Project Ready), the input format (primitive-app-editor.registry version 1, enum_registry / table_registry / relation_registry, §8 / §10 / §11 field names, optional uuid, references by uuid, index / created_at not accepted, a minimal example), the confirmation Dialog (relative path and counts) and success Notification / Selection, the rejection handling (all-or-nothing: no Registry / Physical Table / Raw Data change, Error Notification with up to 10 reasons at file positions without UUID, repeated Import of the same uuid rejected, Import only adds), and that the JSON is input and not an authority; README.md feature index and 11-findings.md updated. Tests: link / path check of the manual (every referenced file, section, command label and menu label exists in the repository). Completion: the topics exist and match the referenced SSOT sections and the implemented tests; screenshots are optional and GUI observation is not a completion condition. Evidence: changed manual files, commit - manual gap (GUI re-verification on b3aee53 Step 6 pre-check P-3; Issue #283 Owner approval)"
+        reference:
+          - source: "../../README.md"
+            role: "implementation"
+            sections:
+              - "Documentation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Registry JSON Import"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§9 Registry JSON Import"
+        depends_on:
+          - "editor.registry-json-import"
+          - "docs.operation-manual-application-code"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -4681,6 +4829,12 @@ sample_application_verification:
     - "Record each production problem (missing feature, broken operation, workaround required, operability issue) with the sample specification item, the App Editor operation attempted, the observed result and Evidence (screenshot / log / artifact)."
     - "Record only what was actually executed; not executed / blocked is recorded as such and never as success."
     - "Recording does not change section[].bundle[] status / evidence / remaining / depends_on or diagnostics.gui_debug."
+  start_conditions:
+    # Issue #283 (Owner approval after the GUI re-verification on main b3aee53, PR #281). Checked and recorded before production starts;
+    # an unmet condition is recorded as not started (never as success).
+    - "GUI Verification Cycle step 4 completed on the fixed latest main: every GUI Map present in the repository run in two independent Regression Runs with every Checkpoint and step passed (the regular per-profile runs kept apart); failed / not executed / precondition_failed / connection_error never counted as passed; no unresolved diagnostics.gui_debug record."
+    - "Sample Application contract consistent: python -I docs/primitive-app-editor/business-app-contract/tests/contract_test.py PASS against the current roadmap.yaml (prerequisite states and unit implementability)."
+    - "Execution environment confirmed: the Docker daemon is running (docker info succeeds) before the Deploy stage. Environment preparation only; not a Core capability."
   feedback_to_step_7:
     - "Findings are analyzed in ../../README.md GUI Verification Cycle step 7 (owner_triage)."
     - "A finding becomes a roadmap bundle (new or reopen) only by an Owner decision through design_change; the development Agent and tools never add or reopen bundles from this verification."
@@ -5581,7 +5735,11 @@ diagnostics:
         "occurrences": 5
       - "id": "gd-20261210T043251Z-cp.build.deploy-template-registrar-s18"
         "fingerprint": "cp.build.deploy-template-registrar|s18|expectation_failed|inspector.template"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "build.deploy-inspector-configuration-sync"
+            - "tooling.gui-maps-reverification-b3aee53"
         "checkpoint": "cp.build.deploy-template-registrar"
         "bundles":
           - "build.deploy-template-registrar"
@@ -5618,7 +5776,10 @@ diagnostics:
         "occurrences": 3
       - "id": "gd-20261210T043314Z-cp.build.export-checklists-s14"
         "fingerprint": "cp.build.export-checklists|s14|expectation_failed|validation"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-maps-reverification-b3aee53"
         "checkpoint": "cp.build.export-checklists"
         "bundles":
           - "build.deploy"
@@ -5659,7 +5820,11 @@ diagnostics:
         "occurrences": 3
       - "id": "gd-20261210T043402Z-cp.build.export-selection-persistence-s08"
         "fingerprint": "cp.build.export-selection-persistence|s08|operation_error|"
-        "state": "open"
+        "state": "planned"
+        "resolution":
+          "bundle_ids":
+            - "tooling.gui-debugger-command-focus"
+            - "tooling.gui-maps-reverification-b3aee53"
         "checkpoint": "cp.build.export-selection-persistence"
         "bundles":
           - "build.export-configuration-selection-lifecycle"

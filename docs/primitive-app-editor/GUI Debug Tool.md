@@ -711,6 +711,23 @@ command の候補選択
 
 GUI Re-verification (f2a17b46d2b) で、value `View: Close Editor` に対しlabel順で先に並ぶ `View: Close All Editor Groups` が先頭候補として実行されていたことを確認した (§16)。
 
+```text
+command の Command Palette 確認 (入力先の保証)
+  = Command Paletteを開く操作 (F1) の後、step timeout内に次の両方が成立するまで待ち、成立してから value を入力する
+      1. Code OSS Quick Input widget が表示されている
+      2. Quick Input の入力欄 (input要素) が focus を持つ (document.activeElement)
+  = value は Quick Input の入力欄を対象に入力する。page全体へのkey event (focus中の要素への送出) として入力しない
+  = 入力後、Quick Input の入力欄の値が value (Command modeの接頭辞 '>' を除きwhitespace正規化) と一致することを確認してから
+    候補選択 (上記) へ進む。一致しない (入力中に focus / widget を失った等) 場合は候補を実行しない
+  = 1 / 2 が step timeout内に成立しない、または入力中に Quick Input が閉じた / focus を失った
+      -> operation_error (Command Paletteが開いていれば閉じ、何も実行しない)
+      -> value の文字を Editor 本文等の Quick Input 以外の要素へ送らない (送ったかを判定できない操作をしない)
+  = 固定待機時間・retryで同期しない (Palette の表示・focus の観測で同期する)
+  = Per-Checkpoint Workspace (§17) の File: Open Folder... の実行も同じ確認を経る
+```
+
+GUI再検証 (main b3aee53、PR #281 F-3) で、Command Paletteを開いた直後に非同期に開いたEditorがfocusを取り、Toolが入力した文字列がEditor本文へ入って未保存のEditorが残ったことを確認した (§17 GUI再検証 (b3aee53))。
+
 ### Expectation
 
 各Expectationは1つのmappingとし、`assert` (種別)、`target` / `item` (操作対象)、種別ごとの比較値 / 比較方法fieldを持つ。
@@ -1559,7 +1576,7 @@ designed:
       - "Assets / Functions / Scripts / Configに項目"
       - "'Row 2' (Function Binding B2のtarget行) を再度含める -> built-in Templateでvalidation valid (§17 Build Target FilterとFixture Bindingの参照条件)"
       - "Output Path空 -> validation invalid、action disabled、診断表示"
-      - "Host変更 -> Surface再Openで保持"
+      - "Host変更 -> Surface再Openで保持 (Host / Template と空のOutput Pathが保持され、validation invalid のまま。App Editer.md §31 Build Configuration Persistence)"
     markers_to_add: ["build.export.<section>.toggle (+item)", "build.export.<section>.state (+item, data-pae-state)", "build.export.diagnostic"]
 
   - id: "cp.build.export-scaffold"
@@ -2075,6 +2092,61 @@ user-data-dir (profile)
     後続CheckpointのexpectはEditor共通Template Registryのuser Template件数に依存しない
 ```
 
+Checkpoint間の未保存Editorの分離 (GUI再検証 main b3aee53 F-4、Issue #283 Owner承認):
+
+先行Checkpointが未保存 (dirty) のEditorを残すと、後続CheckpointのOpen Folderが未保存変更の確認で完了せず、以降の全Checkpointがprecondition_failedになる。
+1件の失敗がRegression Run全体を無効化しないよう、GUI Debug Toolは次の条件と順序で先行Checkpointの未保存Editorを処理する。
+
+```text
+適用範囲 (検証Toolが所有するWorkbench / Fixtureに限る)
+  = --fixtures 指定時の Per-Checkpoint Workspace 切替でのみ行う (--fixtures 未指定の単一Fixture運用では行わない)
+  = 接続中Workbenchの Folder が、同じ Tool session で GUI Debug Tool が先行Checkpointのために開いた Fixture Working Directory
+    (--fixtures <root> 配下、fixture.manifest.json の generator tooling.gui-fixtures、checkpoint = 先行Checkpoint id) であること
+  = 未保存Editorの resource が全て、その Fixture Working Directory 配下の file であること
+    (untitled Editor、Fixture外の file、他Folderの file を含む場合は適用範囲外)
+  = 一般ユーザーの Workbench / Folder / 未保存データを処理しない。適用範囲外では何も破棄しない
+
+順序
+  1. 先行Checkpointの結果 (passed / failed / precondition_failed 等) を確定し、その Run Artifact (失敗stepの Screenshot、
+     run.jsonl、diagnostics) を記録し終える。分離処理で先行Checkpointの結果・evidence を変更しない
+  2. 未保存Editorを検出したら、処理前の証跡を記録する:
+     run.jsonl に workspace_isolation (checkpoint = 先行Checkpoint id、dirty_editors = resource の Working Directory 相対path 一覧)、
+     Screenshot screenshots/<先行Checkpoint id>/isolation-dirty.png
+  3. 適用範囲内なら、Code OSS 既存の操作で保存せずに閉じる
+     (Command Palette 'View: Revert and Close Editor' (workbench.action.revertAndCloseActiveEditor) を、対象Editorを
+      activeにして1件ずつ §9 command action と同じ候補選択・Palette確認で実行する。File: Save 系を実行しない)
+     = 対象Editorの tab は Code OSS Editor tab (dirty 表示) を resource で一意に解決して active にする。
+       一意に解決できない場合は位置 / 順序で選ばず、分離の失敗とする (§8 Prohibited)
+  4. 未保存Editorが残っていないことを観測してから、後続Checkpointの Open Folder を行う
+  = 未保存Editorがない場合は 2〜4 を行わない (従来どおり)
+  = 固定待機時間・retryで同期しない
+
+分離の失敗 (明示的な結果)
+  = 適用範囲外 / 3 の操作の失敗 / 4 で未保存Editorが残る
+    -> 後続Checkpointは precondition_failed (理由: workspace isolation failed: <原因、dirty_editors>)。stepを実行しない
+    -> run.jsonl の workspace_isolation に result failed と原因を記録し、Tool Detail に表示する
+    -> 未保存Editorを破棄しない。passed / 未実行と区別し、成功として記録しない (README.md GUI Verification Cycle rules)
+  = Regression Run は次のCheckpointへ進む (各Checkpointで同じ判定を行う)
+
+変更しない
+  = Per-Checkpoint Workspace の実行条件 1〜3、Fixture の非再利用、user-data-dir の扱い、Checkpoint結果の判定、
+    diagnostics の Write Rule (precondition_failed は diagnostics を書かない)、Code OSS 本体と設定
+    (files.hotExit 等の Workbench 起動前提を追加しない)
+```
+
+テスト (Bundle完了条件。stand-in 契約test):
+
+```text
+  - 先行Checkpointが意図的に失敗し、その Fixture 内の file に未保存Editorを残しても、後続Checkpointの Open Folder が成立して
+    stepが実行される (Regression Run の後続Checkpointが precondition_failed にならない)
+  - 先行Checkpointの失敗stepの Screenshot / run.jsonl / diagnostics は分離処理の前に記録され、内容が変わらない
+  - 未保存Editorの処理前に workspace_isolation と isolation-dirty.png が記録される
+  - passed の先行Checkpointが未保存Editorを残した場合も同じ処理で後続Checkpointが実行される
+  - untitled / Fixture外 file の未保存Editorは破棄されず、後続Checkpointは precondition_failed (workspace isolation failed)
+  - --fixtures 未指定では未保存Editorを処理しない
+  - File: Save 系の command を実行しない (未保存内容が Fixture へ書かれない)
+```
+
 Fixture配置規約 (`--fixtures <root>`、Fixture Plan (§17 Verification Fixture) で実行前に生成する):
 
 ```text
@@ -2290,6 +2362,38 @@ cp.data.value-display s05 (Joined At datetime-local、step 1、locale en: mm / d
   = s06 / s07 の期待値 (input_value 2026-12-01T10:00、Grid 2026-12-01 10:00:00 (Asia/Tokyo UTC+09:00)) と比較精度は変更しない
   = Map冒頭コメントの「each completed segment advances to the next」を、year segment の例外と明示的な移動の記述に改める
   = s09 (Birthday date) は year が最後の segment のため移動 step を追加しない (1999 入力後に Tab)
+```
+
+GUI再検証 (main b3aee53) の期待値・操作同期の整合 (GUI Verification Cycle step 5、Issue #283 Owner承認):
+
+F-2 は Core仕様 (App Editer.md §31 Build Configuration Persistence) と一致しない期待値の是正、F-3 は操作同期の補正である。
+既存の検証を弱めない (stepを削除しない、assertを弱い種別へ置き換えない、既存の比較値の厳密さを維持する)。固定待機時間・retryで同期しない。
+
+```text
+cp.build.export-checklists s14 (F-2、App Editer.md §31 Build Configuration Persistence)
+  = s10-s11 で利用者が空にした Output Path は Service の Build Configuration に保持され、Surface 再Openで空のまま表示される
+  = s14 の expect:
+      surface visible、host input_value = {{ inputs.changed_host }}、template input_value = {{ inputs.builtin_template_id }} (変更しない)
+      output-path input_value text_equals ''                                   (追加: 空 Output Path の保持)
+      validation data-pae-state equals 'invalid'                              (比較値の是正: 'valid' -> 'invalid'。assert種別は同じ)
+      action disabled                                                         (追加: s11 と同じ invalid の帰結)
+  = report.summary を Host / Template / 空 Output Path の保持に合わせる。s01〜s13 は変更しない
+  = target alias は変更しない (fingerprint cp.build.export-checklists|s14|expectation_failed|validation は継続)
+
+cp.build.export-selection-persistence s07 / s08 (F-3、§9 command の Command Palette 確認)
+  = Explorer New File の Enter (s07) 後、Code OSS は作成した file を pinned の Editor で非同期に開き focus を移す
+    (fileActions.ts: editorService.openEditor({ resource, options: { pinned: true } }))
+  = s07 と s08 の間に wait step s07b を挿入し、新規Editorの Open と focus 移動の完了を観測してから s08 の command を実行する
+      expect: Code OSS Editor tab 'extra.ts' (role tab:extra.ts、within editor) visible、attribute aria-selected equals 'true'
+              新規Editorの Monaco editor (css .monaco-editor[data-uri$="/scripts/extra.ts"]、justification: Code OSS の
+              Code Editor 要素は file を識別する id / role / Accessible Name を持たない) が focused
+  = s07 / s08 以降の step id・assert・比較値は変更しない
+  = 新規Editor は未保存の変更を持たない (s06 の insert は Explorer の inline input への入力で、Editor 本文へ入力しない)
+
+cp.build.deploy-template-registrar (F-1、Deploy Configuration.md §4 Inspector Selection Sync)
+  = steps / expects は変更しない (s18 の 'Yes (Build / Export Configuration)' は仕様どおりの期待)
+  = §17 designed の bundles と GUI Map の bundles / condition.require に build.deploy-inspector-configuration-sync を加える
+    (§17 designed と GUI Map の一致は tests/test_designed_maps.py が検査するため、同じ Bundle で同時に変更する)
 ```
 
 ### completion.end-to-endとの責務境界
@@ -2570,4 +2674,35 @@ GUI Map = 未作成 (tooling.gui-maps-step6-reverification-fixes が本 step か
 App Editer.md §10 Validate / Editor UI.md §9 Relation / Inline Validation の契約と実装 = 変更しない
 roadmap.yaml = 変更しない (修正 Bundle 不要。既存Bundleの status / evidence / remaining / depends_on を変更しない)
 Code OSS本体 = 改変しない
+```
+
+### 解決済み: GUI再検証 (main b3aee53) 不具合の設計反映 (設計変更, GUI Verification Cycle step 5 / Issue #283 Owner承認)
+
+```text
+GUI再検証 Step 4 (docs/verification/reverification-b3aee53、PR #281) の発見事項 F-1〜F-4 を Owner承認の修正方針 (Issue #283) に従って扱う。
+修正Bundleは roadmap.yaml section "GUI Re-verification Fixes (b3aee53)" に追加した (status not started)
+
+F-1 cp.build.deploy-template-registrar s18 (製品実装)
+  = Inspector が Build Configuration の非同期書込完了前に 'Referenced by Selection: No' を描画し、完了後に再描画しない
+  -> Deploy Configuration.md §4 Inspector Selection Sync (Service の変更通知で再判定。取得元は Service の Selection のみ)。
+     修正Bundle build.deploy-inspector-configuration-sync。GUI Map の bundles / condition は tooling.gui-maps-reverification-b3aee53
+F-2 cp.build.export-checklists s14 (GUI Map)
+  = 空 Output Path の保持 (App Editer.md §31) 前の期待値 'valid'
+  -> 空 Output Path 保持・invalid・Host / Template 保持を検証 (§17 Designed Checkpoint Operation Conformance)。
+     修正Bundle tooling.gui-maps-reverification-b3aee53
+F-3 cp.build.export-selection-persistence s08 (GUI Map / Tool)
+  = 新規Editor の Open / focus 完了前に Command Palette を開き、入力文字が Editor 本文へ入った
+  -> GUI Map: 新規Editor の Open と focus を観測する s07b (tooling.gui-maps-reverification-b3aee53)。
+     Tool: §9 command の Command Palette 確認 (表示・入力欄focusを確認してから入力、不成立は operation_error で文字を送らない)。
+     修正Bundle tooling.gui-debugger-command-focus
+F-4 F-3 以降の 30 Checkpoint が precondition_failed (GUI Debug Tool / §17)
+  = 先行Checkpointの未保存Editorで後続の Open Folder が完了しない
+  -> §17 Per-Checkpoint Workspace「Checkpoint間の未保存Editorの分離」(Tool所有の Fixture に限定、evidence 記録後に
+     保存せず閉じる、分離失敗は precondition_failed で明示)。修正Bundle tooling.gui-debugger-checkpoint-isolation
+
+diagnostics.gui_debug: F-1〜F-3 の record 3件を open -> planned (resolution.bundle_ids)。F-4 は precondition_failed のため record なし。
+  修正後の再検証 (最新 main の全実体GUI Map、独立2 Run、全Checkpoint / step passed) で解消確認後、Owner承認の design_change で resolved
+検証条件: 既存の検証を弱めない (stepの削除・assertの緩和をしない)。固定待機時間・retryで同期しない
+既存Bundleのstatus / evidence / remaining / depends_on = 変更しない (implemented を巻き戻さない)
+Code OSS本体 = 改変しない (Explorer New File の Editor Open、Revert and Close Editor は Code OSS 既存動作)
 ```
