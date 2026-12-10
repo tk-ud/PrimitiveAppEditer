@@ -4590,8 +4590,14 @@ section:
         depends_on:
           - "tooling.gui-fixtures"
           - "editor.registry-json-import"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: FixtureName.RegistryImportProject ('registry-import-project') + seedRegistryImport: empty-project + config/registry-import.json (format primitive-app-editor.registry v1; enum 'priority' (low/high), table 'task' (items; title text / priority enum priority / owner uuid), table 'owner' (items; name text), relation 'task_owner' (main task.owner = owner Row Identity, inner); fixed uuids REGISTRY_IMPORT_UUIDS 00000000-0000-4000-8000-000000000fxx) and config/registry-import-invalid.json (valid enum 'severity' + table 'issue' whose table_registry[0].columns[1].name is 'Bad Name'); both checked at generation with readRegistryJsonImportFile (Import format validator) and written as Working Directory files only; nothing imported, Registry stays empty, no SQL"
+          - "tools/primitive-app-editor/gui-debugger/gui_debugger/workspace.py: FIXTURE_NAMES extended with registry-import-project; tests/test_workspace.py FixtureNamesMirrorGenerator updated (python -m unittest discover -s tests: 165 tests OK, skipped=28)"
+          - "tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: content test (empty Registry/manifest, file text = registryImportDocumentText / registryImportInvalidDocumentText, entries and fixed uuid references), integration test running the existing importRegistryJson + RegistryService on a copy (valid file registers priority / task / owner / task_owner with the fixed uuids and items__task / items__owner; invalid file rejected at table_registry[0].columns[1], UUID-free message, no partial registration), existing fixtures unchanged (no config/registry-import*.json elsewhere), determinism over all fixtureNames, Fixture Plan (cp.registry.json-import/registry-import-project manifest fixture + checkpoint)"
+          - "node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 31 tests pass, 0 fail; eslint on fixtures.ts / generate.test.ts clean"
+          - "tools/primitive-app-editor/gui-fixtures/README.md: registry-import-project row added"
+          - "No producer integration fix required (editor.registry-json-import / tooling.gui-fixtures used as-is)"
         remaining: []
 
       - id: "tooling.gui-maps-registry-json-import"

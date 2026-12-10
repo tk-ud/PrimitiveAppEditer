@@ -42,6 +42,7 @@ import { IProjectOpenResult, openProjectDirectory, ProjectOpenStatus } from '../
 import { IRegistrySnapshot, loadRegistrySnapshot } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectOpenSession.js';
 import { LogicalNamespace, ProjectSqliteStorage } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { RawDataService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rawData.js';
+import { readRegistryJsonImportFile, REGISTRY_JSON_IMPORT_FORMAT, REGISTRY_JSON_IMPORT_VERSION, registryJsonImportCounts } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/registryJsonImport.js';
 import { RegistryService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/registryService.js';
 import { RelationType } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/relationRegistry.js';
 import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, toRendererRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererPrimitive.js';
@@ -80,6 +81,7 @@ export const enum FixtureName {
 	DeclaredFunctionProject = 'declared-function-project',
 	UuidRelationProject = 'uuid-relation-project',
 	DependencyDeclarationProject = 'dependency-declaration-project',
+	RegistryImportProject = 'registry-import-project',
 }
 
 export const fixtureNames: readonly FixtureName[] = Object.freeze([
@@ -92,6 +94,7 @@ export const fixtureNames: readonly FixtureName[] = Object.freeze([
 	FixtureName.DeclaredFunctionProject,
 	FixtureName.UuidRelationProject,
 	FixtureName.DependencyDeclarationProject,
+	FixtureName.RegistryImportProject,
 ]);
 
 export const enum ProfileName {
@@ -613,6 +616,96 @@ async function seedDependencyDeclaration(writer: IFixtureWriter): Promise<void> 
 	await writeFile(writer, APPLICATION_DEPENDENCIES_FILE, VSBuffer.fromString(declaration));
 }
 
+/** The Registry JSON Import files of registry-import-project (App Editer.md §6 Registry JSON Import), Working Directory relative. */
+export const REGISTRY_IMPORT_FILE = 'config/registry-import.json';
+export const REGISTRY_IMPORT_INVALID_FILE = 'config/registry-import-invalid.json';
+
+/** Fixed uuids of the entries / columns that config/registry-import.json references (file-internal references are uuids). */
+export const REGISTRY_IMPORT_UUIDS = Object.freeze({
+	priority: fixed(0xf00),
+	task: fixed(0xf10),
+	taskTitle: fixed(0xf11),
+	taskPriority: fixed(0xf12),
+	taskOwner: fixed(0xf13),
+	owner: fixed(0xf20),
+	ownerName: fixed(0xf21),
+	taskOwnerRelation: fixed(0xf30),
+});
+
+function importColumn(uuid: string | undefined, name: string, label: string, kind: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+	return {
+		...(uuid !== undefined ? { uuid } : {}),
+		name, label, kind, not_null: false, unique: false, writable: true, searchable: false, enum: null, element_kind: null, ...extra,
+	};
+}
+
+function registryImportDocument(body: Record<string, unknown>): string {
+	return `${JSON.stringify({ format: REGISTRY_JSON_IMPORT_FORMAT, version: REGISTRY_JSON_IMPORT_VERSION, ...body }, undefined, '\t')}\n`;
+}
+
+/**
+ * config/registry-import.json: enum 'priority' (low / high), table 'task' (items; title text / priority enum
+ * priority / owner uuid), table 'owner' (items; name text) and relation 'task_owner' (main task.owner = the Row
+ * Identity of owner). Every referenced entry / column has a fixed uuid.
+ */
+export function registryImportDocumentText(): string {
+	const U = REGISTRY_IMPORT_UUIDS;
+	return registryImportDocument({
+		enum_registry: [{ uuid: U.priority, name: 'priority', label: 'Priority', values: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High' }], group_tags: [] }],
+		table_registry: [
+			{
+				uuid: U.task, schema: LogicalNamespace.Items, name: 'task', label: 'Task', columns: [
+					importColumn(U.taskTitle, 'title', 'Title', TableColumnKind.Text),
+					importColumn(U.taskPriority, 'priority', 'Priority', TableColumnKind.Enum, { enum: U.priority }),
+					importColumn(U.taskOwner, 'owner', 'Owner', TableColumnKind.Uuid),
+				],
+			},
+			{ uuid: U.owner, schema: LogicalNamespace.Items, name: 'owner', label: 'Owner', columns: [importColumn(U.ownerName, 'name', 'Name', TableColumnKind.Text)] },
+		],
+		relation_registry: [{
+			uuid: U.taskOwnerRelation, name: 'task_owner', label: 'Task Owner', main_table: U.task,
+			relations: [{ join_table: U.owner, main_column: { column_uuid: U.taskOwner }, join_column: { row_identity: true }, relation_type: RelationType.Inner }],
+		}],
+	});
+}
+
+/**
+ * config/registry-import-invalid.json: one valid enum and a table whose second column (table_registry[0].columns[1])
+ * is named 'Bad Name'. The file passes the Import format check; the Registry Service column name rule rejects it, so
+ * the whole Import rolls back.
+ */
+export function registryImportInvalidDocumentText(): string {
+	return registryImportDocument({
+		enum_registry: [{ name: 'severity', label: 'Severity', values: [{ value: 'minor', label: 'Minor' }, { value: 'major', label: 'Major' }], group_tags: [] }],
+		table_registry: [{
+			schema: LogicalNamespace.Items, name: 'issue', label: 'Issue', columns: [
+				importColumn(undefined, 'summary', 'Summary', TableColumnKind.Text),
+				importColumn(undefined, 'Bad Name', 'Bad Name', TableColumnKind.Text),
+			],
+		}],
+	});
+}
+
+/**
+ * empty-project + config/registry-import.json + config/registry-import-invalid.json. Both are checked at generation by
+ * the Import format validator (`readRegistryJsonImportFile`); nothing is imported, the Registry stays empty (the
+ * Import is the Checkpoint's GUI operation).
+ */
+async function seedRegistryImport(writer: IFixtureWriter): Promise<void> {
+	const valid = registryImportDocumentText();
+	const counts = registryJsonImportCounts(readRegistryJsonImportFile(valid)); // throws when rejected
+	if (counts.enums !== 1 || counts.tables !== 2 || counts.relations !== 1) {
+		throw new Error(`gui-fixtures: ${REGISTRY_IMPORT_FILE} must hold 1 enum / 2 tables / 1 relation: ${JSON.stringify(counts)}`);
+	}
+	const invalid = registryImportInvalidDocumentText();
+	const invalidCounts = registryJsonImportCounts(readRegistryJsonImportFile(invalid)); // the format passes; the Registry rule rejects
+	if (invalidCounts.enums !== 1 || invalidCounts.tables !== 1 || invalidCounts.relations !== 0) {
+		throw new Error(`gui-fixtures: ${REGISTRY_IMPORT_INVALID_FILE} must hold 1 enum / 1 table: ${JSON.stringify(invalidCounts)}`);
+	}
+	await writeFile(writer, REGISTRY_IMPORT_FILE, VSBuffer.fromString(valid));
+	await writeFile(writer, REGISTRY_IMPORT_INVALID_FILE, VSBuffer.fromString(invalid));
+}
+
 // #endregion
 
 // #region Profile (Editor-wide Template Registry, Workbench user settings)
@@ -757,6 +850,9 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 					break;
 				case FixtureName.DependencyDeclarationProject:
 					await seedDependencyDeclaration(writer);
+					break;
+				case FixtureName.RegistryImportProject:
+					await seedRegistryImport(writer);
 					break;
 			}
 		} finally {
