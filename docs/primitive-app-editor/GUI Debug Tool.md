@@ -1912,6 +1912,37 @@ designed:
       - "Enum 'Job' の Registry Editor Tab -> 値 'Warrior' の label と value 'warrior' が別要素で表示され、連結した1語 'Warriorwarrior' として表示されない"
     markers_to_add: ["editor.registry.enum-value.label (+item)", "editor.registry.enum-value.value (+item)"]
     markers_as_implemented: ["editor.registry.enum-value.label (+item enum value)", "editor.registry.enum-value.value (+item enum value、label と異なる場合のみ)"]
+
+  # --- PR #264 Owner決定 G-1 (Sample Application Core前提) の Bundle。designed_pending_sample_application_prerequisitesから移動 (tooling.gui-maps-registry-json-import) ---
+  - id: "cp.registry.json-import"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-json-import", "editor.registry-editor", "planned:tooling.gui-fixtures-registry-json-import"]
+    spec: "App Editer.md §6 Registry JSON Import / Registry Validate、Editor UI.md §9 Registry JSON Import / §19"
+    fixture: "registry-import-project"
+    steps:
+      - "Explorer で config/registry-import-invalid.json の Context Menu -> Import into Registry -> 確認 Dialog で OK -> Error Notification に 'table_registry[0].columns[1].name' と理由が表示される (UUID なし)"
+      - "Primary Side Bar / Registry に Table / Enum / Relation が追加されていない (同じ file の有効な enum も登録されない)"
+      - "config/registry-import.json の Context Menu -> Import into Registry -> 確認 Dialog に Table 2 / Enum 1 / Relation 1 -> OK -> 成功 Notification"
+      - "Side Bar / Registry に Table 'task' / 'owner'、Enum 'priority'、Relation 'task_owner' が表示され、Table 'task' が Selection される"
+      - "Table 'task' の Registry Editor Tab -> Column 'title' (text) / 'priority' (enum priority) / 'owner' (uuid) が file の順で表示される"
+      - "同じ file を再度 Import -> Error Notification (既存の定義と重複)。Side Bar / Registry の件数は不変"
+    markers_to_add: []
+    note: >-
+      Context Menu / 確認 Dialog / Notification は Code OSS の既存 UI を使い、追加の UI Marker を持たない。
+      登録結果は既存の Side Bar / Registry Editor の Marker で観測する
+    markers_as_implemented: []
+    marker_note: >-
+      Context Menu の項目は ARIA menuitem 'Import into Registry'、確認 Dialog は Code OSS custom dialog の固定 DOM id
+      (monaco-dialog-message-text / monaco-dialog-message-detail)、Notification は toast の message 要素と severity icon class
+      (codicon-error / codicon-info) を css locator (justification付き) で観測する。Side Bar は label を表示するため、
+      task / owner / priority / task_owner は固定 uuid の Item Identity と label (Task / Owner / Priority / Task Owner) で観測する。
+      列の file 順は DOM index を使わず、Registry Editor の Move up / down の enabled / disabled で観測する
+    operation_note: >-
+      Explorer は keybinding (ControlOrMeta+Shift+E) で表示する。toast を一意にするため各 Import の前に
+      Command Palette 'Notifications: Clear All Notifications' を実行する。Context Menu は Workbench DOM 内の custom menu を前提とする
+      (custom title bar の既定。それ以外は profile の User/settings.json に window.menuStyle: custom)。
+      不正 file の reason position は Registry Service の拒否を列へ絞り込んだ 'table_registry[0].columns[1]' であり、
+      Notification はこの position と 'Bad Name' を含むことで観測する
 ```
 
 ```text
@@ -1955,24 +1986,10 @@ PR #264 Owner決定 G-1 で設計したCheckpointの待機block。`planned:`は 
 
 GUI検証対象外 (単体 / 統合 / 契約テストの責務): Import の検証規則の網羅、ROLLBACK 後に Physical Table が残らないこと、uuid の保持・生成、Application Definition の `registry` の内容・順序・決定性 (build.application-definition-registry-projection は GUI を持たない)。
 
+tooling.gui-maps-registry-json-import で cp.registry.json-import のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 33)。
+
 ```yaml
-designed_pending_sample_application_prerequisites:
-  - id: "cp.registry.json-import"
-    writes: "working-directory"
-    bundles: ["planned:editor.registry-json-import", "editor.registry-editor", "planned:tooling.gui-fixtures-registry-json-import"]
-    spec: "App Editer.md §6 Registry JSON Import / Registry Validate、Editor UI.md §9 Registry JSON Import / §19"
-    fixture: "registry-import-project"
-    steps:
-      - "Explorer で config/registry-import-invalid.json の Context Menu -> Import into Registry -> 確認 Dialog で OK -> Error Notification に 'table_registry[0].columns[1].name' と理由が表示される (UUID なし)"
-      - "Primary Side Bar / Registry に Table / Enum / Relation が追加されていない (同じ file の有効な enum も登録されない)"
-      - "config/registry-import.json の Context Menu -> Import into Registry -> 確認 Dialog に Table 2 / Enum 1 / Relation 1 -> OK -> 成功 Notification"
-      - "Side Bar / Registry に Table 'task' / 'owner'、Enum 'priority'、Relation 'task_owner' が表示され、Table 'task' が Selection される"
-      - "Table 'task' の Registry Editor Tab -> Column 'title' (text) / 'priority' (enum priority) / 'owner' (uuid) が file の順で表示される"
-      - "同じ file を再度 Import -> Error Notification (既存の定義と重複)。Side Bar / Registry の件数は不変"
-    markers_to_add: []
-    note: >-
-      Context Menu / 確認 Dialog / Notification は Code OSS の既存 UI を使い、追加の UI Marker を持たない。
-      登録結果は既存の Side Bar / Registry Editor の Marker で観測する
+designed_pending_sample_application_prerequisites: []
 ```
 
 ### Verification Fixture
