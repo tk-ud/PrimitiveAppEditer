@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Event } from '../../../../base/common/event.js';
+import { URI } from '../../../../base/common/uri.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { IBuildExportPlanFile, IDeploySelection } from './buildExportConfiguration.js';
 import { BuildConfigurationStore } from './buildConfigurationPersistence.js';
@@ -16,6 +17,7 @@ import { IDynamicResolveContext } from './dynamicResolve.js';
 import { IFunctionExecutorCatalog } from './functionRegistry.js';
 import { ProjectOpenSession } from './projectOpenSession.js';
 import { RegistryDefinitionKind } from './registryEditor.js';
+import { RegistryJsonImportOutcome } from './registryJsonImport.js';
 import { IResolverServices } from './resolver.js';
 import { RuntimeLoop } from './runtimeLoop.js';
 import { BuildStatusProjection, RuntimeStatusProjection } from './runtimeBuildStatus.js';
@@ -141,6 +143,14 @@ export interface IPrimitiveAppEditorService {
 	 * Bottom Panel Diagnostics and rethrown. Function is never created here.
 	 */
 	createRegistryDefinition(kind: RegistryDefinitionKind): Promise<string | undefined>;
+
+	/**
+	 * Registry JSON Import (Editor UI 9) of a `.json` file of the Ready Project's Working Directory: confirmation Dialog
+	 * (relative path, Table / Enum / Relation counts) -> Registry Service Import in one transaction. On success the
+	 * Registry snapshot is re-read and the first imported Table is selected; reasons are written to the Bottom Panel
+	 * Diagnostics. The Notification is the caller's. `undefined` without a Ready Project (the entry is disabled then).
+	 */
+	importRegistryJson(resource: URI): Promise<RegistryJsonImportOutcome | undefined>;
 
 	/** One choice of a Workbench Quick Pick (Registry Editor structural parameters such as a column kind). `undefined` when cancelled. */
 	pickRegistryEditorChoice(title: string, choices: readonly { readonly label: string; readonly description?: string; readonly value: string }[]): Promise<string | undefined>;
