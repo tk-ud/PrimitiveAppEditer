@@ -488,13 +488,26 @@ export function createRegistryJsonImportPlan(file: IRegistryJsonImportFile, exis
 	const tableBase = nextIndex(existing.tables);
 	const relationBase = nextIndex(existing.relations);
 	return Object.freeze({
-		enums: file.enums.map((entry, i) => Object.freeze({ position: `enum_registry[${i}]`, entry: { ...entry, index: enumBase + i } as unknown as IEnumRegistryEntryInput })),
-		tables: file.tables.map((entry, i) => Object.freeze({
-			position: `table_registry[${i}]`,
-			entry: { ...entry, index: tableBase + i, columns: Array.isArray(entry.columns) ? entry.columns.map((column, j) => ({ ...column as JsonObject, index: j })) : entry.columns } as unknown as ITableRegistryEntryInput,
-		})),
-		relations: file.relations.map((entry, i) => Object.freeze({ position: `relation_registry[${i}]`, entry: { ...entry, index: relationBase + i } as unknown as IRelationRegistryEntryInput })),
+		enums: file.enums.map((entry, i) => Object.freeze({ position: `enum_registry[${i}]`, entry: registryInput<IEnumRegistryEntryInput>(entry, enumBase + i) })),
+		tables: file.tables.map((entry, i) => {
+			const columns = Array.isArray(entry.columns) ? entry.columns.map((column, j) => withIndex(column as JsonObject, j)) : entry.columns;
+			return Object.freeze({ position: `table_registry[${i}]`, entry: registryInput<ITableRegistryEntryInput>({ ...entry, columns }, tableBase + i) });
+		}),
+		relations: file.relations.map((entry, i) => Object.freeze({ position: `relation_registry[${i}]`, entry: registryInput<IRelationRegistryEntryInput>(entry, relationBase + i) })),
 	});
+}
+
+function withIndex(entry: JsonObject, index: number): JsonObject {
+	return { ...entry, index };
+}
+
+/**
+ * A format-checked entry as a Registry Service input. Only the JSON types were checked: every Registry rule on the
+ * values is applied by the Registry Service INSERT pipeline, which takes its inputs unvalidated by contract.
+ */
+function registryInput<T>(entry: JsonObject, index: number): T {
+	const input: unknown = withIndex(entry, index);
+	return input as T;
 }
 
 /** UUID -> name of every definition (and column) of the existing Registry and the Import plan. */
