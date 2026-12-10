@@ -4623,8 +4623,15 @@ section:
           - "tooling.gui-fixtures-registry-json-import"
           - "editor.registry-json-import"
           - "tooling.gui-maps-step6-reverification-fixes"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.registry.json-import.yaml: GUI Map (writes working-directory, fixture registry-import-project, require editor.registry-json-import / editor.registry-editor / tooling.gui-fixtures-registry-json-import) covering the 6 designed steps: invalid file Context Menu 'Import into Registry' -> confirmation Dialog (relative path, Tables: 1, Enums: 1, Relations: 0) -> Enter -> Error toast containing 'table_registry[0].columns[1]: ' and 'Bad Name' (s04-s07); no 'Issue' / 'Severity' node registered (s08); valid file Dialog 'Tables: 2, Enums: 1, Relations: 1.' -> Info toast with counts and names (s10-s13); Table task / owner, Enum priority, Relation task_owner listed by fixed uuid Item Identity + label and Table task aria-selected (s14); Registry Editor Tab of task lists Title text / Priority enum Priority / Owner uuid, file order via Move up / down disabled-enabled without DOM index (s15-s18); repeated Import -> Error toast 'enum_registry[0].uuid: the uuid is already used by', each definition still listed once (s20-s24)"
+          - "Observation uses existing Side Bar / Registry Editor markers (sidebar.node, editor.registry_editor, editor.registry.columns / column) and Code OSS UI without new Markers: role menuitem 'Import into Registry', css (justified) dialog ids monaco-dialog-message-text / -detail, toast message and severity icon classes; Command Palette 'Notifications: Clear All Notifications' before each Import keeps one toast"
+          - "docs/primitive-app-editor/GUI Debug Tool.md §17: cp.registry.json-import moved from designed_pending_sample_application_prerequisites (now []) into the designed block with marker_note / operation_note (rejection position table_registry[0].columns[1], window.menuStyle custom prerequisite outside the custom title bar)"
+          - "tools/primitive-app-editor/gui-debugger/tests/test_designed_maps.py: designed count 33, test_sample_application_prerequisite_checkpoints_moved_from_designed_pending (pending block emptied), test_registry_json_import_follows_the_context_menu_dialog_notification_flow, COMMAND_PALETTE_LABELS extended with 'Notifications: Clear All Notifications' (single CommandPalette entry of notifications.clearAll in notificationsCommands.ts)"
+          - "python3 -m pytest tools/primitive-app-editor/gui-debugger/tests: 139 passed, 28 skipped (pre-existing), 584 subtests passed; GUI Map loads under §9 Validation and all marker values are rendered by the UI code (MarkerValuesAsImplemented)"
+          - "No earlier producer bundle required an integration fix. GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+          - "commit c348ae4c"
         remaining: []
 
 future:
