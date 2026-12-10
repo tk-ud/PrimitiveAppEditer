@@ -1,0 +1,9 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9296
+status connection: connected
+Traceback (most recent call last):
+  File "C:\Users\takum\AppData\Local\Temp\claude\s\693772777794\scratchpad\auto\drive_tool.py", line 74, in on_detail
+    ev("detail", t, s)
+  File "C:\Users\takum\AppData\Local\Temp\claude\s\693772777794\scratchpad\auto\drive_tool.py", line 35, in ev
+    print(kind, *v, flush=True)
+UnicodeEncodeError: 'cp932' codec can't encode character '\xb7' in position 586: illegal multibyte sequence

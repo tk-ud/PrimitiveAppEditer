@@ -1,0 +1,23 @@
+s01 | Open the Build view | passed
+s02 | Open the Bottom Panel (Diagnostics receives the Registrar results) | passed
+s03 | The built-in Template opens read-only without Save / Delete | passed
+s04 | New Deploy Template starts as an invalid draft with Save disabled | passed
+s05 | Type an invalid id | passed
+s06 | Commit the id: the draft stays invalid | passed
+s07 | Type the label | passed
+s08 | With the invalid id the draft stays invalid and Save disabled | passed
+s09 | Focus the id | passed
+s10 | Select the id text | passed
+s11 | Delete the id text | passed
+s12 | Type a valid id | passed
+s13 | The corrected draft validates and Save is enabled | passed
+s14 | Save registers the user Template: Side Bar User item and Diagnostics entry | passed
+s15 | Duplicate asks for the new id in the Quick Input | passed
+s16 | Accepting the id creates the copy as a user Template | passed
+s17 | Open Build / Export Configuration | passed
+s18 | Selecting the user Template reveals it in the Inspector as Referenced by Selection | failed
+s19 | Open the first user Template | pending
+s20 | Delete asks for confirmation | pending
+s21 | Confirming removes the Template from the list | pending
+s22 | The Invalid user Template offers Delete only in the Side Bar | pending
+s23 | The Invalid user Template opens with its diagnostic and Delete only | pending

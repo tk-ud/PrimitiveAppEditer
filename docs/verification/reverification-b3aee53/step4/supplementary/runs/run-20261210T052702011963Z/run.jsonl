@@ -1,0 +1,19 @@
+{"ts": "2026-12-10T05:27:02.021963+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-scaffold", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-scaffold\\empty-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.build.export-configuration/empty-project"}
+{"ts": "2026-12-10T05:27:07.755289+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-scaffold", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-scaffold\\empty-project"}
+{"ts": "2026-12-10T05:27:12.693289+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-scaffold", "writes": "working-directory", "workspace": "fixture:empty-project (freshly generated disposable Working Directory without build/output; opened by the Tool with --fixtures)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:27:12.733291+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s01"}
+{"ts": "2026-12-10T05:27:13.374788+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:27:13.375290+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s02"}
+{"ts": "2026-12-10T05:27:13.489289+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:27:13.489289+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s03"}
+{"ts": "2026-12-10T05:27:13.795789+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:27:13.796288+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s04"}
+{"ts": "2026-12-10T05:27:14.111657+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:27:14.111657+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s05"}
+{"ts": "2026-12-10T05:27:14.929840+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:27:14.930341+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s06"}
+{"ts": "2026-12-10T05:27:15.038341+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:27:15.038341+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s07"}
+{"ts": "2026-12-10T05:27:16.006166+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:27:16.006665+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s08"}
+{"ts": "2026-12-10T05:27:16.043665+00:00", "event": "step_passed", "step": "s08"}

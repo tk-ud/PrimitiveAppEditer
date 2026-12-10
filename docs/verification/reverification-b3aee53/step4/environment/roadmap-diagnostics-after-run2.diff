@@ -1,0 +1,124 @@
+diff --git a/docs/primitive-app-editor/roadmap.yaml b/docs/primitive-app-editor/roadmap.yaml
+index f4de53890b3..5c96aa41950 100644
+--- a/docs/primitive-app-editor/roadmap.yaml
++++ b/docs/primitive-app-editor/roadmap.yaml
+@@ -5579,3 +5579,119 @@ diagnostics:
+         "first_seen": "2026-12-08T14:15:05Z"
+         "last_seen": "2026-12-08T17:56:09Z"
+         "occurrences": 5
++      - "id": "gd-20261210T043251Z-cp.build.deploy-template-registrar-s18"
++        "fingerprint": "cp.build.deploy-template-registrar|s18|expectation_failed|inspector.template"
++        "state": "open"
++        "checkpoint": "cp.build.deploy-template-registrar"
++        "bundles":
++          - "build.deploy-template-registrar"
++          - "build.deploy-selection-lifecycle"
++          - "build.deploy-inspector-reveal"
++        "roadmap_status":
++          "build.deploy-template-registrar": "implemented"
++          "build.deploy-selection-lifecycle": "implemented"
++          "build.deploy-inspector-reveal": "implemented"
++        "step": "s18"
++        "kind": "expectation_failed"
++        "report":
++          "summary": "Inspector does not reveal the selected user Template as Referenced by Selection"
++          "category": "inspector"
++          "suspected_bundles":
++            - "build.deploy-inspector-reveal"
++            - "build.deploy-selection-lifecycle"
++        "measured":
++          "marker": "inspector.template"
++          "locator": "marker:inspector.deploy-template"
++          "expected": "text contains 'Yes (Build / Export Configuration)'"
++          "actual": "'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'"
++          "error": "expectation text_contains on 'inspector.template' failed"
++          "target":
++            "repository_commit": "b3aee5363629b06180afb5bf5cc30fda301c41f0"
++            "gui_map_digest": "b62ecc36fc88bd4f39cb7d9a4ba57559e3c66fdf"
++            "tool_version": "1.0.0"
++        "artifacts":
++          "run": "run-20261210T045244248268Z"
++          "log": "run.jsonl"
++          "screenshot": "screenshots/cp.build.deploy-template-registrar/s18.png"
++        "first_seen": "2026-12-10T04:32:51Z"
++        "last_seen": "2026-12-10T04:53:20Z"
++        "occurrences": 2
++      - "id": "gd-20261210T043314Z-cp.build.export-checklists-s14"
++        "fingerprint": "cp.build.export-checklists|s14|expectation_failed|validation"
++        "state": "open"
++        "checkpoint": "cp.build.export-checklists"
++        "bundles":
++          - "build.deploy"
++          - "build.deploy-ui-conformance"
++          - "build.deploy-row-label"
++          - "build.validation"
++          - "workbench.ui-marker-completion"
++        "roadmap_status":
++          "build.deploy": "implemented"
++          "build.deploy-ui-conformance": "implemented"
++          "build.deploy-row-label": "implemented"
++          "build.validation": "implemented"
++          "workbench.ui-marker-completion": "implemented"
++        "step": "s14"
++        "kind": "expectation_failed"
++        "report":
++          "summary": "Deploy host / Template selection is not kept when the Surface is re-opened"
++          "category": "build-selection"
++          "suspected_bundles":
++            - "build.deploy"
++            - "build.deploy-ui-conformance"
++        "measured":
++          "marker": "validation"
++          "locator": "marker:build.export.validation"
++          "expected": "data-pae-state equals 'valid'"
++          "actual": "'invalid'"
++          "error": "expectation attribute on 'validation' failed"
++          "target":
++            "repository_commit": "b3aee5363629b06180afb5bf5cc30fda301c41f0"
++            "gui_map_digest": "890c6018c5b850e088698d6764fc118bc1b175a1"
++            "tool_version": "1.0.0"
++        "artifacts":
++          "run": "run-20261210T045244248268Z"
++          "log": "run.jsonl"
++          "screenshot": "screenshots/cp.build.export-checklists/s14.png"
++        "first_seen": "2026-12-10T04:33:14Z"
++        "last_seen": "2026-12-10T04:53:42Z"
++        "occurrences": 2
++      - "id": "gd-20261210T043402Z-cp.build.export-selection-persistence-s08"
++        "fingerprint": "cp.build.export-selection-persistence|s08|operation_error|"
++        "state": "open"
++        "checkpoint": "cp.build.export-selection-persistence"
++        "bundles":
++          - "build.export-configuration-selection-lifecycle"
++          - "build.deploy-ui-conformance"
++          - "build.deploy-selection-lifecycle"
++          - "tooling.gui-fixtures-step6-reverification-fixes"
++        "roadmap_status":
++          "build.export-configuration-selection-lifecycle": "implemented"
++          "build.deploy-ui-conformance": "implemented"
++          "build.deploy-selection-lifecycle": "implemented"
++          "tooling.gui-fixtures-step6-reverification-fixes": "implemented"
++        "step": "s08"
++        "kind": "operation_error"
++        "report":
++          "summary": "Build / Export selection persistence check failed"
++          "category": "build-selection"
++          "suspected_bundles":
++            - "build.export-configuration-selection-lifecycle"
++        "measured":
++          "marker": ""
++          "locator": ""
++          "expected": "action command"
++          "actual": "failed"
++          "error": "command 'View: Show Build': the Command Palette did not open within 5000ms"
++          "target":
++            "repository_commit": "b3aee5363629b06180afb5bf5cc30fda301c41f0"
++            "gui_map_digest": "49a20c7ae2bae35f7e6278de47f813efbb739730"
++            "tool_version": "1.0.0"
++        "artifacts":
++          "run": "run-20261210T045244248268Z"
++          "log": "run.jsonl"
++          "screenshot": "screenshots/cp.build.export-selection-persistence/s08.png"
++        "first_seen": "2026-12-10T04:34:02Z"
++        "last_seen": "2026-12-10T04:54:30Z"
++        "occurrences": 2

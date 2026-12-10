@@ -1,0 +1,5 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9298
+status connection: connected
+log cp.registry.table-namespace: Finished -> passed
+status diagnostics: nothing to write

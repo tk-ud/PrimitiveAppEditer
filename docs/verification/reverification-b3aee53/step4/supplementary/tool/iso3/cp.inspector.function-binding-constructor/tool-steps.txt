@@ -1,0 +1,14 @@
+s01 | Open the Functions view | passed
+s02 | Select Function Binding B1: subtract_b is a checkbox presenting the effective default false, state default, Reset disabled | passed
+s03 | Set subtract_b to true | passed
+s04 | Save | passed
+s05 | Select B2 | passed
+s06 | Reselect B1: true, state explicit | passed
+s07 | Set subtract_b to false | passed
+s08 | Save | passed
+s09 | Select B2 | passed
+s10 | Reselect B1: false, still state explicit (same value as the default) | passed
+s11 | Reset to Default | passed
+s12 | Save | passed
+s13 | Select B2 | passed
+s14 | Reselect B1: effective false, state default, Reset disabled | passed

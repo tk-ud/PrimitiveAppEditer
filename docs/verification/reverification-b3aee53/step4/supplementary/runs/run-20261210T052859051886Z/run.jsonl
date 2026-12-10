@@ -1,0 +1,15 @@
+{"ts": "2026-12-10T05:28:59.065885+00:00", "event": "workspace_open", "checkpoint": "cp.editor.surfaces", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.editor.surfaces\\empty-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.debug-viewer.canvas-preview/seeded-project"}
+{"ts": "2026-12-10T05:29:04.793596+00:00", "event": "workspace_opened", "checkpoint": "cp.editor.surfaces", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.editor.surfaces\\empty-project"}
+{"ts": "2026-12-10T05:29:09.476595+00:00", "event": "workspace_precondition", "checkpoint": "cp.editor.surfaces", "writes": null, "workspace": "fixture:empty-project (new empty disposable Working Directory; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:29:09.490095+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s01"}
+{"ts": "2026-12-10T05:29:10.163096+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:29:10.163096+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s02"}
+{"ts": "2026-12-10T05:29:10.361096+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:29:10.361596+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s03"}
+{"ts": "2026-12-10T05:29:10.467096+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:29:10.467597+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s04"}
+{"ts": "2026-12-10T05:29:11.272095+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:29:11.272595+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s05"}
+{"ts": "2026-12-10T05:29:11.382595+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:29:11.383094+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s06"}
+{"ts": "2026-12-10T05:29:11.454096+00:00", "event": "step_passed", "step": "s06"}

@@ -1,0 +1,3 @@
+s01 | Open the App Explorer view | passed
+s02 | The Working Directory lists functions/linear.ts, functions/player.ts and scripts/setup.ts | passed
+s03 | The App Explorer offers no file creation Action | passed

@@ -1,0 +1,23 @@
+s01 | Open the Registry view | passed
+s01b | Hover the Table group row; its New Table action is shown | passed
+s02 | New Table creates a Table and opens its Registry Editor Tab | passed
+s03 | Add Column asks for the column kind | passed
+s04 | Choosing double adds the column | passed
+s05 | Open the Data view | passed
+s06 | Raw Data of the new Table opens the empty Data Grid | passed
+s07 | Add Row opens a Row Draft in the Inspector (not yet in the Grid) | passed
+s08 | Enter the column value | passed
+s09 | Commit the value (change on blur) | passed
+s10 | Save adds the row to the Grid | passed
+s11 | Select the saved row | passed
+s12 | Binding Add opens the Binding candidate select of the row | passed
+s13 | Open the Functions view | passed
+s14 | The Function Graph has no unsaved Dependency and is executable | passed
+s15 | Open the Debug view | passed
+s16 | Debug Viewer shows the authored row as a Runtime entity | passed
+s17 | Preview step advances one frame | passed
+s18 | Open the Build view | passed
+s19 | The Bottom Panel shows the frame output | passed
+s20 | Open Build / Export Configuration | passed
+s21 | The built-in Deploy Template validates the authored project | passed
+s22 | Build / Export / Scaffold writes the output and the Scaffold files | passed

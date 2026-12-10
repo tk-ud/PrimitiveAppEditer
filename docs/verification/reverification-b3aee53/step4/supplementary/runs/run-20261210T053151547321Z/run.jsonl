@@ -1,0 +1,19 @@
+{"ts": "2026-12-10T05:31:51.557324+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.save-pointer", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.inspector.save-pointer\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.inspector.registry-name-validation/registry-duplicate-name"}
+{"ts": "2026-12-10T05:31:57.340000+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.save-pointer", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.inspector.save-pointer\\seeded-project"}
+{"ts": "2026-12-10T05:32:02.414999+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.save-pointer", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:32:02.443497+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s01"}
+{"ts": "2026-12-10T05:32:03.047005+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:32:03.047506+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s02"}
+{"ts": "2026-12-10T05:32:03.433047+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:32:03.433047+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s03"}
+{"ts": "2026-12-10T05:32:03.675079+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:32:03.675079+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s04"}
+{"ts": "2026-12-10T05:32:03.695580+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:32:03.695580+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s05"}
+{"ts": "2026-12-10T05:32:03.701080+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:32:03.701080+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s05b"}
+{"ts": "2026-12-10T05:32:03.707079+00:00", "event": "step_passed", "step": "s05b"}
+{"ts": "2026-12-10T05:32:03.707581+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s06"}
+{"ts": "2026-12-10T05:32:03.862662+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:32:03.862662+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s07"}
+{"ts": "2026-12-10T05:32:04.172180+00:00", "event": "step_passed", "step": "s07"}

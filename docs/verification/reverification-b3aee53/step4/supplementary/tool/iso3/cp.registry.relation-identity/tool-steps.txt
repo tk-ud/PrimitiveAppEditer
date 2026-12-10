@@ -1,0 +1,21 @@
+s01 | Open the Registry view; the existing Relation 'Account Ref' is listed | passed
+s02 | Hover the Relation group row; its New Relation action is shown | passed
+s03 | New Relation asks for the main table | passed
+s04 | Pick main table 'Member': the Relation is created, selected and its Registry Editor Tab opens | passed
+s05 | Focus the name Control | passed
+s06 | Select the default name | passed
+s07 | Delete the default name | passed
+s08 | Enter the name 'member_user' | passed
+s09 | Commit the name | passed
+s10 | Enter the label 'Member User' | passed
+s11 | Commit the label | passed
+s12 | Save: the Inspector, the Side Bar and the Editor Tab show the label 'Member User' | passed
+s13 | Add Join asks for the join table | passed
+s14 | Pick join table 'Account': the main table column is asked | passed
+s15 | Pick main column 'User': the join column candidates of Account include 'Row Identity' | passed
+s16 | Pick join column 'Row Identity': the relation type is asked | passed
+s17 | Pick relation type 'left': the Relation has one Row Identity join | passed
+s18 | Both Relations with main table Member are listed, each by its own label | passed
+s19 | Opening 'Account Ref' shows its own label and keeps the 'Member User' Tab | passed
+s20 | Selecting 'Member User' again presents its own name / label | passed
+s21 | The Registry view lists both Relations by their own labels | passed

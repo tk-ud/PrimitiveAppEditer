@@ -1,0 +1,22 @@
+run: run-20261210T053534985921Z
+checkpoints:
+- checkpoint: cp.workbench.project-open
+  result: passed
+  message: ''
+  steps:
+  - id: s01
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []
+  - id: s02
+    state: passed
+    kind: null
+    expected: ''
+    actual: ''
+    error: ''
+    screenshot: ''
+    failed_attempts: []

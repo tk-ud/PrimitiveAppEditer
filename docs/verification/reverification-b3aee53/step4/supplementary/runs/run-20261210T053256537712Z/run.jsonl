@@ -1,0 +1,13 @@
+{"ts": "2026-12-10T05:32:56.552212+00:00", "event": "workspace_open", "checkpoint": "cp.registry.duplicate-name-selection", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.duplicate-name-selection\\registry-duplicate-name", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.definition-edit/registry-duplicate-name"}
+{"ts": "2026-12-10T05:33:02.292732+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.duplicate-name-selection", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.duplicate-name-selection\\registry-duplicate-name"}
+{"ts": "2026-12-10T05:33:07.155230+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.duplicate-name-selection", "writes": null, "workspace": "fixture:registry-duplicate-name (two Tables labelled 'Enemy' with different columns, one row each; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:33:07.170232+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s01"}
+{"ts": "2026-12-10T05:33:07.983731+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:33:07.984231+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s02"}
+{"ts": "2026-12-10T05:33:08.392230+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:33:08.392230+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s03"}
+{"ts": "2026-12-10T05:33:08.628730+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:33:08.629230+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s04"}
+{"ts": "2026-12-10T05:33:08.758231+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:33:08.758231+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s05"}
+{"ts": "2026-12-10T05:33:08.839230+00:00", "event": "step_passed", "step": "s05"}

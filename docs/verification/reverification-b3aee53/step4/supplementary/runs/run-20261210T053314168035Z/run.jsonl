@@ -1,0 +1,11 @@
+{"ts": "2026-12-10T05:33:14.183536+00:00", "event": "workspace_open", "checkpoint": "cp.registry.enum-value-display", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.enum-value-display\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.duplicate-name-selection/registry-duplicate-name"}
+{"ts": "2026-12-10T05:33:19.974648+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.enum-value-display", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.enum-value-display\\seeded-project"}
+{"ts": "2026-12-10T05:33:25.030649+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.enum-value-display", "writes": null, "workspace": "fixture:seeded-project (enum job: warrior / mage; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:33:25.048649+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s01"}
+{"ts": "2026-12-10T05:33:25.951148+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:33:25.951148+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s02"}
+{"ts": "2026-12-10T05:33:26.104997+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:33:26.104997+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s03"}
+{"ts": "2026-12-10T05:33:26.345998+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:33:26.346499+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s04"}
+{"ts": "2026-12-10T05:33:26.416497+00:00", "event": "step_passed", "step": "s04"}

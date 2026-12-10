@@ -1,0 +1,13 @@
+{"ts": "2026-12-10T05:26:44.417106+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-configuration", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-configuration\\empty-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.build.export-checklists/seeded-project"}
+{"ts": "2026-12-10T05:26:50.115790+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-configuration", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-configuration\\empty-project"}
+{"ts": "2026-12-10T05:26:55.011291+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-configuration", "writes": null, "workspace": "fixture:empty-project (new empty disposable Working Directory without build/output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:26:55.025793+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s01"}
+{"ts": "2026-12-10T05:26:55.687291+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:26:55.687791+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s02"}
+{"ts": "2026-12-10T05:26:56.246564+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:26:56.247064+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s03"}
+{"ts": "2026-12-10T05:26:56.329564+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:26:56.330064+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s04"}
+{"ts": "2026-12-10T05:26:56.669690+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:26:56.670189+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s05"}
+{"ts": "2026-12-10T05:26:56.705189+00:00", "event": "step_passed", "step": "s05"}

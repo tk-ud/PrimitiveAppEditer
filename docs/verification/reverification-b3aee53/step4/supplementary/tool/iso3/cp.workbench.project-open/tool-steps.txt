@@ -1,0 +1,2 @@
+s01 | Status Bar shows the Project Open state entry | passed
+s02 | Project Open state is Ready | passed

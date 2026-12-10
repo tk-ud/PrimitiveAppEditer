@@ -1,0 +1,4 @@
+s01 | Open the Registry view; Enum 'Job' is listed | passed
+s02 | Open Enum 'Job': its Registry Editor Tab lists the values warrior / mage | passed
+s03 | Value 'warrior' shows its label 'Warrior' and its value 'warrior' as two separate elements | passed
+s04 | Value 'mage' is shown the same way (label 'Mage', value 'mage') | passed

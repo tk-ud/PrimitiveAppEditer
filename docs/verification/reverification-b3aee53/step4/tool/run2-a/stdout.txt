@@ -1,0 +1,41 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9292
+status connection: connected
+log regression cp.build.application-dependencies: passed
+log regression cp.build.deploy-template-registrar: failed
+log regression cp.build.export-checklists: failed
+log regression cp.build.export-configuration: passed
+log regression cp.build.export-scaffold: passed
+log regression cp.build.export-selection-persistence: failed
+log regression cp.completion.authoring-flow: precondition_failed
+log regression cp.data.grid-selection: precondition_failed
+log regression cp.data.grid-structural-edit: precondition_failed
+log regression cp.data.uuid-column-input: precondition_failed
+log regression cp.data.value-display: precondition_failed
+log regression cp.debug-viewer.canvas-preview: precondition_failed
+log regression cp.editor.surfaces-content: precondition_failed
+log regression cp.editor.surfaces: precondition_failed
+log regression cp.function-graph.edge-edit: precondition_failed
+log regression cp.function.declaration-registration: precondition_failed
+log regression cp.inspector.binding-section: precondition_failed
+log regression cp.inspector.function-binding-component: precondition_failed
+log regression cp.inspector.function-binding-constructor: precondition_failed
+log regression cp.inspector.property-edit: precondition_failed
+log regression cp.inspector.registry-name-validation: precondition_failed
+log regression cp.inspector.save-pointer: precondition_failed
+log regression cp.registry.column-unique-array: precondition_failed
+log regression cp.registry.definition-edit: precondition_failed
+log regression cp.registry.duplicate-name-selection: precondition_failed
+log regression cp.registry.enum-value-display: precondition_failed
+log regression cp.registry.json-import: precondition_failed
+log regression cp.registry.relation-identity: precondition_failed
+log regression cp.registry.relation-join-validation: precondition_failed
+log regression cp.registry.table-namespace: precondition_failed
+log regression cp.renderer.asset-navigation: precondition_failed
+log regression cp.workbench.app-explorer-programs: precondition_failed
+log regression cp.workbench.project-open: precondition_failed
+log regression cp.workbench.project-switch: precondition_failed
+log regression cp.workbench.status-bar: precondition_failed
+log regression cp.workbench.tab-title-rename: precondition_failed
+log regression cp.workbench.views: precondition_failed
+status diagnostics: nothing to write

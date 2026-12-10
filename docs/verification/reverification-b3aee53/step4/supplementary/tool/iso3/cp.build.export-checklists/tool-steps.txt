@@ -1,0 +1,15 @@
+s01 | Open the Build view | passed
+s02 | Build / Export Configuration lists the Raw Data tables player / team as Included (Seed is on for a Project with rows) | passed
+s03 | Seed off excludes every Raw Data table and hides the row checklist | passed
+s04 | Seed on includes player / team and lists their rows (3 + 2) | passed
+s05 | Excluding player 'Row 2' shows Excluded with its explanation; the row is shown by label, not UUID | passed
+s06 | Assets / Functions / Scripts / Config list the fixture files as Included | passed
+s06b | Including player 'Row 2' again (the Function Binding B2 target row) | passed
+s07 | With the built-in Template the configuration validates | passed
+s08 | Focus the Output Path | passed
+s09 | Select the Output Path text | passed
+s10 | Delete the Output Path text | passed
+s11 | An empty Output Path is invalid: action disabled and the diagnostic shown | passed
+s12 | Change the Deploy host | passed
+s13 | Close the Build / Export Configuration tab | passed
+s14 | Re-opened Surface keeps the host and the Template selection | failed

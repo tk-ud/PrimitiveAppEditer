@@ -1,0 +1,289 @@
+[
+ {
+  "t": "13:32:02",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "13:32:10",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9290"
+  ]
+ },
+ {
+  "t": "13:32:10",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "13:32:31",
+  "kind": "log",
+  "v": [
+   "regression cp.build.application-dependencies: passed"
+  ]
+ },
+ {
+  "t": "13:32:53",
+  "kind": "log",
+  "v": [
+   "regression cp.build.deploy-template-registrar: failed"
+  ]
+ },
+ {
+  "t": "13:33:16",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-checklists: failed"
+  ]
+ },
+ {
+  "t": "13:33:29",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-configuration: passed"
+  ]
+ },
+ {
+  "t": "13:33:43",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-scaffold: passed"
+  ]
+ },
+ {
+  "t": "13:34:04",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-selection-persistence: failed"
+  ]
+ },
+ {
+  "t": "13:34:38",
+  "kind": "log",
+  "v": [
+   "regression cp.completion.authoring-flow: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:35:12",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-selection: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:35:45",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-structural-edit: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:36:19",
+  "kind": "log",
+  "v": [
+   "regression cp.data.uuid-column-input: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:36:19",
+  "kind": "log",
+  "v": [
+   "regression cp.data.value-display: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:36:53",
+  "kind": "log",
+  "v": [
+   "regression cp.debug-viewer.canvas-preview: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:37:27",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces-content: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:38:01",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:38:34",
+  "kind": "log",
+  "v": [
+   "regression cp.function-graph.edge-edit: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:39:08",
+  "kind": "log",
+  "v": [
+   "regression cp.function.declaration-registration: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:39:42",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.binding-section: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:40:15",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.function-binding-component: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:40:49",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.function-binding-constructor: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:41:23",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.property-edit: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:41:56",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.registry-name-validation: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:42:30",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.save-pointer: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:43:03",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.column-unique-array: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:43:37",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.definition-edit: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:44:10",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.duplicate-name-selection: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:44:44",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.enum-value-display: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:45:18",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.json-import: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:45:51",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.relation-identity: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:46:25",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.relation-join-validation: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:46:59",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.table-namespace: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:47:32",
+  "kind": "log",
+  "v": [
+   "regression cp.renderer.asset-navigation: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:48:06",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.app-explorer-programs: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:48:40",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-open: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:49:13",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-switch: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:49:47",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.status-bar: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:50:21",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.tab-title-rename: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:50:54",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.views: precondition_failed"
+  ]
+ },
+ {
+  "t": "13:50:54",
+  "kind": "status",
+  "v": [
+   "diagnostics: nothing to write"
+  ]
+ }
+]

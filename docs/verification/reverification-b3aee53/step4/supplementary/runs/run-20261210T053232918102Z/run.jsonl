@@ -1,0 +1,63 @@
+{"ts": "2026-12-10T05:32:32.928102+00:00", "event": "workspace_open", "checkpoint": "cp.registry.definition-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.definition-edit\\registry-duplicate-name", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.column-unique-array/uuid-relation-project"}
+{"ts": "2026-12-10T05:32:38.648126+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.definition-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.definition-edit\\registry-duplicate-name"}
+{"ts": "2026-12-10T05:32:43.515124+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.definition-edit", "writes": "working-directory", "workspace": "fixture:registry-duplicate-name (disposable copy generated for this run; two Tables labelled 'Enemy'; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:32:43.552126+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s01"}
+{"ts": "2026-12-10T05:32:44.266634+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:32:44.267136+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s01b"}
+{"ts": "2026-12-10T05:32:44.464134+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-10T05:32:44.464134+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s02"}
+{"ts": "2026-12-10T05:32:44.891228+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:32:44.891228+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s03"}
+{"ts": "2026-12-10T05:32:44.942309+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:32:44.942808+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s04"}
+{"ts": "2026-12-10T05:32:44.981808+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:32:44.982307+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s05"}
+{"ts": "2026-12-10T05:32:45.226526+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:32:45.227027+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s06"}
+{"ts": "2026-12-10T05:32:45.805538+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:32:45.806038+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s07"}
+{"ts": "2026-12-10T05:32:45.892038+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:32:45.892038+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s08"}
+{"ts": "2026-12-10T05:32:46.268482+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:32:46.268482+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s09"}
+{"ts": "2026-12-10T05:32:46.437841+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:32:46.438339+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s09b"}
+{"ts": "2026-12-10T05:32:46.507838+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-10T05:32:46.508339+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s10"}
+{"ts": "2026-12-10T05:32:46.589907+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:32:46.589907+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s11"}
+{"ts": "2026-12-10T05:32:46.969549+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:32:46.970052+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s12"}
+{"ts": "2026-12-10T05:32:47.173560+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:32:47.173560+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s12b"}
+{"ts": "2026-12-10T05:32:47.243060+00:00", "event": "step_passed", "step": "s12b"}
+{"ts": "2026-12-10T05:32:47.243560+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s13"}
+{"ts": "2026-12-10T05:32:47.356079+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:32:47.356579+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s14"}
+{"ts": "2026-12-10T05:32:47.464101+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:32:47.464101+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s15"}
+{"ts": "2026-12-10T05:32:47.517142+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:32:47.517142+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s16"}
+{"ts": "2026-12-10T05:32:47.555640+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:32:47.556142+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s17"}
+{"ts": "2026-12-10T05:32:47.792106+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-10T05:32:47.792106+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s18"}
+{"ts": "2026-12-10T05:32:48.327126+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-10T05:32:48.327126+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s19"}
+{"ts": "2026-12-10T05:32:48.597662+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-10T05:32:48.597662+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s20"}
+{"ts": "2026-12-10T05:32:48.858561+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-10T05:32:48.858561+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s21"}
+{"ts": "2026-12-10T05:32:49.473061+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-10T05:32:49.473061+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s22"}
+{"ts": "2026-12-10T05:32:49.565560+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-10T05:32:49.566060+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s23"}
+{"ts": "2026-12-10T05:32:49.721737+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-10T05:32:49.721737+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s24"}
+{"ts": "2026-12-10T05:32:49.806592+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-10T05:32:49.806592+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s25"}
+{"ts": "2026-12-10T05:32:49.968887+00:00", "event": "step_passed", "step": "s25"}
+{"ts": "2026-12-10T05:32:49.968887+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s26"}
+{"ts": "2026-12-10T05:32:50.527887+00:00", "event": "step_passed", "step": "s26"}
+{"ts": "2026-12-10T05:32:50.528386+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s27"}
+{"ts": "2026-12-10T05:32:51.191952+00:00", "event": "step_passed", "step": "s27"}

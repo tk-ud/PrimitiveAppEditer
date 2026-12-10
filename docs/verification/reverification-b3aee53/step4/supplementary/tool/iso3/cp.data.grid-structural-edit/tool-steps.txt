@@ -1,0 +1,11 @@
+s01 | Open Raw Data 'Player' in the Data Grid | passed
+s02 | The Data Grid shows the 3 fixture rows | passed
+s03 | Add Row opens a Row Draft in the Inspector; the Grid is unchanged | passed
+s04 | Enter the required name of the Draft | passed
+s05 | Commit the Edit Value; Save becomes enabled | passed
+s06 | Save INSERTs the Draft: the Grid gets the new row and the Inspector selects it | passed
+s06b | The captured new row carries the entered name | passed
+s07 | Delete Row of the new row asks for confirmation | passed
+s08 | Confirming deletes the row and the Inspector returns to the empty state | passed
+s09 | Add Row again opens a new Draft | passed
+s10 | Selecting another row discards the Draft; the Grid row count is unchanged | passed

@@ -1,0 +1,5 @@
+s01 | Open the Build view | passed
+s02 | Build / Export Configuration opens in the Editor Area with its Controls | passed
+s03 | Without a Deploy Template the selection is invalid and the action is disabled | passed
+s04 | The built-in Template validates and shows the Scaffold files and start command | passed
+s05 | The Inspector shows the selected Template (Deploy Configuration.md §4) | passed

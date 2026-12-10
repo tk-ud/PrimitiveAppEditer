@@ -1,0 +1,6 @@
+s01 | Open the Functions view | passed
+s02 | Dependency Graph opens the Function Graph in the Editor Area | passed
+s03 | Opening the Function Graph again reuses its tab | passed
+s04 | Open the Debug view | passed
+s05 | Debug Viewer opens in its own Editor Area tab | passed
+s06 | Opening the Debug Viewer again reuses its tab | passed

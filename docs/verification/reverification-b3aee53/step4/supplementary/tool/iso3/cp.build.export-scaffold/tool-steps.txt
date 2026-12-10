@@ -1,0 +1,8 @@
+s01 | Open the Build view | passed
+s02 | Open the Build Log so the action results are visible | passed
+s03 | Open Build / Export Configuration | passed
+s04 | Template selection validates: compose.yml and its start command | passed
+s05 | First Build / Export / Scaffold logs the Scaffold of compose.yml and finishes without Error | passed
+s06 | Re-Validation after the first run adopts compose-001.yml | passed
+s07 | Second Build / Export / Scaffold writes compose-001.yml and reports no 'already exists' Error | passed
+s08 | Re-Validation after the re-run adopts compose-002.yml | passed

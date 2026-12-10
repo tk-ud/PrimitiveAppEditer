@@ -1,0 +1,9 @@
+s01 | Open the Functions view | passed
+s02 | The Function Registry lists the registered Declaration 'Linear' once | passed
+s03 | functions/notes.ts is not in the Function Registry | passed
+s04 | notes.ts is still a Program of the Working Directory (App Explorer) | passed
+s05 | Open the Data view | passed
+s06 | Raw Data 'Item' opens the Data Grid | passed
+s07 | Row 'Potion' has no Binding; Add is offered | passed
+s08 | Binding Add lists the registered Function as a candidate | passed
+s09 | Choosing 'Linear' opens its Initial Binding Definition (not saved) | passed

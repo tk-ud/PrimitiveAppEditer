@@ -1,0 +1,8 @@
+s01 | Open the Data view | passed
+s02 | Raw Data 'Player' opens the Data Grid | passed
+s03 | Select row Alice: Level shows 1, Save is disabled (nothing to save) | passed
+s04 | Focus the Level Control | passed
+s05 | Move to the end of the stored value | passed
+s05b | Delete '1' | passed
+s06 | Type 42; the Control keeps focus (no Tab, no blur) | passed
+s07 | One pointer click on Save saves the typed value | passed

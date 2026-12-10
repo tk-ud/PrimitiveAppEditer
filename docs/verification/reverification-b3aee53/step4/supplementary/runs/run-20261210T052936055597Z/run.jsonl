@@ -1,0 +1,13 @@
+{"ts": "2026-12-10T05:29:36.071097+00:00", "event": "workspace_open", "checkpoint": "cp.function-graph.edge-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.function-graph.edge-edit\\seeded-project-pending-dependency", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.editor.surfaces-content/seeded-project"}
+{"ts": "2026-12-10T05:29:41.911346+00:00", "event": "workspace_opened", "checkpoint": "cp.function-graph.edge-edit", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.function-graph.edge-edit\\seeded-project-pending-dependency"}
+{"ts": "2026-12-10T05:29:46.641345+00:00", "event": "workspace_precondition", "checkpoint": "cp.function-graph.edge-edit", "writes": "working-directory", "workspace": "fixture:seeded-project-pending-dependency (seeded-project + B3 with an unsaved Dependency on B1; write Checkpoint)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:29:46.654846+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s01"}
+{"ts": "2026-12-10T05:29:47.434345+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:29:47.434345+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s02"}
+{"ts": "2026-12-10T05:29:48.019345+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:29:48.019345+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s03"}
+{"ts": "2026-12-10T05:29:48.291636+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:29:48.292137+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s04"}
+{"ts": "2026-12-10T05:29:48.530260+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:29:48.530762+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s05"}
+{"ts": "2026-12-10T05:29:48.546261+00:00", "event": "step_passed", "step": "s05"}

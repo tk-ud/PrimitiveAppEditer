@@ -1,0 +1,11 @@
+{"ts": "2026-12-10T05:34:59.510730+00:00", "event": "workspace_open", "checkpoint": "cp.renderer.asset-navigation", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.renderer.asset-navigation\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.table-namespace/empty-project"}
+{"ts": "2026-12-10T05:35:05.240494+00:00", "event": "workspace_opened", "checkpoint": "cp.renderer.asset-navigation", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.renderer.asset-navigation\\seeded-project"}
+{"ts": "2026-12-10T05:35:10.449492+00:00", "event": "workspace_precondition", "checkpoint": "cp.renderer.asset-navigation", "writes": null, "workspace": "fixture:seeded-project (Gauge renderer + renderer_binding, assets/image/goblin.png; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:35:10.471492+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s01"}
+{"ts": "2026-12-10T05:35:11.359993+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:35:11.359993+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s02"}
+{"ts": "2026-12-10T05:35:11.705471+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:35:11.705471+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s03"}
+{"ts": "2026-12-10T05:35:12.340971+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:35:12.340971+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s04"}
+{"ts": "2026-12-10T05:35:12.646533+00:00", "event": "step_passed", "step": "s04"}

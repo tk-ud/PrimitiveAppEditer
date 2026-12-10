@@ -1,0 +1,51 @@
+{"ts": "2026-12-10T05:33:31.821801+00:00", "event": "workspace_open", "checkpoint": "cp.registry.json-import", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.json-import\\registry-import-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.enum-value-display/seeded-project"}
+{"ts": "2026-12-10T05:33:37.678609+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.json-import", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.json-import\\registry-import-project"}
+{"ts": "2026-12-10T05:33:42.838608+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.json-import", "writes": "working-directory", "workspace": "fixture:registry-import-project (disposable Per-Checkpoint copy; empty Registry + config/registry-import.json / config/registry-import-invalid.json; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:33:42.852609+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s01"}
+{"ts": "2026-12-10T05:33:43.715109+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:33:43.715609+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s02"}
+{"ts": "2026-12-10T05:33:43.782110+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:33:43.782110+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s03"}
+{"ts": "2026-12-10T05:33:43.840109+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:33:43.840609+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s04"}
+{"ts": "2026-12-10T05:33:44.741107+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:33:44.741107+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s05"}
+{"ts": "2026-12-10T05:33:44.865537+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:33:44.865537+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s06"}
+{"ts": "2026-12-10T05:33:45.024599+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:33:45.024599+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s07"}
+{"ts": "2026-12-10T05:33:45.259023+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:33:45.259523+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s08"}
+{"ts": "2026-12-10T05:33:45.921524+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:33:45.922024+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s09"}
+{"ts": "2026-12-10T05:33:45.994024+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:33:45.994524+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s10"}
+{"ts": "2026-12-10T05:33:46.833644+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:33:46.834144+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s11"}
+{"ts": "2026-12-10T05:33:46.958713+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:33:46.959211+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s12"}
+{"ts": "2026-12-10T05:33:47.239266+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:33:47.239764+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s13"}
+{"ts": "2026-12-10T05:33:47.403537+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:33:47.403537+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s14"}
+{"ts": "2026-12-10T05:33:48.271019+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:33:48.271019+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s15"}
+{"ts": "2026-12-10T05:33:48.594030+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:33:48.594030+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s16"}
+{"ts": "2026-12-10T05:33:48.696057+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:33:48.696555+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s17"}
+{"ts": "2026-12-10T05:33:48.796559+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-10T05:33:48.797059+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s18"}
+{"ts": "2026-12-10T05:33:48.897613+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-10T05:33:48.897613+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s19"}
+{"ts": "2026-12-10T05:33:48.963113+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-10T05:33:48.963613+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s20"}
+{"ts": "2026-12-10T05:33:49.784612+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-10T05:33:49.785114+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s21"}
+{"ts": "2026-12-10T05:33:49.902122+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-10T05:33:49.902623+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s22"}
+{"ts": "2026-12-10T05:33:50.088171+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-10T05:33:50.088171+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s23"}
+{"ts": "2026-12-10T05:33:50.186672+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-10T05:33:50.186672+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s24"}
+{"ts": "2026-12-10T05:33:50.852672+00:00", "event": "step_passed", "step": "s24"}

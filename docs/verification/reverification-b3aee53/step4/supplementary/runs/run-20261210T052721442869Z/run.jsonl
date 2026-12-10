@@ -1,0 +1,49 @@
+{"ts": "2026-12-10T05:27:21.453372+00:00", "event": "workspace_open", "checkpoint": "cp.completion.authoring-flow", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.completion.authoring-flow\\empty-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.build.export-scaffold/empty-project"}
+{"ts": "2026-12-10T05:27:27.083418+00:00", "event": "workspace_opened", "checkpoint": "cp.completion.authoring-flow", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.completion.authoring-flow\\empty-project"}
+{"ts": "2026-12-10T05:27:31.949417+00:00", "event": "workspace_precondition", "checkpoint": "cp.completion.authoring-flow", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory without build/output; write Checkpoint)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:27:31.972918+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s01"}
+{"ts": "2026-12-10T05:27:32.694916+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:27:32.694916+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s01b"}
+{"ts": "2026-12-10T05:27:32.775491+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-10T05:27:32.775491+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s02"}
+{"ts": "2026-12-10T05:27:33.246027+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:27:33.246027+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s03"}
+{"ts": "2026-12-10T05:27:33.334065+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:27:33.334563+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s04"}
+{"ts": "2026-12-10T05:27:33.751638+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:27:33.751638+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s05"}
+{"ts": "2026-12-10T05:27:34.292140+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:27:34.292140+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s06"}
+{"ts": "2026-12-10T05:27:34.524613+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:27:34.524613+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s07"}
+{"ts": "2026-12-10T05:27:34.722214+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:27:34.722712+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s08"}
+{"ts": "2026-12-10T05:27:34.771233+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:27:34.771734+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s09"}
+{"ts": "2026-12-10T05:27:34.811233+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:27:34.811733+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s10"}
+{"ts": "2026-12-10T05:27:34.997243+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:27:34.997243+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s11"}
+{"ts": "2026-12-10T05:27:35.067338+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-10T05:27:35.067338+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s12"}
+{"ts": "2026-12-10T05:27:35.162338+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-10T05:27:35.162837+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s13"}
+{"ts": "2026-12-10T05:27:35.812339+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-10T05:27:35.812339+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s14"}
+{"ts": "2026-12-10T05:27:35.940391+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-10T05:27:35.940391+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s15"}
+{"ts": "2026-12-10T05:27:36.590418+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-10T05:27:36.590917+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s16"}
+{"ts": "2026-12-10T05:27:36.721985+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-10T05:27:36.722486+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s17"}
+{"ts": "2026-12-10T05:27:36.789486+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-10T05:27:36.789486+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s18"}
+{"ts": "2026-12-10T05:27:37.356423+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-10T05:27:37.356423+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s19"}
+{"ts": "2026-12-10T05:27:37.514932+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-10T05:27:37.514932+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s20"}
+{"ts": "2026-12-10T05:27:37.748894+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-10T05:27:37.748894+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s21"}
+{"ts": "2026-12-10T05:27:38.010451+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-10T05:27:38.010951+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s22"}
+{"ts": "2026-12-10T05:27:38.707720+00:00", "event": "step_passed", "step": "s22"}

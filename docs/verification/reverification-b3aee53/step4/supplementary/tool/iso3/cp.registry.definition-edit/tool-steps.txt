@@ -1,0 +1,30 @@
+s01 | Open the Registry view; Table / Relation / Enum / Renderer offer New | passed
+s01b | Hover the Table group row; its New Table action is shown | passed
+s02 | New Table creates a definition, selects it and opens its Registry Editor tab | passed
+s03 | Enter the label 'Enemy' in the Inspector | passed
+s04 | Commit the label; Save becomes enabled | passed
+s05 | Save the label; the name stays the unused snake case name | passed
+s06 | Three Tables now display the same label 'Enemy' | passed
+s07 | Add Column asks for the column kind | passed
+s08 | Filter the kind Quick Pick to 'text' | passed
+s09 | Pick the kind: column_1 is added and selected | passed
+s09b | column_1 has the picked kind | passed
+s10 | Add a second column | passed
+s11 | Filter the kind Quick Pick to 'text' again | passed
+s12 | Pick the kind: column_2 is added last | passed
+s12b | column_2 is the selected column | passed
+s13 | Move column_2 up: it becomes the first column | passed
+s14 | Select column_1; the Inspector presents the column | passed
+s15 | Enter the column label in the Inspector | passed
+s16 | Commit the column label | passed
+s17 | Save the column label; the Registry Editor Tab shows it | passed
+s18 | Open the Data view | passed
+s19 | Raw Data of the new Table shows the relabelled column in the Data Grid | passed
+s20 | Inspector Open shows the Physical Table definition with the relabelled column | passed
+s21 | Open the Registry view | passed
+s22 | Reopen the Registry Editor tab of the new Table | passed
+s23 | Remove column_2 | passed
+s24 | Delete Table asks for confirmation | passed
+s25 | Confirming deletes the Table from the Registry view | passed
+s26 | The deleted Table is gone from the Data view | passed
+s27 | The Function group has no New action | passed

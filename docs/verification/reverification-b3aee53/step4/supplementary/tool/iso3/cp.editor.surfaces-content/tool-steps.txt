@@ -1,0 +1,9 @@
+s01 | Open the Functions view | passed
+s02 | Dependency Graph shows 2 Nodes / 1 Edge and is executable (no unsaved Dependency) | passed
+s03 | Node click shows the Function Binding in the Inspector | passed
+s04 | Open the Debug view | passed
+s05 | Debug Viewer shows the 5 Runtime entities (player 3 + team 2) | passed
+s06 | Entity click updates the Inspector to that row | passed
+s07 | Open the App Explorer view | passed
+s08 | functions/player.ts opens in the Code Editor | passed
+s09 | The Code Editor tab exists separately from the Debug Viewer tab | passed

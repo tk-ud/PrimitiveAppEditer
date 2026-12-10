@@ -1,0 +1,37 @@
+[
+ {
+  "t": "13:51:25",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "13:51:25",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9291"
+  ]
+ },
+ {
+  "t": "13:51:25",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "13:51:28",
+  "kind": "log",
+  "v": [
+   "cp.data.value-display: Finished -> passed"
+  ]
+ },
+ {
+  "t": "13:51:28",
+  "kind": "status",
+  "v": [
+   "diagnostics: nothing to write"
+  ]
+ }
+]

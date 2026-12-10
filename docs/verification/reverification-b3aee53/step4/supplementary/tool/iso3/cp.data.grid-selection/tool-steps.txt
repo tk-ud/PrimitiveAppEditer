@@ -1,0 +1,7 @@
+s01 | Open the Data view | passed
+s02 | Raw Data 'Player' opens the Data Grid with 3 rows and the enum label | passed
+s03 | The uuid column shows the related row label instead of the UUID | passed
+s04 | Row click updates the Inspector header and properties | passed
+s05 | Another Row click replaces the Inspector content | passed
+s06 | Inspector Open of the Row reuses the Data Grid tab | passed
+s07 | Opening Raw Data 'Player' again reuses the Data Grid tab | passed

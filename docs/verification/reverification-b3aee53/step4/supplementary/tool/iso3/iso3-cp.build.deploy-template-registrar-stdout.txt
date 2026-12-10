@@ -1,0 +1,19 @@
+status roadmap: E:\User\AppEditer\PrimitiveAppEditer\docs\primitive-app-editor\roadmap.yaml | maps: E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\maps | diagnostics: idle
+log connected 127.0.0.1:9298
+status connection: connected
+detail report: {'summary': 'Inspector does not reveal the selected user Template as Referenced by Selection', 'category': 'inspector', 'suspected_bundles': ['build.deploy-inspector-reveal', 'build.deploy-selection-lifecycle']}
+[expectation_failed] expectation text_contains on 'inspector.template' failed
+expected: text contains 'Yes (Build / Export Configuration)'
+actual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'
+marker: inspector.template (marker:inspector.deploy-template) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052547391294Z\screenshots\cp.build.deploy-template-registrar\s18.png
+detail report: {'summary': 'Inspector does not reveal the selected user Template as Referenced by Selection', 'category': 'inspector', 'suspected_bundles': ['build.deploy-inspector-reveal', 'build.deploy-selection-lifecycle']}
+[expectation_failed] expectation text_contains on 'inspector.template' failed
+expected: text contains 'Yes (Build / Export Configuration)'
+actual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'
+marker: inspector.template (marker:inspector.deploy-template) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052547391294Z\screenshots\cp.build.deploy-template-registrar\s18.png
+log cp.build.deploy-template-registrar: Stopped -> failed
+status diagnostics: written 1 record(s)
+detail [expectation_failed] expectation text_contains on 'inspector.template' failed
+expected: text contains 'Yes (Build / Export Configuration)'
+actual: 'Template ID pae-gui-template-copy Description Provider docker_compose Supported hosts linux Compatible build targets PostgreSQL Web Application Output API port 8080 → 8080 UI port 3000 → 3000 Database postgres:16.4 · application-db Referenced by Selection No'
+marker: inspector.template (marker:inspector.deploy-template) E:\User\AppEditer\PrimitiveAppEditer\.build\primitive-app-editor\gui-debug\runs\run-20261210T052547391294Z\screenshots\cp.build.deploy-template-registrar\s18.png

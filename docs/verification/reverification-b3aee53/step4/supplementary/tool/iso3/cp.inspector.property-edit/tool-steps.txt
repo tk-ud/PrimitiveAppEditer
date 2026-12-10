@@ -1,0 +1,22 @@
+s01 | Open the Build view | passed
+s02 | Open Build / Export Configuration | passed
+s03 | Start from no Deploy Template (the select change fires even if the built-in one was preselected) | passed
+s04 | Selecting the built-in Template reveals the Inspector | passed
+s05 | Clearing the Template leaves no Selection: the Inspector is empty and has no Save / Delete | passed
+s06 | Open the Data view | passed
+s07 | Raw Data 'Player' opens the Data Grid (the Physical Table node of the same table reads 'Player 10 columns') | passed
+s08 | Selecting row Alice shows one Control per column, dispatched by Kind | passed
+s09 | Focus the Level Control | passed
+s10 | Move to the end of the stored value | passed
+s11 | Clear the stored value '1' | passed
+s12 | Enter 42 | passed
+s13 | Commit the Edit Value: Save becomes enabled, the Grid is unchanged until Save | passed
+s14 | Save updates the Data Grid | passed
+s15 | Focus the Level Control again | passed
+s16 | Move to the end of '42' | passed
+s17 | Delete '2' | passed
+s18 | Delete '4' | passed
+s19 | Enter a non-integer value | passed
+s20 | The invalid value is an Inline Message, Save is disabled and the Grid keeps the saved value | passed
+s21 | The read-only Serial Control is disabled; its help Icon Button gives the explanation | passed
+s22 | The help Icon Button opens the details | passed

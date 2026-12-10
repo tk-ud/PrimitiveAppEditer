@@ -1,0 +1,61 @@
+[
+ {
+  "t": "14:37:17",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "14:37:18",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9298"
+  ]
+ },
+ {
+  "t": "14:37:18",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "14:37:38",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Build / Export selection persistence check failed', 'category': 'build-selection', 'suspected_bundles': ['build.export-configuration-selection-lifecycle']}\n[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms\nexpected: action command\nactual: failed\nmarker:  ()",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T053718721935Z\\screenshots\\cp.build.export-selection-persistence\\s08.png"
+  ]
+ },
+ {
+  "t": "14:37:40",
+  "kind": "detail",
+  "v": [
+   "report: {'summary': 'Build / Export selection persistence check failed', 'category': 'build-selection', 'suspected_bundles': ['build.export-configuration-selection-lifecycle']}\n[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms\nexpected: action command\nactual: failed\nmarker:  ()",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T053718721935Z\\screenshots\\cp.build.export-selection-persistence\\s08.png"
+  ]
+ },
+ {
+  "t": "14:37:40",
+  "kind": "log",
+  "v": [
+   "cp.build.export-selection-persistence: Stopped -> failed"
+  ]
+ },
+ {
+  "t": "14:37:42",
+  "kind": "status",
+  "v": [
+   "diagnostics: written 1 record(s)"
+  ]
+ },
+ {
+  "t": "14:37:42",
+  "kind": "detail",
+  "v": [
+   "[operation_error] command 'View: Show Build': the Command Palette did not open within 5000ms\nexpected: action command\nactual: failed\nmarker:  ()",
+   "E:\\User\\AppEditer\\PrimitiveAppEditer\\.build\\primitive-app-editor\\gui-debug\\runs\\run-20261210T053718721935Z\\screenshots\\cp.build.export-selection-persistence\\s08.png"
+  ]
+ }
+]

@@ -1,0 +1,20 @@
+{"ts": "2026-12-10T05:37:18.733435+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-selection-persistence", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-selection-persistence\\seeded-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.workbench.views/empty-project"}
+{"ts": "2026-12-10T05:37:24.476619+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-selection-persistence", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.build.export-selection-persistence\\seeded-project"}
+{"ts": "2026-12-10T05:37:29.758619+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-selection-persistence", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable copy generated for this run, no build.configuration.json; switches to its own seeded-project-b fixture, {{ fixtures.seeded-project-b }}, and back mid-run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:37:29.776619+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s01"}
+{"ts": "2026-12-10T05:37:30.547142+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:37:30.547641+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s02"}
+{"ts": "2026-12-10T05:37:31.066754+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:37:31.066754+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s03"}
+{"ts": "2026-12-10T05:37:31.453300+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:37:31.453300+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s04"}
+{"ts": "2026-12-10T05:37:31.547301+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:37:31.547801+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s05"}
+{"ts": "2026-12-10T05:37:31.630801+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:37:31.631300+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s06"}
+{"ts": "2026-12-10T05:37:31.703475+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:37:31.703475+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s07"}
+{"ts": "2026-12-10T05:37:31.726974+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:37:31.726974+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s08"}
+{"ts": "2026-12-10T05:37:38.409383+00:00", "event": "step_failed", "step": "s08", "kind": "operation_error", "marker": "", "expected": "action command", "actual": "failed", "error": "command 'View: Show Build': the Command Palette did not open within 5000ms"}
+{"ts": "2026-12-10T05:37:40.436201+00:00", "event": "stopped", "checkpoint": "cp.build.export-selection-persistence"}

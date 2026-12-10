@@ -1,0 +1,4 @@
+[expectation_failed] expectation attribute on 'validation' failed
+expected: data-pae-state equals 'valid'
+actual: 'invalid'
+marker: validation (marker:build.export.validation)

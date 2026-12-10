@@ -1,0 +1,13 @@
+== gen iso 2026-12-10T05:12:21Z
+gen 0
+E:\tmp\pae-reverify-b3aee53-iso\empty-project+invalid-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-reverify-b3aee53-iso\seeded-project+timezone-tokyo.user-data\User\settings.json {"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo", "files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/e/User/AppEditer/PrimitiveAppEditer/.build/primitive-app-editor/reverify-b3aee53/plan.json'
+== phase A
+ready 9294
+== phase B
+ready 9295
+cp.data.value-display log cp.data.value-display: Finished -> passed
+== done iso 2026-12-10T05:13:46Z

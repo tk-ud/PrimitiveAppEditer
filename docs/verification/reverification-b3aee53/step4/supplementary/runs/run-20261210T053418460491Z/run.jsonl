@@ -1,0 +1,25 @@
+{"ts": "2026-12-10T05:34:18.470492+00:00", "event": "workspace_open", "checkpoint": "cp.registry.relation-join-validation", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.relation-join-validation\\uuid-relation-project", "previous": "e:/tmp/pae-reverify-b3aee53-iso3/cp.registry.relation-identity/uuid-relation-project"}
+{"ts": "2026-12-10T05:34:24.164866+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.relation-join-validation", "folder": "E:\\tmp\\pae-reverify-b3aee53-iso3\\cp.registry.relation-join-validation\\uuid-relation-project"}
+{"ts": "2026-12-10T05:34:29.293365+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.relation-join-validation", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; Relation account_ref on member.user with one Row Identity join; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-10T05:34:29.308863+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s01"}
+{"ts": "2026-12-10T05:34:30.212862+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-10T05:34:30.212862+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s02"}
+{"ts": "2026-12-10T05:34:30.520362+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-10T05:34:30.520362+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s03"}
+{"ts": "2026-12-10T05:34:30.618862+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-10T05:34:30.618862+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s04"}
+{"ts": "2026-12-10T05:34:30.931440+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-10T05:34:30.931440+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s05"}
+{"ts": "2026-12-10T05:34:31.315955+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-10T05:34:31.316452+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s06"}
+{"ts": "2026-12-10T05:34:31.944659+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-10T05:34:31.944659+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s07"}
+{"ts": "2026-12-10T05:34:32.022158+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-10T05:34:32.022158+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s08"}
+{"ts": "2026-12-10T05:34:32.424841+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-10T05:34:32.425341+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s09"}
+{"ts": "2026-12-10T05:34:32.884134+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-10T05:34:32.884632+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s10"}
+{"ts": "2026-12-10T05:34:33.175821+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-10T05:34:33.175821+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s11"}
+{"ts": "2026-12-10T05:34:33.761353+00:00", "event": "step_passed", "step": "s11"}
