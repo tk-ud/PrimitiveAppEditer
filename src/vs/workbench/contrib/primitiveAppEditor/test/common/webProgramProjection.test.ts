@@ -4,7 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { StringSHA1 } from '../../../../../base/common/hash.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { IApplicationDefinitionRegistry } from '../../common/applicationDefinitionRegistry.js';
 import { BuildValidationError, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../common/buildValidation.js';
 import { createEnumRegistryEntry } from '../../common/enumRegistry.js';
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
@@ -14,7 +16,7 @@ import { POSTGRESQL_INIT_FILE, POSTGRESQL_SEED_FILE, projectPostgresqlApplicatio
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createRelationRegistryEntry, RelationType } from '../../common/relationRegistry.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
-import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
+import { createTableRegistryEntry, tableColumnKinds, TableColumnKind } from '../../common/tableRegistry.js';
 import { projectWebProgramApplicationOutput, WEB_PROGRAM_DEFINITION_FILE } from '../../common/webProgramProjection.js';
 
 const PLAYER = '00000000-0000-4000-8000-0000000000a1';
@@ -77,7 +79,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 	test('Application Definition carries Registry / Binding but no Seed Raw Data', () => {
 		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
 		const definition = JSON.parse(result.files.find(file => file.path === WEB_PROGRAM_DEFINITION_FILE)!.content);
-		assert.deepStrictEqual(Object.keys(definition).sort(), ['bindings', 'functions', 'relations', 'renderers', 'tables']);
+		assert.deepStrictEqual(Object.keys(definition).sort(), ['bindings', 'functions', 'registry', 'relations', 'renderers', 'tables']);
 		assert.deepStrictEqual(definition.tables[0].columns.map((c: { enumValues: unknown }) => c.enumValues), [null, null]);
 		assert.deepStrictEqual(definition.tables.map((t: { uuid: string; schema: string; name: string }) => [t.uuid, t.schema, t.name]), [[PLAYER, 'items', 'player']]);
 		assert.deepStrictEqual(definition.tables[0].columns.map((c: { name: string; kind: string }) => [c.name, c.kind]), [['uuid', 'uuid'], ['fatigue', 'double']]);
@@ -274,5 +276,110 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 			assert.strictEqual(program.split('e.SqlState == PostgresErrorCodes.UniqueViolation && RequestValidation.UniqueViolation(t, e.ConstraintName) is { } conflict').length, 3, 'POST and PUT map a unique violation');
 			assert.ok(program.includes('Results.ValidationProblem(conflict, statusCode: StatusCodes.Status409Conflict'));
 		});
+	});
+
+	suite('Application Definition Registry Projection (31.)', () => {
+		const STOCK = '00000000-0000-4000-8000-0000000000a2';
+		const VERIFY = '00000000-0000-4000-8000-0000000000a3';
+		const TARGET = '00000000-0000-4000-8000-0000000000c2';
+		const RELATION = '00000000-0000-4000-8000-0000000000f9';
+		const STATUS = '00000000-0000-4000-8000-0000000000c3';
+		const STATUS_ENUM = '00000000-0000-4000-8000-0000000000c7';
+		const TAGS = '00000000-0000-4000-8000-0000000000c8';
+		const CODE = '00000000-0000-4000-8000-0000000000c9';
+		const now = () => new Date(NOW);
+		const sha1 = (text: string) => { const hash = new StringSHA1(); hash.update(text); return hash.digest(); };
+		const definitionFile = (data: IBuildAuthoringData) => projectWebProgramApplicationOutput(data, configuration()).result.files.find(f => f.path === WEB_PROGRAM_DEFINITION_FILE)!.content;
+		/** The existing build fixtures: `authoring()` and enum / array of enum / unique / logs / Row Identity Relation. */
+		function rich(): IBuildAuthoringData {
+			const base = authoring();
+			const player = base.tables[0];
+			return {
+				...base,
+				enums: [createEnumRegistryEntry({ uuid: STATUS_ENUM, index: 0, name: 'status', values: [{ value: 'active', label: 'Active' }, { value: 'retired' }], created_at: NOW })],
+				tables: [
+					createTableRegistryEntry({
+						...player, columns: [...player.columns,
+						{ uuid: STATUS, index: 1, name: 'status', kind: TableColumnKind.Enum, not_null: false, writable: true, searchable: false, enum: STATUS_ENUM },
+						{ uuid: TAGS, index: 2, name: 'tags', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: STATUS_ENUM, not_null: false, writable: true, searchable: false },
+						{ uuid: CODE, index: 3, name: 'code', kind: TableColumnKind.Text, unique: true, not_null: false, writable: true, searchable: false }],
+					}),
+					createTableRegistryEntry({ uuid: STOCK, index: 1, schema: LogicalNamespace.Items, name: 'stock_config', columns: [], created_at: NOW }),
+					createTableRegistryEntry({ uuid: VERIFY, index: 2, schema: LogicalNamespace.Logs, name: 'stocks_verification', columns: [{ uuid: TARGET, index: 0, name: 'target', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false }], created_at: NOW }),
+				],
+				relations: [createRelationRegistryEntry({ uuid: RELATION, index: 0, name: 'verification_target', main_table: VERIFY, relations: [{ join_table: STOCK, main_column: { column_uuid: TARGET }, join_column: { row_identity: true }, relation_type: RelationType.Left }] }, undefined, now)],
+			};
+		}
+
+		test('the existing keys (tables / relations / functions / renderers / bindings) are byte-identical to the output before the change; registry is the added last key', () => {
+			// SHA-1 of application.definition.json produced by the Build before `registry` was added, for the same fixtures.
+			const before: [IBuildAuthoringData, string][] = [[authoring(), 'c50b1c37c118c2ba9a3b8a605fbd0f8d428c585c'], [rich(), '3001b3240898abe290ac13467f15bb89e5ede130']];
+			for (const [data, expected] of before) {
+				const content = definitionFile(data);
+				const at = content.indexOf(',\n\t"registry": {');
+				assert.ok(at > 0 && content.endsWith('\n\t}\n}\n'), 'registry is the last key');
+				assert.strictEqual(sha1(`${content.slice(0, at)}\n}\n`), expected);
+				assert.deepStrictEqual(Object.keys(JSON.parse(content)), ['tables', 'relations', 'functions', 'renderers', 'bindings', 'registry']);
+			}
+		});
+
+		test('generated API (Request Validation / Definition loader / Runtime) is unchanged and reads only the existing keys', () => {
+			// SHA-1 of the generated C# files before the change, for the rich fixture.
+			const files = projectWebProgramApplicationOutput(rich(), configuration()).result.files;
+			const hashes = Object.fromEntries(['api/ApplicationDefinition.cs', 'api/RequestValidation.cs', 'api/TableRuntime.cs', 'api/Program.cs', 'api/FunctionRuntime.cs'].map(path => [path, sha1(files.find(f => f.path === path)!.content)]));
+			assert.deepStrictEqual(hashes, {
+				'api/ApplicationDefinition.cs': 'bfa95288e5f8ef5a0eb080434f2b623eed748808',
+				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
+				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
+				'api/Program.cs': 'd332255d3da5e7cfdf1971df27c8e6a04c68942b',
+				'api/FunctionRuntime.cs': '9a2cb32b1651bcd648e7a074aed0fd2885856c18',
+			});
+			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));
+		});
+
+		test('round trip: the Registry rebuilt from definition.registry equals the source Registry field by field (every kind / flag / enum / relation form)', () => {
+			const T = '00000000-0000-4000-8000-0000000002a1';
+			const U = '00000000-0000-4000-8000-0000000002a2';
+			const E = '00000000-0000-4000-8000-0000000002e1';
+			const ref = '00000000-0000-4000-8000-0000000002c0';
+			const joinRef = '00000000-0000-4000-8000-0000000002c1';
+			const scalarKinds = tableColumnKinds.filter(kind => kind !== TableColumnKind.Enum && kind !== TableColumnKind.Array);
+			const id = (n: number) => `00000000-0000-4000-8000-0000000002${(0xd0 + n).toString(16)}`;
+			const columns = [
+				...scalarKinds.map((kind, i) => ({ uuid: id(i), index: i, name: `c_${kind}`, label: i % 2 ? `Label ${kind}` : undefined, kind, not_null: i % 2 === 0, writable: i % 3 !== 0, searchable: i % 2 === 1, unique: kind !== TableColumnKind.Json && i % 2 === 0 })),
+				{ uuid: id(20), index: 20, name: 'c_enum', kind: TableColumnKind.Enum, enum: E, not_null: true, writable: true, searchable: true },
+				...[TableColumnKind.Uuid, TableColumnKind.Text, TableColumnKind.Int, TableColumnKind.Double, TableColumnKind.Bool, TableColumnKind.Date, TableColumnKind.Timestamp].map((element_kind, i) => ({ uuid: id(30 + i), index: 30 + i, name: `a_${element_kind}`, kind: TableColumnKind.Array, element_kind, not_null: false, writable: true, searchable: false })),
+				{ uuid: id(40), index: 40, name: 'a_enum', label: 'Enum list', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: E, not_null: false, writable: true, searchable: false },
+				{ uuid: ref, index: 41, name: 'ref', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false },
+			];
+			const base = authoring();
+			const data: IBuildAuthoringData = {
+				...base,
+				enums: [...base.enums, createEnumRegistryEntry({ uuid: E, index: 0, name: 'grade', label: 'Grade', values: [{ value: 's', label: 'S' }, { value: 'a' }, { value: 'b', label: '' }], group_tags: ['quality', 'core'], created_at: NOW })],
+				tables: [...base.tables,
+				createTableRegistryEntry({ uuid: T, index: 1, schema: LogicalNamespace.Items, name: 'everything', label: 'Everything', columns, created_at: NOW }),
+				createTableRegistryEntry({ uuid: U, index: 2, schema: LogicalNamespace.Logs, name: 'events', columns: [{ uuid: joinRef, index: 0, name: 'source', kind: TableColumnKind.Uuid, not_null: false, writable: true, searchable: false }], created_at: NOW })],
+				relations: [
+					createRelationRegistryEntry({ uuid: '00000000-0000-4000-8000-0000000002f1', index: 0, name: 'rel', label: 'Rel', main_table: T, relations: relationTypesFixture(T, U, ref, joinRef) }, undefined, now),
+					createRelationRegistryEntry({ uuid: '00000000-0000-4000-8000-0000000002f2', index: 1, name: 'empty', main_table: U, relations: [] }, undefined, now),
+				],
+			};
+			const registry: IApplicationDefinitionRegistry = JSON.parse(definitionFile(data)).registry;
+			const rebuilt = {
+				tables: registry.tables.map(table => createTableRegistryEntry(table)),
+				enums: registry.enums.map(entry => createEnumRegistryEntry(entry)),
+				relations: registry.relations.map(entry => createRelationRegistryEntry(entry)),
+			};
+			assert.deepStrictEqual(rebuilt, { tables: data.tables, enums: data.enums, relations: data.relations });
+		});
+
+		function relationTypesFixture(main: string, join: string, ref: string, joinRef: string) {
+			return [
+				{ join_table: join, main_column: { column_uuid: ref }, join_column: { row_identity: true as const }, relation_type: RelationType.Inner },
+				{ join_table: join, main_column: { row_identity: true as const }, join_column: { column_uuid: joinRef }, relation_type: RelationType.Left },
+				{ join_table: main, main_column: { column_uuid: ref }, join_column: { column_uuid: ref }, relation_type: RelationType.Right },
+				{ join_table: join, main_column: { column_uuid: ref }, join_column: { row_identity: true as const }, relation_type: RelationType.Full },
+			];
+		}
 	});
 });

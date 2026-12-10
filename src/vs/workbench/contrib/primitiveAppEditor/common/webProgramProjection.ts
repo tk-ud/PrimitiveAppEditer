@@ -7,6 +7,7 @@ import { IApplicationDependencies, NpmDependencySection, projectNpmSection, proj
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
+import { projectApplicationDefinitionRegistry } from './applicationDefinitionRegistry.js';
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
@@ -197,6 +198,8 @@ function serializeUiApplication(application: readonly IApplicationCodeFile[]): s
  * 11. Usage: Input Validation), so Request Validation derives its rule from the Definition only; other columns carry
  * `null`. An array column carries its `elementKind` (8. Array); a `unique: true` column carries the name of its
  * PostgreSQL UNIQUE constraint (`uniqueConstraint`), through which the API maps a unique violation to 409 (8. Unique).
+ * The last key `registry` is the complete Registry Projection (31. Application Definition Registry Projection,
+ * {@link projectApplicationDefinitionRegistry}); the keys before it are unchanged and the generated API reads only them.
  */
 function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSchema): string {
 	const { definition } = output;
@@ -224,6 +227,7 @@ function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSche
 			dependencies: definition.binding.dependencies,
 			renderers: definition.binding.renderers,
 		},
+		registry: projectApplicationDefinitionRegistry(definition.schema),
 	}, null, '\t')}\n`;
 }
 
