@@ -5,6 +5,8 @@
  *  Function Graph.md (2. Placement)
  *--------------------------------------------------------------------------------------------*/
 
+import { Event } from '../../../../base/common/event.js';
+import { IDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { IAsset } from './assetRegistry.js';
 import {
@@ -637,6 +639,21 @@ export function subscribeInspectorRevealTriggers(views: WorkbenchViewsModel, rev
 		offSelection();
 		offTemplate();
 	};
+}
+
+/**
+ * Inspector Selection Sync (Deploy Configuration 4): re-renders the Inspector on the Service Build Configuration change
+ * notification while it shows a Deploy Template, so "Referenced by Selection" follows the Service Selection once its
+ * asynchronous write completed (App Editer 31). The re-render reads the Service Selection at that time; this
+ * subscription keeps no copy of it. While no Deploy Template is shown (Registry Selection / none) the notification
+ * changes nothing and never reveals. Returns the subscription to dispose with the Inspector View.
+ */
+export function subscribeInspectorDeployTemplateSync(views: WorkbenchViewsModel, onDidChangeBuildConfiguration: Event<void>, rerender: () => void): IDisposable {
+	return onDidChangeBuildConfiguration(() => {
+		if (views.deployTemplateSelection.selection !== undefined) {
+			rerender();
+		}
+	});
 }
 
 /**

@@ -239,6 +239,15 @@ export function createDeployTemplateInspectorView(registry: IDeployTemplateRegis
 	return Object.freeze({ header: template.label, origin: entry.origin, valid: true, rows: Object.freeze(rows.map(row => Object.freeze(row))) });
 }
 
+/**
+ * The Deploy Template the Inspector shows for the current Deploy Template selection, or `undefined` when none is
+ * selected (or it is not in the Registry). "Referenced by Selection" is judged from the Service Selection only
+ * (Deploy Configuration 3.3): never from the Surface Model, the select DOM value or the selection argument.
+ */
+export function resolveDeployTemplateInspectorView(templateId: string | undefined, registry: IDeployTemplateRegistry, selection: { isBuildDeploySelectionReferenced(templateId: string): boolean }): IDeployTemplateInspectorView | undefined {
+	return templateId !== undefined ? createDeployTemplateInspectorView(registry, templateId, selection.isBuildDeploySelectionReferenced(templateId)) : undefined;
+}
+
 /** The integrated dependency list of the Build Validation result (App Editer 31. Application Dependency Declaration). */
 export interface IBuildDependencyReport {
 	/** Generated then declared per ecosystem / section, in output order. */

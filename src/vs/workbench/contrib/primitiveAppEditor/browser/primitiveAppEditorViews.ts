@@ -19,9 +19,9 @@ import { IViewPaneOptions, ViewPane } from '../../../browser/parts/views/viewPan
 import { IViewDescriptorService } from '../../../common/views.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { ProjectOpenState } from '../common/projectOpenSession.js';
-import { createDeployTemplateInspectorView } from '../common/buildExportConfiguration.js';
+import { resolveDeployTemplateInspectorView } from '../common/buildExportConfiguration.js';
 import { registryDefinitionKindLabel } from '../common/registryEditor.js';
-import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode } from '../common/workbenchViews.js';
+import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode, subscribeInspectorDeployTemplateSync } from '../common/workbenchViews.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
 import { InspectorViewSession, renderInspectorView, sameInspectorSelection } from './primitiveAppEditorInspectorSession.js';
 
@@ -252,6 +252,8 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		this._register(this.appEditor.onDidChangeProject(() => this.refresh()));
 		this._register({ dispose: this.appEditor.views.selection.onDidChange(() => this.refresh()) });
 		this._register({ dispose: this.appEditor.views.deployTemplateSelection.onDidChange(() => this.refresh()) });
+		// Inspector Selection Sync: "Referenced by Selection" follows the Service Selection after its write completes.
+		this._register(subscribeInspectorDeployTemplateSync(this.appEditor.views, this.appEditor.onDidChangeBuildConfiguration, () => this.refresh()));
 		this._register(this.appEditor.onDidChangeDeployTemplates(() => this.refresh()));
 		this._register(this.appEditor.onDidChangeTimeZone(() => this.refresh()));
 	}
@@ -285,8 +287,7 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 
 	private async renderInspector(generation: number): Promise<void> {
 		const container = this.container;
-		const templateId = this.appEditor.views.deployTemplateSelection.selection;
-		const templateView = templateId !== undefined ? createDeployTemplateInspectorView(this.appEditor.getDeployTemplateRegistry(), templateId, this.appEditor.isBuildDeploySelectionReferenced(templateId)) : undefined;
+		const templateView = resolveDeployTemplateInspectorView(this.appEditor.views.deployTemplateSelection.selection, this.appEditor.getDeployTemplateRegistry(), this.appEditor);
 		if (container && templateView) {
 			clearNode(container);
 			append(container, $('h3', { 'data-pae-marker': 'inspector.header' }, templateView.header));
