@@ -29,7 +29,8 @@ FIXTURE_GENERATOR = "tooling.gui-fixtures"  # fixture.manifest.json `generator` 
 FIXTURE_MANIFEST_FILE = "fixture.manifest.json"
 FIXTURE_NAMES = ("empty-project", "project-open", "registry-duplicate-name", "seeded-project",
 				 "seeded-project-pending-dependency", "seeded-project-b",
-				 "declared-function-project", "uuid-relation-project", "dependency-declaration-project")
+				 "declared-function-project", "uuid-relation-project", "dependency-declaration-project",
+				 "registry-import-project")
 PROFILE_NAMES = ("clean", "invalid-template", "timezone-tokyo")
 WRITES = ("working-directory", "profile")
 

@@ -6,12 +6,12 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { compileGenerator, repositoryRoot, typescriptCompiler, typescriptCompilerCommand } from '../compile.ts';
+import { buildDirectory, compileGenerator, repositoryRoot, typescriptCompiler, typescriptCompilerCommand } from '../compile.ts';
 
 let generator: any;
 let work: string;
@@ -36,6 +36,71 @@ async function generate(fixture: string, options: { profile?: string; profileKin
 	const code = await generator.main(argv, silent.log, silent.error);
 	assert.equal(code, 0, `generate ${argv.join(' ')}`);
 	return { directory, profile, inspection: await generator.inspectFixture(directory, profile) };
+}
+
+/** The compiled App Editor module `common/<name>.js` of the generator build (the same Services the Workbench uses). */
+async function appEditorModule(path: string): Promise<any> {
+	return import(pathToFileURL(join(buildDirectory, 'src', 'vs', 'workbench', 'contrib', 'primitiveAppEditor', ...path.split('/'))).href);
+}
+
+/**
+ * Runs the existing Registry JSON Import (`importRegistryJson` through `RegistryService`) on a copy of a generated
+ * Working Directory, as the Workbench Command does: the outcome and the Registry names afterwards.
+ */
+async function importIntoCopy(directory: string, file: string) {
+	const copy = fresh('import-copy');
+	cpSync(directory, copy, { recursive: true });
+	const [{ FileService }, { DiskFileSystemProvider }, { NullLogService }, { URI }] = await Promise.all([
+		import(pathToFileURL(join(buildDirectory, 'src', 'vs', 'platform', 'files', 'common', 'fileService.js')).href),
+		import(pathToFileURL(join(buildDirectory, 'src', 'vs', 'platform', 'files', 'node', 'diskFileSystemProvider.js')).href),
+		import(pathToFileURL(join(buildDirectory, 'src', 'vs', 'platform', 'log', 'common', 'log.js')).href),
+		import(pathToFileURL(join(buildDirectory, 'src', 'vs', 'base', 'common', 'uri.js')).href),
+	]);
+	const { openProjectDirectory } = await appEditorModule('common/projectDirectory.js');
+	const { ProjectSqliteStorage, listPhysicalTables } = await appEditorModule('common/projectSqlite.js');
+	const { ProjectSqliteDatabaseFactory } = await appEditorModule('node/projectSqliteDatabase.js');
+	const { EditorDdlMigrator } = await appEditorModule('common/editorDdl.js');
+	const { editorDdlResources } = await appEditorModule('common/editorDdlResources.js');
+	const { RegistryService } = await appEditorModule('common/registryService.js');
+	const { importRegistryJson, RegistryJsonImportError } = await appEditorModule('common/registryJsonImport.js');
+	const { readTableRegistry } = await appEditorModule('common/tableRegistry.js');
+	const { readEnumRegistry } = await appEditorModule('common/enumRegistry.js');
+	const { readRelationRegistry } = await appEditorModule('common/relationRegistry.js');
+	const logService = new NullLogService();
+	const fileService = new FileService(logService);
+	fileService.registerProvider('file', new DiskFileSystemProvider(logService));
+	const storage = new ProjectSqliteStorage(new ProjectSqliteDatabaseFactory());
+	const migrator = new EditorDdlMigrator(storage, editorDdlResources);
+	const done = async () => { };
+	try {
+		const opened = await openProjectDirectory(fileService, URI.file(copy), {
+			createStorage: (context: unknown) => storage.createStorage(context),
+			openStorage: (context: unknown) => storage.openStorage(context),
+			editorDdlScan: (context: unknown) => migrator.editorDdlScan(context),
+			schemaVersionResolve: (context: unknown) => migrator.schemaVersionResolve(context),
+			migrationApply: (context: unknown) => migrator.migrationApply(context),
+			registryLoad: done, functionScan: done, assetScan: done,
+		});
+		assert.equal(opened.status, 'ready');
+		const database = storage.database;
+		let reasons: { position: string; message: string }[] | undefined;
+		try {
+			await importRegistryJson(new RegistryService(database), readFileSync(join(copy, ...file.split('/')), 'utf8'));
+		} catch (error) {
+			assert.ok(error instanceof RegistryJsonImportError, String(error));
+			reasons = [...(error as { reasons: { position: string; message: string }[] }).reasons];
+		}
+		const tables = await readTableRegistry(database);
+		return {
+			reasons,
+			tables: tables.map((t: { uuid: string; name: string; columns: { uuid: string; name: string; kind: string; enum?: string | null }[] }) => [t.uuid, t.name, t.columns.map(c => [c.uuid, c.name, c.kind, c.enum ?? null])]),
+			enums: (await readEnumRegistry(database)).map((e: { uuid: string; name: string; values: { value: string }[] }) => [e.uuid, e.name, e.values.map(v => v.value)]),
+			relations: (await readRelationRegistry(database)).map((r: { uuid: string; name: string; main_table: string }) => [r.uuid, r.name, r.main_table]),
+			physical: (await listPhysicalTables(database)).filter((name: string) => name.startsWith('items__')),
+		};
+	} finally {
+		await storage.close();
+	}
 }
 
 const PLAYER = '00000000-0000-4000-8000-000000000200';
@@ -223,6 +288,68 @@ describe('gui-fixtures: fixtures', () => {
 			const { directory, inspection } = await generate(fixture);
 			assert.ok(!existsSync(join(directory, 'config', 'application.dependencies.json')), fixture);
 			assert.ok(!inspection.buildDependencies?.entries.some((entry: string) => entry.startsWith('declared:')), fixture);
+		}
+	});
+
+	test('registry-import-project: empty Registry + config/registry-import.json (enum / 2 tables / relation, fixed uuids) and config/registry-import-invalid.json', async () => {
+		const { directory, inspection } = await generate('registry-import-project');
+		// The fixture never imports: the Registry stays empty (empty-project + files).
+		assert.deepEqual([inspection.tables, inspection.enums, inspection.relations, inspection.functions, inspection.bindings, inspection.renderers], [[], [], [], [], [], []]);
+		assert.deepEqual([inspection.manifest.tables, inspection.manifest.enums, inspection.manifest.relations], [{}, {}, {}]);
+		assert.deepEqual(inspection.manifest.files, ['config/registry-import.json', 'config/registry-import-invalid.json']);
+		const valid = readFileSync(join(directory, 'config', 'registry-import.json'), 'utf8');
+		assert.equal(valid, generator.registryImportDocumentText());
+		const document = JSON.parse(valid);
+		assert.deepEqual([document.format, document.version], ['primitive-app-editor.registry', 1]);
+		assert.deepEqual(document.enum_registry.map((e: { name: string; values: { value: string }[] }) => [e.name, e.values.map(v => v.value)]), [['priority', ['low', 'high']]]);
+		assert.deepEqual(document.table_registry.map((t: { name: string; schema: string; columns: { name: string; kind: string }[] }) => [t.schema, t.name, t.columns.map(c => `${c.name}:${c.kind}`)]), [
+			['items', 'task', ['title:text', 'priority:enum', 'owner:uuid']],
+			['items', 'owner', ['name:text']],
+		]);
+		const U = generator.REGISTRY_IMPORT_UUIDS;
+		assert.equal(document.table_registry[0].columns[1].enum, U.priority);
+		assert.deepEqual(document.relation_registry, [{
+			uuid: U.taskOwnerRelation, name: 'task_owner', label: 'Task Owner', main_table: U.task,
+			relations: [{ join_table: U.owner, main_column: { column_uuid: U.taskOwner }, join_column: { row_identity: true }, relation_type: 'inner' }],
+		}]);
+		// Every referenced entry / column has a fixed uuid.
+		for (const uuid of [U.priority, U.task, U.owner, U.taskOwner]) {
+			assert.match(uuid, /^00000000-0000-4000-8000-000000000f[0-9a-f]{2}$/);
+		}
+		const invalid = JSON.parse(readFileSync(join(directory, 'config', 'registry-import-invalid.json'), 'utf8'));
+		assert.equal(readFileSync(join(directory, 'config', 'registry-import-invalid.json'), 'utf8'), generator.registryImportInvalidDocumentText());
+		assert.equal(invalid.enum_registry.length, 1);
+		assert.equal(invalid.table_registry[0].columns[1].name, 'Bad Name');
+		assert.equal(invalid.relation_registry, undefined);
+	});
+
+	test('registry-import-project: the existing Registry JSON Import registers the valid file and rejects the invalid one at table_registry[0].columns[1] without a partial registration', async () => {
+		const { directory } = await generate('registry-import-project');
+		const U = generator.REGISTRY_IMPORT_UUIDS;
+		const imported = await importIntoCopy(directory, 'config/registry-import.json');
+		assert.equal(imported.reasons, undefined);
+		assert.deepEqual(imported.enums, [[U.priority, 'priority', ['low', 'high']]]);
+		assert.deepEqual(imported.tables, [
+			[U.task, 'task', [[U.taskTitle, 'title', 'text', null], [U.taskPriority, 'priority', 'enum', U.priority], [U.taskOwner, 'owner', 'uuid', null]]],
+			[U.owner, 'owner', [[U.ownerName, 'name', 'text', null]]],
+		]);
+		assert.deepEqual(imported.relations, [[U.taskOwnerRelation, 'task_owner', U.task]]);
+		assert.deepEqual(imported.physical.sort(), ['items__owner', 'items__task']);
+
+		const rejected = await importIntoCopy(directory, 'config/registry-import-invalid.json');
+		assert.equal(rejected.reasons?.length, 1);
+		assert.equal(rejected.reasons![0].position, 'table_registry[0].columns[1]');
+		assert.doesNotMatch(rejected.reasons![0].message, /[0-9a-f]{8}-[0-9a-f]{4}-/i);
+		assert.deepEqual([rejected.tables, rejected.enums, rejected.relations, rejected.physical], [[], [], [], []]);
+	});
+
+	test('existing fixtures are unchanged: no Registry JSON Import file outside registry-import-project', async () => {
+		for (const fixture of generator.fixtureNames.filter((name: string) => name !== 'registry-import-project')) {
+			const { directory, inspection } = await generate(fixture);
+			for (const file of ['registry-import.json', 'registry-import-invalid.json']) {
+				assert.ok(!existsSync(join(directory, 'config', file)), `${fixture}: ${file}`);
+			}
+			assert.ok(!inspection.manifest.files.some((file: string) => file.startsWith('config/registry-import')), fixture);
 		}
 	});
 
@@ -427,6 +554,24 @@ describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
 		const manifest = JSON.parse(readFileSync(join(directory, 'fixture.manifest.json'), 'utf8'));
 		assert.deepEqual([manifest.fixture, manifest.checkpoint], ['dependency-declaration-project', 'cp.build.application-dependencies']);
 		assert.equal(readFileSync(join(directory, 'config', 'application.dependencies.json'), 'utf8'), generator.applicationDependencyDeclarationDocument());
+	});
+
+	test('the Registry JSON Import fixture (registry-import-project) builds from a plan', async () => {
+		const root = fresh('plan-registry-import');
+		const plan = {
+			version: 1,
+			generator: 'tooling.gui-fixtures',
+			fixtures: [
+				{ checkpoint: 'cp.registry.json-import', fixture: 'registry-import-project', path: 'cp.registry.json-import/registry-import-project' },
+			],
+			profiles: [],
+		};
+		assert.equal(await generator.main(['--plan', writePlan(plan), root], silent.log, silent.error), 0);
+		const directory = join(root, 'cp.registry.json-import', 'registry-import-project');
+		const manifest = JSON.parse(readFileSync(join(directory, 'fixture.manifest.json'), 'utf8'));
+		assert.deepEqual([manifest.fixture, manifest.checkpoint], ['registry-import-project', 'cp.registry.json-import']);
+		assert.equal(readFileSync(join(directory, 'config', 'registry-import.json'), 'utf8'), generator.registryImportDocumentText());
+		assert.equal(readFileSync(join(directory, 'config', 'registry-import-invalid.json'), 'utf8'), generator.registryImportInvalidDocumentText());
 	});
 
 	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {

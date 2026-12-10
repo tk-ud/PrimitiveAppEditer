@@ -375,6 +375,7 @@ class FixtureNamesMirrorGenerator(unittest.TestCase):
 		source = (Path(__file__).resolve().parents[2] / "gui-fixtures" / "fixtures.ts").read_text(encoding="utf-8")
 		self.assertEqual(workspace.FIXTURE_NAMES, self._enum_values(source, "FixtureName"))
 		self.assertEqual(workspace.PROFILE_NAMES, self._enum_values(source, "ProfileName"))
-		for name in ("declared-function-project", "uuid-relation-project", "dependency-declaration-project"):
+		for name in ("declared-function-project", "uuid-relation-project", "dependency-declaration-project",
+					 "registry-import-project"):
 			self.assertIn(name, workspace.FIXTURE_NAMES)
 		self.assertIn("timezone-tokyo", workspace.PROFILE_NAMES)
