@@ -4559,8 +4559,16 @@ section:
           - "registry.enum"
           - "registry.relation-identity"
           - "registry.column-unique-array"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/applicationDefinitionRegistry.ts: projectApplicationDefinitionRegistry projects every table_registry / enum_registry / relation_registry entry with the 8. / 10. / 11. field names and stored values (labels absent/empty -> empty string, no completion / default), stored order of columns / values / group_tags / joins kept, entries ordered by index then uuid ordinal, keys in the documented order; function_registry / renderer_registry not included"
+          - "common/webProgramProjection.ts serializeDefinition: adds `registry` as the last key of application.definition.json; existing keys (tables / relations / functions / renderers / bindings) unchanged; generated C# API files unchanged"
+          - "test/common/applicationDefinitionRegistry.test.ts (unit, 2 passing): every field per registry incl. enum / array of enum columns, unique / writable / searchable flags, row_identity joins both sides, empty labels, stored column / value / group_tags / join order, index-then-uuid ordering, determinism independent of input order, Registry not modified"
+          - "test/common/webProgramProjection.test.ts suite 'Application Definition Registry Projection (31.)' (contract, 3 passing): existing keys byte-identical (SHA-1 of the pre-change application.definition.json for the authoring() fixture and the enum / array / unique / logs / Row Identity Relation fixture) with registry as the added last key; generated api/ApplicationDefinition.cs / RequestValidation.cs / TableRuntime.cs / Program.cs / FunctionRuntime.cs byte-identical to pre-change (Request Validation unchanged); round trip: Registry rebuilt from definition.registry via createTableRegistryEntry / createEnumRegistryEntry / createRelationRegistryEntry deepStrictEqual to the source for every kind / every array element_kind / flags / labels / enum values and group_tags / inner-left-right-full joins in column_uuid and row_identity form"
+          - "Existing test 'Application Definition carries Registry / Binding but no Seed Raw Data' updated to the added `registry` key"
+          - "Local: all primitiveAppEditor test/common suites + node deploySetupScript via esbuild bundle and mocha tdd: 492 passing, 0 failing; targeted tsc on changed files: 0 errors"
+          - "Required integration fix in earlier Bundles: none"
+          - "Commit 74a09137; no GUI Checkpoint (Build output contract)"
         remaining: []
 
       - id: "tooling.gui-fixtures-registry-json-import"
