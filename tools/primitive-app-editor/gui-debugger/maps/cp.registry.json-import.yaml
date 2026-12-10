@@ -1,0 +1,439 @@
+# Checkpoint: Registry JSON Import from the Code OSS Explorer Context Menu "Import into Registry" -> confirmation Dialog
+# -> Notification registers table / enum / relation definitions in one transaction, rejects an invalid file without a
+# partial registration and rejects a second Import of the same file (App Editer.md §6 Registry JSON Import / Registry
+# Validate, Editor UI.md §9 Registry JSON Import / §19; GUI Debug Tool.md §17 designed cp.registry.json-import).
+# Fixture registry-import-project (tools/primitive-app-editor/gui-fixtures/fixtures.ts seedRegistryImport): empty-project
+# with an empty Registry plus
+#   config/registry-import.json: enum 'priority' (label 'Priority'), table 'task' (label 'Task'; columns title 'Title' text /
+#     priority 'Priority' enum priority / owner 'Owner' uuid), table 'owner' (label 'Owner'; column name 'Name' text),
+#     relation 'task_owner' (label 'Task Owner'). Every entry / column has a fixed uuid (REGISTRY_IMPORT_UUIDS, transcribed
+#     into inputs; fixed(n) = 00000000-0000-4000-8000-<n as 12 hex digits>).
+#   config/registry-import-invalid.json: enum 'severity' (label 'Severity') and table 'issue' (label 'Issue') whose second
+#     column (table_registry[0].columns[1]) is named 'Bad Name'; no uuids. The file passes the Import format check (so the
+#     confirmation Dialog is shown) and the Registry Service column name rule rejects it: the whole Import rolls back.
+# Notes on the implemented UI (primitiveAppEditorRegistryImport.ts, primitiveAppEditorService.ts importRegistryJson,
+# common/registryJsonImport.ts):
+#   - Context Menu / confirmation Dialog / Notification are Code OSS UI without a Marker (designed note). The Explorer
+#     Context Menu entry "Import into Registry" (MenuId.ExplorerContext, .json files, enabled when the Project is Ready) is
+#     an ARIA menuitem named by its label. The Dialog is IDialogService.confirm: message "Import <relative path> into the
+#     Registry?", detail "Tables: <n>, Enums: <n>, Relations: <n>. ...", primary button "Import" (focused; Enter).
+#   - Outcome Notifications: success (Severity.Info) "Imported <path> into the Registry: 2 Tables (task, owner), 1 Enum
+#     (priority), 1 Relation (task_owner)."; rejection (Severity.Error) "Registry JSON Import of <path> was rejected; the
+#     Registry was not changed. <position>: <reason> / ...". The rejection position of the invalid column is the column
+#     entry 'table_registry[0].columns[1]' (Registry Service rejection refined to the column, registryJsonImport.ts
+#     rejectionPosition; the design text names the field '.name'), so the Notification is checked to contain the column
+#     position and the 'Bad Name' reason subject. A second Import of the same file collides with the uuids it registered:
+#     'enum_registry[0].uuid: the uuid is already used by ... (Import only adds definitions, it never updates or replaces
+#     one)' is the first reason.
+#   - Notifications are observed as Code OSS toasts. To keep each toast unique, every Import is preceded by the Command
+#     Palette "Notifications: Clear All Notifications" (Code OSS notificationsCommands.ts, the single palette entry of
+#     notifications.clearAll). The severity is the toast icon class (notificationsViewer.ts toSeverityIcon: codicon-error /
+#     codicon-info).
+#   - The Registry view lists a Table as a `sidebar.node` of the Table group (Item Identity = table uuid, text = label);
+#     the Column group shows a Table with columns as a `sidebar.group`, so a Table identity resolves once among
+#     `sidebar.node`. Enum nodes show the label only; Relation nodes show the label plus a description of their tables.
+#     The Side Bar shows labels (getRegistryDisplayText), so the designed names task / owner / priority / task_owner are
+#     observed by Item Identity with their labels Task / Owner / Priority / Task Owner.
+#   - The first imported Table is Selected after a successful Import (views.selection): its Table node is aria-selected.
+#   - Registry Editor Tab of a Table: one `editor.registry.column` per column (Item Identity = column uuid, label + kind
+#     description: 'text' / 'enum Priority' / 'uuid'). The file order is observed without DOM index through the move
+#     buttons: "Move Title up" and "Move Owner down" are disabled (first / last), the middle column 'Priority' moves both
+#     ways (the cp.registry.definition-edit pattern).
+#   - Not observed in the GUI (designed: unit / integration / contract tests): the Import validation rule set, no Physical
+#     Table after ROLLBACK, uuid keep / generate, the absence of UUIDs in the reason text, the Application Definition
+#     `registry`.
+# Workbench start (operator, in addition to §17 window.dialogStyle "custom"): the Explorer Context Menu must be the
+# in-DOM custom menu. It is the default with the custom title bar (Windows / Linux); otherwise the profile
+# User/settings.json must set "window.menuStyle": "custom" (a native OS menu cannot be operated over CDP).
+# Code OSS Explorer: shown by its keybinding (Ctrl/Cmd+Shift+E) as in cp.build.application-dependencies.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.json-import"
+    title: "Registry JSON Import registers the file's definitions in one transaction and rejects an invalid or repeated Import"
+    bundles:
+      - "editor.registry-json-import"
+      - "editor.registry-editor"
+      - "tooling.gui-fixtures-registry-json-import"
+    condition:
+      require:
+        - { bundle: "editor.registry-json-import", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+        - { bundle: "tooling.gui-fixtures-registry-json-import", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:registry-import-project (disposable Per-Checkpoint copy; empty Registry + config/registry-import.json / config/registry-import-invalid.json; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    # Registry Editor Tab (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.columns: { kind: "marker", value: "editor.registry.columns", within: "surface.registry" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "registry.columns" }
+    move.title.up: { kind: "role", value: "button:Move Title up", within: "registry.columns" }
+    move.title.down: { kind: "role", value: "button:Move Title down", within: "registry.columns" }
+    move.priority.up: { kind: "role", value: "button:Move Priority up", within: "registry.columns" }
+    move.priority.down: { kind: "role", value: "button:Move Priority down", within: "registry.columns" }
+    move.owner.up: { kind: "role", value: "button:Move Owner up", within: "registry.columns" }
+    move.owner.down: { kind: "role", value: "button:Move Owner down", within: "registry.columns" }
+    # Code OSS Editor Area tab (no Marker): Registry Editor tabs are pinned, so the accessible name is the tab title.
+    tab.task: { kind: "role", value: "tab:Task", within: "editor" }
+
+    # Code OSS standard Explorer (View Container DOM id) and its file tree rows (ARIA treeitem named by the file name,
+    # contrib/files/browser/views/explorerViewer.ts getAriaLabel).
+    view.code-explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
+    explorer.config: { kind: "role", value: "treeitem:config", within: "view.code-explorer" }
+    explorer.import-file: { kind: "role", value: "treeitem:registry-import.json", within: "view.code-explorer" }
+    explorer.invalid-file: { kind: "role", value: "treeitem:registry-import-invalid.json", within: "view.code-explorer" }
+    # Code OSS custom context menu (base/browser/ui/menu/menu.ts: action item role menuitem named by its label). The menu
+    # is attached to the Workbench context view outside every part, so it is not scoped.
+    menu.import: { kind: "role", value: "menuitem:Import into Registry" }
+
+    dialog.message:
+      kind: "css"
+      value: "[id=\"monaco-dialog-message-text\"]"
+      justification: >-
+        The Code OSS custom confirm dialog (base/browser/ui/dialog/dialog.ts) has no Workbench part id and no Marker; its
+        accessible name concatenates the icon label and the message. The fixed DOM id of its message element is used to
+        check the confirmation message (relative path).
+    dialog.detail:
+      kind: "css"
+      value: "[id=\"monaco-dialog-message-detail\"]"
+      justification: >-
+        The Code OSS custom confirm dialog has no Marker; the fixed DOM id of its detail element (dialog.ts
+        messageDetailElement) is the only stable handle of the detail text that carries the Table / Enum / Relation counts.
+    toast.message:
+      kind: "css"
+      value: ".notifications-toasts .notification-list-item-message"
+      justification: >-
+        Code OSS notification toasts (workbench/browser/parts/notifications) have no part / view / status id and no Marker;
+        their accessible name appends ', notification' and a severity prefix to the message. The structural class of the
+        toast message element is used; every Import is preceded by Clear All Notifications so one toast is shown.
+    toast.error:
+      kind: "css"
+      value: ".notifications-toasts .notification-list-item-icon.codicon-error"
+      justification: >-
+        The severity of a Code OSS notification toast is only rendered as its icon class (notificationsViewer.ts
+        toSeverityIcon: Severity.Error -> codicon-error); no Marker or ARIA state carries it.
+    toast.info:
+      kind: "css"
+      value: ".notifications-toasts .notification-list-item-icon.codicon-info"
+      justification: >-
+        The severity of a Code OSS notification toast is only rendered as its icon class (notificationsViewer.ts
+        toSeverityIcon: Severity.Info -> codicon-info); no Marker or ARIA state carries it.
+
+  inputs:
+    # REGISTRY_IMPORT_UUIDS (gui-fixtures/fixtures.ts): fixed(0xf00) ... fixed(0xf30).
+    enum_priority: "00000000-0000-4000-8000-000000000f00"
+    table_task: "00000000-0000-4000-8000-000000000f10"
+    col_title: "00000000-0000-4000-8000-000000000f11"
+    col_priority: "00000000-0000-4000-8000-000000000f12"
+    col_owner: "00000000-0000-4000-8000-000000000f13"
+    table_owner: "00000000-0000-4000-8000-000000000f20"
+    relation_task_owner: "00000000-0000-4000-8000-000000000f30"
+    label_task: "Task"
+    label_owner: "Owner"
+    label_priority: "Priority"
+    label_task_owner: "Task Owner"
+    label_title: "Title"
+    kind_title: "text"
+    kind_priority: "enum Priority"
+    kind_owner: "uuid"
+    # Labels of the invalid file's entries (no uuids: observed by their exact Side Bar text).
+    invalid_enum_label: "Severity"
+    invalid_table_label: "Issue"
+    invalid_confirm: "Import config/registry-import-invalid.json into the Registry?"
+    invalid_counts: "Tables: 1, Enums: 1, Relations: 0."
+    valid_confirm: "Import config/registry-import.json into the Registry?"
+    valid_counts: "Tables: 2, Enums: 1, Relations: 1."
+    rejected_invalid: "Registry JSON Import of config/registry-import-invalid.json was rejected; the Registry was not changed."
+    invalid_position: "table_registry[0].columns[1]: "
+    invalid_subject: "Bad Name"
+    imported: "Imported config/registry-import.json into the Registry: 2 Tables (task, owner), 1 Enum (priority), 1 Relation (task_owner)."
+    rejected_repeat: "Registry JSON Import of config/registry-import.json was rejected; the Registry was not changed."
+    repeat_reason: "enum_registry[0].uuid: the uuid is already used by"
+
+  steps:
+    - id: "s01"
+      title: "Open the Registry view: no imported definition is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.table_task }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.invalid_table_label }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.invalid_enum_label }}" }, op: "eq", value: 0 }
+    - id: "s02"
+      title: "Show the Code OSS Explorer (keybinding)"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.code-explorer" }
+        - { assert: "count", target: "explorer.config", op: "eq", value: 1 }
+      report:
+        summary: "Code OSS Explorer does not list the Working Directory folder config"
+        category: "registry-import"
+        suspected_bundles: ["tooling.gui-fixtures-registry-json-import"]
+    - id: "s03"
+      title: "Expand config: both Import files are listed"
+      action: "click"
+      target: "explorer.config"
+      expect:
+        - { assert: "count", target: "explorer.import-file", op: "eq", value: 1 }
+        - { assert: "count", target: "explorer.invalid-file", op: "eq", value: 1 }
+      report:
+        summary: "The Registry JSON Import files of registry-import-project are not listed under config"
+        category: "registry-import"
+        suspected_bundles: ["tooling.gui-fixtures-registry-json-import"]
+
+    # --- Designed step 1: invalid file -> Context Menu -> Import into Registry -> Dialog OK -> Error Notification ---
+    - id: "s04"
+      title: "Clear the notifications before the Import"
+      action: "command"
+      value: "Notifications: Clear All Notifications"
+      expect:
+        - { assert: "absent", target: "toast.message" }
+    - id: "s05"
+      title: "The Context Menu of config/registry-import-invalid.json offers Import into Registry"
+      action: "context_click"
+      target: "explorer.invalid-file"
+      expect:
+        - { assert: "visible", target: "menu.import" }
+      report:
+        summary: "The Explorer Context Menu of a .json file does not offer Import into Registry (or is not the in-DOM custom menu)"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s06"
+      title: "Import into Registry asks for confirmation with the relative path and the counts"
+      action: "click"
+      target: "menu.import"
+      expect:
+        - { assert: "visible", target: "dialog.message" }
+        - { assert: "text_equals", target: "dialog.message", value: "{{ inputs.invalid_confirm }}" }
+        - { assert: "text_contains", target: "dialog.detail", value: "{{ inputs.invalid_counts }}" }
+      report:
+        summary: "Import into Registry does not show the confirmation Dialog with the relative path and the counts (requires window.dialogStyle custom)"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s07"
+      title: "Confirming the invalid file shows an Error Notification with the column position and its reason"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "dialog.message" }
+        - { assert: "count", target: "toast.error", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.rejected_invalid }}" }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.invalid_position }}" }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.invalid_subject }}" }
+      report:
+        summary: "The rejected Import does not show an Error Notification with the position table_registry[0].columns[1] and the reason"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+
+    # --- Designed step 2: nothing of the invalid file is registered (not even its valid enum) ---
+    - id: "s08"
+      title: "Registry view: neither the invalid file's Table nor its valid Enum is registered"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.invalid_table_label }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "node.registry", item: { text: "{{ inputs.invalid_enum_label }}" }, op: "eq", value: 0 }
+      report:
+        summary: "A rejected Registry JSON Import left a partial registration in the Registry"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+
+    # --- Designed step 3: valid file -> Dialog with Table 2 / Enum 1 / Relation 1 -> OK -> success Notification ---
+    - id: "s09"
+      title: "Show the Code OSS Explorer again"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.code-explorer" }
+        - { assert: "count", target: "explorer.import-file", op: "eq", value: 1 }
+    - id: "s10"
+      title: "Clear the notifications before the Import"
+      action: "command"
+      value: "Notifications: Clear All Notifications"
+      expect:
+        - { assert: "absent", target: "toast.message" }
+    - id: "s11"
+      title: "The Context Menu of config/registry-import.json offers Import into Registry"
+      action: "context_click"
+      target: "explorer.import-file"
+      expect:
+        - { assert: "visible", target: "menu.import" }
+    - id: "s12"
+      title: "The confirmation Dialog shows the relative path and Tables: 2, Enums: 1, Relations: 1"
+      action: "click"
+      target: "menu.import"
+      expect:
+        - { assert: "visible", target: "dialog.message" }
+        - { assert: "text_equals", target: "dialog.message", value: "{{ inputs.valid_confirm }}" }
+        - { assert: "text_contains", target: "dialog.detail", value: "{{ inputs.valid_counts }}" }
+      report:
+        summary: "The confirmation Dialog does not show the counts Table 2 / Enum 1 / Relation 1"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s13"
+      title: "Confirming imports the file and shows the success Notification with counts and names"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "dialog.message" }
+        - { assert: "count", target: "toast.info", op: "eq", value: 1 }
+        - { assert: "count", target: "toast.error", op: "eq", value: 0 }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.imported }}" }
+      report:
+        summary: "The valid Registry JSON Import does not show the success Notification"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+
+    # --- Designed step 4: Tables task / owner, Enum priority, Relation task_owner listed; Table task Selected ---
+    - id: "s14"
+      title: "Registry view lists the imported Tables, Enum and Relation and Table 'task' is Selected"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.table_task }}" }, value: "{{ inputs.label_task }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.table_owner }}" }, value: "{{ inputs.label_owner }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.enum_priority }}" }, value: "{{ inputs.label_priority }}" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.relation_task_owner }}" }, value: "{{ inputs.label_task_owner }}" }
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.table_task }}" }, name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "attribute", target: "node.registry", item: { identity: "{{ inputs.table_owner }}" }, name: "aria-selected", op: "absent" }
+      report:
+        summary: "The imported definitions are not listed in the Registry view or Table 'task' is not Selected"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+
+    # --- Designed step 5: Registry Editor Tab of Table 'task' lists title / priority / owner in file order ---
+    - id: "s15"
+      title: "Open Table 'task': its Registry Editor Tab lists the three columns with their kinds"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.table_task }}", text: "{{ inputs.label_task }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "tab.task", op: "eq", value: 1 }
+        - { assert: "count", target: "registry.column", op: "eq", value: 3 }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_title }}" }, value: "{{ inputs.label_title }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_title }}" }, value: "{{ inputs.kind_title }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_priority }}" }, value: "{{ inputs.label_priority }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_priority }}" }, value: "{{ inputs.kind_priority }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_owner }}" }, value: "{{ inputs.label_owner }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_owner }}" }, value: "{{ inputs.kind_owner }}" }
+      report:
+        summary: "The Registry Editor Tab of the imported Table 'task' does not list its columns with their kinds"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-json-import", "editor.registry-editor"]
+    # Each column row is hovered before its move buttons are observed (role locators resolve visible elements only).
+    - id: "s16"
+      title: "Column 'title' is first (Move up disabled)"
+      action: "hover"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_title }}" }
+      expect:
+        - { assert: "disabled", target: "move.title.up" }
+        - { assert: "enabled", target: "move.title.down" }
+      report:
+        summary: "The imported columns are not in the file order (title is not first)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s17"
+      title: "Column 'priority' is in the middle (moves both ways)"
+      action: "hover"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_priority }}" }
+      expect:
+        - { assert: "enabled", target: "move.priority.up" }
+        - { assert: "enabled", target: "move.priority.down" }
+      report:
+        summary: "The imported columns are not in the file order (priority is not in the middle)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s18"
+      title: "Column 'owner' is last (Move down disabled)"
+      action: "hover"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_owner }}" }
+      expect:
+        - { assert: "enabled", target: "move.owner.up" }
+        - { assert: "disabled", target: "move.owner.down" }
+      report:
+        summary: "The imported columns are not in the file order (owner is not last)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-json-import"]
+
+    # --- Designed step 6: the same file again -> Error Notification (duplicate); Registry counts unchanged ---
+    - id: "s19"
+      title: "Show the Code OSS Explorer again"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.code-explorer" }
+        - { assert: "count", target: "explorer.import-file", op: "eq", value: 1 }
+    - id: "s20"
+      title: "Clear the notifications before the Import"
+      action: "command"
+      value: "Notifications: Clear All Notifications"
+      expect:
+        - { assert: "absent", target: "toast.message" }
+    - id: "s21"
+      title: "The Context Menu of config/registry-import.json offers Import into Registry"
+      action: "context_click"
+      target: "explorer.import-file"
+      expect:
+        - { assert: "visible", target: "menu.import" }
+    - id: "s22"
+      title: "Import into Registry asks for confirmation again"
+      action: "click"
+      target: "menu.import"
+      expect:
+        - { assert: "text_equals", target: "dialog.message", value: "{{ inputs.valid_confirm }}" }
+    - id: "s23"
+      title: "Confirming the same file again shows an Error Notification (uuids already used by the Registry)"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "dialog.message" }
+        - { assert: "count", target: "toast.error", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.rejected_repeat }}" }
+        - { assert: "text_contains", target: "toast.message", value: "{{ inputs.repeat_reason }}" }
+      report:
+        summary: "A repeated Import of the same file is not rejected as a duplicate of the existing definitions"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+    - id: "s24"
+      title: "Registry view: each imported definition is still listed once"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.table_task }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.table_owner }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.enum_priority }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.registry", item: { identity: "{{ inputs.relation_task_owner }}" }, op: "eq", value: 1 }
+      report:
+        summary: "A rejected repeated Import changed the Registry"
+        category: "registry-import"
+        suspected_bundles: ["editor.registry-json-import"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Registry JSON Import check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-json-import", "editor.registry-editor"]

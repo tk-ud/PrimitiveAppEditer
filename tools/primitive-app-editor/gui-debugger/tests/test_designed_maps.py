@@ -22,7 +22,7 @@ MAPS = HERE / "maps"
 # Command Palette labels (en) of the GUI Map command values, each confirmed to be exactly one palette entry on the
 # Workbench (GUI Debug Tool.md §9 Action command の候補選択, §17 GUI Re-verification (f2a17b46d2b)).
 COMMAND_PALETTE_LABELS = {
-	"File: Open Folder...", "View: Close Editor", "View: Show App Debug", "View: Show App Explorer", "View: Show Assets",
+	"File: Open Folder...", "Notifications: Clear All Notifications", "View: Close Editor", "View: Show App Debug", "View: Show App Explorer", "View: Show Assets",
 	"View: Show Build", "View: Show Data", "View: Show Functions", "View: Show Registry", "View: Show Renderer",
 }
 GUI_DEBUG_TOOL_MD = REPO / "docs/primitive-app-editor/GUI Debug Tool.md"
@@ -67,6 +67,11 @@ STEP6_REVERIFICATION_CHECKPOINTS = (
 )
 
 
+SAMPLE_APPLICATION_PREREQUISITE_CHECKPOINTS = (
+	"cp.registry.json-import",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -84,6 +89,11 @@ def designed_pending_checkpoints() -> list[dict]:
 def designed_pending_step6_reverification_checkpoints() -> list[dict]:
 	"""The `designed_pending_step6_reverification:` block (Step 6 re-verification Checkpoints, tooling.gui-maps-step6-reverification-fixes)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証)", "designed_pending_step6_reverification")
+
+
+def designed_pending_sample_application_prerequisites_checkpoints() -> list[dict]:
+	"""The `designed_pending_sample_application_prerequisites:` block (PR #264 G-1 Checkpoints, tooling.gui-maps-registry-json-import)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Sample Application Core前提)", "designed_pending_sample_application_prerequisites")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -135,8 +145,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 32)
-		self.assertEqual(len({d["id"] for d in self.designed}), 32)
+		self.assertEqual(len(self.designed), 33)
+		self.assertEqual(len({d["id"] for d in self.designed}), 33)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -156,6 +166,51 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_sample_application_prerequisite_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-registry-json-import: the PR #264 G-1 Checkpoint is designed (with a GUI Map) and none stays pending."""
+		self.assertEqual(designed_pending_sample_application_prerequisites_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in SAMPLE_APPLICATION_PREREQUISITE_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_registry_json_import_follows_the_context_menu_dialog_notification_flow(self):
+		"""Editor UI.md §9 Registry JSON Import: invalid file rejected without a partial registration, valid file imported with
+		the counts confirmed, the same file rejected again; Context Menu / Dialog / Notification are Code OSS UI (no Marker)."""
+		gm = self.load("cp.registry.json-import")
+		self.assertEqual(gm.writes, "working-directory")
+		self.assertEqual(gm.markers["menu.import"], {"kind": "role", "value": "menuitem:Import into Registry"})
+		for alias in ("dialog.message", "dialog.detail", "toast.message", "toast.error", "toast.info"):
+			self.assertEqual(gm.markers[alias]["kind"], "css", alias)
+			self.assertTrue(gm.markers[alias].get("justification"), alias)
+		steps = {s["id"]: s for s in gm.steps}
+		# Every Import: clear notifications -> context_click a file -> menu item -> Dialog -> Enter.
+		for clear, menu, click, confirm, file_alias in (("s04", "s05", "s06", "s07", "explorer.invalid-file"),
+				("s10", "s11", "s12", "s13", "explorer.import-file"), ("s20", "s21", "s22", "s23", "explorer.import-file")):
+			self.assertEqual((steps[clear]["action"], steps[clear]["value"]), ("command", "Notifications: Clear All Notifications"))
+			self.assertEqual((steps[menu]["action"], steps[menu]["target"]), ("context_click", file_alias))
+			self.assertEqual((steps[click]["action"], steps[click]["target"]), ("click", "menu.import"))
+			self.assertEqual((steps[confirm]["action"], steps[confirm]["value"]), ("press", "Enter"))
+			self.assertIn({"assert": "absent", "target": "dialog.message"}, steps[confirm]["expect"])
+		self.assertEqual(gm.inputs["invalid_position"], "table_registry[0].columns[1]: ")
+		self.assertIn({"assert": "count", "target": "toast.error", "op": "eq", "value": 1}, steps["s07"]["expect"])
+		self.assertIn({"assert": "text_contains", "target": "dialog.detail", "value": "{{ inputs.valid_counts }}"}, steps["s12"]["expect"])
+		self.assertEqual(gm.inputs["valid_counts"], "Tables: 2, Enums: 1, Relations: 1.")
+		self.assertIn({"assert": "count", "target": "toast.info", "op": "eq", "value": 1}, steps["s13"]["expect"])
+		self.assertIn({"assert": "count", "target": "toast.error", "op": "eq", "value": 1}, steps["s23"]["expect"])
+		# Nothing of the invalid file is registered, not even its valid enum (s08).
+		for label in ("{{ inputs.invalid_table_label }}", "{{ inputs.invalid_enum_label }}"):
+			self.assertIn({"assert": "count", "target": "node.registry", "item": {"text": label}, "op": "eq", "value": 0}, steps["s08"]["expect"])
+		# Table 'task' is Selected after the Import; its columns are in the file order (first / middle / last, no DOM index).
+		self.assertIn({"assert": "attribute", "target": "node.registry", "item": {"identity": "{{ inputs.table_task }}"}, "name": "aria-selected", "op": "equals", "value": "true"}, steps["s14"]["expect"])
+		self.assertEqual([(e["assert"], e["target"]) for e in steps["s16"]["expect"]], [("disabled", "move.title.up"), ("enabled", "move.title.down")])
+		self.assertEqual([(e["assert"], e["target"]) for e in steps["s17"]["expect"]], [("enabled", "move.priority.up"), ("enabled", "move.priority.down")])
+		self.assertEqual([(e["assert"], e["target"]) for e in steps["s18"]["expect"]], [("enabled", "move.owner.up"), ("disabled", "move.owner.down")])
+		# The registered definitions stay once each after the repeated Import (s24).
+		for name in ("table_task", "table_owner", "enum_priority", "relation_task_owner"):
+			self.assertIn({"assert": "count", "target": "node.registry", "item": {"identity": f"{{{{ inputs.{name} }}}}"}, "op": "eq", "value": 1}, steps["s24"]["expect"])
 
 	def test_enum_value_display_observes_label_and_value_as_separate_elements(self):
 		"""Editor UI.md §9 Enum (editor.registry-editor-enum-value-display): label and value are resolved as their own
