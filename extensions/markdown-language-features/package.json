@@ -493,6 +493,34 @@
         "$generated": true
       },
       {
+        "command": "markdown.editor.toggleBold",
+        "title": "%markdown.editor.toggleBold.title%",
+        "category": "Markdown Editor",
+        "enablement": "activeCustomEditorId == 'vscode.markdown.editor'",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleItalic",
+        "title": "%markdown.editor.toggleItalic.title%",
+        "category": "Markdown Editor",
+        "enablement": "activeCustomEditorId == 'vscode.markdown.editor'",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleInlineCode",
+        "title": "%markdown.editor.toggleInlineCode.title%",
+        "category": "Markdown Editor",
+        "enablement": "activeCustomEditorId == 'vscode.markdown.editor'",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleLink",
+        "title": "%markdown.editor.toggleLink.title%",
+        "category": "Markdown Editor",
+        "enablement": "activeCustomEditorId == 'vscode.markdown.editor'",
+        "$generated": true
+      },
+      {
         "command": "markdown.editor.toggleLocked",
         "title": "%markdown.editor.toggleLocked.title%",
         "category": "Markdown Editor",
@@ -976,6 +1004,26 @@
         },
         {
           "command": "markdown.editor.joinLines",
+          "when": "false",
+          "$generated": true
+        },
+        {
+          "command": "markdown.editor.toggleBold",
+          "when": "false",
+          "$generated": true
+        },
+        {
+          "command": "markdown.editor.toggleItalic",
+          "when": "false",
+          "$generated": true
+        },
+        {
+          "command": "markdown.editor.toggleInlineCode",
+          "when": "false",
+          "$generated": true
+        },
+        {
+          "command": "markdown.editor.toggleLink",
           "when": "false",
           "$generated": true
         },
@@ -1494,6 +1542,30 @@
         "command": "markdown.editor.joinLines",
         "key": "ctrl+j",
         "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleBold",
+        "key": "cmd+b",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleBold",
+        "key": "ctrl+b",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && !isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleItalic",
+        "key": "cmd+i",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.toggleItalic",
+        "key": "ctrl+i",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && !isMac",
         "$generated": true
       },
       {
