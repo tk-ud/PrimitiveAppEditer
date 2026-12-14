@@ -1,0 +1,84 @@
+{
+	"executor": "Save",
+	"cases": [
+		{
+			"name": "Persistence Request with trimmed key",
+			"constructor": {},
+			"input": {
+				"data": {
+					"hp": 3,
+					"items": [
+						"a"
+					]
+				}
+			},
+			"parameters": {
+				"key": " slot1 "
+			},
+			"expect": {
+				"value": {
+					"operation": "save",
+					"key": "slot1",
+					"data": {
+						"hp": 3,
+						"items": [
+							"a"
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "null data",
+			"constructor": {},
+			"input": {
+				"data": null
+			},
+			"parameters": {
+				"key": "k"
+			},
+			"expect": {
+				"value": {
+					"operation": "save",
+					"key": "k",
+					"data": null
+				}
+			}
+		},
+		{
+			"name": "error: empty key",
+			"constructor": {},
+			"input": {
+				"data": 1
+			},
+			"parameters": {
+				"key": "   "
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: key absent",
+			"constructor": {},
+			"input": {
+				"data": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: data absent",
+			"constructor": {},
+			"input": {},
+			"parameters": {
+				"key": "k"
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

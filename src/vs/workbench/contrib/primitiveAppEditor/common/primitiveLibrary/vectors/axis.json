@@ -1,0 +1,90 @@
+{
+	"executor": "Axis",
+	"cases": [
+		{
+			"name": "value inside -1..1",
+			"constructor": {},
+			"input": {
+				"value": 0.5
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.5
+			}
+		},
+		{
+			"name": "clamped to 1",
+			"constructor": {},
+			"input": {
+				"value": 2
+			},
+			"parameters": {},
+			"expect": {
+				"value": 1
+			}
+		},
+		{
+			"name": "dead zone -> 0",
+			"constructor": {},
+			"input": {
+				"value": 0.1
+			},
+			"parameters": {
+				"dead_zone": 0.2
+			},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "dead zone boundary keeps the value",
+			"constructor": {},
+			"input": {
+				"value": 0.2
+			},
+			"parameters": {
+				"dead_zone": 0.2
+			},
+			"expect": {
+				"value": 0.2
+			}
+		},
+		{
+			"name": "clamped and scaled",
+			"constructor": {},
+			"input": {
+				"value": -3
+			},
+			"parameters": {
+				"scale": 2
+			},
+			"expect": {
+				"value": -2
+			}
+		},
+		{
+			"name": "error: bool value",
+			"constructor": {},
+			"input": {
+				"value": true
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: dead_zone = 1",
+			"constructor": {},
+			"input": {
+				"value": 0.5
+			},
+			"parameters": {
+				"dead_zone": 1
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

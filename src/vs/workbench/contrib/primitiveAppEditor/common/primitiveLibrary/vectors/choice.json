@@ -1,0 +1,81 @@
+{
+	"executor": "Choice",
+	"cases": [
+		{
+			"name": "select an object option",
+			"constructor": {},
+			"input": {
+				"options": [
+					{
+						"id": 1
+					},
+					"b"
+				],
+				"selection": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": {
+					"id": 1
+				}
+			}
+		},
+		{
+			"name": "select a text option",
+			"constructor": {},
+			"input": {
+				"options": [
+					{
+						"id": 1
+					},
+					"b"
+				],
+				"selection": 1
+			},
+			"parameters": {},
+			"expect": {
+				"value": "b"
+			}
+		},
+		{
+			"name": "selection out of range -> null",
+			"constructor": {},
+			"input": {
+				"options": [
+					"a"
+				],
+				"selection": 2
+			},
+			"parameters": {},
+			"expect": {
+				"value": null
+			}
+		},
+		{
+			"name": "error: selection not an integer",
+			"constructor": {},
+			"input": {
+				"options": [
+					"a"
+				],
+				"selection": 0.5
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: options not an array",
+			"constructor": {},
+			"input": {
+				"options": {},
+				"selection": 0
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

@@ -1,0 +1,100 @@
+{
+	"executor": "Flag",
+	"cases": [
+		{
+			"name": "flag set",
+			"constructor": {},
+			"input": {
+				"flags": {
+					"a": true
+				}
+			},
+			"parameters": {
+				"name": "a"
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "name is trimmed",
+			"constructor": {},
+			"input": {
+				"flags": {
+					"a": true
+				}
+			},
+			"parameters": {
+				"name": " a "
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "value other than true",
+			"constructor": {},
+			"input": {
+				"flags": {
+					"a": 1
+				}
+			},
+			"parameters": {
+				"name": "a"
+			},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "missing flag",
+			"constructor": {},
+			"input": {
+				"flags": {}
+			},
+			"parameters": {
+				"name": "a"
+			},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "error: empty name",
+			"constructor": {},
+			"input": {
+				"flags": {}
+			},
+			"parameters": {
+				"name": "  "
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: flags array",
+			"constructor": {},
+			"input": {
+				"flags": []
+			},
+			"parameters": {
+				"name": "a"
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: name absent (no default)",
+			"constructor": {},
+			"input": {
+				"flags": {}
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

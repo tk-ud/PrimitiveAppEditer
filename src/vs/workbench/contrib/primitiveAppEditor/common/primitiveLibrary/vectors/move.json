@@ -1,0 +1,99 @@
+{
+	"executor": "Move",
+	"cases": [
+		{
+			"name": "default dt = 1",
+			"constructor": {},
+			"input": {
+				"position": [
+					0,
+					0
+				],
+				"velocity": [
+					1,
+					2
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					1,
+					2
+				]
+			}
+		},
+		{
+			"name": "dt = 0.5",
+			"constructor": {},
+			"input": {
+				"position": [
+					1,
+					1,
+					1
+				],
+				"velocity": [
+					2,
+					-2,
+					0
+				]
+			},
+			"parameters": {
+				"dt": 0.5
+			},
+			"expect": {
+				"value": [
+					2,
+					0,
+					1
+				]
+			}
+		},
+		{
+			"name": "error: dimension mismatch",
+			"constructor": {},
+			"input": {
+				"position": [
+					0,
+					0
+				],
+				"velocity": [
+					1,
+					2,
+					3
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: empty vector",
+			"constructor": {},
+			"input": {
+				"position": [],
+				"velocity": []
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: overflow is non-finite",
+			"constructor": {},
+			"input": {
+				"position": [
+					1e+308
+				],
+				"velocity": [
+					1e+308
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

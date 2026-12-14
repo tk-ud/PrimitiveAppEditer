@@ -1,0 +1,355 @@
+{
+	"executor": "Filter",
+	"cases": [
+		{
+			"name": "default op eq",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"t": "a"
+					},
+					{
+						"t": "b"
+					},
+					{
+						"t": "a",
+						"x": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "t",
+				"value": "a"
+			},
+			"expect": {
+				"value": [
+					{
+						"t": "a"
+					},
+					{
+						"t": "a",
+						"x": 1
+					}
+				]
+			}
+		},
+		{
+			"name": "gt on numbers keeps order",
+			"constructor": {
+				"op": "gt"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 3
+					},
+					{
+						"p": 1
+					},
+					{
+						"p": 2
+					},
+					{
+						"q": 9
+					}
+				]
+			},
+			"parameters": {
+				"field": "p",
+				"value": 1
+			},
+			"expect": {
+				"value": [
+					{
+						"p": 3
+					},
+					{
+						"p": 2
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text (code point order)",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "B"
+					},
+					{
+						"s": "a"
+					},
+					{
+						"s": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "a"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "B"
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text is code point order (BMP U+FF5E < U+1F600 outside BMP)",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "😀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			}
+		},
+		{
+			"name": "le on text is code point order (outside BMP)",
+			"constructor": {
+				"op": "le"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "😀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			}
+		},
+		{
+			"name": "gt on text is code point order (U+1F600 > U+FF5E)",
+			"constructor": {
+				"op": "gt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "～"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "😀"
+					}
+				]
+			}
+		},
+		{
+			"name": "ge on text is code point order (surrogate pair vs U+E000-U+FFFF boundary)",
+			"constructor": {
+				"op": "ge"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": ""
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text: U+FFFF sorts before U+10000, an equal prefix with more code points is greater",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "￿￿"
+					},
+					{
+						"s": "𐀀a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "𐀀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "￿￿"
+					}
+				]
+			}
+		},
+		{
+			"name": "ne includes records without the field",
+			"constructor": {
+				"op": "ne"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 1
+					},
+					{
+						"q": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "p",
+				"value": 1
+			},
+			"expect": {
+				"value": [
+					{
+						"q": 1
+					}
+				]
+			}
+		},
+		{
+			"name": "empty records",
+			"constructor": {},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"value": []
+			}
+		},
+		{
+			"name": "error: op outside the enumeration",
+			"constructor": {
+				"op": "like"
+			},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-scalar value",
+			"constructor": {},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p",
+				"value": [
+					1
+				]
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

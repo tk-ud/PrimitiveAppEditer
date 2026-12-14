@@ -1,0 +1,38 @@
+{
+	"executor": "Toggle",
+	"cases": [
+		{
+			"name": "true -> false",
+			"constructor": {},
+			"input": {
+				"value": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "false -> true",
+			"constructor": {},
+			"input": {
+				"value": false
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "error: number is not a bool",
+			"constructor": {},
+			"input": {
+				"value": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

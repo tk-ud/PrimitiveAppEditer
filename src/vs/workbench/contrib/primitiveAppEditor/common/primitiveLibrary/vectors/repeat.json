@@ -1,0 +1,56 @@
+{
+	"executor": "Repeat",
+	"cases": [
+		{
+			"name": "defaults: interval 1",
+			"constructor": {},
+			"input": {
+				"time": 2.5
+			},
+			"parameters": {},
+			"expect": {
+				"value": 2
+			}
+		},
+		{
+			"name": "completed intervals",
+			"constructor": {},
+			"input": {
+				"time": 10
+			},
+			"parameters": {
+				"start": 1,
+				"interval": 3
+			},
+			"expect": {
+				"value": 3
+			}
+		},
+		{
+			"name": "before start -> 0",
+			"constructor": {},
+			"input": {
+				"time": 0
+			},
+			"parameters": {
+				"start": 5
+			},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "error: interval 0",
+			"constructor": {},
+			"input": {
+				"time": 1
+			},
+			"parameters": {
+				"interval": 0
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

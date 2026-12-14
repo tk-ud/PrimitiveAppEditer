@@ -1,0 +1,77 @@
+{
+	"executor": "Clamp",
+	"cases": [
+		{
+			"name": "above default max",
+			"constructor": {},
+			"input": {
+				"x": 2
+			},
+			"parameters": {},
+			"expect": {
+				"value": 1
+			}
+		},
+		{
+			"name": "below default min",
+			"constructor": {},
+			"input": {
+				"x": -1
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "inside the range",
+			"constructor": {},
+			"input": {
+				"x": 0.25
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.25
+			}
+		},
+		{
+			"name": "min = max",
+			"constructor": {},
+			"input": {
+				"x": 5
+			},
+			"parameters": {
+				"min": 3,
+				"max": 3
+			},
+			"expect": {
+				"value": 3
+			}
+		},
+		{
+			"name": "error: min > max",
+			"constructor": {},
+			"input": {
+				"x": 0
+			},
+			"parameters": {
+				"min": 2,
+				"max": 1
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: x null",
+			"constructor": {},
+			"input": {
+				"x": null
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

@@ -1,0 +1,82 @@
+{
+	"executor": "Action",
+	"cases": [
+		{
+			"name": "pressed (default phase)",
+			"constructor": {},
+			"input": {
+				"value": true,
+				"previous": false
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "pressed does not hold while held",
+			"constructor": {},
+			"input": {
+				"value": true,
+				"previous": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "released",
+			"constructor": {
+				"phase": "released"
+			},
+			"input": {
+				"value": false,
+				"previous": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "held with a number value",
+			"constructor": {
+				"phase": "held"
+			},
+			"input": {
+				"value": 1,
+				"previous": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "error: phase outside the enumeration",
+			"constructor": {
+				"phase": "down"
+			},
+			"input": {
+				"value": true,
+				"previous": false
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: previous absent",
+			"constructor": {},
+			"input": {
+				"value": true
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

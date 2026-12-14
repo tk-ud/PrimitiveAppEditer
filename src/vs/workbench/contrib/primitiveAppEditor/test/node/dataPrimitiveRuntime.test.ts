@@ -226,14 +226,20 @@ suite('Primitive App Editor - Data Primitives through Declaration Scan -> Functi
 	}
 
 	test('Data Primitive Code introduces no Storage / Resolver dependency (Catalog Primitive Rules, 17. Data Primitive Boundary)', async () => {
-		// The Code Primitive module depends only on the Function Registry contract types: no SQLite / Storage / Resolver module.
-		const source = await fs.readFile(join(process.cwd(), 'src', 'vs', 'workbench', 'contrib', 'primitiveAppEditor', 'common', 'functionPrimitive.ts'), 'utf8');
-		const modules = [...source.matchAll(/^import[\s\S]*?from '([^']+)';/gm)].map(match => match[1]);
-		assert.deepStrictEqual(modules, ['./functionRegistry.js']);
-		const code = source.slice(source.indexOf('// #region Data Primitive'), source.indexOf('// #region Persistence Primitive'))
-			.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-		assert.ok(code.includes('class Query') && code.includes('class Snapshot'));
-		assert.doesNotMatch(code, /sqlite|registry\.current|storage|resolver|database|persistence/i);
+		// The Data Code Primitives live in the Primitive Library (17. Primitive Library): each module imports only the
+		// language support of typescript/ (no SQLite / Storage / Resolver module) and its code never names Storage.
+		const library = join(process.cwd(), 'src', 'vs', 'workbench', 'contrib', 'primitiveAppEditor', 'common', 'primitiveLibrary', 'typescript');
+		const code: string[] = [];
+		for (const file of ['query.ts', 'filter.ts', 'aggregate.ts', 'snapshot.ts']) {
+			const source = await fs.readFile(join(library, file), 'utf8');
+			const modules = [...source.matchAll(/^import[\s\S]*?from '([^']+)';/gm)].map(match => match[1]);
+			assert.deepStrictEqual(modules, ['./support.js'], file);
+			code.push(source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''));
+		}
+		const support = await fs.readFile(join(library, 'support.ts'), 'utf8');
+		code.push(support.slice(support.indexOf('// #region Data record helpers'), support.indexOf('// #region Persistence Request')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''));
+		assert.ok(code.join('\n').includes('class Query') && code.join('\n').includes('class Snapshot') && code.join('\n').includes('function requireRecords'));
+		assert.doesNotMatch(code.join('\n'), /sqlite|registry\.current|storage|resolver|database|persistence/i);
 		// A Data Primitive binding evaluates without any Storage operation: the frame returns no Persistence Request
 		// (the Runtime Host performs no Storage Operation for it).
 		const { loop, get } = await load({ items: inventory, total: 0 }, [

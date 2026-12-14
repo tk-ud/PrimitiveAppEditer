@@ -1,0 +1,174 @@
+{
+	"executor": "Aggregate",
+	"cases": [
+		{
+			"name": "default op count",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"p": 1
+					},
+					{}
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": 2
+			}
+		},
+		{
+			"name": "sum",
+			"constructor": {
+				"op": "sum"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 1.5
+					},
+					{
+						"p": 2
+					}
+				]
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"value": 3.5
+			}
+		},
+		{
+			"name": "sum of empty records -> 0",
+			"constructor": {
+				"op": "sum"
+			},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p",
+				"empty": 9
+			},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "min of empty records -> empty",
+			"constructor": {
+				"op": "min"
+			},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p",
+				"empty": -1
+			},
+			"expect": {
+				"value": -1
+			}
+		},
+		{
+			"name": "max",
+			"constructor": {
+				"op": "max"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 3
+					},
+					{
+						"p": 7
+					},
+					{
+						"p": -2
+					}
+				]
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"value": 7
+			}
+		},
+		{
+			"name": "average",
+			"constructor": {
+				"op": "average"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 1
+					},
+					{
+						"p": 2
+					},
+					{
+						"p": 4
+					}
+				]
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"value": 2.3333333333333335
+			}
+		},
+		{
+			"name": "error: non-number field value",
+			"constructor": {
+				"op": "sum"
+			},
+			"input": {
+				"records": [
+					{
+						"p": "1"
+					}
+				]
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: empty field for sum",
+			"constructor": {
+				"op": "sum"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 1
+					}
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: op outside the enumeration",
+			"constructor": {
+				"op": "median"
+			},
+			"input": {
+				"records": []
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

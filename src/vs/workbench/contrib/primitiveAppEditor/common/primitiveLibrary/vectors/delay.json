@@ -1,0 +1,65 @@
+{
+	"executor": "Delay",
+	"cases": [
+		{
+			"name": "defaults: duration 0 has elapsed",
+			"constructor": {},
+			"input": {
+				"time": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "elapsed exactly at duration",
+			"constructor": {},
+			"input": {
+				"time": 1
+			},
+			"parameters": {
+				"start": 0,
+				"duration": 1
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "not yet elapsed",
+			"constructor": {},
+			"input": {
+				"time": 0.5
+			},
+			"parameters": {
+				"duration": 1
+			},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "error: negative duration",
+			"constructor": {},
+			"input": {
+				"time": 1
+			},
+			"parameters": {
+				"duration": -1
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: time absent",
+			"constructor": {},
+			"input": {},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

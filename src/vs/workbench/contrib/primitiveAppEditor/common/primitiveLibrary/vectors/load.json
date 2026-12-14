@@ -1,0 +1,39 @@
+{
+	"executor": "Load",
+	"cases": [
+		{
+			"name": "Persistence Request with trimmed key",
+			"constructor": {},
+			"input": {},
+			"parameters": {
+				"key": " slot1"
+			},
+			"expect": {
+				"value": {
+					"operation": "load",
+					"key": "slot1"
+				}
+			}
+		},
+		{
+			"name": "error: key not text",
+			"constructor": {},
+			"input": {},
+			"parameters": {
+				"key": 1
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: key absent",
+			"constructor": {},
+			"input": {},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

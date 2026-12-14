@@ -155,14 +155,14 @@ suite('Primitive App Editor - Data Primitive (Query / Filter / Aggregate / Snaps
 		assert.deepStrictEqual(ids('le', 'price', 80), ['potion', 'shield', 'ether']);
 		assert.deepStrictEqual(ids('gt', 'price', 80), ['sword']);
 		assert.deepStrictEqual(ids('ge', 'price', 80), ['sword', 'shield']);
-		assert.deepStrictEqual(ids('lt', 'id', 'shield'), ['potion', 'ether'], 'text in UTF-16 code unit order');
+		assert.deepStrictEqual(ids('lt', 'id', 'shield'), ['potion', 'ether'], 'text in code point order');
 		assert.deepStrictEqual(ids('ge', 'id', 'shield'), ['sword', 'shield']);
 		assert.deepStrictEqual(ids('lt', 'price', '1000'), [], 'number vs text does not hold');
 		assert.deepStrictEqual(ids('gt', 'owned', false), [], 'bool ordering does not hold');
 		assert.deepStrictEqual(ids('le', 'tag', null), [], 'null ordering does not hold');
 		assert.deepStrictEqual(ids('lt', 'missing', 1), [], 'missing field does not hold');
 		assert.deepStrictEqual(ids('gt', 'stats', 0), [], 'non-scalar field does not hold');
-		assert.deepStrictEqual(evaluateFilter({ records: [{ t: 'Z' }, { t: 'a' }, { t: 'é' }], op: 'lt', field: 't', value: 'b' }), [{ t: 'Z' }, { t: 'a' }], 'code unit order, not locale');
+		assert.deepStrictEqual(evaluateFilter({ records: [{ t: 'Z' }, { t: 'a' }, { t: 'é' }], op: 'lt', field: 't', value: 'b' }), [{ t: 'Z' }, { t: 'a' }], 'code point order, not locale');
 		assert.deepStrictEqual(evaluateFilter({ records: [], op: 'gt', field: 'price', value: 0 }), [], 'empty records -> []');
 		assert.deepStrictEqual(new Filter('ge').evaluate([{ n: 1 }, { n: 2 }], 'n', 2), [{ n: 2 }]);
 	});

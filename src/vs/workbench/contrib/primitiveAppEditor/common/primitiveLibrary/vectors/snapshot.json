@@ -1,0 +1,50 @@
+{
+	"executor": "Snapshot",
+	"cases": [
+		{
+			"name": "detached copy of an object",
+			"constructor": {},
+			"input": {
+				"value": {
+					"a": [
+						1,
+						{
+							"b": true
+						}
+					]
+				}
+			},
+			"parameters": {},
+			"expect": {
+				"value": {
+					"a": [
+						1,
+						{
+							"b": true
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "null is a JSON value",
+			"constructor": {},
+			"input": {
+				"value": null
+			},
+			"parameters": {},
+			"expect": {
+				"value": null
+			}
+		},
+		{
+			"name": "error: value absent",
+			"constructor": {},
+			"input": {},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

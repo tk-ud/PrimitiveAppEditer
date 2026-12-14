@@ -1,0 +1,190 @@
+{
+	"executor": "Set",
+	"cases": [
+		{
+			"name": "T = double",
+			"kinds": {
+				"T": "double"
+			},
+			"constructor": {},
+			"input": {
+				"value": 1.5
+			},
+			"parameters": {},
+			"expect": {
+				"value": 1.5
+			}
+		},
+		{
+			"name": "T = json (detached copy)",
+			"kinds": {
+				"T": "json"
+			},
+			"constructor": {},
+			"input": {
+				"value": {
+					"a": [
+						1,
+						2
+					],
+					"b": null
+				}
+			},
+			"parameters": {},
+			"expect": {
+				"value": {
+					"a": [
+						1,
+						2
+					],
+					"b": null
+				}
+			}
+		},
+		{
+			"name": "T = vector",
+			"kinds": {
+				"T": "vector"
+			},
+			"constructor": {},
+			"input": {
+				"value": [
+					1,
+					2,
+					3
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					1,
+					2,
+					3
+				]
+			}
+		},
+		{
+			"name": "T = quaternion",
+			"kinds": {
+				"T": "quaternion"
+			},
+			"constructor": {},
+			"input": {
+				"value": [
+					0,
+					0,
+					0,
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					0,
+					0,
+					0,
+					1
+				]
+			}
+		},
+		{
+			"name": "T = text",
+			"kinds": {
+				"T": "text"
+			},
+			"constructor": {},
+			"input": {
+				"value": ""
+			},
+			"parameters": {},
+			"expect": {
+				"value": ""
+			}
+		},
+		{
+			"name": "T = bool",
+			"kinds": {
+				"T": "bool"
+			},
+			"constructor": {},
+			"input": {
+				"value": false
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "error: empty vector",
+			"kinds": {
+				"T": "vector"
+			},
+			"constructor": {},
+			"input": {
+				"value": []
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: quaternion with 3 elements",
+			"kinds": {
+				"T": "quaternion"
+			},
+			"constructor": {},
+			"input": {
+				"value": [
+					0,
+					0,
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: value of another kind",
+			"kinds": {
+				"T": "text"
+			},
+			"constructor": {},
+			"input": {
+				"value": 5
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: Kind Variable not resolved",
+			"constructor": {},
+			"input": {
+				"value": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: T outside the allowed set",
+			"kinds": {
+				"T": "int"
+			},
+			"constructor": {},
+			"input": {
+				"value": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

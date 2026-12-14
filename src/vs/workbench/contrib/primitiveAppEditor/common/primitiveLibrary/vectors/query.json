@@ -1,0 +1,122 @@
+{
+	"executor": "Query",
+	"cases": [
+		{
+			"name": "first matching record",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"id": 1,
+						"n": "x"
+					},
+					{
+						"id": 2
+					},
+					{
+						"id": 2,
+						"n": "z"
+					}
+				]
+			},
+			"parameters": {
+				"field": "id",
+				"value": 2
+			},
+			"expect": {
+				"value": {
+					"id": 2
+				}
+			}
+		},
+		{
+			"name": "no match -> null",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"id": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "id",
+				"value": 3
+			},
+			"expect": {
+				"value": null
+			}
+		},
+		{
+			"name": "default value null matches a null field only",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"k": 1
+					},
+					{
+						"j": null
+					},
+					{
+						"k": null
+					}
+				]
+			},
+			"parameters": {
+				"field": "k"
+			},
+			"expect": {
+				"value": {
+					"k": null
+				}
+			}
+		},
+		{
+			"name": "strict kind: 1 does not match \"1\"",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"id": "1"
+					}
+				]
+			},
+			"parameters": {
+				"field": "id",
+				"value": 1
+			},
+			"expect": {
+				"value": null
+			}
+		},
+		{
+			"name": "error: empty field",
+			"constructor": {},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": ""
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: record not an object",
+			"constructor": {},
+			"input": {
+				"records": [
+					1
+				]
+			},
+			"parameters": {
+				"field": "id"
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

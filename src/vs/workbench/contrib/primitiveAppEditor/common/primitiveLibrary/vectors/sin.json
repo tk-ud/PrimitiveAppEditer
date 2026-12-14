@@ -1,0 +1,76 @@
+{
+	"executor": "Sin",
+	"cases": [
+		{
+			"name": "defaults at x = 0",
+			"constructor": {},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "amplitude / frequency / phase / offset",
+			"constructor": {},
+			"input": {
+				"x": 0.5
+			},
+			"parameters": {
+				"amplitude": 2,
+				"frequency": 3,
+				"phase": 0.25,
+				"offset": 1
+			},
+			"expect": {
+				"value": 2.967971893747874
+			}
+		},
+		{
+			"name": "x = 1 radian with defaults",
+			"constructor": {},
+			"input": {
+				"x": 1
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.8414709848078965
+			}
+		},
+		{
+			"name": "error: x is text",
+			"constructor": {},
+			"input": {
+				"x": "1"
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: amplitude null is not absent",
+			"constructor": {},
+			"input": {
+				"x": 1
+			},
+			"parameters": {
+				"amplitude": null
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: x absent",
+			"constructor": {},
+			"input": {},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

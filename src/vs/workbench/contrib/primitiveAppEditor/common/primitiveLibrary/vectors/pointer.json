@@ -1,0 +1,81 @@
+{
+	"executor": "Pointer",
+	"cases": [
+		{
+			"name": "[x, y]",
+			"constructor": {},
+			"input": {
+				"value": [
+					1,
+					2
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					1,
+					2
+				]
+			}
+		},
+		{
+			"name": "{ x, y }",
+			"constructor": {},
+			"input": {
+				"value": {
+					"y": -2,
+					"x": 0.5
+				}
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					0.5,
+					-2
+				]
+			}
+		},
+		{
+			"name": "error: one element",
+			"constructor": {},
+			"input": {
+				"value": [
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: extra member",
+			"constructor": {},
+			"input": {
+				"value": {
+					"x": 1,
+					"y": 2,
+					"z": 3
+				}
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-number member",
+			"constructor": {},
+			"input": {
+				"value": [
+					1,
+					"2"
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}
