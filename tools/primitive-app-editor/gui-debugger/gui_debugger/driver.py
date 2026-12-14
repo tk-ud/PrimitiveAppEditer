@@ -23,7 +23,8 @@ _CONTEXT_JS = """() => {
 	const c = globalThis.vscode && globalThis.vscode.context && globalThis.vscode.context.configuration && globalThis.vscode.context.configuration();
 	if (!c) { return null; }
 	const w = c.workspace;
-	return { workspace_uri: (w && w.uri) ? w.uri : null, multi_root: !!(w && w.configPath), user_data_dir: c.userDataDir || null };
+	return { workspace_uri: (w && w.uri) ? w.uri : null, multi_root: !!(w && w.configPath), user_data_dir: c.userDataDir || null,
+		home_dir: c.homeDir || null };
 }"""
 # Navigation identity of the current document (Window Reload Step, §10). Read-only.
 _DOCUMENT_JS = "() => String(performance.timeOrigin)"
@@ -57,6 +58,18 @@ _QUICK_INPUT_ENTER_JS = """(value) => {
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 	return 'entered';
 }"""
+# Checkpoint間の未保存Editorの分離 (GUI Debug Tool.md §17): Code OSS Editor tabs showing the dirty state (`.tab.dirty`), read-only.
+# A tab's resource is read from its label: the tab IconLabel `aria-label` is the editor's long title (the LabelService URI label:
+# the file path, `~`-tildified under the user home; ` • <decoration tooltip>` may follow). Dirty editors are always pinned
+# (Code OSS editorGroupView onDidChangeEditorDirty), so their long title is a string. Untitled editors carry their name only.
+_EDITOR_TAB = ".tabs-container > .tab"
+_EDITOR_TAB_LABEL = ".monaco-icon-label"
+_DIRTY_TABS_JS = """() => Array.from(document.querySelectorAll('.tabs-container > .tab.dirty')).map(t => {
+	const l = t.querySelector('.monaco-icon-label');
+	return l ? (l.getAttribute('aria-label') || '') : '';
+})"""
+REVERT_AND_CLOSE_COMMAND = "View: Revert and Close Editor"  # Code OSS workbench.action.revertAndCloseActiveEditor (en)
+_LABEL_DECORATION_SEPARATOR = " • "  # labels.ts appends ` • <decoration tooltip>` to the title
 _COMMAND_MIN_CLICK_MS = 500
 _COMMAND_POLL_MS = 50
 _OPEN_FOLDER_COMMAND_TIMEOUT_MS = 5000  # Command Palette confirmation + entry lookup for Open Folder (the default step timeout)
@@ -73,6 +86,18 @@ def _is_workbench_url(url: str) -> bool:
 def _label_pattern(label: str) -> "re.Pattern[str]":
 	"""Whole-text match of a whitespace-normalized label: each run of whitespace in the label matches any whitespace run."""
 	return re.compile(r"^\s*" + r"\s+".join(re.escape(w) for w in label.split(" ")) + r"\s*$")
+
+
+def editor_label_path(label: str, home_dir: str | None) -> str | None:
+	"""Editor tab label (LabelService URI label) -> absolute local path, or None when it is not a local file path."""
+	text = label.split(_LABEL_DECORATION_SEPARATOR, 1)[0].strip()
+	if text == "~" or text.startswith(("~/", "~\\")):
+		if not home_dir:
+			return None
+		return os.path.join(home_dir, text[2:]) if len(text) > 1 else home_dir
+	if text.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", text):
+		return text
+	return None
 
 
 def _css_attr(value: str) -> str:
@@ -152,6 +177,45 @@ class PlaywrightDriver:
 			return {"folder": None, "user_data_dir": None}
 		folder = None if info.get("multi_root") else folder_from_uri(info.get("workspace_uri"))
 		return {"folder": folder, "user_data_dir": info.get("user_data_dir")}
+
+	# ---- Checkpoint間の未保存Editorの分離 (§17) ----
+	def dirty_editors(self) -> list[dict]:
+		"""Dirty Code OSS Editor tabs: [{"label": tab label (its identity), "path": local file path or None}] (read-only).
+
+		`path` is None when the label is not a local file path (untitled / other resources)."""
+		if self.page is None:
+			raise ConnectionLost("no Workbench page selected")
+		try:
+			labels = self.page.evaluate(_DIRTY_TABS_JS)
+			home = (self.page.evaluate(_CONTEXT_JS) or {}).get("home_dir")
+		except Exception as e:
+			self._raise(e)
+		return [{"label": label, "path": editor_label_path(label, home)} for label in labels]
+
+	def revert_and_close_editor(self, label: str, timeout_ms: int = 5000) -> None:
+		"""Close one dirty editor without saving: make the tab whose label is exactly `label` the active editor of the active
+		group, then run 'View: Revert and Close Editor' through the confirmed Command Palette (§9 command action).
+
+		The tab is resolved by its resource label, never by position / order (§8 Prohibited): 0 or 2+ tabs with this label,
+		a tab that does not become the active editor, or an unconfirmed palette -> DriverError (nothing is reverted)."""
+		if self.page is None:
+			raise ConnectionLost("no Workbench page selected")
+		try:
+			tab = self.page.locator(_EDITOR_TAB).filter(has=self.page.locator(f'{_EDITOR_TAB_LABEL}[aria-label="{_css_attr(label)}"]'))
+			count = tab.count()
+			if count != 1:
+				raise DriverError(f"{count} Editor tabs have the resource label {label!r} (exactly 1 required; nothing was reverted)")
+			tab.click(timeout=timeout_ms)  # strict locator: 2+ tabs with this label at the click fail before anything is pressed
+			deadline = time.monotonic() + timeout_ms / 1000.0
+			while not tab.evaluate("t => t.classList.contains('active') && !!t.closest('.editor-group-container.active')"):
+				if time.monotonic() >= deadline:
+					raise DriverError(f"the Editor tab {label!r} did not become the active editor within {timeout_ms}ms (nothing was reverted)")
+				self.page.wait_for_timeout(_COMMAND_POLL_MS)
+			self._run_command(REVERT_AND_CLOSE_COMMAND, timeout_ms)
+		except (ConnectionLost, DriverError):
+			raise
+		except Exception as e:
+			self._raise(e)
 
 	def open_folder(self, path: str, timeout_ms: int = _OPEN_FOLDER_COMMAND_TIMEOUT_MS) -> None:
 		"""Workbench GUI Open Folder: Command Palette -> simple Open Folder dialog -> path -> Enter (the window reloads)."""

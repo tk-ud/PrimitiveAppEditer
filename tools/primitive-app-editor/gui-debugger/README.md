@@ -58,6 +58,18 @@ Any failed condition is `precondition_failed` (no step runs, no diagnostics; the
 `workspace_precondition`). A lost CDP connection during the reconnect is `connection_error`. The opened folder and user-data-dir are read from
 the window configuration the sandbox preload exposes (`globalThis.vscode.context.configuration()`), read only.
 
+Unsaved editors left by the previous Checkpoint (only with `--fixtures`, right before the next Checkpoint's Open Folder): when the
+Code OSS Editor tabs show dirty editors, the Tool first records `run.jsonl` `workspace_isolation` (`result: detected`, the
+Working Directory relative `dirty_editors`) and `screenshots/<previous checkpoint>/isolation-dirty.png`, after the previous
+Checkpoint's result, diagnostics and `result.yaml` entry are final. Only when the connected folder is the Fixture Working Directory
+this Tool session ran the previous Checkpoint on (`<fixtures>/<previous checkpoint>/...`, manifest `generator: tooling.gui-fixtures`,
+`checkpoint: <previous checkpoint>`) and every dirty resource is a file inside it, each editor is closed without saving: its tab is
+resolved by its resource label (never by position), made the active editor and `View: Revert and Close Editor` is run through the
+confirmed Command Palette. The Tool then observes that no dirty editor remains (`result: isolated`). Untitled / outside-fixture
+editors, an unresolvable tab or remaining dirty editors are kept and the next Checkpoint is `precondition_failed`
+(`workspace isolation failed: ...`, `result: failed` with the cause); the Regression Run continues. No save command is run and no
+Code OSS setting is required.
+
 A write Checkpoint declares `checkpoint.writes: working-directory | profile` (the §17 Checkpoint Coverage `writes` value) and is loadable only
 with a `fixture:<name>` workspace (`writes: profile` also needs `preconditions.profile: clean | invalid-template`). It runs only with `--fixtures`.
 Without `--fixtures`, a Checkpoint without `writes` keeps the single-fixture operation (the operator opened the fixture before the run).

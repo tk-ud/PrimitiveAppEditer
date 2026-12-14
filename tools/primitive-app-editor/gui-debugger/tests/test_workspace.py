@@ -27,7 +27,19 @@ class WorkbenchDriver(FakeDriver):
 		self.opened: list[str] = []
 		self.reconnects = 0
 		self.reconnect_error = None
+		# dirty Editor tabs [{"label", "path"}] (Checkpoint間の未保存Editorの分離, §17); reverted labels in order
+		self.dirty: list[dict] = []
+		self.reverted: list[str] = []
 		self._update_status()
+
+	def dirty_editors(self):
+		if self.lost:
+			raise ConnectionLost("gone")
+		return [dict(e) for e in self.dirty]
+
+	def revert_and_close_editor(self, label):
+		self.reverted.append(label)
+		self.dirty = [e for e in self.dirty if e["label"] != label]
 
 	def _update_status(self):
 		self.world[STATUS] = [{"text": "$(database) Project: Ready" if self.ready else "$(database) Project: Opening"}]
