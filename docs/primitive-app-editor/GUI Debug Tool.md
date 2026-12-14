@@ -2022,6 +2022,7 @@ Fixture Generator (tooling.gui-fixtures)
       Function Primitive Catalog / renderer_registry / renderer_binding / DeployTemplateService + DeployTemplateFileStore
   = project.sqliteへの直接SQL書込みをしない
   = UUID / timestampは固定値 (同じ入力から同じFixture)
+  = Build対象となるFunction Bindingは execution.contexts を明示する (App Editer.md §19 Execution Context。未指定BindingはBuild Validationでrejectされる)
   = 出力先は毎回新しい空ディレクトリ (既存ディレクトリへの上書きを拒否)
   = <dir>/fixture.manifest.json に固定UUIDを出力 (GUI Map inputsの転記元)
   = Windows / macOS / Linuxの各OSで同じ引数で実行できる (repository TypeScriptの起動はOSのshell shimに依存しない)
