@@ -3251,6 +3251,138 @@ Missing executor
 
 Debug ViewerのApplication CanvasはこのCatalogのProjection結果をWorkbenchのDOM要素として描画する (画像描画 / canvas要素への描画に限定しない)。GUI自動検証は描画要素をUI Marker / Item Identityで識別する (`Editor UI.md` §19)。
 
+Application Canvas の描画は下記 Renderer Contract の Presentation 意味論に従う (Issue #291)。Sprite は解決済み Asset の画像を表示する (Asset Editor の image preview と同じ Resource URI 導出。Asset の source 文字列表示で代替しない)。
+
+### Renderer Library
+
+Primitive Renderer Catalog (Gauge / Sprite / Text) の実装は、共通 Renderer Contract と実行環境別の Renderer Library として Core が供給する (Issue #291 Owner判断)。Function Primitive の Primitive Library (§17 Primitive Library、Issue #286) と同じ責務分離に従う。Renderer は「Runtime State -> Projection -> Presentation」の2段とし、Projection (入力値の検証・既定値・Projection 値の決定) は言語別、Presentation (Projection を描画要素へ変換) は描画フレームワーク別に供給する。
+
+```text
+<contrib>/common/rendererLibrary/          (<contrib> = src/vs/workbench/contrib/primitiveAppEditor)
+├─ registry.ts                  Renderer Library Registry (下記)
+├─ contract.ts                  言語・framework 非依存の Renderer Contract data (下記 Renderer Contract)
+├─ projection/
+│   └─ typescript/              Projection の TypeScript 実装 (Editor Preview / Web Frontend)
+│       ├─ support.ts
+│       └─ <executor>.ts         (gauge.ts / sprite.ts / text.ts)
+├─ presentation/
+│   └─ react/                   React Presentation (生成 Next.js UI)。.tsx は Code OSS の build 対象外 (src/tsconfig.json は *.ts のみ)
+│       ├─ support.tsx          Renderer Canvas (layout / error 要素)
+│       └─ <executor>.tsx        (gauge.tsx / sprite.tsx / text.tsx)
+├─ vectors/                     Renderer Conformance Vectors (下記)
+│   └─ <executor>.json
+└─ rendererLibraryResources.ts  Library Resource (projection/typescript と presentation/react の source 埋込み、drift check)
+
+tools/primitive-app-editor/renderer-library-conformance/
+└─ react/                       vectors を React Presentation で実行する runner (npm test。react / react-dom の版は runner の package.json で固定)
+```
+
+```text
+配置の規則
+  = projection/typescript/ は Primitive Library typescript と同じ依存制約 (self-contained。vs/base / Node built-in / npm / DOM-only API を import しない)
+  = presentation/react/ が import できるのは react と projection/typescript/ の相対 import のみ (Next.js / DOM 以外の npm package を使わない)
+  = Editor の Presentation (framework workbench-dom) は既存の Debug Viewer Application Canvas (browser layer) とし、Library Resource に含めない
+  = rendererPrimitive.ts の公開 export (gaugeRenderer / spriteRenderer / textRenderer / primitiveRendererDefinitions /
+    createPrimitiveRendererExecutorCatalog / Projection 型) と Editor の Load / Projection 結果は維持する (実装の所在のみ Library へ移す)
+  = vectors/ と conformance runner は Resource に含めない (Application Output へ出力しない)
+```
+
+```text
+Renderer Contract (contract.ts、Core executor ごと)
+  executor / name / inputs (name, kind)          = §27 Primitive Renderer Catalog と同じ。renderer_registry の inputs と一致しなければ不適合
+  Projection
+    Gauge  = { kind: gauge, value: double | null }               unbound / null -> null
+    Text   = { kind: text,  value: text | null }                 unbound / null -> null
+    Sprite = { kind: sprite, position_x, position_y, scale (double), visible (bool), asset: { uuid, kind, resource } | null }
+             unbound -> position 0 / scale 1 / visible true / asset null
+             asset.kind は image | sprite のみ (それ以外 -> Projection 異常)
+             asset.resource = Host が解決した表示用 Resource 参照 (Editor: Working Directory の Resource URI、Web: resolveAsset の url)
+             Editor の Projection は既存の asset.source (Working Directory相対path) を保持したまま resource を追加する。
+             生成 Application の Projection は source を持たない (§31 Asset Resource Integration)
+  異常 (Projection 失敗)
+    = 型不一致 (double に非数値 / 非有限、bool に非 bool、text に非 text)、state input に Asset を bind、asset input に address を bind、
+      asset kind 不適合、Asset 解決不能
+    -> 既定値・0・null・JSON 表示で補完しない
+  Presentation 意味論 (framework 共通。pixel 単位の一致は要求しない)
+    Canvas   = 幅 / 高さ / 未配置要素の間隔は contract.ts の canvas 定数 (Editor の debugCanvasViewport と同値)。world 原点 = Canvas 中央
+               Web は camera 操作を持たず identity camera (x 0, y 0, zoom 1) とする
+    Gauge    = bar の充填率 = clamp(value, 0, 1)、null -> 0。数値表示 = value の文字列 (null -> 表示なし)
+    Text     = value を表示 (null -> 空)
+    Sprite   = asset の画像を (position_x, position_y) に scale 倍で配置。visible false -> 非表示。asset null -> 画像なし
+    配置     = Sprite は position で配置、Gauge / Text は Renderer Binding 順に原点から未配置間隔で積む (§27 Application Canvas Projection の既存 layout)
+    異常     = 当該 Renderer Binding を error として表示・通知する (他の Binding の描画は継続してよい。Editor の既存 Canvas 全体 error 表示は維持)
+```
+
+### Renderer Library Registry
+
+```yaml
+renderer_library_registry:
+  - executor: Sprite                  # renderer_registry.executor と同じ Core Renderer Identity
+    projections:
+      - language: typescript
+        path: projection/typescript/sprite.ts
+        symbol: spriteRenderer
+        environments: [editor, browser]
+    presentations:
+      - framework: workbench-dom      # Editor Debug Viewer Application Canvas (Resource 外、参照のみ)
+        environments: [editor]
+      - framework: react              # 生成 Next.js UI
+        path: presentation/react/sprite.tsx
+        symbol: SpriteRenderer
+        environments: [browser]
+```
+
+```text
+責務分離
+  renderer_registry (§28)          = 何を描画するか: 論理 executor + inputs (Application の Authoring Data)
+  renderer_binding (§28)           = 何を入力にするか: Runtime Address / Asset
+  Build Target / Execution Context = どこで描画するか: environment (editor | browser) と描画 framework
+  Renderer Library Registry        = どの実装を使うか: executor × language × framework -> 実装参照 (Core、Editor の code)
+
+Authority
+  = Renderer Library Registry の Authority は Primitive App Editor Core (registry.ts)。project.sqlite / Working Directory / Build Configuration に保存しない
+  = Application / Editor GUI から登録・変更しない。Working Directory のプログラムから Core Renderer を読み込む経路は設けない (§27 既存規則)
+
+Identity / 一意性
+  = executor は Registry 内で一意。executor 集合 = Primitive Renderer Catalog (Gauge / Sprite / Text) と一致
+  = (executor, language) / (executor, framework) は一意。path は一意で Library Resource に存在する
+  = language ∈ { typescript }、framework ∈ { workbench-dom, react }。environments ⊆ 許容値 (typescript: editor | browser、workbench-dom: editor、react: browser)
+  = 全 executor が typescript Projection と workbench-dom / react Presentation を持つ (欠落 -> Registry Validate reject)
+
+Resolve (executor, environment, framework)
+  = Projection: environment を含む typescript 実装、Presentation: framework 一致かつ environment を含む実装
+  = 描画環境は Build Target が定める framework で決定し、language だけで決定しない
+  = 一致しない -> Resolve 失敗 (missing implementation)。別 framework / 汎用 JSON 表示へ fallback しない
+  = executor が Registry に無い -> Core Renderer ではない (下記 Application Renderer)
+
+Registry Validate (unit test、および Build の Renderer Validate 前提として実行)
+  = 上記一意性・値・path 実在・Catalog 一致、contract.ts と rendererPrimitive.ts の definition (executor / name / inputs) 一致
+  -> 違反は Build を reject する
+
+Core Renderer と Application Renderer
+  = Core Renderer = Renderer Library Registry の executor。Core 実装を Application から上書き・置換しない
+  = Application Renderer = Core 以外の executor。生成 Web UI の Application 領域 (§31 Application Code Integration の rendererComponents) が実装を供給する
+  = Application が Core と同じ executor を登録 -> 生成 UI は Renderer 構成時に reject する (暗黙の上書き・優先順位なし、§31 Renderer Library Integration)
+  = Editor Preview は従来どおり Core Renderer のみを Load し、Application Renderer の executor は Runtime Load reject (§27 Missing executor)
+```
+
+### Renderer Conformance
+
+```text
+vectors/<executor>.json
+  case = { name, inputs, assets?, expect }
+    inputs = input 名 -> { value: <JSON 値> } | { asset_uuid } | absent (unbound)
+    assets = 解決済み Asset descriptor { uuid, kind } の一覧 (Host 固有の resource は比較対象外)
+    expect = { projection: <Projection、resource を除く> , presentation: { visible, gauge_ratio?, text?, placement? } } | { error: true }
+  = 各 executor について 正常 / 既定値 (unbound / null) / 境界 (Gauge の clamp 端、scale 0、visible false) /
+    異常 (型不一致・非有限・Asset 不適合 kind・未解決 Asset・state input への Asset bind) を含める
+
+Runner
+  editor = mocha test (projection/typescript と Debug Viewer の layoutDebugCanvas を通し、Projection と Presentation 意味論を比較)
+  react  = tools/primitive-app-editor/renderer-library-conformance/react (react-dom/server で描画し、Marker 属性から Presentation 意味論を比較)
+  = 全 runner が同じ vectors/ を読み、case を書き換えない・skip しない。toolchain 不在の runner は「未実行」とし成功に数えない
+```
+
 ---
 
 ## 28. renderer_registry
@@ -3828,6 +3960,10 @@ Function Executor Validate
 Runtime Address Validate
   = Bindingが参照するRowがBuild Target Filterで除外されていない
 
+Renderer Validate
+  = Renderer Binding と renderer_registry の整合 (既存規則)
+  = §31 Renderer Library Integration の Renderer Validate (Core Renderer の実装解決・Contract 適合・Asset kind 適合)
+
 Asset Validate
   = Renderer Bindingが参照するAssetがinclude.assetsに含まれる
   = §31 Asset Resource Integration の Asset Resource Validate (source 実体の存在・path 境界・出力 path 衝突)
@@ -3967,6 +4103,7 @@ Extension Point (生成コードが提供する安定Contract)
   Next.js UI
     = Application 領域の page / component を生成UIのroutingへ組み込む
     = rendererComponents (Renderer executor -> component) を Application 側から登録できる
+      (Application Renderer のみ。Core Renderer の executor と同名は生成 UI の Renderer 構成時に reject、§31 Renderer Library Integration)
   具体的なinterface名 / 発見方式 / 配置pathは Build 実装が決定し、生成コードの公開Contractとして維持する
 ```
 
@@ -4066,7 +4203,8 @@ Runtime Library
     -> Editor Runtime と各 Runtime Library の同一性は §22 Runtime Conformance で検証する
 
 出力 (PostgreSQL Web Application Output)
-  frontend = ui/lib/runtime/  (contexts に frontend を含む Binding が Build に含まれる場合のみ)
+  frontend = ui/lib/runtime/  (contexts に frontend を含む Binding、または Renderer Binding が Build に含まれる場合のみ。
+                               Renderer Binding のみの場合は空の Plan で Load し、Runtime State = Initial State。§31 Renderer Library Integration)
   backend  = api/RuntimeCore/ (contexts に backend を含む Binding が Build に含まれる場合のみ)
   = 出力 path は決定的。Application コードの出力 path と衝突 -> Build Validation reject (上書きしない)
 ```
@@ -4086,7 +4224,8 @@ Context ごとの Execution Plan
 Frontend Runtime Host (生成 Next.js UI、typescript)
   Load
     = 生成 UI が保持する application.definition.json から frontend Plan を構築する
-    = Initial State = Plan が参照する row (state source / target の address) の値を、Load 時に1回だけ生成 Table 読取 API から取得する
+    = Initial State = Plan が参照する row (state source / target の address) と Renderer Binding が参照する row の値を、
+      Load 時に1回だけ生成 Table 読取 API から取得する
     = 参照 row が存在しない / 取得失敗 -> Load reject (Runtime を開始しない、Application へ error 通知)
     = Load 後の frame 実行は HTTP を使わない (Primitive / Plan / Merge を backend / Editor へ要求しない)
   Frame Loop
@@ -4141,7 +4280,7 @@ Persistence
   = Persistence Host を持たない Context の Save / Load Binding -> Build Validation reject (host capability unavailable、§31 Primitive Library Integration)
 
 Renderer
-  = Renderer は Frontend Runtime Host の Next State の consumer とする。生成 Application の Renderer 実装は本節の範囲外 (別 Issue #291)
+  = Renderer は Frontend Runtime Host の Next State の consumer とする。生成 Application の Renderer は §31 Renderer Library Integration (Issue #291)
 ```
 
 ```text
@@ -4158,7 +4297,7 @@ Renderer
 Non-Goals
   = Application 固有のロジック / 新しいゲームエンジン / Flutter Build Target / Multiplayer
   = Context 間の状態同期・ネットワーク同期、backend の常駐 tick / scheduler
-  = 生成 Application の Renderer (Issue #291)。Persistence Host は §31 Persistence Host
+  = 生成 Application の Renderer (§31 Renderer Library Integration)。Persistence Host は §31 Persistence Host
 ```
 
 ### Persistence Host
@@ -4420,7 +4559,7 @@ Asset Resource Validate (§31 Build Validation の Asset Validate)
   = 生成 Application は Working Directory / project.sqlite / Editor を読まない。Asset の実体は Application Output に含まれた Resource のみ
 
 Renderer との境界
-  = Asset input の kind 適合 (Sprite は image | sprite 等) と描画は Renderer Library (Issue #291) の責務。本節は解決済み descriptor を供給する
+  = Asset input の kind 適合 (Sprite は image | sprite 等) と描画は Renderer Library (§27 Renderer Library、§31 Renderer Library Integration) の責務。本節は解決済み descriptor を供給する
   = 新しい描画 / 音声 / font engine、kind 専用 Renderer の新設は本節の対象外
 ```
 
@@ -4439,6 +4578,81 @@ Renderer との境界
 Non-Goals
   = 新しい描画 / 音声エンジン、全 kind の専用 Renderer、Asset の変換・圧縮・atlas 化、CDN 配置
   = 内容 hash による UUID 推測・重複統合
+```
+
+### Renderer Library Integration
+
+Build は、Application が利用する Core Renderer の Renderer Library 実装を Build Target の描画 framework ごとに Application Output へ自動統合し、生成 Application が Editor なしで Editor Preview と同じ Renderer Contract (§27 Renderer Library) の描画を行えるようにする (Issue #291 Owner判断)。Application 開発者に Core Renderer を再実装させない。
+
+```text
+解決順序
+  Renderer Binding (Build に含まれるもの)
+    -> renderer_registry entry -> 論理 executor
+    -> Build Target -> environment / framework (PostgreSQL Web Application Output: browser / react)
+    -> Renderer Library Registry Resolve (executor, environment, framework) (§27 Renderer Library Registry)
+       Core executor        -> Projection (typescript) + Presentation (react) を統合
+       Core 以外の executor -> Application Renderer (Application 領域の rendererComponents が供給)
+```
+
+```text
+統合 (PostgreSQL Web Application Output、frontend のみ)
+  = 利用される Core executor の projection/typescript 実装と support.ts を ui/lib/renderer-library/projection/ へ、
+    presentation/react 実装と support.tsx を ui/lib/renderer-library/react/ へ出力する (Library Resource から copy)
+  = 生成 ui/lib/renderers.tsx は Renderer 構成 (executor -> component) を次の規則で決定的に作る
+      Core Renderer       = 統合した Library 実装
+      Application Renderer = ui/application/renderers.(tsx|ts) の rendererComponents
+      Application が Core と同じ executor を登録 -> 構成時に RendererRegistrationError (Renderer Canvas を描画せず Application へ通知)
+      Definition の Renderer Binding が参照する executor に実装が無い -> RendererResolveError (当該 Binding を error 表示・通知)
+  -X-> GenericRenderer (JSON 表示) への fallback を行わない (既存の GenericRenderer は削除する)
+  = 出力 path は決定的。生成コード / Application コードの出力 path と衝突 -> Build Validation reject (上書きしない)
+  = 利用されない Core executor の実装は出力しない。backend (C# API) には Renderer を出力しない (Renderer は frontend の consumer)
+```
+
+```text
+Renderer State (値の供給)
+  = Renderer の入力値は Frontend Runtime Host (§31 Generated Function Runtime) の Runtime State から Renderer Binding の address で読む
+    (§24: Runtime State -> Function -> Next Runtime State -> Renderer。Editor Preview と同じ供給経路)
+  = Initial State は Plan と Renderer Binding が参照する row を含む。frame 完了通知ごとに Next State で再描画する
+  = 生成 UI は Renderer の値のために Table 読取 API を frame ごとに呼ばない (Load 時の Initial State 取得のみ)
+  = asset input は resolveAsset(uuid) の解決済み descriptor を渡す (§31 Asset Resource Integration)。解決不能 -> Projection 異常
+  = 生成 page (ui/app/page.tsx) は Renderer Canvas を client component として描画し、Application routes の nav は維持する
+```
+
+```text
+Application Contract (生成 UI の公開 Contract)
+  = RendererCanvas: Frontend Runtime Host の state を描画する component (Application 画面へ配置可能)
+  = onRendererError(binding uuid, executor, reason): Projection 異常 / Resolve 失敗 / 登録衝突の通知
+  = 描画要素は data-pae-renderer (executor) / data-pae-item (binding uuid) を持ち、error 要素は data-pae-renderer-error を持つ
+    (GUI 自動検証・E2E が Presentation 意味論を DOM から比較するための識別子)
+```
+
+```text
+Renderer Validate (§31 Build Validation)
+  = Renderer Library Registry Validate (§27)
+  = Core executor の Renderer Binding:
+      Resolve (executor, browser, react) が成功する (missing implementation)
+      renderer_registry の inputs (name / kind) が Renderer Contract と一致する (incompatible renderer contract)
+      Sprite の asset input が bind する Asset の kind が image | sprite (incompatible asset kind)
+  = Core 以外の executor: Build は Application コードを解釈しない。Build Log に「Application Renderer: <executor>」として列挙し、
+    実装の有無は生成 UI の Renderer 構成で検証する (成功扱いの推測をしない)
+  = 違反は stage Renderer の BuildValidationError とし、binding uuid / executor / 理由を message に含める
+```
+
+```text
+検証 (完了条件)
+  = Renderer Conformance Vectors (§27 Renderer Conformance) を editor runner / react runner が全件通過する
+  = Build -> Deploy (Deploy Configuration.md 7.2 E2E step 14) した生成 Application を Editor 停止状態で実行し、
+    同一 Renderer Binding・入力値・Asset に対し Editor Preview の Application Canvas と生成 Web の Renderer Canvas で
+      Gauge の値反映 (充填率 / 数値表示)、Text 表示、Sprite の画像 (取得 byte の SHA-256 = Asset Manifest) / 位置 / scale / visible
+    が Renderer Contract どおり一致すること、Runtime State 変化 (frame 実行・setInput) 後に再描画されることを evidence に記録する
+  = Asset 欠落 / kind 不適合 / executor 不適合の Build reject、生成 UI での Resolve 失敗・登録衝突の拒否 (JSON 表示にならない)、
+    Application Renderer の既存経路が動作すること、Editor 停止後も描画が成立することを確認する
+  = 手書きの同名 Renderer・汎用 JSON 出力で代替しない。生成 file の存在のみ・Editor Preview の成功のみを完了としない
+  = pixel 単位の一致は要求しない
+
+Non-Goals
+  = 新しい Renderer Catalog entry、Flutter Build Target、ゲームエンジン全体、音声 / font / shader の描画
+  = Web の camera 操作 (Editor Debug Viewer の Camera は Editor 開発支援 UI であり出力対象ではない)
 ```
 
 ### Application Dependency Declaration
