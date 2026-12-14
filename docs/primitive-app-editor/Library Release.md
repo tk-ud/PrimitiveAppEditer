@@ -85,7 +85,7 @@ Library (Contract の実装。言語 / framework 別)
 ```
 
 - Contract と Library はそれぞれ独立した version を持つ。Library の version は Contract の version と一致させない（例: `primitive-csharp 1.4.2` implements `function-contract 1.2.0`）。
-- Library の id 集合は既存の言語別 Registry の (language / framework) 集合と一致する。id の追加・削除は design_change で行う。Host / Storage の id（`host-aspnetcore-csharp` / `host-browser-typescript` / `storage-port-csharp` / `storage-postgresql-csharp`）は Host Storage Library.md §7 の Host / Storage Library Registry を照合先とし、§9 に従い `library.host-storage-build-integration` が本 Registry へ登録する。
+- Library の id 集合は既存の言語別 Registry の (language / framework) 集合と一致する。id の追加・削除は design_change で行う。Host / Storage の id（`host-aspnetcore-csharp` / `host-browser-typescript` / `storage-port-csharp` / `storage-postgresql-csharp`）は Host Storage Library.md §7 の Host / Storage Library Registry を照合先とし、§9 に従い `library.host-storage-build-integration` が本 Registry へ登録する。 AWS Lambda / DynamoDB の id（`host-lambda-csharp` / `storage-dynamodb-csharp`）も同じ照合先とし、AWS Lambda DynamoDB Library.md §9 に従い `library.aws-lambda-dynamodb-release-fixture` が登録する（Issue #309）。
 - Library の kind は `function | runtime | renderer | host | storage`（`host | storage` は Host Storage Library.md、Issue #308）。
 
 ### 3.2 version 形式

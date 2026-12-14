@@ -168,6 +168,15 @@ implementation:
       - Build Target Resolution / Capability Validation
       - Host・Storage Conformance
 
+  docs/primitive-app-editor/AWS Lambda DynamoDB Library.md:
+    purpose: AWS Lambda / DynamoDB向けHost / Storage Libraryの個別把握
+    authority: AWS Lambda Host / DynamoDB Storage Library仕様SSOT
+    defines:
+      - Lambda Host / Instance Scope / Startup Capability Validation
+      - DynamoDB Table / Type Mapping / Transaction / Idempotency / Limit
+      - External Composition (Editor Build Target外)
+      - External Build Fixture / Emulator・Real AWS Verification
+
 manual:
   docs/operation-manual/README.md:
     purpose: 実装済み機能の操作把握 (人間 / AI向け、実機スクリーンショット付き)

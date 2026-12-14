@@ -21,6 +21,8 @@ roadmap:
       authority: "Library Version Management / Release Artifact / Library Lock / External Build Fetch SSOT"
     - source: "./Host Storage Library.md"
       authority: "Host / Storage Library / Storage Port / Capability / Build Target Host-Storage Resolution SSOT"
+    - source: "./AWS Lambda DynamoDB Library.md"
+      authority: "AWS Lambda Host / DynamoDB Storage Library / External Composition / Emulator and Real AWS Verification SSOT"
     - source: "../../README.md"
       authority: "Repository / Upstream / Development Baseline"
   status_values:
@@ -5819,6 +5821,127 @@ section:
           - "library.host-browser-typescript"
           - "library.lock-build-integration"
           - "library.release-distribution"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+  - name: "AWS Lambda / DynamoDB Library (Issue #309)"
+    # Issue #309 Owner-approved scope: first cloud environment as generic Host / Storage Libraries following Host Storage Library.md (#308) and Library Release.md (#307).
+    # Added by design_change. No AWS-specific Editor Build Target, no Editor-side AWS operation; combination registered as an External Composition used only by external Builds through the Lock.
+    bundle:
+      - id: "library.storage-dynamodb-csharp"
+        title: "DynamoDB Storage Library (AWS Lambda DynamoDB Library.md §5 / §6 / §7): storage-dynamodb-csharp implements the csharp Storage Port against DynamoDB with the Core-owned table definitions in common/storageLibrary/dynamodb/tables.json (current table keyed by key with uuid / saveId / data, log table keyed by uuid with RFC 3339 UTC timestamptz, rows table keyed by t = table Machine Identity and r = row uuid); JSON values stored as canonical JSON text S attributes; savedata.save as one TransactWriteItems (log Put with attribute_not_exists(uuid), current Update keeping uuid via if_not_exists and setting saveId / data) with ClientRequestToken = saveId so SDK retries keep at most one Save Event, no Library-level retry; savedata.load as consistent GetItem; state.initial_read as consistent BatchGetItem point reads with no Scan / Query; failures mapped to failed with diagnostics free of secrets; max_data_bytes limit declared and enforced as failed without truncation; table names from PrimitiveStorage__DynamoDb__* configuration, credentials from the AWS SDK default chain, ServiceUrl only for emulators; registered through AddPrimitiveDynamoDbStorage() with StorageDescriptor capabilities savedata.save_load and state.initial_read; the storage_library_registry entry (storage dynamodb, limits, AWSSDK.DynamoDBv2 pinned) with Registry Validate. Tests: the Storage Conformance Vectors all pass on DynamoDB Local (GitHub Actions service container; absent = not executed, never success) without rewriting or skipping cases; adapter-specific tests for canonical JSON round trip, 512 code point stored keys, max_data_bytes overflow, idempotent SDK retry, missing table / communication failure, missing configuration and no Scan / Query usage."
+        reference:
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "implementation"
+            sections:
+              - "§5 DynamoDB Storage（storage-dynamodb-csharp）"
+              - "§6 Capability"
+              - "§7 Registry / External Composition"
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§5 Storage Contract（storage-contract）"
+              - "§7 Registry / Build Target 解決"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Persistence Host"
+              - "§32 Runtime Save Data"
+        depends_on:
+          - "library.host-storage-contract"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.host-lambda-csharp"
+        title: "AWS Lambda Host Library (AWS Lambda DynamoDB Library.md §4 / §7 / §8): host-lambda-csharp extends host-aspnetcore-csharp through Amazon.Lambda.AspNetCoreServer.Hosting with HTTP API payload 2.0 only (API Gateway HTTP API / Function URL; other events -> 400 without Runtime execution), keeping the frame / state / persistence HTTP contracts, Persistence Scope and Application authorization policy unchanged; it starts only when AWS_LAMBDA_RUNTIME_API is present (no Kestrel fallback), performs Load and the startup capability derivation of §8 during INIT (missing Storage Port, unknown StorageDescriptor, missing capability, missing table configuration / table / key schema mismatch, invalid Definition -> INIT failure, no fallback), reads application.definition.json from the deployment package, and keeps one Runtime Instance per execution environment (instance_scope execution_environment). Registry additions: environment aws-lambda (csharp, language_runtime dotnet), host_library_registry entry host-lambda-csharp (depends_on host-aspnetcore-csharp and storage-port-csharp, requires_storage equal to host-aspnetcore-csharp), the Host -> same-language Host dependency rule and external_compositions aws-lambda-dynamodb validated like build_target_resolution; the Editor Build Target list and Build outputs are unchanged. Tests on the Lambda Runtime Interface Emulator: the Host Conformance Vectors pass with the reference adapter and storage-dynamodb-csharp (DynamoDB Local) with Results and Storage states equal to host-aspnetcore-csharp; HTTP contract cases over payload 2.0; each INIT failure; independent Instances in two execution environments and re-Load on cold start; Registry Validate normal and violations."
+        reference:
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "implementation"
+            sections:
+              - "§4 Lambda Host（host-lambda-csharp）"
+              - "§7 Registry / External Composition"
+              - "§8 Capability 検証（Host 起動時）"
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§4 Host Contract（host-contract）"
+              - "§7 Registry / Build Target 解決"
+              - "§8 Capability 検証"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Generated Function Runtime"
+              - "§31 Persistence Host"
+              - "§31 Application Code Integration"
+        depends_on:
+          - "library.storage-dynamodb-csharp"
+          - "library.host-aspnetcore-csharp"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.aws-lambda-dynamodb-release-fixture"
+        title: "Release registration and external Build fixture for AWS Lambda / DynamoDB (AWS Lambda DynamoDB Library.md §9 / §10): the Library Release Registry gains host-lambda-csharp (kind host, implements host-contract, depends_on host-aspnetcore-csharp / storage-port-csharp ^1.0.0) and storage-dynamodb-csharp (kind storage, implements storage-contract, depends_on storage-port-csharp ^1.0.0) at 1.0.0 with external_dependencies in library.json; the Release workflow runs the storage-contract runner with DynamoDB Local and the host-contract runner on the Lambda Runtime Interface Emulator; tools/primitive-app-editor/aws-lambda-dynamodb-fixture provides a committed application.definition.json with a drift test against the Core Build Projection, a library.lock.json for the aws-lambda-dynamodb composition, a backend Lambda project whose Application area only registers Storage / Host / authorization, a host-browser-typescript + renderer-react static frontend, a table creation script following tables.json and a README procedure for Application repositories; Editor Build does not integrate these Libraries. Tests: Release dry run executes the new runners (unexecuted = fail); without starting the Editor, GitHub Actions runs library-fetch -> dotnet publish (provided.al2023 self-contained) -> RIE + DynamoDB Local and verifies frames with a dependency chain and Target Merge equal to the Editor Runtime, Save -> Load and Load after environment restart; the existing PostgreSQL Web Application Output and Build / Deploy E2E do not regress. Evidence separates local, CI emulator and real AWS results."
+        reference:
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "implementation"
+            sections:
+              - "§9 Library Release / Lock への接続"
+              - "§10 外部 Build fixture / 手順"
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§11 Bundle / Verification"
+              - "§12 Decisions"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§4 Library Release Registry / Release Ledger"
+              - "§7 Build からの利用"
+              - "§8 Release Verification"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§9 Library Release / Lock への接続"
+        depends_on:
+          - "library.host-lambda-csharp"
+          - "library.host-storage-build-integration"
+          - "library.release-distribution"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.aws-lambda-dynamodb-real-environment"
+        title: "Real AWS verification of the Lambda / DynamoDB Libraries (AWS Lambda DynamoDB Library.md §11): only in an Owner-permitted AWS verification environment (account, region, GitHub OIDC role, cost limit, cleanup policy), deploy the fixture to a real Lambda (Function URL or HTTP API) with real DynamoDB tables, run the Host / Storage Conformance Vectors and the frontend -> Lambda -> DynamoDB Save -> Load E2E including named scope separation and failed on missing IAM permission, then delete the created resources. Without a permitted environment the bundle is not executed and records the missing environment in remaining; emulator results are never counted as real AWS success."
+        reference:
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "implementation"
+            sections:
+              - "§11 Bundle / Verification"
+          - source: "./AWS Lambda DynamoDB Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+        depends_on:
+          - "library.aws-lambda-dynamodb-release-fixture"
         status: "not started"
         evidence: []
         remaining: []
