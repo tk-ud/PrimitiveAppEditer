@@ -1,4 +1,5 @@
-"""GUI Map action command (GUI Debug Tool.md §9 Action command の候補選択, tooling.gui-debugger-command-exact).
+"""GUI Map action command (GUI Debug Tool.md §9 Action command の候補選択 / Command Palette 確認,
+tooling.gui-debugger-command-exact / tooling.gui-debugger-command-focus).
 
 command opens the Command Palette, enters value and runs the one entry whose whitespace-normalized label equals value,
 never the first / focused entry by position. 0 matches (timeout) or 2+ matches are the step's operation_error with the
@@ -90,10 +91,14 @@ class CommandRunner(unittest.TestCase):
 # by label, so for 'View: Close Editor' the focused (first) entry is 'View: Close All Editor Groups'. Enter runs the
 # focused entry, a click runs the clicked entry, Escape closes. The run label is written to [data-pae-marker=stand.ran].
 # window.standInOnFirstHover (set by a test) changes the list once, after the label match and before the click.
+# Focus hooks (Command Palette 確認): window.standInNoPalette makes F1 do nothing; window.standInEditorOnF1 opens the
+# Editor (textarea.stand-editor) and gives it the focus right after F1 (on its keyup), as an Editor opening asynchronously
+# did in the GUI re-verification on b3aee53; window.standInEditorOnInput does the same after the value reached the input.
 PAGE = """<!doctype html><html><head><title>stand-in</title><style>.quick-input-widget{display:none}</style></head><body>
 <div id="workbench.parts.statusbar"></div>
 <div data-pae-marker="stand.ran" data-runs="0"></div>
 <div class="quick-input-widget"><div class="quick-input-box"><input></div><div class="quick-input-list"></div></div>
+<textarea class="stand-editor" style="display:none"></textarea>
 <script>
  const COMMANDS = [
    { label: 'View: Close All Editor Groups', keys: 'Ctrl+K Ctrl+Shift+W', recent: true },
@@ -138,8 +143,13 @@ PAGE = """<!doctype html><html><head><title>stand-in</title><style>.quick-input-
  window.standInCommands = COMMANDS;
  window.standInOnFirstHover = null;
  list.addEventListener('mousemove', () => { const f = window.standInOnFirstHover; if (f) { window.standInOnFirstHover = null; f(COMMANDS); render(); } });
+ const editor = document.querySelector('.stand-editor');
+ const openEditor = () => { editor.style.display = 'block'; editor.focus(); };
+ window.standInNoPalette = false; window.standInEditorOnF1 = false; window.standInEditorOnInput = false;
+ input.addEventListener('input', () => { if (window.standInEditorOnInput) { window.standInEditorOnInput = false; openEditor(); } });
+ document.addEventListener('keyup', e => { if (e.key === 'F1' && window.standInEditorOnF1) { window.standInEditorOnF1 = false; openEditor(); } });
  document.addEventListener('keydown', e => {
-   if (e.key === 'F1') { e.preventDefault(); w.style.display = 'block'; input.value = '>'; input.focus(); render(); }
+   if (e.key === 'F1') { e.preventDefault(); if (window.standInNoPalette) { return; } w.style.display = 'block'; input.value = '>'; input.focus(); render(); }
    else if (e.key === 'Escape') { close(); }
    else if (e.key === 'Enter' && w.style.display === 'block' && shown.length) { e.preventDefault(); run(shown[0]); }
  });
@@ -190,7 +200,7 @@ class StandInCommand(unittest.TestCase):
 		self.proc.wait()
 		time.sleep(0.3)
 
-	def run_map(self, data, on_first_hover: str | None = None):
+	def run_map(self, data, on_first_hover: str | None = None, setup_js: str | None = None):
 		from gui_debugger.driver import PlaywrightDriver
 		from gui_debugger.session import Config, Session
 		(self.maps / "cp.stand.command.yaml").write_text(yaml.safe_dump(data))
@@ -200,6 +210,8 @@ class StandInCommand(unittest.TestCase):
 		self.addCleanup(driver.disconnect)
 		if on_first_hover:
 			driver.page.evaluate(f"() => {{ window.standInOnFirstHover = {on_first_hover}; }}")
+		if setup_js:
+			driver.page.evaluate(f"() => {{ {setup_js} }}")
 		s = Session(cfg, driver)
 		s.reload()
 		run = s.prepare("cp.stand.command")
@@ -207,6 +219,8 @@ class StandInCommand(unittest.TestCase):
 		page = driver.page.evaluate("""() => ({ ran: document.querySelector('[data-pae-marker="stand.ran"]').textContent,
 			runs: document.querySelector('[data-pae-marker="stand.ran"]').getAttribute('data-runs'),
 			palette: getComputedStyle(document.querySelector('.quick-input-widget')).display })""")
+		self.driver = driver
+		self.editor_text = driver.page.evaluate("() => document.querySelector('.stand-editor').value")
 		return run, result, page
 
 	def test_exact_entry_runs_when_a_recently_used_label_sorted_entry_precedes_it(self):
@@ -249,6 +263,43 @@ class StandInCommand(unittest.TestCase):
 		self.assertEqual(result.result, "failed")
 		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
 		self.assertIn("2 Command Palette entries", result.steps[0].error)
+
+	# ---- Command Palette 確認 (tooling.gui-debugger-command-focus) ----
+	def test_editor_taking_the_focus_right_after_f1_receives_no_character(self):
+		# The palette opens, then an Editor opens and takes the focus: the value is never sent to the Editor.
+		run, result, page = self.run_map(command_map("View: Close Editor", timeout_ms=1000), setup_js="window.standInEditorOnF1 = true;")
+		self.assertEqual(result.result, "failed")
+		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
+		self.assertEqual(self.editor_text, "")
+		self.assertIn("did not hold the focus", result.steps[0].error)
+		self.assertIn("textarea", result.steps[0].error)
+
+	def test_palette_that_never_opens_is_operation_error_and_nothing_is_typed(self):
+		# The Editor holds the focus before F1 and F1 opens nothing: nothing is typed into the Editor.
+		run, result, page = self.run_map(command_map("View: Close Editor", timeout_ms=1000),
+			setup_js="window.standInNoPalette = true; const e = document.querySelector('.stand-editor'); e.style.display = 'block'; e.focus();")
+		self.assertEqual(result.result, "failed")
+		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
+		self.assertEqual(self.editor_text, "")
+		self.assertIn("did not open", result.steps[0].error)
+
+	def test_focus_lost_after_the_entry_runs_nothing(self):
+		# The value reached the Quick Input, then an Editor took the focus before the list update: no entry is run.
+		run, result, page = self.run_map(command_map("View: Close Editor", timeout_ms=1500), setup_js="window.standInEditorOnInput = true;")
+		self.assertEqual(result.result, "failed")
+		self.assertEqual((run.records[0]["kind"], page), ("operation_error", {"ran": "", "runs": "0", "palette": "none"}))
+		self.assertEqual(self.editor_text, "")
+		self.assertIn("lost the focus", result.steps[0].error)
+
+	def test_value_is_entered_into_the_quick_input_once_with_the_command_prefix(self):
+		# Normal path: one input event, value with the '>' prefix, then the exact entry runs (unchanged selection).
+		run, result, page = self.run_map(command_map("View: Close Editor"), setup_js="""
+			const i = document.querySelector('.quick-input-box input'); window.standInInputs = [];
+			i.addEventListener('input', () => window.standInInputs.push(i.value));""")
+		self.assertEqual(result.result, "passed", [(x.id, x.error, x.actual) for x in result.steps])
+		self.assertEqual(page, {"ran": "View: Close Editor", "runs": "1", "palette": "none"})
+		self.assertEqual(self.driver.page.evaluate("() => window.standInInputs"), [">View: Close Editor"])
+		self.assertEqual(self.editor_text, "")
 
 
 if __name__ == "__main__":
