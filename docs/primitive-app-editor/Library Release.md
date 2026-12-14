@@ -30,7 +30,7 @@ Release Artifact (決定的 tar + library.json。§5)  ---- Release 検証 (共�
 
 - **対象:** Contract version と Library version の区別・対応・互換性規則、Library 間依存、Library Release Registry と Release Ledger、決定的な Release Artifact、GitHub Release による immutable 配布、Application ごとの Library Lock、Editor Build での Lock 検証と同梱版の記録、Editor 外 Build 用の取得 CLI、Release 時の共通 vector 検証と version bump 検査。
 - **前提とする既存契約:** App Editer.md §17 Primitive Library / Primitive Library Registry / Primitive Library Conformance、§22 Runtime Contract / Runtime Conformance、§27 Renderer Library / Renderer Library Registry / Renderer Conformance、§31 Primitive Library Integration / Generated Function Runtime / Renderer Library Integration / Application Dependency Declaration。これらの意味論・Registry Authority・Resource embedding / drift check は変更しない。
-- **対象外:** Host / Storage Library の定義（#308）、AWS Lambda / DynamoDB 等の環境別実装（#309 以降）、npm / NuGet / pub 等の package registry への publish、private 配布・認証付き mirror、Editor 本体の Release 手順、Application の Deploy。
+- **対象外:** Host / Storage Library の定義（Host Storage Library.md、#308。本書の version / Release / Lock 規則は Host / Storage にも適用する）、AWS Lambda / DynamoDB 等の環境別実装（#309 以降）、npm / NuGet / pub 等の package registry への publish、private 配布・認証付き mirror、Editor 本体の Release 手順、Application の Deploy。
 
 ## 2. Authority / Boundary
 
@@ -71,7 +71,7 @@ Contract (共通契約。言語・framework 非依存)
   function-contract  = Function Definition Contract (primitiveLibrary/contract.ts) + vectors (§17 Primitive Library Conformance)
   runtime-contract   = Runtime Contract の Conformance Vectors (runtimeLibrary/vectors、§22 Runtime Conformance)
   renderer-contract  = Renderer Contract (rendererLibrary/contract.ts) + vectors (§27 Renderer Conformance)
-  (host-contract / storage-contract は #308 の design_change で追加する。本書では予約のみ)
+  host-contract / storage-contract = Host Storage Library.md §4 / §5 (Issue #308)
 
 Library (Contract の実装。言語 / framework 別)
   id                              kind      language / framework   implements          depends_on
@@ -85,8 +85,8 @@ Library (Contract の実装。言語 / framework 別)
 ```
 
 - Contract と Library はそれぞれ独立した version を持つ。Library の version は Contract の version と一致させない（例: `primitive-csharp 1.4.2` implements `function-contract 1.2.0`）。
-- Library の id 集合は既存の言語別 Registry の (language / framework) 集合と一致する。id の追加・削除は design_change で行う（Host / Storage は #308）。
-- Library の kind は `function | runtime | renderer`。#308 で `host | storage` を追加する。
+- Library の id 集合は既存の言語別 Registry の (language / framework) 集合と一致する。id の追加・削除は design_change で行う。Host / Storage の id（`host-aspnetcore-csharp` / `host-browser-typescript` / `storage-port-csharp` / `storage-postgresql-csharp`）は Host Storage Library.md §7 の Host / Storage Library Registry を照合先とし、§9 に従い `library.host-storage-build-integration` が本 Registry へ登録する。
+- Library の kind は `function | runtime | renderer | host | storage`（`host | storage` は Host Storage Library.md、Issue #308）。
 
 ### 3.2 version 形式
 
@@ -169,6 +169,7 @@ Registry Validate (unit test、および Build の Library Version Validate 前�
   = depends_on の id が存在し range 形式が正しく、現在 version が range を満たす。依存に cycle がない
   = sources / resource が指す file が Library Resource / Contract data に存在する (Resource 外の loose file を読まない)
   = 言語別 Registry の (language / framework) 集合と Library id 集合が一致する (欠落・余剰 reject)
+    (kind host / storage は Host / Storage Library Registry の id 集合と照合する。Host Storage Library.md §7 / §9)
 
 Ledger Validate
   = entry = { id, version, sha256, status: active | deprecated | withdrawn, reason? }。(id, version) 一意
@@ -404,4 +405,4 @@ library.release-distribution
 4. **Lock は全 Artifact を exact version + sha256 で列挙し、解決は検証のみ**（§6.2）。range から探索しないことで「同一入力から同一実装」を Build・外部 Build の両方で保証する。新しい版への更新は Application が `library-fetch lock` で明示的に行う。
 5. **Editor Build は同梱版のみを使い network に接続しない**（§7.1）。既存の Build 決定性（§31 Application Dependency Declaration）を維持し、Editor Release と Library Release の独立性は「同梱版の記録 (library.lock.json) + 外部 Build での任意版取得」で満たす。
 6. **公開済み版は削除・置換しない。deprecated / withdrawn は Ledger の status のみ**（§6.1）。既存 Lock の再現性を優先し、withdrawn は新規 Lock 作成でのみ reject する。
-7. **Host / Storage は kind / contract id を予約し、定義は #308 の design_change に委ねる**（§3.1）。本書は Function / Runtime / Renderer の既存 Library のみを Registry に登録する。
+7. **Host / Storage は kind / contract id を予約し、定義は #308 の design_change に委ねる**（§3.1）。本書の Bundle は Function / Runtime / Renderer の既存 Library のみを Registry に登録する。#308 の定義は Host Storage Library.md とし、Host / Storage の Registry 登録は同書 §9 / `library.host-storage-build-integration` が行う。
