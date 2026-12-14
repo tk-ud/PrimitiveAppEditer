@@ -466,6 +466,7 @@ Continue             Explain prerequisites
 7. Next.js UIがAPIの結果を表示できることを確認する。
 8. Editorを停止してもApplicationが単独で稼働することを確認する。
 9. 停止・再起動後も指定の永続化データが保持されることを確認する。
+10. Function Bindingを含むApplicationでは、生成Runtime（App Editer.md §31 Generated Function Runtime）のFrontend / Backend frame結果が同じDefinition / Initial State / Frame Input系列のEditor Runtimeの結果と一致することを確認する（Editor停止状態で実行する）。
 
 **検証環境を作ることと、全利用者向けの自動環境構築機能を提供することは異なる責務である。** 同じDefinition / Compose生成器を両者で再利用するが、MVPのE2E完了を理由にDocker自動導入まで暗黙に要求しない。
 

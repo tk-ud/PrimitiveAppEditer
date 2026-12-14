@@ -4955,6 +4955,113 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Generated Runtime (Issue #287)"
+    # Issue #287 Owner judgement (the Runtime execution contract of the Editor holds in the generated Application).
+    # Added by design_change. Builds on the Primitive Library (Issue #286) bundles; Persistence Host (#290) and generated Renderer (#291) are separate.
+    bundle:
+      - id: "runtime.conformance-vectors"
+        title: "Runtime Conformance Vectors and the Editor Runtime runner (App Editer.md §22 Runtime Contract / Runtime Conformance): common/runtimeLibrary/vectors/*.json holds Host-independent cases (Application Definition subset: function_registry / function_binding / function_dependency / table_registry addresses; Initial State; Frame Input sequence { time, progress, input, events, persistence? }; per frame the expected Frame Result { executed, targets, persistence, diagnostics } and Next State, or a Load reject / frame reject compared by kind and binding uuid, not by message) covering every required case of §22 Runtime Conformance (dependency chain / diamond / index order, tick / input / event triggers with and without key, the 7 sources, overwrite / overlay per Merge Dispatch kind including quaternion compose and json overlay reject, same-target different-kind reject, mid-plan reject leaving the Runtime State unchanged, Persistence Request issue and next-frame reflection ok / failed / not_found, Load rejects for cycle / unsaved dependency / Save-Load producer); a vector JSON schema check; test/node/runtimeConformance.test.ts runs every vector through the existing Editor Runtime (runtime.execution-plan + runtime.loop) without rewriting or skipping cases. The Editor Runtime behavior is not changed by this bundle except an integration fix when a vector exposes a deviation from §19-§24 (reported in evidence)."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§22 Runtime Contract"
+              - "§22 Runtime Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Source"
+              - "§20 Plan"
+              - "§20 Order"
+              - "§21 Merge Dispatch"
+              - "§22 Persistence Result Reflection"
+              - "§24 Runtime State"
+              - "§17 Primitive Library Conformance"
+        depends_on:
+          - "runtime.loop"
+          - "runtime.execution-plan"
+          - "binding.merge"
+          - "binding.dependency"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "runtime.library-typescript"
+        title: "TypeScript Runtime Library (App Editer.md §31 Generated Function Runtime / §22 Runtime Contract): common/runtimeLibrary/typescript/ implements Load (Validate, Executor Resolve through the Primitive Library typescript implementations, Constructor Bind, address resolve over an Initial State, Execution Plan in §20 Order) and the atomic frame (Trigger, Source Resolve, Function Execute, Target Merge, Persistence Request / Result Reflection) self-contained under the Primitive Library typescript dependency rules (no vs/base / Node built-in / npm / DOM-only API); the Frontend Runtime Host contract (start / stop / step(frameInput), setInput / clearInput / emit / setProgress, state read and frame notification; rAF-driven frames with monotonic time; frame reject stops the loop and notifies) is implemented against an injectable clock / frame scheduler; Library Resource embedding with drift check; a typescript runner executes every runtime vector without rewriting or skipping. The Editor Runtime (runtimeLoop.ts) is not replaced."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Generated Function Runtime"
+              - "§22 Runtime Contract"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Runtime Conformance"
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Registry"
+              - "§19 Execution Context"
+        depends_on:
+          - "runtime.conformance-vectors"
+          - "function.primitive-library-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "runtime.library-csharp"
+        title: "C# Runtime Library (App Editer.md §31 Generated Function Runtime / §22 Runtime Contract): common/runtimeLibrary/csharp/ implements the same Load and atomic frame over the Primitive Library csharp implementations (.NET standard library only, Library-specific namespace) and the backend Runtime Instance (process-memory transient state, serialized frames, ExecuteFrame(frameInput) with explicit time, additional Instances creatable by Application code) without PostgreSQL access in the Library itself; Library Resource embedding with drift check; tools/primitive-app-editor/runtime-conformance/csharp runs every runtime vector with dotnet test without rewriting or skipping cases. Evidence records the dotnet test result; an unexecuted runner is not counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Generated Function Runtime"
+              - "§22 Runtime Contract"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Runtime Conformance"
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Conformance"
+        depends_on:
+          - "runtime.conformance-vectors"
+          - "function.primitive-library-csharp"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.generated-runtime-integration"
+        title: "Build integration of the generated Function Runtime by Execution Context (App Editer.md §31 Generated Function Runtime, Deploy Configuration.md 7.2 E2E step 10): PostgreSQL Web Application Output emits the typescript Runtime Library to ui/lib/runtime/ only when a Binding with frontend context is included and the csharp Runtime Library to api/RuntimeCore/ only when a Binding with backend context is included (deterministic paths, collision with Application code paths rejected); the generated UI builds the frontend Plan from application.definition.json, loads the Initial State once from the generated Table read API (missing row / failure -> Load reject, no HTTP during frames) and exposes the Frontend Runtime Host contract to Application code; the generated API loads the backend Plan and Initial State from PostgreSQL at startup before endpoints are published (Load reject -> startup failure), registers the default Runtime Instance, serves POST /api/runtime/frame (Host time, 200 Frame Result / 422 frame reject / 400 invalid body) and GET /api/runtime/state under the Application authorization policy, and never writes Runtime State back to PostgreSQL; /api/functions/{binding} stays a Single Binding Invocation without Plan / Merge / state change; Build Dependency / Runtime Address Validate and the generated Load Validate use the same rules. Verification: an E2E fixture with a multi-binding function_output chain and overwrite / overlay targets in both contexts is built and deployed (Deploy Configuration.md 7.2) and, with the Editor stopped, the frontend step / start results and the backend /api/runtime/frame results equal the Editor Runtime results for the same Definition / Initial State / Frame Input sequence; the fixture's Application code contains no hand-written Execution Plan / Source Resolve / Target Merge. Generated file presence or Editor Preview success alone is not success. Persistence Host (#290) and the generated Renderer (#291) are outside this bundle."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Generated Function Runtime"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Runtime Contract"
+              - "§19 Execution Context"
+              - "§31 Primitive Library Integration"
+              - "§31 Application Code Integration"
+              - "§31 Build Validation"
+              - "§31 Web Application Program"
+              - "§24 Runtime State"
+              - "§32 Rule"
+        depends_on:
+          - "runtime.library-typescript"
+          - "runtime.library-csharp"
+          - "build.primitive-library-integration"
+          - "build.application-code-integration"
+          - "build.application-auth-extension-contract"
+          - "build.deploy"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
