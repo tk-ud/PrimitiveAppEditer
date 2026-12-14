@@ -3777,6 +3777,9 @@ Registry Validate
 Physical Schema Validate
         |
         v
+Schema Release Validate
+        |
+        v
 Relation Validate
         |
         v
@@ -3807,6 +3810,11 @@ Build Configuration Validate
   = output_pathがbuild/配下
   = 列挙されたTable / Row / Asset / Pathが存在
   = Application Dependency Declaration Validate (§31 Application Dependency Declaration)
+
+Schema Release Validate (PostgreSQL Web Application Output)
+  = 現在の Registry の Schema Snapshot が最新 Schema Release の snapshot_sha256 と一致する
+    (Build コマンドの自動記録後も不一致 = Conditional / Destructive の Decision 未記録または Rejected -> reject)
+  = §31 PostgreSQL Schema Migration
 
 Function Executor Validate
   = §31 Primitive Library Integration の Function Executor Validate に従う
@@ -4492,6 +4500,157 @@ Initial Application Data
 
 Build ConfigurationでSeedへ選択されないRaw Data（Editor / Preview用途のDataを含む）はApplication Seedへ含めない（`§31 Build Configuration`）。
 
+### PostgreSQL Schema Migration
+
+稼働中ApplicationのPostgreSQL Runtime Storageを、既存の業務データを保全したままRegistryの変更に追従させる (Issue #289 Owner承認)。`001_init_postgresql.sql` / `002_seed_data.sql` は空のDB Volumeの初回構築専用であり (Deploy Configuration.md §5)、既存Volumeの更新には本節のMigrationを使う。
+
+```text
+初回構築 (Initial Deploy)
+  = 空のVolume -> 001_init_postgresql.sql (最新Schema Release の全Schema + Schema History baseline) -> 002_seed_data.sql
+更新 (Update Deploy)
+  = 既存Volume -> 利用者が明示実行する Migration Runner -> 未適用 Schema Release の Migration を順に適用
+  -X-> 既存Volumeの削除・初期化で更新を代替しない
+  -X-> Seed の再投入 (Seed は初回構築でのみ適用する)
+  -X-> 物理DBからRegistryを逆生成する
+```
+
+#### Schema Release
+
+旧 (適用済み) Registry定義はproject.sqliteにSchema Releaseとして保存する。差分は常にSchema Release (Registry由来のSnapshot) 同士で解決し、物理DBを読んでRegistryやSnapshotを作らない。
+
+```text
+schema_release (Editor Built-in DDL、§5。新しい DDL Resource として追加し、適用済み Resource は変更しない)
+  seq              int PRIMARY KEY   (1 から連番。1 = baseline)
+  uuid             text UNIQUE       (Release の Machine Identity)
+  created_at       text              (UTC ISO 8601)
+  snapshot         json              (Schema Snapshot)
+  snapshot_sha256  text
+  plan             json              (Migration Plan と Decision。seq 1 は空)
+  migration_sql    text              (seq 1 は空。凍結した Migration SQL)
+  migration_sha256 text
+```
+
+```text
+Schema Snapshot
+  = PostgreSQL DDL (本節上記) と同じ Registry Projection を UUID Identity 付きで正規化した JSON (key 順・配列順固定、sha256 は UTF-8 bytes)
+  tables  = [{ uuid, schema, name, columns: [{ uuid, name, kind, element_kind, type, not_null, unique, searchable, enum_uuid }] }]
+  enums   = [{ uuid, values }]   (kind enum 列が参照する enum_registry の値集合)
+  runtime = Required Runtime Schema (Core 固定 Identity の Core 所有 Table)
+  -X-> Raw Data / Seed / Application コードが作る DB Object を含めない
+```
+
+```text
+Release の記録 (Schema Release Record)
+  = Registry Service の Transaction で schema_release へ INSERT する (append-only。記録済み Release を UPDATE / DELETE しない)
+  = Migration SQL は記録時に生成して凍結する (後の生成器変更で適用済み Release の SQL / checksum を変えない)
+  = 記録の契機:
+      Release なし                          -> Build コマンドが baseline (seq 1、全 Schema) を記録してから Build する
+      差分が Safe 操作のみ                    -> Build コマンドが次の seq を記録してから Build する (Build Log に Plan を出力)
+      差分に Conditional / Destructive を含む  -> 自動記録しない。Build / Export Configuration Surface (Editor UI.md §13) で
+                                              Migration Plan を表示し、利用者が各操作の Decision を明示して記録する
+      差分に Rejected を含む                  -> 記録しない (Registry を変更して Rejected を解消するまで Build 不可)
+  = Build Projection 自体は Authoring Authority を変更しない (記録は Build コマンドが Build の前に行う Registry Service 操作)
+```
+
+#### Schema Diff / Migration Plan
+
+最新Releaseと現在のRegistryのSchema Snapshotを**UUID Identity** (§7 Rename) で照合する。
+
+```text
+同じ uuid・name / schema が異なる     -> Rename (ALTER TABLE RENAME / RENAME COLUMN / SET SCHEMA)
+uuid が新しい                        -> Add
+uuid が無くなった                     -> Remove
+-X-> name の一致・類似から Rename を推測しない (別 uuid の同名 = Remove + Add。Plan に「同名の Remove / Add」の警告を出す)
+Rename の循環 (A<->B) は一時名を経由して順序を解決する
+列順の変更は物理 DDL を生成しない
+```
+
+| 分類 | 操作 | Migration |
+|---|---|---|
+| Safe | Table Add / Column Add (not_null: false) / Rename / Namespace 変更 / not_null true→false / unique true→false / searchable 変更 / enum 値の追加 / enum→text | 自動記録可。DDL のみ |
+| Conditional | Column Add (not_null: true) / not_null false→true / unique false→true / text→enum / enum 値の削除 / int→double | 利用者の Decision `accept` で記録。適用時に既存データを検証し、違反があれば Migration 全体を ROLLBACK (違反 Table / Column と件数を報告。値は出力しない) |
+| Destructive | Table Remove / Column Remove | 利用者の Decision `drop` (対象名を明示確認) で記録。既定は記録拒否 |
+| Rejected | 上記以外の kind / element_kind 変更、row identity 列の変更 | 記録しない。新しい列を追加し Application 側でデータを移行してから旧列を Remove する |
+
+```text
+Conditional の検証
+  not_null true / unique true -> PostgreSQL の SET NOT NULL / ADD CONSTRAINT 自身の検証に従う
+  enum (text->enum / 値の削除) -> 値集合外の値が 0 件であることを検証 (array は要素単位)
+  int->double                 -> |値| <= 2^53 を検証してから型変更
+Seed
+  = Migration は Seed を投入しない。新しい Table の Seed 選択は Plan に「更新では適用されない」と警告する
+```
+
+#### Migration Runner
+
+生成C# API (§31 Web Application Program) に Migration Runner を含める。Scaffold (Dockerfile / Compose) は変更せず、既存の `ENTRYPOINT ["dotnet", <API>]` の引数として実行する。
+
+```text
+Application Output
+  001_init_postgresql.sql      = 最新 Release の全 Schema + primitive_app.schema_history 作成 + 最新 Release の baseline 行 INSERT
+  api/Migrations/manifest.json = 全 Release の { seq, uuid, snapshot_sha256, migration_file, migration_sha256 } (seq 順、決定的)
+  api/Migrations/<seq>.sql     = seq >= 2 の凍結 Migration SQL (publish 出力へ同梱)
+
+primitive_app.schema_history (Required Runtime Schema。Logical Namespace と衝突しない Core 固定 schema)
+  seq int PRIMARY KEY, uuid uuid, snapshot_sha256 text, migration_sha256 text, mode text (init | migrate | adopt), applied_at timestamptz
+
+実行
+  docker compose -f <採用したYAML> run --rm api migrate --plan    = 未適用 Release と操作を表示。DB を変更しない
+  docker compose -f <採用したYAML> run --rm api migrate --apply   = 適用
+  docker compose -f <採用したYAML> run --rm api migrate --adopt <seq>
+     = schema_history の無い既存 DB (本機能導入前の Deploy) を指定 Release として登録する。
+       DB catalog が Release Snapshot の Table / Column / 型 / 制約を満たすことを確認できた場合のみ (照合であり逆生成ではない)
+```
+
+```text
+--apply の手順
+  1. pg_advisory_xact_lock で同時実行を排他
+  2. schema_history の最新行と manifest を照合
+       同じ seq の uuid / snapshot_sha256 / migration_sha256 が異なる -> reject (Release 系列の分岐・改変)
+       DB が manifest より新しい                                  -> reject (旧 Application での実行)
+       未適用なし                                                 -> 何もせず成功 (再実行は no-op)
+  3. 整合性確認 (適用前): DB catalog が適用済み Release の Snapshot を満たす。不足・型不一致 -> reject (変更しない)
+  4. 未適用 Release を seq 順に1つの Transaction で適用し、各 Release の schema_history 行を INSERT
+  5. 整合性確認 (適用後): DB catalog が最新 Release の Snapshot を満たす
+  6. COMMIT。手順 3–5 のいずれかの失敗・Conditional 違反は ROLLBACK し、DB は実行前の Release のまま (非0終了)
+  -X-> Snapshot に無い DB Object (Application コード / 運用者が作った Table・Column・Index) を変更・削除しない
+```
+
+```text
+権限
+  = migrate は ConnectionStrings__Migration (未設定なら ConnectionStrings__Application) で接続し、
+    Registry Projection の schema / table の所有 role を要求する
+  = 稼働中の API は DDL を実行しない (schema_history の読取のみ)
+適用タイミング
+  = 利用者が明示実行する。API 起動・Editor・Setup Script は Migration を自動実行しない
+バックアップ / 復旧
+  = 適用前のバックアップ (例: pg_dump) は Application の DB 管理責務。Runner はバックアップを取得・削除しない
+  = 失敗時は Transaction ROLLBACK で実行前の状態を保つ。成功した Migration の取り消し (Down Migration) は生成しない
+    -> 運用者のバックアップから復旧する
+```
+
+#### Schema Version Check
+
+```text
+生成 API の起動時
+  = API に埋め込んだ最新 Release (seq / uuid / snapshot_sha256) と schema_history の最新行を比較する
+  一致                          -> 起動
+  schema_history なし / DB が古い -> 起動を拒否 (非0終了、「migrate --plan / --apply」を案内)
+  DB が新しい / 系列不一致        -> 起動を拒否 (旧 Application と新 Schema の不整合)
+  = DB 未準備 (初回構築中) は有限時間 retry してから判定する
+```
+
+#### Boundary
+
+```text
+Registry                 = Authority (Schema Release は Registry の Projection を凍結した履歴)
+PostgreSQL Physical Schema = Build Projection (逆生成しない)
+Application 固有 DB Object = Application の責務 (Core の Migration は作成・変更・削除しない)
+Deploy Scaffold          = 非上書き (§5)。Migration のために Compose / Dockerfile を再生成しない
+Non-Goals                = Down Migration、Seed の差分適用、オンライン (無停止) Migration、Rejected 変更の自動データ変換、
+                           Application 固有 Object の Migration 管理
+```
+
 ### Web Application Program
 
 ```text
@@ -4647,6 +4806,8 @@ Required Raw Data
 ```
 
 展開環境の選択（Deploy Template / Selection）、Docker Scaffold、Deploy Validation、Deploy E2Eの詳細は`Deploy Configuration.md`をSSOTとする。
+
+`DDL / DML Apply`は空のVolumeの初回構築に限る。稼働中ApplicationのSchema更新は§31 PostgreSQL Schema Migrationの明示実行で行い、既存Volumeの削除・Seedの再投入で代替しない。
 
 BuildはAuthoring Authorityを変更しない。
 

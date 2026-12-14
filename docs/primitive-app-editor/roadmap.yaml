@@ -5140,6 +5140,85 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Schema Migration (Issue #289)"
+    # Issue #289 Owner approval (a deployed PostgreSQL Application follows Registry changes while keeping its business data).
+    # Added by design_change. Initial build (001 / 002 via docker-entrypoint-initdb.d) stays as is; updates go through the explicit Migration Runner.
+    bundle:
+      - id: "build.schema-release"
+        title: "Schema Release and Migration Plan (App Editer.md §31 PostgreSQL Schema Migration): a new Editor Built-in DDL resource creates schema_release (seq PK / uuid UNIQUE / created_at / snapshot json / snapshot_sha256 / plan json / migration_sql / migration_sha256) without changing applied resources; the Schema Snapshot is the canonical UUID-keyed JSON of the PostgreSQL Registry projection (tables / columns with kind / element_kind / type / not_null / unique / searchable / enum_uuid, referenced enum value sets, Required Runtime Schema), never read from a physical DB; Schema Diff matches by UUID only (same uuid = Rename / SET SCHEMA with temporary names for cycles, new uuid = Add, missing uuid = Remove, same name with a different uuid = Remove + Add with a warning) and classifies each operation as Safe / Conditional (accept) / Destructive (drop with explicit name confirmation) / Rejected per the §31 table; Schema Release Record appends one row in a Registry Service transaction and freezes the generated Migration SQL (Conditional checks included: enum value-set and |int| <= 2^53 verification before the change, SET NOT NULL / ADD UNIQUE relying on PostgreSQL validation); the Build command records the baseline (no release) or a Safe-only diff before Build and writes the Plan to the Build Log, and never records Conditional / Destructive without Decisions or Rejected; Build Validation gains Schema Release Validate for the PostgreSQL Web Application Output. Tests on a real project.sqlite: rename of table / column / namespace is a rename not drop + create, re-imported Registry with new uuids is Remove + Add and needs drop, each classification row, cycle rename, frozen SQL unchanged after a later generator call, release rows never updated or deleted, Build rejected while Decisions are missing, determinism of snapshot / sha256 / SQL."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 PostgreSQL Schema Migration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 PostgreSQL DDL"
+              - "§31 PostgreSQL Seed Data"
+              - "§31 Build Validation"
+              - "§5 Built-in DDL"
+              - "§7 Rename"
+        depends_on:
+          - "build.postgresql"
+          - "build.validation"
+          - "foundation.editor-ddl"
+          - "build.deploy"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.schema-release-surface"
+        title: "Schema Migration Plan on the Build / Export Surface (Editor UI.md §13 Schema Migration Plan): for the PostgreSQL Web Application Output the Surface shows the Migration Plan of the latest Schema Release versus the current Registry (classification, table / column name / label, change, same-name Remove / Add and Seed-not-applied-on-update warnings, no uuid), lets the user choose accept per Conditional operation and drop with typed-name confirmation per Destructive operation, keeps Record Schema Release and Build disabled with the reason while a Decision is missing or a Rejected operation exists, records the release through the Registry Service on explicit action (failure keeps the Plan / Decisions and logs to the Build Log), and shows the Update Deploy procedure with the adopted Compose YAML name. The Surface never runs migrate. Tests: Plan rendering per classification, Decision gating, record success / failure, Project switch during record keeps the new Project's Surface unchanged, existing Build / Export Surface tests kept."
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§13 Export / Build Configuration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 PostgreSQL Schema Migration"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§5 Docker Projection / Scaffold"
+        depends_on:
+          - "build.schema-release"
+          - "build.deploy"
+          - "workbench.views"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.schema-migration-runtime"
+        title: "Generated Migration Runner and Schema Version Check (App Editer.md §31 PostgreSQL Schema Migration, Deploy Configuration.md §5 Update Deploy / 7.2 E2E step 12): 001_init_postgresql.sql creates the latest release schema plus primitive_app.schema_history with the baseline row (mode init); the Output carries api/Migrations/manifest.json and api/Migrations/<seq>.sql (frozen SQL, copied to the publish output, deterministic); the generated C# API accepts migrate --plan / --apply / --adopt <seq> through the existing ENTRYPOINT (no Scaffold regeneration): --apply takes pg_advisory_xact_lock, checks the release chain (uuid / sha256 per seq), verifies the DB catalog against the applied snapshot, applies all pending releases and their schema_history rows in one transaction, verifies against the latest snapshot and commits, otherwise rolls back and exits non-zero; re-run at the latest release is a no-op; objects outside the snapshot are never touched; connection ConnectionStrings__Migration falling back to ConnectionStrings__Application; the serving API never runs DDL and refuses to start (non-zero, guidance) when schema_history is missing, older, newer or diverged, after a bounded retry while the DB initializes. Verification (Deploy Configuration.md 7.2 step 12, real docker compose, existing volume kept): initial deploy, insert rows, Registry column add / table and column rename / Conditional accept, rebuild, Update Deploy procedure, rows preserved and CRUD works on the new schema; re-run no-op; Conditional violation rolls back with data and schema_history unchanged; Destructive without Decision and Rejected changes refused at record / Build; old API against new schema and new API against old schema refused by Schema Version Check; --adopt on a pre-feature deploy. Resetting the volume is never counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 PostgreSQL Schema Migration"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "§5 Docker Projection / Scaffold"
+              - "§7 Build Validation / E2E / 7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 PostgreSQL DDL"
+              - "§31 Web Application Program"
+              - "§31 Deploy"
+              - "§32 Persistence Boundary"
+        depends_on:
+          - "build.schema-release"
+          - "build.web-program"
+          - "build.deploy"
+          - "completion.end-to-end"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"

@@ -403,6 +403,23 @@ Dockerfile / Compose / setup scriptは**Deploy TemplateからScaffoldされる�
 - Image/Dependency Versionは明示または固定化して再現性を確保する。バージョンの具体値は既存生成Applicationと互換性を確認して決定する。
 - DB初期化の多重実行・再デプロイ時のデータ保全は、Validation・E2Eで確認する。既存のVolumeを無条件に削除しない。
 
+### Update Deploy（Schema Migration）
+
+`docker-entrypoint-initdb.d`の`001_init_postgresql.sql` / `002_seed_data.sql`は空のVolumeでのみ実行される初回構築用である。Registryを変更したApplicationを既存Volumeへ再Deployする場合は、App Editer.md §31 PostgreSQL Schema MigrationのMigration Runnerを利用者が明示実行する。Scaffold（Compose / Dockerfile）は再生成・上書きしない。
+
+```text
+1. Build（Schema Releaseの記録を含む）-> Application Output を更新
+2. 既存DBのバックアップ（運用者の責務。例: pg_dump）
+3. docker compose -f <採用したYAML> build
+4. docker compose -f <採用したYAML> stop api ui          # 旧Applicationを停止
+5. docker compose -f <採用したYAML> run --rm api migrate --plan
+6. docker compose -f <採用したYAML> run --rm api migrate --apply
+7. docker compose -f <採用したYAML> up -d                # Schema Version Check を通過した新Applicationが起動
+```
+
+- EditorとSetup ScriptはMigrationを自動実行しない。Migration失敗時はTransaction ROLLBACKによりDBは実行前のReleaseのまま残り、新APIはSchema Version Checkで起動を拒否する（旧Applicationを戻して継続できる）。
+- 既存Volumeの削除・初期化、Seedの再投入でMigrationを代替しない。
+
 ## 6. Setup Script / Docker Prerequisites
 
 ```text
@@ -468,6 +485,7 @@ Continue             Explain prerequisites
 9. 停止・再起動後も指定の永続化データが保持されることを確認する。
 10. Function Bindingを含むApplicationでは、生成Runtime（App Editer.md §31 Generated Function Runtime）のFrontend / Backend frame結果が同じDefinition / Initial State / Frame Input系列のEditor Runtimeの結果と一致することを確認する（Editor停止状態で実行する）。
 11. Assetを選択したApplicationでは、Editor停止状態で生成UIの`resolveAsset(uuid)`のURL / 生成APIの`IAssetResolver`から取得したAssetの実体がAsset ManifestのSHA-256およびWorking Directoryのsourceと一致し、選択されないAssetがOutputに存在しないことを確認する（App Editer.md §31 Asset Resource Integration）。
+12. Schema更新（App Editer.md §31 PostgreSQL Schema Migration）: 初回Deploy → データ投入 → Registryで列追加・Rename（Table / Column）等のSafe変更とConditional変更（`accept`）を行い再Build → §5 Update Deployの手順で更新し、既存データが保持され新SchemaでCRUDが正常に動作することを確認する。あわせて、同じ`migrate --apply`の再実行がno-opであること、Conditional違反（例: NULLを含む列へのnot_null）でMigration全体がROLLBACKされ既存データと`schema_history`が変わらないこと、Rejected / Decision未記録のDestructive変更がSchema Release記録・Buildで拒否されること、旧APIと新Schema・新APIと旧Schemaの組合せがSchema Version Checkで起動拒否されることを確認する。既存Volumeを初期化して成功扱いしない。
 
 **検証環境を作ることと、全利用者向けの自動環境構築機能を提供することは異なる責務である。** 同じDefinition / Compose生成器を両者で再利用するが、MVPのE2E完了を理由にDocker自動導入まで暗黙に要求しない。
 
