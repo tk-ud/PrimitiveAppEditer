@@ -1,8 +1,9 @@
 """PlaywrightDriver workspace switch against a stand-in Workbench page (NOT the real Code OSS Workbench).
 
 The stand-in exposes `globalThis.vscode.context.configuration()` like the sandbox preload (workspace / userDataDir from the
-query string), a Command Palette / simple Open Folder dialog driven by the same keystrokes, and reloads itself (navigation)
-for the chosen folder, then reaches `Project: Ready`.
+query string), a Command Palette imitating the Code OSS Quick Input DOM (the 'File: Open Folder...' entry is run by a click
+on the entry with that label) and a simple Open Folder dialog in the same input, and reloads itself (navigation) for the
+chosen folder, then reaches `Project: Ready`.
 """
 
 import json
@@ -22,24 +23,46 @@ from tests.helpers import fresh_map, minimal_roadmap
 from tests.test_playwright_driver import CHROMIUM, HAVE_PLAYWRIGHT, free_port
 from tests.test_workspace import write_fixture
 
-PAGE = """<!doctype html><html><head><title>stand-in</title></head><body>
+PAGE = """<!doctype html><html><head><title>stand-in</title><style>.quick-input-widget{display:none}</style></head><body>
 <div id="workbench.parts.statusbar"><div id="status.primitiveAppEditor.project">$(database) Project: Opening</div></div>
-<input id="quick" style="display:none">
+<div class="quick-input-widget"><div class="quick-input-box"><input></div><div class="quick-input-list"></div></div>
+<textarea class="stand-editor" style="display:none"></textarea>
 <script>
  const q = new URLSearchParams(location.search);
  const folder = q.get('folder');
  const cfg = { userDataDir: q.get('udd') || '/default/udd', workspace: folder ? { id: 'x', uri: { $mid: 1, scheme: 'file', path: folder } } : undefined };
  globalThis.vscode = { context: { configuration: () => cfg } };
- const quick = document.getElementById('quick');
+ // Command Palette entries; the recently used 'File: Open File...' comes first, so running the first entry is wrong.
+ const COMMANDS = ['File: Open File...', 'File: Open Folder...', 'File: Open Recent...'];
+ const w = document.querySelector('.quick-input-widget'), quick = w.querySelector('input'), list = w.querySelector('.quick-input-list');
+ const editor = document.querySelector('.stand-editor');
+ window.standInEditorOnF1 = false;
+ window.standInRan = [];
  let mode = null;
+ const render = () => {
+   list.textContent = '';
+   if (mode !== 'palette') { return; }
+   const words = quick.value.replace(/^>/, '').toLowerCase().split(/\\s+/).filter(Boolean);
+   COMMANDS.filter(c => words.every(x => c.toLowerCase().includes(x))).forEach(c => {
+     const row = document.createElement('div');
+     row.className = 'monaco-list-row';
+     row.innerHTML = '<div class="quick-input-list-row"><div class="monaco-icon-label"><span class="monaco-icon-name-container"></span></div></div>';
+     row.querySelector('.monaco-icon-name-container').textContent = c;
+     row.addEventListener('click', () => {
+       window.standInRan.push(c);
+       if (c === 'File: Open Folder...') { mode = 'dialog'; list.textContent = ''; quick.value = (folder || '/home') + '/'; quick.focus(); }
+       else { mode = null; w.style.display = 'none'; }
+     });
+     list.appendChild(row);
+   });
+ };
+ quick.addEventListener('input', () => setTimeout(render, 100));
+ document.addEventListener('keyup', e => { if (e.key === 'F1' && window.standInEditorOnF1) { window.standInEditorOnF1 = false; editor.style.display = 'block'; editor.focus(); } });
  document.addEventListener('keydown', e => {
-   if (e.key === 'F1') { e.preventDefault(); mode = 'palette'; quick.style.display = ''; quick.value = '>'; quick.focus(); return; }
-   if (e.key !== 'Enter' || !mode) { return; }
+   if (e.key === 'F1') { e.preventDefault(); mode = 'palette'; w.style.display = 'block'; quick.value = '>'; quick.focus(); render(); return; }
+   if (e.key === 'Escape') { mode = null; w.style.display = 'none'; list.textContent = ''; return; }
+   if (e.key !== 'Enter' || mode !== 'dialog') { return; }
    e.preventDefault();
-   if (mode === 'palette') {
-     if (quick.value === '>File: Open Folder...') { mode = 'dialog'; quick.value = (folder || '/home') + '/'; quick.focus(); }
-     return;
-   }
    const target = quick.value.replace(/[\\/\\\\]+$/, '');
    mode = null;
    setTimeout(() => { location.search = '?folder=' + encodeURIComponent(target) + '&udd=' + encodeURIComponent(cfg.userDataDir); }, 200);
@@ -72,8 +95,8 @@ class StandInWorkspaceSwitch(unittest.TestCase):
 		self.maps = tmp / "maps"
 		self.maps.mkdir()
 		self.fixtures = Path(self.tmp.name, "fixtures")
-		self.empty = write_fixture(self.fixtures, "empty-project", "empty-project")
-		self.seeded = write_fixture(self.fixtures, "seeded-project", "seeded-project")
+		self.empty = write_fixture(self.fixtures, "empty-project", "empty-project", checkpoint="cp.test.empty")
+		self.seeded = write_fixture(self.fixtures, "seeded-project", "seeded-project", checkpoint="cp.test.seeded")
 		Path(self.tmp.name, "roadmap.yaml").write_text(minimal_roadmap({"b.one": "implemented"}), encoding="utf-8")
 		for cp_id, fixture in (("cp.test.empty", "empty-project"), ("cp.test.seeded", "seeded-project")):
 			m = fresh_map()
@@ -116,7 +139,7 @@ class StandInWorkspaceSwitch(unittest.TestCase):
 		self.assertEqual(opened, [str(self.empty), str(self.seeded)])
 
 	def test_profile_mismatch_is_precondition_failed_without_switch(self):
-		write_fixture(self.fixtures, "empty-project+clean", "empty-project", "clean")
+		write_fixture(self.fixtures, "empty-project+clean", "empty-project", "clean", checkpoint="cp.test.empty")
 		m = yaml.safe_load((self.maps / "cp.test.empty.yaml").read_text())
 		m["gui_map"]["checkpoint"]["writes"] = "profile"
 		m["gui_map"]["preconditions"]["profile"] = "clean"
@@ -126,6 +149,29 @@ class StandInWorkspaceSwitch(unittest.TestCase):
 		result = s.prepare("cp.test.empty").run()
 		self.assertEqual(result.result, "precondition_failed")
 		self.assertIn("is not the 'clean' profile", result.message)
+		self.assertIsNone(s.driver.workbench_context()["folder"])
+
+	def test_open_folder_runs_the_exact_entry_of_the_confirmed_palette(self):
+		s = self.session_with_fixtures()
+		s.reload()
+		self.assertEqual(s.prepare("cp.test.empty").run().result, "passed")
+		# the page reloaded for the folder; the entry run before the reload is not observable, so open the next one and look
+		s.driver.page.evaluate("() => { window.addEventListener('beforeunload', () => sessionStorage.setItem('ran', JSON.stringify(window.standInRan))); }")
+		self.assertEqual(s.prepare("cp.test.seeded").run().result, "passed")
+		self.assertEqual(s.driver.page.evaluate("() => JSON.parse(sessionStorage.getItem('ran'))"), ["File: Open Folder..."])
+
+	def test_open_folder_with_an_unconfirmed_palette_types_nothing(self):
+		# An Editor takes the focus right after F1: the Open Folder entry is not typed anywhere, no folder is opened and the
+		# Checkpoint is precondition_failed (workspace switch failed), not passed.
+		s = self.session_with_fixtures()
+		s.driver.page.evaluate("() => { window.standInEditorOnF1 = true; }")
+		s.reload()
+		result = s.prepare("cp.test.empty").run()
+		self.assertEqual(result.result, "precondition_failed")
+		self.assertIn("workspace switch failed", result.message)
+		self.assertIn("did not hold the focus", result.message)
+		self.assertEqual(s.driver.page.evaluate("() => document.querySelector('.stand-editor').value"), "")
+		self.assertEqual(s.driver.page.evaluate("() => window.standInRan"), [])
 		self.assertIsNone(s.driver.workbench_context()["folder"])
 
 

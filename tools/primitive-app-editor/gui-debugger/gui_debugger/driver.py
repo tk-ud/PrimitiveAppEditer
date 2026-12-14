@@ -42,10 +42,24 @@ _QUICK_INPUT_JS = """() => {
 		const n = r.querySelector('.quick-input-list-row > .monaco-icon-label .monaco-icon-name-container');
 		return n ? (n.innerText || n.textContent || '') : '';
 	});
-	return { input: input ? input.value : null, labels };
+	return { input: input ? input.value : null, labels, focused: !!input && document.activeElement === input };
+}"""
+# Command Palette 確認 (GUI Debug Tool.md §9 Action command の Command Palette 確認): enters the value into the Quick Input
+# input element in one page task, only while the widget is shown and that input holds focus (document.activeElement).
+# Nothing is dispatched as a page-wide key event, so no character can reach an Editor that took the focus. The Command
+# mode prefix '>' is kept; one `input` event lets the Quick Input filter its list (Code OSS InputBox listens to it).
+_QUICK_INPUT_ENTER_JS = """(value) => {
+	const w = document.querySelector('.quick-input-widget');
+	if (!w || getComputedStyle(w).display === 'none') { return 'closed'; }
+	const input = w.querySelector('.quick-input-box input');
+	if (!input || document.activeElement !== input) { return 'unfocused'; }
+	input.value = '>' + value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	return 'entered';
 }"""
 _COMMAND_MIN_CLICK_MS = 500
 _COMMAND_POLL_MS = 50
+_OPEN_FOLDER_COMMAND_TIMEOUT_MS = 5000  # Command Palette confirmation + entry lookup for Open Folder (the default step timeout)
 
 _CONNECTION_HINTS = ("Target closed", "Target page, context or browser has been closed", "Connection closed", "has been disconnected", "Browser has been closed")
 
@@ -139,15 +153,20 @@ class PlaywrightDriver:
 		folder = None if info.get("multi_root") else folder_from_uri(info.get("workspace_uri"))
 		return {"folder": folder, "user_data_dir": info.get("user_data_dir")}
 
-	def open_folder(self, path: str) -> None:
+	def open_folder(self, path: str, timeout_ms: int = _OPEN_FOLDER_COMMAND_TIMEOUT_MS) -> None:
 		"""Workbench GUI Open Folder: Command Palette -> simple Open Folder dialog -> path -> Enter (the window reloads)."""
 		if self.page is None:
 			raise ConnectionLost("no Workbench page selected")
+		# The 'File: Open Folder...' entry goes through the same Command Palette confirmation and exact-label selection as
+		# the command action (§9 / §17): a palette that is not confirmed is a DriverError (workspace switch failed).
+		try:
+			self._run_command(OPEN_FOLDER_COMMAND, timeout_ms)
+		except (ConnectionLost, DriverError):
+			raise
+		except Exception as e:
+			self._raise(e)
 		try:
 			kb = self.page.keyboard
-			kb.press("F1")
-			kb.type(OPEN_FOLDER_COMMAND)
-			kb.press("Enter")
 			self.page.wait_for_timeout(500)
 			kb.press("ControlOrMeta+A")
 			kb.insert_text(path.rstrip("/\\") + os.sep)
@@ -309,26 +328,51 @@ class PlaywrightDriver:
 			self._raise(e)
 
 	def _run_command(self, value: str, timeout_ms: int) -> None:
-		"""§9 Action command の候補選択: open the Command Palette, enter `value`, wait within the step timeout for the
-		candidate list to hold exactly one entry whose whitespace-normalized label equals `value`, and run that entry.
-		The first / focused entry is never run by position (§8 Prohibited). 0 matches (timeout) or 2+ matches close
-		the palette and run nothing (DriverError -> operation_error)."""
+		"""§9 Action command: open the Command Palette, confirm it (Command Palette 確認), enter `value` into its input, wait
+		within the step timeout for the candidate list to hold exactly one entry whose whitespace-normalized label equals
+		`value`, and run that entry (候補選択).
+
+		Command Palette 確認: after F1, wait within the step timeout until the Code OSS Quick Input widget is shown AND its
+		input element is document.activeElement; only then enter `value`, into that input element (never as page-wide key
+		events). The input value must equal `value` ('>' removed, whitespace-normalized) with the focus still in the input
+		before an entry is looked up. Not confirmed within the timeout, or the widget closed / the focus left the input
+		after the entry -> the palette is closed, nothing is run (DriverError -> operation_error). No fixed sleep / retry.
+
+		候補選択: the first / focused entry is never run by position (§8 Prohibited). 0 matches (timeout) or 2+ matches
+		close the palette and run nothing (DriverError -> operation_error)."""
 		want = normalize_text(value)
-		kb = self.page.keyboard
-		kb.press("F1")
-		kb.type(value)
+		self.page.keyboard.press("F1")
 		deadline = time.monotonic() + timeout_ms / 1000.0
+		# 1. Command Palette confirmation: widget shown and its input focused, then the value goes into that input only.
+		while True:
+			outcome = self.page.evaluate(_QUICK_INPUT_ENTER_JS, value)
+			if outcome == "entered":
+				break
+			if time.monotonic() >= deadline:
+				self._close_palette()
+				if outcome == "closed":
+					raise DriverError(f"command '{value}': the Command Palette did not open within {timeout_ms}ms (nothing was typed or run)")
+				raise DriverError(f"command '{value}': the Command Palette input did not hold the focus within {timeout_ms}ms "
+								  f"(focus: {self._active_element()}; nothing was typed or run)")
+			self.page.wait_for_timeout(_COMMAND_POLL_MS)
+		# 2. Candidate selection, while the entered value stays in the focused Quick Input.
 		matches: list[int] = []
 		while True:
 			state = self.page.evaluate(_QUICK_INPUT_JS)
-			if state is not None and normalize_text((state.get("input") or "").lstrip(">")) == want:
-				matches = [i for i, label in enumerate(state["labels"]) if normalize_text(label) == want]
-				if len(matches) == 1:
-					break
+			if state is None or not state.get("focused"):
+				lost = "closed" if state is None else f"lost the focus to {self._active_element()}"
+				self._close_palette()
+				raise DriverError(f"command '{value}': the Command Palette {lost} after the value was entered (nothing was run)")
+			entered = normalize_text((state.get("input") or "").removeprefix(">"))
+			if entered != want:
+				self._close_palette()
+				raise DriverError(f"command '{value}': the Command Palette input holds {state.get('input')!r}, not the value "
+								  f"(nothing was run)")
+			matches = [i for i, label in enumerate(state["labels"]) if normalize_text(label) == want]
+			if len(matches) == 1:
+				break
 			if time.monotonic() >= deadline:
 				self._close_palette()
-				if state is None:
-					raise DriverError(f"command '{value}': the Command Palette did not open within {timeout_ms}ms")
 				raise DriverError(f"command '{value}': {len(matches)} Command Palette entries have this label within {timeout_ms}ms "
 								  f"(exactly 1 required; nothing was run)")
 			self.page.wait_for_timeout(_COMMAND_POLL_MS)
@@ -349,6 +393,14 @@ class PlaywrightDriver:
 			self._close_palette()
 			found = f"{count} Command Palette entries have this label" if count >= 0 else "the entry could not be resolved"
 			raise DriverError(f"command '{value}': {found} at the click within {remaining_ms}ms (exactly 1 required; nothing was run)") from e
+
+	def _active_element(self) -> str:
+		"""Diagnostic description of document.activeElement (read-only)."""
+		try:
+			return str(self.page.evaluate("""() => { const e = document.activeElement; if (!e) { return 'none'; }
+				return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : ''); }"""))
+		except Exception:
+			return "unknown"
 
 	def _close_palette(self) -> None:
 		"""Escape, then wait (bounded) until the Quick Input widget is hidden, so the failed step leaves it closed."""
