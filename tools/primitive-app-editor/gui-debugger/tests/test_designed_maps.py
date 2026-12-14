@@ -406,6 +406,66 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		self.assertNotIn("presupposes no fix Bundle", header)
 		self.assertEqual([s["id"] for s in gm.steps if s["action"] == "click"][-1], "s07")
 
+	def test_export_checklists_s14_expects_the_kept_empty_output_path(self):
+		"""tooling.gui-maps-reverification-b3aee53 F-2 (App Editer.md §31 Build Configuration Persistence): the Output Path
+		emptied in s10-s11 is kept by the Service, so the re-opened Surface (s14) shows it empty and stays invalid."""
+		gm = self.load("cp.build.export-checklists")
+		ids = [s["id"] for s in gm.steps]
+		self.assertEqual(ids[ids.index("s11"):], ["s11", "s12", "s13", "s14"])
+		s14 = gm.steps[ids.index("s14")]
+		self.assertEqual((s14["action"], s14["target"], s14["item"]), ("click", "node.build", {"text": "Build / Export Configuration"}))
+		self.assertEqual(s14["expect"], [
+			{"assert": "visible", "target": "surface"},
+			{"assert": "text_equals", "target": "host", "source": "input_value", "value": "{{ inputs.changed_host }}"},
+			{"assert": "text_equals", "target": "template", "source": "input_value", "value": "{{ inputs.builtin_template_id }}"},
+			{"assert": "text_equals", "target": "output-path", "source": "input_value", "value": ""},
+			{"assert": "attribute", "target": "validation", "name": "data-pae-state", "op": "equals", "value": "invalid"},
+			{"assert": "disabled", "target": "action"},
+		])
+		# s14 states the same invalid consequence as s11 (empty Output Path).
+		s11 = gm.steps[ids.index("s11")]
+		for e in s14["expect"][3:]:
+			self.assertIn(e, s11["expect"])
+		self.assertIn("Output Path", s14["report"]["summary"])
+		header = (MAPS / "cp.build.export-checklists.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
+		self.assertNotIn("back to its default (build/output)", header)
+		self.assertIn("Build Configuration Persistence", header)
+
+	def test_export_selection_persistence_waits_for_the_new_editor_before_the_command(self):
+		"""tooling.gui-maps-reverification-b3aee53 F-3 (§9 command の Command Palette 確認): Code OSS opens scripts/extra.ts
+		asynchronously in a pinned Editor and focuses it; s07b observes that before the s08 command, without a fixed wait."""
+		gm = self.load("cp.build.export-selection-persistence")
+		ids = [s["id"] for s in gm.steps]
+		self.assertEqual(ids[ids.index("s07"):ids.index("s08") + 1], ["s07", "s07b", "s08"])
+		self.assertEqual(len(ids), len(set(ids)))
+		s07, s07b, s08 = (gm.steps[ids.index(i)] for i in ("s07", "s07b", "s08"))
+		self.assertEqual((s07["action"], s07["value"], s07["expect"]), ("press", "Enter", [{"assert": "absent", "target": "explorer.input"}]))
+		self.assertEqual((s08["action"], s08["value"], s08["expect"]), ("command", "View: Show Build", [{"assert": "visible", "target": "view.build"}]))
+		self.assertEqual(s07b["action"], "wait")
+		self.assertNotIn("target", s07b)
+		self.assertNotIn("value", s07b)
+		self.assertEqual(s07b["expect"], [
+			{"assert": "visible", "target": "tab.extra"},
+			{"assert": "attribute", "target": "tab.extra", "name": "aria-selected", "op": "equals", "value": "true"},
+			{"assert": "focused", "target": "code-editor.extra"},
+		])
+		self.assertEqual(gm.markers["tab.extra"], {"kind": "role", "value": "tab:extra.ts", "within": "editor"})
+		editor = gm.markers["code-editor.extra"]
+		self.assertEqual((editor["kind"], editor["value"], editor["within"]), ("css", '.monaco-editor[data-uri$="/scripts/extra.ts"]', "editor"))
+		self.assertTrue(editor["justification"].strip())
+		header = (MAPS / "cp.build.export-selection-persistence.yaml").read_text(encoding="utf-8").split("gui_map:", 1)[0]
+		self.assertIn("s07b", header)
+
+	def test_deploy_template_registrar_requires_the_inspector_configuration_sync(self):
+		"""tooling.gui-maps-reverification-b3aee53 F-1 (Deploy Configuration.md §4 Inspector Selection Sync): the §17 design and
+		the GUI Map add build.deploy-inspector-configuration-sync; the design / map bundle equality is checked above."""
+		design = next(d for d in self.designed if d["id"] == "cp.build.deploy-template-registrar")
+		self.assertIn("build.deploy-inspector-configuration-sync", design["bundles"])
+		gm = self.load("cp.build.deploy-template-registrar")
+		self.assertIn("build.deploy-inspector-configuration-sync", gm.bundles)
+		self.assertIn("build.deploy-inspector-configuration-sync", [r["bundle"] for r in gm.require])
+		self.assertEqual(sorted(gm.bundles), sorted(design["bundles"]))
+
 class MarkerValuesAsImplemented(unittest.TestCase):
 	"""Every Primitive App Editor locator of every shipped GUI Map is rendered by the UI code (Editor UI.md §19)."""
 
