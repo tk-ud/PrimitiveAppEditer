@@ -714,6 +714,33 @@ Edit -> Save
 UPDATE function_binding
 ```
 
+### Execution Context
+
+既存Function Bindingの`execution.contexts` (`App Editer.md` §19 Execution Context) は、Registry-driven InspectorのFunction Binding表示で編集する。Execution Contextの意味論・Build Targetによる言語解決 (`App Editer.md` §17 Primitive Library Registry / §31 Primitive Library Integration) は変更しない。
+
+```text
+Execution Contextの編集
+  対象
+    = function_binding.execution.contexts
+    = Control = 選択肢 frontend / backend の複数選択 (§6 Component Dispatch)。選択肢はこの2つのみ
+  保存値と表示
+    contexts あり -> 保存値を表示する
+    contexts なし (Issue #286 以前の Binding) -> 「未指定」と表示し、Build では reject されることを Inline Message で示す
+      表示だけで保存しない (自動 migration で書き込まない)
+  Validation (§6 Inline Validation)
+    = 空集合 / 選択肢外の値 / 重複 -> Inline Message、Save disabled
+    = 一度指定した contexts を「未指定」へ戻す操作は持たない (空集合は保存できない)
+  Save
+    = UPDATE function_binding.execution.contexts のみ (execution.kind / constructor / inputs / parameters / target / merge は変更しない)
+  新規作成 (Binding Section Authoring)
+    = 既存の作成フロー・Save条件は変更しない。contexts は既定値を暗黙に設定せず、未指定のまま作成される
+    = 作成後に本節の Control で明示する (未指定の Binding は Preview で実行でき、Build では reject される)
+  Preview
+    = contexts は Debug Viewer Preview の実行対象・順序・結果を変更しない
+  言語・実装参照
+    = Inspector は Primitive Library Registry を編集しない。実装 language / path の表示は任意 (read-only)
+```
+
 ### Function Graph Edge Authoring
 
 Function GraphはEditor Areaに配置し、Function Binding間のRelationship / Dependency構造を扱う。

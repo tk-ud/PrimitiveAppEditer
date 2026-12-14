@@ -1195,6 +1195,8 @@ Evaluate(a, x, b) -> double
 
 ### C#
 
+以下は Linear の契約を示す C# 表現である。Build が統合する C# 実装の正本は Primitive Library の csharp/Linear.cs (§17 Primitive Library) とする。
+
 ```csharp
 public sealed class Linear
 {
@@ -1446,11 +1448,11 @@ Runtime / Build 実行経路
   Runtime (Debug Viewer Preview 等の Runtime Host)
     = Execution Plan -> Function Instance -> Dispatcher (§18、executorで選択) -> Code Primitive
   Build Output
-    = 既存の Function Executor Validate (§31) / Application Code Integration (IApplicationFunction、executorで解決) に従う
-    = executor の Program は include.functions に含まれ、本節の Function Definition Contract と同じ Formula を実装する
-    = Build は Code Primitive の Program を生成しない (Linear / Save / Load と同じ)
+    = Primitive Library (§17 Primitive Library) の Execution Context ごとの言語実装を Build が統合する (§31 Primitive Library Integration)
+    = Application コードに Core Primitive の再実装 (同名 IApplicationFunction 等) を要求しない
+    = Build は Code Primitive の Program を新たに生成せず、Library Resource の実装を出力する
   契約の正本
-    = 本節の Function Definition Contract (Runtime と Build Output で同じ Formula / 異常時契約)
+    = 本節の Function Definition Contract (Runtime と Build Output、全言語実装で同じ Formula / 異常時契約、§17 Primitive Library Conformance)
 ```
 
 各Category節のRegistry例は §14 function_registry の input / constructor / parameters / output を示す。§15 Registry Conformance により、登録entryはこの形と一致しなければならない。
@@ -2078,6 +2080,161 @@ Output
 Implementation
 ```
 
+### Primitive Library
+
+Core Primitive (本節 Function Catalog の32 executor) の実装は、言語別DirectoryのPrimitive Libraryとして Core が供給する (Issue #286 Owner承認)。Function Definition Contract (§15、Formula / Constructor / Signature / Input / Parameters / Output / default / 異常時契約) は言語非依存の共通契約であり、各言語の実装はその契約に従う実装の1つにすぎない。§15–18 の意味論は変更しない。
+
+```text
+<contrib>/common/primitiveLibrary/        (<contrib> = src/vs/workbench/contrib/primitiveAppEditor)
+├─ registry.ts                  Primitive Library Registry (§17 Primitive Library Registry)
+├─ contract.ts                  言語非依存の Function Definition Contract data (32 executor、§15 / §16 / §17 Category節)
+├─ typescript/                  TypeScript 実装 (Editor Preview / Web Frontend)
+│   ├─ support.ts               言語内共通 support (値検証 / Kind Variable / 異常 等)
+│   └─ <executor>.ts            1 executor = 1 file (例 linear.ts)
+├─ csharp/                      C# 実装 (Web Backend)
+│   ├─ Support.cs
+│   └─ <Executor>.cs            (例 Linear.cs)
+├─ dart/                        Dart 実装 (単独実行・検証のみ。統合先Build Targetなし)
+│   ├─ support.dart
+│   └─ <executor>.dart          (例 linear.dart)
+├─ vectors/                     共通テストベクトル (§17 Primitive Library Conformance)
+│   └─ <executor>.json
+└─ primitiveLibraryResources.ts Library Resource (各言語 source の埋込み、下記)
+
+tools/primitive-app-editor/primitive-library-conformance/
+├─ csharp/                      vectors を C# 実装で実行する runner (dotnet test)
+└─ dart/                        vectors を Dart 実装で実行する runner (dart test)
+```
+
+```text
+配置の規則
+  = Primitive Library は Code OSS の primitiveAppEditor contrib 内 (common layer) に置く。Code OSS 本体を変更しない
+  = typescript/ は自己完結する
+      import は typescript/ 内の相対 import のみ (vs/base 等 Editor 内部 module / Node built-in / npm package を import しない)
+      Node 専用 global (process / require / Buffer / __dirname 等) / DOM 専用 API に依存しない
+      -> Editor Preview (common layer) からそのまま import でき、Web Frontend (ブラウザ) へ source のまま統合できる
+  = csharp/ は .NET 標準ライブラリのみに依存する。namespace / 型名は Library 固有とし、生成コード・Application コードの型名と衝突させない
+  = dart/ は Dart 標準ライブラリ (dart:core / dart:math / dart:convert) のみに依存する。Flutter SDK に依存しない
+  = conformance runner (dotnet / dart の project file) は src/ に置かず tools/ に置き、Library source を相対 path で参照する
+
+Library Resource (primitiveLibraryResources.ts)
+  = 各言語 Directory の source を { language, path, content } として埋め込む TypeScript module (§5 Built-in DDL の editorDdlResources と同じ方式)
+  = Build はこの Resource から Application Output へ source を出力する (Editor 実行時に loose file を読まない)
+  = Resource は Directory の source から決定的に生成する。Resource と Directory の内容不一致は test で検出し fail させる (drift check)
+  = vectors/ と conformance runner は Resource に含めない (Application Output へ出力しない)
+
+Editor Preview
+  = typescript/ の実装を Code Primitive として Dispatcher (§18) が呼ぶ
+  = 既存の functionPrimitive.ts / functionDispatcher.ts の公開 export・Dispatch 結果・異常時契約は維持する (実装の所在のみ Library へ移す)
+```
+
+Save / Load (§17 Persistence Primitive) も Library に含める。Library の Save / Load 実装は Persistence Request の生成 (§22 Persistence Request) までとし、Storage を直接操作しない。Persistence Request を処理する Runtime Host は Library の責務ではない (§32、生成Applicationの Persistence Host は別 Issue の設計に従う)。
+
+### Primitive Library Registry
+
+Primitive Library Registry は、論理 executor ごとに言語別実装の参照を解決する Editor 共通の Registry である。
+
+```yaml
+primitive_library_registry:
+  - executor: Linear              # function_registry.executor と同じ Code Primitive Identity (§15)
+    category: math                # §17 Catalog Scope の Category
+    implementations:
+      - language: typescript
+        path: typescript/linear.ts
+        symbol: Linear            # 実装の公開名 (class / function)
+        environments: [editor, browser]
+      - language: csharp
+        path: csharp/Linear.cs
+        symbol: Linear
+        environments: [dotnet]
+      - language: dart
+        path: dart/linear.dart
+        symbol: Linear
+        environments: [dart]
+```
+
+```text
+責務分離 (Issue #286 追加Owner承認)
+  Function Registry (function_registry、§14)
+    = 何を実行するか: 論理 executor + Function Definition (Application の Authoring Data、project.sqlite)
+  Execution Context (§19 Execution Context)
+    = どこで実行するか: Application 側の利用箇所・実行先 (Function Binding)
+  Primitive Library Registry
+    = どの言語の実装を使うか: executor × language -> 実装参照 (Core、Editor の code)
+
+Authority
+  = Primitive Library Registry の Authority は Primitive App Editor Core (registry.ts、Editor の code) とする
+  = project.sqlite / Working Directory / Build Configuration に保存しない。Application / Editor GUI から登録・変更しない
+  = Function Scan (§30) は Primitive Library Registry を変更しない (参照のみ)
+
+Identity / 一意性
+  = executor は Registry 内で一意
+  = (executor, language) は一意 (1 executor 1 language 1 実装)
+  = path は Registry 内で一意。path が指す source は Library Resource に存在する
+  = language ∈ { typescript, csharp, dart }。それ以外は Registry Validate reject
+  = environments ⊆ 当該 language の許容 environment
+      typescript: editor | browser   (Node 専用 API に依存しないため node 専用 environment を持たない)
+      csharp:     dotnet
+      dart:       dart               (Dart VM 単独実行。flutter は未対応 Target のため登録しない)
+
+Catalog との対応
+  = Registry の executor 集合 = Code Primitive catalog (§17 Catalog Scope の32 executor) と一致する
+  = 全 executor が typescript 実装を持つ (Editor Preview の Code Primitive)
+  = csharp / dart 実装は Catalog の32 executor すべてについて供給する (Issue #286 承認方針 6。欠落は Registry Validate reject)
+
+Registry Validate (unit test、および Build の Function Executor Validate 前提として実行)
+  = 上記一意性・language / environment 値・path 実在・Catalog 一致
+  = contract.ts の Function Definition Contract と Code Primitive (typescript 実装) の definition が一致する
+  -> 違反は Build を reject する (Registry 自身の不整合を Application 側で補わない)
+
+Resolve (executor, language)
+  = 一致する implementation を返す
+  = 無い場合は Resolve 失敗 (missing implementation)。別 language の実装へ fallback しない
+  = executor が Registry に無い場合は Resolve 失敗 (unknown executor)
+
+Core Primitive と Application コードの区別
+  = function_registry.executor が参照できるのは Primitive Library Registry の executor (Core Primitive) のみ (§15 / §30 Missing executor は従来どおり)
+  = Application 固有処理は Application コード (§39 Application Code Boundary) として実装し、Core Primitive と同じ executor 名で実装を提供・上書きしない
+      生成 C# API で IApplicationFunction の Executor が Core Primitive の executor と同じ場合 -> 起動時に reject (§31 Primitive Library Integration)
+  = 名前衝突時の暗黙の上書き・優先順位による選択を行わない
+```
+
+### Primitive Library Conformance
+
+各言語の実装は、同じ Function Definition Contract と共通テストベクトルで正常・境界・異常系を検証する。
+
+```text
+vectors/<executor>.json
+  = executor ごとの case 列 (言語非依存の JSON)
+  case
+    = { name, kinds?, constructor, input, parameters, expect }
+      kinds       = Kind Variable の確定 (§15 Kind Variable。例 { "T": "double" })
+      constructor / input / parameters = JSON 値 (absent key は default を適用する case として扱う)
+      expect      = { value: <JSON 値> } | { error: true }
+  = 各 executor について 正常 / 境界 (default 適用・範囲端・空列 等) / 異常 (型不一致・範囲外・次元不一致・非有限) を含める
+  = Save / Load は Persistence Request の内容 (operation / key / data) を expect とし、Storage commit 結果を含めない
+
+Runner
+  typescript = mocha test (Editor の test 経路)
+  csharp     = tools/primitive-app-editor/primitive-library-conformance/csharp (dotnet test)
+  dart       = tools/primitive-app-editor/primitive-library-conformance/dart (dart test)
+  = 全 runner が同じ vectors/ を読み、case を書き換えない・skip しない
+  = toolchain が無く runner を実行できない場合は「未実行」とし、成功に数えない
+
+言語間の差異の扱い (全実装で同じ結果とする)
+  数値      = IEEE 754 binary64 (double)。int / index は binary64 で表せる整数値として扱う
+             四則・比較・min / max / clamp・Noise の整数 hash = bit 一致
+             超越関数 (Sin / Exp / Logistic 等の標準ライブラリ由来の演算) = |actual - expect| <= 1e-12 * max(1, |expect|)
+             非有限の結果 = 異常 (§17 Catalog Primitive Rules)。言語の NaN / Infinity をそのまま出力しない
+  型        = bool / double / text / vector / quaternion / json の kind を JSON 値で表す。暗黙の型変換 (文字列 -> 数値 等) をしない
+  default   = absent key は Function Definition Contract の default を適用する。null は absent と同一視しない
+  Kind Variable = case の kinds で確定し、確定外の kind の値は異常
+  JSON 値   = object の key 順を意味に含めない。output は入力から切り離した値 (alias しない)
+  text      = Unicode code point 列として比較する。大小比較は code point 順 (locale 非依存)
+  状態依存  = Primitive は純関数 (§17 Catalog Primitive Rules)。frame 間状態は case の input / parameters で与える
+  異常      = 言語ごとの例外型は問わず「Evaluate 失敗」として一致すればよい。暗黙の既定値・0・null で補完しない
+```
+
 ---
 
 ## 18. Function Dispatcher
@@ -2115,6 +2272,7 @@ Function Name Resolve
 
 Primitive Select
   = executor -> Code Primitive (§17 Function Catalogの実装済みexecutor)
+  = Editor Preview の Code Primitive = Primitive Library Registry の typescript 実装 (§17 Primitive Library Registry)
   未知のexecutor -> UnknownFunctionException (Load時は Executor Resolve で reject、§22 Load)
 
 例
@@ -2147,6 +2305,7 @@ function_binding:
 
   execution:
     kind: "tick | event | input"
+    contexts: [frontend, backend]   # §19 Execution Context
 
   inputs:
     x:
@@ -2268,6 +2427,61 @@ UUID
 
 name / label
   = display
+```
+
+### Execution Context
+
+Execution Context は Function Binding を「どこで実行するか」を表す (Issue #286 追加Owner承認)。Function Registry (何を) / Primitive Library Registry (どの言語で、§17 Primitive Library Registry) と分離する。
+
+```yaml
+function_binding:
+  execution:
+    kind: "tick | event | input"
+    contexts: [frontend, backend]   # Execution Context の集合 (1要素以上、重複なし、順序は意味を持たない)
+```
+
+```text
+Execution Context (Application が Function Binding で指定する論理的な実行先)
+  frontend = Application の利用者側 (UI / frame 単位の状態制御・アニメーション)
+  backend  = Application のサーバ側 (API)
+  = 値はこの2つのみ。それ以外の値 / 空集合 / 重複 -> Function Binding Validate reject
+  = Linear / Move / Rotate 等を frontend 専用・backend 専用に固定しない (どの Core Primitive も両方を指定できる)
+  = 同じ Binding を複数 Context で実行できる。言語・Context ごとに Function Binding を複製しない
+
+Editor Preview
+  = Editor の Runtime Host (Debug Viewer 等) は contexts に関わらず全 Binding を TypeScript 実装で実行する
+  = contexts は Preview の Load / Execution Plan / Dispatch / Target Merge を変更しない (既存 Preview 挙動を維持)
+  = Preview は Function Binding の Execution Context ではなく Editor 自身の実行環境 (editor) とする
+
+Build Target による解決 (§31 Primitive Library Integration)
+  = Execution Context × Build Target -> 実行環境 (environment) と language
+      PostgreSQL Web Application Output
+        frontend -> environment browser / language typescript (Next.js UI)
+        backend  -> environment dotnet  / language csharp     (C# API)
+      Flutter 等の Target (未対応)
+        = 定義しない。Dart Library の存在を Target 対応として扱わない
+  = Build Target が当該 Context を定義しない -> Build Validation reject (別 Context / 別 language へ割り当てない)
+
+永続化・互換性
+  = contexts は function_binding.execution (JSON) の key として保存する。新しい column / table を追加しない
+  = contexts が無い既存 Binding (Issue #286 以前の Binding)
+      Editor Preview: 従来どおり実行する
+      Build: 当該 Binding が Build に含まれる場合 Build Validation reject ("execution context undefined")
+      -> 暗黙に backend (従来の /api/functions 経路) や frontend へ割り当てない
+      -> Application 制作者が Inspector で contexts を明示して解消する (自動 migration で書き込まない)
+  = Function Binding Validate / Inspector の編集規則は Editor UI.md §11 Execution Context に従う
+
+Context 間の依存
+  = function_output source (§19 Source / §20) で Binding A に依存する Binding B について、
+    B.contexts の各 Context は A.contexts に含まれなければならない
+    -> 違反は Build Validation reject (Context 間の状態同期・通信を暗黙に導入しない)
+  = Preview では全 Binding が同じ editor 環境で実行されるため、この規則で Preview を reject しない
+  = 生成 Application の Context ごとの Execution Plan / Source Resolve / Loop は本節の範囲外 (生成 Runtime の実行契約は別 Issue の設計に従う)
+
+Host 能力
+  = Save / Load (§17 Persistence Primitive) は Persistence Request を処理する Runtime Host を必要とする
+  = Build Target の当該 Context が Persistence Host を供給しない場合 -> Build Validation reject (host capability unavailable)
+  = Library は Host を供給しない。Host の供給は Build Target / 生成 Runtime の責務とする
 ```
 
 ---
@@ -3476,7 +3690,8 @@ Build Configuration Validate
   = Application Dependency Declaration Validate (§31 Application Dependency Declaration)
 
 Function Executor Validate
-  = 必要なexecutorのProgramがinclude.functionsに含まれる
+  = §31 Primitive Library Integration の Function Executor Validate に従う
+    (Core Primitive の実装は Primitive Library から解決し、include.functions の Program を要求しない)
 
 Runtime Address Validate
   = Bindingが参照するRowがBuild Target Filterで除外されていない
@@ -3612,7 +3827,7 @@ Application Output
 ```text
 Extension Point (生成コードが提供する安定Contract)
   C# API
-    = IApplicationFunction (executor名で解決する Application Function)
+    = IApplicationFunction (executor名で解決する Application Function。Core Primitive の executor と同名は起動時 reject、§31 Primitive Library Integration)
     = Application Module: 手書きコードが service 登録 / endpoint 追加を行う型を
       生成 Program.cs が起動時に発見して呼び出す (assembly scan 等)
     = 生成 Program.cs を編集せずに Application Function / 独自API を追加できる
@@ -3649,6 +3864,61 @@ Rule
 ```
 
 Previewと生成Web UIの表示一致は本節の要件としない。生成Web UIのApplication固有画面はApplicationコードの責務とする。
+
+### Primitive Library Integration
+
+Build は、Application が利用する Core Primitive の Library 実装を、Execution Context ごとに Application Output へ自動統合する (Issue #286 Owner承認)。Application 開発者に Core Primitive を再実装させない。
+
+```text
+解決順序
+  Function Binding (Build Target Filter 後に含まれるもの)
+    -> function_registry entry -> 論理 executor (§18 Function Name Resolve)
+    -> execution.contexts × Build Target -> environment / language (§19 Execution Context)
+    -> Primitive Library Registry Resolve (executor, language) (§17 Primitive Library Registry)
+    -> environments に当該 environment を含むことを確認
+    -> 対象 Runtime の project へ統合
+```
+
+```text
+統合 (PostgreSQL Web Application Output)
+  backend (csharp)
+    = 利用される executor の csharp 実装と csharp/Support.cs を api/PrimitiveLibrary/ へ出力 (Library Resource から copy)
+    = 生成 FunctionRuntime は Core Primitive を executor で解決して呼ぶ (Application Function の登録を必要としない)
+    = /api/functions/{binding} は contexts に backend を含む Binding のみ実行する。含まない Binding -> 404 ProblemDetails
+  frontend (typescript)
+    = 利用される executor の typescript 実装と typescript/support.ts を ui/lib/primitive-library/ へ出力
+    = 生成 ui/lib/functions.ts が contexts に frontend を含む Binding を Primitive Library で local に評価する
+      (Backend / Editor API へ Primitive 実行を要求しない。fetch / HTTP を使わない)
+  = 単一 Binding の呼出し契約 (executor / constructor / input / parameters -> output) は Frontend / Backend で同じ。
+    Execution Plan / Source Resolve / Loop / Target Merge の生成 Runtime 実装は本節の範囲外 (別 Issue)
+  = 出力 path は決定的とする。Application コードの出力 path と衝突する場合は既存規則どおり Build Validation reject (上書きしない)
+  = 利用されない executor の実装は出力しない。同じ入力から同じ Application Output を生成する
+
+Application コードとの関係
+  = Application 固有コードの既存統合経路 (§31 Application Code Integration、IApplicationModule / IApplicationFunction / Next.js Application 領域) は維持する
+  = IApplicationFunction の Executor が Core Primitive の executor と同じ
+      -> 生成 C# API は起動時 (endpoint 公開前) に reject する (暗黙の上書き・優先順位なし)
+  = Build は Application コードを解釈しない (C# を構文解析して衝突を推測しない)
+
+Dart
+  = Dart Library は Library Resource に含むが、どの Build Target にも統合しない (Flutter Build Target は未対応)
+```
+
+```text
+Function Executor Validate (Issue #286 以降)
+  = Build に含まれる Function Binding ごとに:
+      function_registry entry が存在する (Missing Definition)
+      Registry Conformance (§15)
+      execution.contexts が定義されている (execution context undefined)
+      各 Context が Build Target に定義されている (unsupported execution context)
+      (executor, language) の実装が Primitive Library Registry に存在する (missing implementation)
+      実装の environments が当該 environment を含む (incompatible environment)
+      Persistence Primitive の Context が Persistence Host を持つ (host capability unavailable)
+      function_output 依存の Context 包含 (§19 Execution Context、cross-context dependency)
+  = Core Primitive の Program を include.functions に要求しない
+    (従来の「executor の Program が include.functions に含まれる」要求を置き換える)
+  = 違反は stage FunctionExecutor の BuildValidationError とし、binding / executor / context / language を message に含める
+```
 
 ### Application Dependency Declaration
 
@@ -5203,6 +5473,15 @@ Code OSS / App Editor
 Generated Application
   = C#
   = API Consumer
+```
+
+Core Primitive (§17 Function Catalog) の言語別実装は Application コードではなく Core が供給する Primitive Library (§17 Primitive Library) であり、Build が Execution Context ごとに統合する (§31 Primitive Library Integration)。Application 側が Core Primitive を C# 等で再実装することを前提としない。
+
+```text
+Core Primitive Library (TypeScript / C# / Dart)
+  = Core Supplied Implementation
+  != Application-specific Function
+  != App Editor Backend Authority
 ```
 
 Node側APIとC# Application間のTransport / Invocation方式は実装選択とし、HTTP、IPC、RPC、Process Bridge、Socketその他のいずれかをCanonical Architectureとして固定しない。

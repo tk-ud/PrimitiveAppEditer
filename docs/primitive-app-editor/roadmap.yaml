@@ -4793,6 +4793,168 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Primitive Library (Issue #286)"
+    # Issue #286 Owner approval (Function Primitive language-specific Library, Registry driven implementation resolve,
+    # Execution Context language resolve). Added by design_change. Independent of the #283 fix bundles.
+    bundle:
+      - id: "function.primitive-library-registry"
+        title: "Primitive Library and Primitive Library Registry with the TypeScript implementation (App Editer.md §17 Primitive Library / Primitive Library Registry / Primitive Library Conformance): common/primitiveLibrary/ holds contract.ts (the language-independent Function Definition Contract of the 32 catalog executors), registry.ts (executor -> implementations [{ language, path, symbol, environments }], executor unique, (executor, language) unique, path unique, language in typescript | csharp | dart, environments within the language's allowed set), typescript/ (support.ts + one file per executor, self-contained: relative imports inside typescript/ only, no vs/base / Node built-in / npm / Node-only globals / DOM-only API), vectors/<executor>.json common test vectors (normal / boundary / error cases, Save / Load expect the Persistence Request) and primitiveLibraryResources.ts (deterministic embedding of the language sources, drift check test fails on mismatch, vectors / runners excluded); the Editor Preview Dispatcher resolves the Code Primitive through the Registry's typescript implementation while keeping the existing functionPrimitive.ts / functionDispatcher.ts exports, Dispatch results and error contract; Registry Validate covers uniqueness, language / environment values, path existence, the executor set equal to the 32 catalog executors and contract.ts equal to the typescript definitions; a typescript runner executes every vector. The csharp / dart registry entries and sources are added by their own bundles; until then Registry Validate's every-language completeness check is the responsibility of those bundles (this bundle validates the typescript implementations and the structure)."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Registry"
+              - "§17 Primitive Library Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§15 Registry Conformance"
+              - "§15 Kind Variable"
+              - "§17 Catalog Primitive Rules"
+              - "§17 Persistence Primitive"
+              - "§18 Executor Dispatch"
+              - "§22 Persistence Request"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+        depends_on:
+          - "function.catalog-integration"
+          - "function.executor-dispatch-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-library-csharp"
+        title: "C# Primitive Library (App Editer.md §17 Primitive Library / Primitive Library Conformance): csharp/Support.cs + one file per executor for all 32 catalog executors (.NET standard library only, Library-specific namespace / type names), Save / Load produce the Persistence Request only; registry.ts csharp entries (environments [dotnet]) and Library Resource embedding; tools/primitive-app-editor/primitive-library-conformance/csharp runs every vectors/ case with dotnet test without rewriting or skipping cases (numeric rule: bit equality except transcendental functions within 1e-12 relative, non-finite results are errors, text compared by code point); Registry Validate rejects a catalog executor without a csharp implementation. Evidence records the dotnet test result; an unexecuted runner is not counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library Registry"
+              - "§17 Catalog Primitive Rules"
+              - "§17 Persistence Primitive"
+              - "§16 Linear"
+              - "§22 Persistence Request"
+        depends_on:
+          - "function.primitive-library-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.primitive-library-dart"
+        title: "Dart Primitive Library (App Editer.md §17 Primitive Library / Primitive Library Conformance): dart/support.dart + one file per executor for all 32 catalog executors (dart:core / dart:math / dart:convert only, no Flutter SDK), Save / Load produce the Persistence Request only; registry.ts dart entries (environments [dart]) and Library Resource embedding; tools/primitive-app-editor/primitive-library-conformance/dart runs every vectors/ case with dart test under the same numeric / type / default / Kind Variable / JSON / error rules; Registry Validate rejects a catalog executor without a dart implementation. No Build Target integrates the Dart Library and nothing reports Flutter as supported. Evidence records the dart test result; an unexecuted runner is not counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library Registry"
+              - "§17 Catalog Primitive Rules"
+              - "§17 Persistence Primitive"
+              - "§19 Execution Context"
+        depends_on:
+          - "function.primitive-library-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "binding.execution-context"
+        title: "Function Binding Execution Context (App Editer.md §19 Execution Context, Editor UI.md §11 Execution Context): function_binding.execution.contexts (set of frontend | backend, at least one, no duplicates, stored in the execution JSON without new column / table) is validated by Function Binding Validate (empty / unknown / duplicate reject), absent contexts on existing Bindings stay valid for the Editor Preview and are never migrated or defaulted implicitly; the Debug Viewer Preview Load / Execution Plan / Dispatch / Target Merge ignore contexts (existing Preview behavior and tests unchanged); the Application Definition projection carries contexts unchanged; the Registry-driven Inspector edits contexts with a frontend / backend multi-select (Inline Validation, Save updates execution.contexts only, absent shown as unspecified with the Build reject message, no return to unspecified); Binding creation flow and Save conditions are unchanged."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§19 Execution Context"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§11 Execution Context"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Function Binding"
+              - "§22 Function Runtime"
+              - "§31 Primitive Library Integration"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§11 Binding Section Authoring"
+              - "§6 Inline Validation"
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "function.primitive-library-registry"
+          - "binding.function"
+          - "editor.function-binding-constructor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.fixtures-execution-context"
+        title: "Verification / E2E fixtures declare Execution Context (GUI Debug Tool.md §17 Verification Fixture, App Editer.md §19 Execution Context): the Fixture Generator (tools/primitive-app-editor/gui-fixtures) and the E2E fixture (tools/primitive-app-editor/e2e) create every Function Binding that a Build / Deploy checkpoint or E2E step builds with an explicit execution.contexts through the existing Function Binding Service (no direct SQL, fixed UUIDs, same input -> same fixture), so the fixtures stay Buildable when build.primitive-library-integration rejects undefined contexts; Fixtures that rely on a hand-written Program for a Core Primitive executor are not extended. Fixture generator tests and manifest are updated; GUI Map expectations and GUI observation are not completion conditions."
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Execution Context"
+              - "§31 Primitive Library Integration"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+        depends_on:
+          - "binding.execution-context"
+          - "tooling.gui-fixtures-registry-json-import"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.primitive-library-integration"
+        title: "Build integration of the Primitive Library by Execution Context (App Editer.md §31 Primitive Library Integration): Function Executor Validate resolves, for every included Binding, function_registry entry -> executor -> execution.contexts x Build Target -> environment / language -> Primitive Library Registry, rejecting execution context undefined / unsupported execution context / missing implementation / incompatible environment / host capability unavailable (Save / Load without a Persistence Host) / cross-context function_output dependency with stage FunctionExecutor messages naming binding / executor / context / language, and no longer requires a Core Primitive Program in include.functions; PostgreSQL Web Application Output emits the used executors' csharp implementations + Support.cs to api/PrimitiveLibrary/ and their typescript implementations + support.ts to ui/lib/primitive-library/ from the Library Resource (deterministic paths, unused executors not emitted, collision with Application code paths rejected); the generated FunctionRuntime resolves Core Primitives by executor without IApplicationFunction registration and rejects at startup an IApplicationFunction whose Executor equals a Core Primitive executor; /api/functions/{binding} executes only Bindings whose contexts include backend (others 404 ProblemDetails); generated ui/lib/functions.ts evaluates Bindings whose contexts include frontend locally with no fetch / HTTP; the existing Application Code Integration path is kept. Verification: test/node/functionCatalogIntegration.test.ts contract updated from 'Build does not generate the Primitive Program' to Library integration; the same Binding in frontend and backend gives the vector-conformant result in both; a Web Application referencing a Core Primitive with no hand-written same-name C# Function is built and deployed (Deploy Configuration.md 7.2 E2E) and its backend and frontend results are executed and recorded (a fixture where a C# file merely exists is not success). Generated Execution Plan / Source Resolve / Loop / Target Merge and the generated Persistence Host are outside this bundle."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Primitive Library Integration"
+              - "§31 Build Validation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library Registry"
+              - "§17 Catalog Primitive Rules"
+              - "§19 Execution Context"
+              - "§31 Application Code Integration"
+              - "§31 Web Application Program"
+              - "§39 Application Code Boundary"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "7.2 E2E"
+        depends_on:
+          - "function.primitive-library-csharp"
+          - "binding.execution-context"
+          - "tooling.fixtures-execution-context"
+          - "build.web-program"
+          - "build.application-code-integration"
+          - "build.deploy"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
