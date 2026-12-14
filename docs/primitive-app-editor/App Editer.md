@@ -4310,7 +4310,7 @@ Non-Goals
 
 Build は、生成 Application の各 Execution Context に Save / Load (§17 Persistence Primitive) の Persistence Request を処理する Persistence Host を供給し、Runtime Storage Target に Core 所有の Save Data Storage (§32 Runtime Save Data) を供給する (Issue #290 Owner判断)。Application 開発者に Core の Save Data Storage / Persistence Host を再実装させない。Save / Load の意味論は §22 Persistence Request / Persistence Result Reflection と §32 を変更しない。
 
-Runtime Host / Persistence Host / Save Data Storage の実装は Host Library / Storage Library として Core が供給する (Host Storage Library.md、Issue #308)。Host と Storage は storage-contract の Storage Port でのみ結合し、本節の Storage Operation / Persistence Scope / HTTP 契約 / Save Data Storage DDL の意味論は Host / Storage によらず変更しない。
+Runtime Host / Persistence Host / Save Data Storage の実装は Host Library / Storage Library として Core が供給する (Host Storage Library.md、Issue #308)。Host と Storage は storage-contract の Storage Port でのみ結合し、本節の Storage Operation / Persistence Scope / HTTP 契約 / Save Data Storage DDL の意味論は Host / Storage によらず変更しない。 AWS Lambda / DynamoDB 向けの Host / Storage は Editor Build Target を追加せず Editor 外 Build で使う Library として AWS Lambda DynamoDB Library.md が定義する (Issue #309)。
 
 ```text
 Authority / Boundary

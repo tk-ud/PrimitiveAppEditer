@@ -25,7 +25,7 @@ Function Library (Primitive)        Renderer Library (Projection / Presentation�
 
 - **対象:** Host / Storage の責務と境界、環境・言語・Storage・capability の4つの解決軸、`host-contract` / `storage-contract` の意味論と Conformance Vectors、Host Library Registry / Storage Library Registry、Storage Port、Build Target による解決表と capability 検証、Library Release Registry / Library Lock（Library Release.md）への接続、既存 PostgreSQL Web Application Output の Host / Persistence Host / Save Data Storage を Library として供給する再配置、追加 adapter の接続可能性の検証。
 - **前提とする既存契約（変更しない）:** App Editer.md §17 Persistence Primitive / Primitive Library、§19 Execution Context（Host 能力）、§22 Persistence Request / Persistence Result Reflection / Runtime Contract、§27 Renderer Library、§31 Generated Function Runtime / Persistence Host（Storage Operation / Persistence Scope / Backend・Frontend Persistence Host の意味論と HTTP 契約）、§32 Runtime Save Data / Application Responsibility、Library Release.md（version / 互換性 / Release / Lock）。
-- **対象外:** AWS Lambda / DynamoDB 等の個別環境実装（#309 以降の別 Issue。本書は接続点と検証方法のみ定義する）、Application Table CRUD の Storage 非依存化（§6.3 で capability 名のみ予約）、Editor による Cloud 環境の直接操作、Context 間の状態同期、Editor Preview Host（project.sqlite）の Library 化。
+- **対象外:** AWS Lambda / DynamoDB 等の個別環境実装（#309 以降の別 Issue。本書は接続点と検証方法のみ定義する。AWS Lambda / DynamoDB は AWS Lambda DynamoDB Library.md）、Application Table CRUD の Storage 非依存化（§6.3 で capability 名のみ予約）、Editor による Cloud 環境の直接操作、Context 間の状態同期、Editor Preview Host（project.sqlite）の Library 化。
 
 ## 2. Authority / Boundary
 
@@ -46,6 +46,8 @@ Function Library (Primitive)        Renderer Library (Projection / Presentation�
 依存方向 (矢印 = 依存してよい。逆方向・記載外は禁止)
   Host Library     -> Runtime Library -> Function Library
   Host Library     -> Storage Port
+  Host Library     -> 同一 language の汎用 Host Library (環境 adapter が汎用 Host を拡張する場合のみ。cycle 禁止。
+                      依存元の requires_storage ⊇ 依存先の requires_storage。例: host-lambda-csharp -> host-aspnetcore-csharp、#309)
   Storage Library  -> Storage Port (+ Storage SDK: Npgsql 等。§5.3 external_dependencies に宣言)
   Renderer Library -> (Projection のみ。Host / Storage へ依存しない)
   Application      -> Host / Storage / Runtime / Renderer の公開 interface
@@ -69,8 +71,10 @@ Host / Storage が行わないこと
 ```text
 環境 (environment)      = Host Library が動作する実行環境。既存値 browser / dotnet (§17 Primitive Library Registry)
                           新しい環境値 (例 AWS Lambda) は当該環境の Issue の design_change で追加する
+                          (aws-lambda: AWS Lambda DynamoDB Library.md §3。Function / Runtime Library は language_runtime の environment を使う)
 言語 (language)         = typescript / csharp (/ dart は Host / Storage を持たない)。Host と同一 Context の Storage は同じ language
 Storage (storage)       = Storage の種類。本書で定義するのは postgresql のみ。追加は個別 Issue の design_change
+                          (dynamodb: AWS Lambda DynamoDB Library.md §5)
 capability              = Host / Storage が提供する操作の名前 (§6)。Application Definition から必要集合を導出し (§8)、
                           提供集合に含まれない場合は Build reject
 version                 = Library Release.md の Contract / Library version (§9)。Application が Lock で固定する
@@ -237,6 +241,8 @@ Build Target 解決
   = (Build Target, Execution Context) -> build_target_resolution の entry。無い -> unsupported execution context (§19、既存)
   = Build Target の定義に無い Host / Storage を Application が指定する経路は持たない
     (新しい組合せ = Build Target の追加 = 個別環境 Issue の design_change)
+  = Editor Build Target を追加しない Editor 外 Build 専用の組合せは external_compositions として Registry に登録する
+    (Editor Build は解決・出力しない。整合規則は build_target_resolution と同じ。AWS Lambda DynamoDB Library.md §7)
   = 別 Build Target / 別 Host / 別 Storage へ fallback しない
 ```
 
