@@ -467,6 +467,7 @@ Continue             Explain prerequisites
 8. Editorを停止してもApplicationが単独で稼働することを確認する。
 9. 停止・再起動後も指定の永続化データが保持されることを確認する。
 10. Function Bindingを含むApplicationでは、生成Runtime（App Editer.md §31 Generated Function Runtime）のFrontend / Backend frame結果が同じDefinition / Initial State / Frame Input系列のEditor Runtimeの結果と一致することを確認する（Editor停止状態で実行する）。
+11. Assetを選択したApplicationでは、Editor停止状態で生成UIの`resolveAsset(uuid)`のURL / 生成APIの`IAssetResolver`から取得したAssetの実体がAsset ManifestのSHA-256およびWorking Directoryのsourceと一致し、選択されないAssetがOutputに存在しないことを確認する（App Editer.md §31 Asset Resource Integration）。
 
 **検証環境を作ることと、全利用者向けの自動環境構築機能を提供することは異なる責務である。** 同じDefinition / Compose生成器を両者で再利用するが、MVPのE2E完了を理由にDocker自動導入まで暗黙に要求しない。
 
