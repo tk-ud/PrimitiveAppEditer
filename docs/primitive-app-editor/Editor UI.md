@@ -970,6 +970,25 @@ Authoring Authority
 
 Build ConfigurationはRaw Data / Registryそのものを書き換えず、Application固有Export PolicyのAuthorityをRaw Data / Registryへ埋め込まない。Build UIはRegistryを再定義せず、Authoring AuthorityとBuild Package Formatを同一視しない。
 
+### Schema Migration Plan
+
+PostgreSQL Web Application OutputのBuild / Export Surfaceは、最新Schema Releaseと現在のRegistryの差分（App Editer.md §31 PostgreSQL Schema Migration）をMigration Planとして表示する。
+
+```text
+表示
+  = 操作ごとに 分類 (Safe / Conditional / Destructive / Rejected)・対象 Table / Column の name / label・変更内容
+  = 同名の Remove / Add、更新で適用されない Seed 選択の警告
+  -X-> uuid を表示しない (§7。Table / Column は name / label で示す)
+Decision
+  = Conditional は操作ごとに accept、Destructive は対象名の入力確認つき drop を明示選択する
+  = Decision 未選択・Rejected を含む間は Record Schema Release と Build を disabled とし、理由を表示する
+Record Schema Release
+  = 利用者の明示操作で Registry Service Transaction により記録する (記録後の Release は編集・削除しない)
+  = 書込失敗時は Plan / Decision を保持し Build Log へ error
+```
+
+Migrationの実行（`migrate --plan` / `--apply`）はEditorから行わない。Surfaceは採用したCompose YAML名を使った更新手順（Deploy Configuration.md §5 Update Deploy）を表示する。
+
 ---
 
 ## 14. Debug Viewer and Bottom Panel
