@@ -2128,7 +2128,7 @@ Editor Preview
   = 既存の functionPrimitive.ts / functionDispatcher.ts の公開 export・Dispatch 結果・異常時契約は維持する (実装の所在のみ Library へ移す)
 ```
 
-Save / Load (§17 Persistence Primitive) も Library に含める。Library の Save / Load 実装は Persistence Request の生成 (§22 Persistence Request) までとし、Storage を直接操作しない。Persistence Request を処理する Runtime Host は Library の責務ではない (§32、生成Applicationの Persistence Host は別 Issue の設計に従う)。
+Save / Load (§17 Persistence Primitive) も Library に含める。Library の Save / Load 実装は Persistence Request の生成 (§22 Persistence Request) までとし、Storage を直接操作しない。Persistence Request を処理する Runtime Host は Library の責務ではない (§32、生成Applicationの Persistence Host は §31 Persistence Host に従う)。
 
 ### Primitive Library Registry
 
@@ -2482,6 +2482,7 @@ Host 能力
   = Save / Load (§17 Persistence Primitive) は Persistence Request を処理する Runtime Host を必要とする
   = Build Target の当該 Context が Persistence Host を供給しない場合 -> Build Validation reject (host capability unavailable)
   = Library は Host を供給しない。Host の供給は Build Target / 生成 Runtime の責務とする
+  = PostgreSQL Web Application Output は frontend / backend の両 Context に Persistence Host を供給する (§31 Persistence Host)
 ```
 
 ---
@@ -2783,6 +2784,7 @@ Runtime Loop
 Runtime Host
   = Runtime Loopを駆動し、Storageへのアクセスを持つ実行環境
   = Debug Viewer Preview / Build Output Application Runtime (§31 Generated Function Runtime の Frontend / Backend Runtime Host) 等
+  = 生成 Application の Storage Operation / Persistence Scope / Result の受渡し時期は §31 Persistence Host に従う
   = どの Runtime Host も同じ Runtime Contract (§22 Runtime Contract) を実行する
   != Registry / Raw Data / Binding Authority
   != What-to-Save / When-to-Save Authority (§32 Application Responsibility)
@@ -3811,6 +3813,9 @@ Build Configuration Validate
   = 列挙されたTable / Row / Asset / Pathが存在
   = Application Dependency Declaration Validate (§31 Application Dependency Declaration)
 
+Physical Schema Validate (PostgreSQL Web Application Output)
+  = Application Table / 制約 / Index が Core 予約 relation (Save Data Storage、§31 Persistence Host) に解決されない
+
 Schema Release Validate (PostgreSQL Web Application Output)
   = 現在の Registry の Schema Snapshot が最新 Schema Release の snapshot_sha256 と一致する
     (Build コマンドの自動記録後も不一致 = Conditional / Destructive の Decision 未記録または Rejected -> reject)
@@ -4090,7 +4095,7 @@ Frontend Runtime Host (生成 Next.js UI、typescript)
     = progress = Application が設定した値 (初期値 0)
     = input    = Application が設定した入力名 -> 値 の frame 開始時点 snapshot (frame 中の変更は次 frame)
     = events   = 前 frame 以降に Application が発行した event (到着順)。当該 frame で消費する
-    = persistence = 前 frame の Persistence Result (Persistence Host がある場合のみ)
+    = persistence = Frontend Persistence Host が受け取った Persistence Result (§31 Persistence Host。応答到着後の最初の frame、step は完了を待つ)
     = frame reject -> Runtime State 不変、Host は Loop を停止し Application へ error を通知する
       (reject された frame の events は再配送しない。再開は Application が start を呼ぶ)
   Application Contract (生成コードの公開 Contract)
@@ -4114,9 +4119,10 @@ Backend Runtime Host (生成 C# API、csharp)
     = 常駐 frame loop / server-side timer を持たない。backend の frame は明示要求ごとに1回実行する (tick Binding はその frame で実行)
   Frame 要求
     = in-process: 生成 Runtime Instance の ExecuteFrame(frameInput) (Application コードから time を明示指定できる)
-    = HTTP: POST /api/runtime/frame { progress?, input?, events?, persistence? }
+    = HTTP: POST /api/runtime/frame { progress?, input?, events? }
+        persistence は Backend Persistence Host が供給する (body に含む -> 400、§31 Persistence Host)
         time = Host が付与する Instance Load からの経過秒 (monotonic)。HTTP 要求は time を指定しない
-        200 = Frame Result (executed / targets / persistence / diagnostics)
+        200 = Frame Result (executed / targets / persistence / persistenceResults / diagnostics)
         frame reject -> 422 ProblemDetails (binding uuid / 理由)、Runtime State 不変
         不正な body (object でない / time・progress 以外の型不正) -> 400 ProblemDetails
     = HTTP: GET /api/runtime/state -> 既定 Instance の Runtime State (Plan 参照 entity 値 / function output / time / progress)
@@ -4131,7 +4137,7 @@ Backend Runtime Host (生成 C# API、csharp)
   = Runtime Contract が必要な Application は Frontend Runtime Host / backend の Frame 要求を使う
 
 Persistence
-  = Save / Load Binding の Persistence Request は当該 Context の Persistence Host が処理する (Persistence Host は別 Issue #290)
+  = Save / Load Binding の Persistence Request は当該 Context の Persistence Host が処理する (§31 Persistence Host、Issue #290)
   = Persistence Host を持たない Context の Save / Load Binding -> Build Validation reject (host capability unavailable、§31 Primitive Library Integration)
 
 Renderer
@@ -4152,7 +4158,181 @@ Renderer
 Non-Goals
   = Application 固有のロジック / 新しいゲームエンジン / Flutter Build Target / Multiplayer
   = Context 間の状態同期・ネットワーク同期、backend の常駐 tick / scheduler
-  = Persistence Host (Issue #290)、生成 Application の Renderer (Issue #291)
+  = 生成 Application の Renderer (Issue #291)。Persistence Host は §31 Persistence Host
+```
+
+### Persistence Host
+
+Build は、生成 Application の各 Execution Context に Save / Load (§17 Persistence Primitive) の Persistence Request を処理する Persistence Host を供給し、Runtime Storage Target に Core 所有の Save Data Storage (§32 Runtime Save Data) を供給する (Issue #290 Owner判断)。Application 開発者に Core の Save Data Storage / Persistence Host を再実装させない。Save / Load の意味論は §22 Persistence Request / Persistence Result Reflection と §32 を変更しない。
+
+```text
+Authority / Boundary
+  Runtime Loop / Runtime Library      = Persistence Request の発行と次 frame の Result 反映のみ (Storage を読み書きしない、§22)
+  Persistence Host                    = Request を Request Order で Storage Operation に変換し Result を返す (Runtime Host の一部、§22)
+  Save Data Storage                   = Storage Target 上の registry.current / logs.savedata (Core 所有、§32 Runtime Save Data)
+  Application                         = What / When / Scope to Save / Load (§32 Application Responsibility)、Persistence Scope の決定、認証 / 認可 policy
+  Editor (project.sqlite)             = Editor Preview 用 Save Data。生成 Application の Storage へ複製しない
+  Primitive Library                   = Host を供給しない (§17、§19 Host 能力)
+```
+
+#### Save Data Storage (PostgreSQL)
+
+PostgreSQL Web Application Output は、Save / Load Binding の有無に関わらず Save Data Storage を Required Runtime Schema (§31 PostgreSQL DDL) として `001_init_postgresql.sql` に含める。Binding の追加・削除で Core 所有 Table の作成・削除 (Schema Migration の Add / Remove) を発生させないため、常に出力する。
+
+```sql
+CREATE SCHEMA IF NOT EXISTS "registry";
+CREATE SCHEMA IF NOT EXISTS "logs";
+CREATE TABLE "logs"."savedata" (
+	"uuid" UUID NOT NULL,
+	"timestamptz" TIMESTAMPTZ NOT NULL,
+	CONSTRAINT "pk_core_savedata" PRIMARY KEY ("uuid")
+);
+CREATE TABLE "registry"."current" (
+	"uuid" UUID NOT NULL,
+	"saveId" UUID NOT NULL,
+	"key" TEXT NOT NULL,
+	"data" JSONB NOT NULL,
+	CONSTRAINT "pk_core_current" PRIMARY KEY ("uuid"),
+	CONSTRAINT "uq_core_current_key" UNIQUE ("key")
+);
+```
+
+```text
+物理 Schema
+  = §32 Runtime Save Data の論理 Model (registry.current / logs.savedata) をそのまま PostgreSQL へ投影する
+    (Editor Built-in DDL 001_savedata.sql の registry__current / logs__savedata と同じ column / UNIQUE key / UPSERT conflict target)
+  = saveId -> logs.savedata.uuid は論理参照 (Editor DDL と同じく物理 FK を作らない。同一 transaction で書く)
+  = registry.current の mutation history Table は追加しない (§32 で具体 Table を固定しないため)
+Relation 名の予約
+  = logs.savedata / pk_core_savedata / registry.current / pk_core_current / uq_core_current_key は Core 予約
+  = Application Table (Logical Namespace logs) の Table / 制約 / Index 名が予約名と同じ PostgreSQL relation に解決される
+      -> Physical Schema Validate で Build Validation reject (上書き・改名しない)
+  = Application Table の Logical Namespace は items / logs のみのため registry schema とは衝突しない
+Schema Migration (§31 PostgreSQL Schema Migration)
+  = Schema Snapshot の runtime に Core 固定 Identity (core.savedata.event / core.savedata.current) として含める
+  = Release に無い -> Table Add (Safe)。Core 所有 Table の Remove / 変更 Operation は生成しない
+Data
+  = Seed (002_seed_data.sql) は Save Data を含めない。project.sqlite の registry.current / logs.savedata を出力しない
+  = 生成 Table API (CRUD) / application.definition.json の tables に含めない (Application Table ではない)
+  = Application コードが自身の SQL で読むことは禁止しない (Application Responsibility)。書込みは Persistence Host 経由を Core の経路とする
+```
+
+#### Storage Operation
+
+各 Persistence Host は同じ Storage Operation を実行する。Editor Preview の Host (`runtimePersistenceHost.ts`、project.sqlite) と同じ意味論とする。
+
+```text
+Save (1 Request)
+  = 1 transaction:
+      INSERT logs.savedata (uuid = 新しい Save Identity, timestamptz = Host の現在時刻 UTC)
+      registry.current UPSERT ON CONFLICT (key):
+        新規 key -> uuid = 新しい uuid, saveId, key, data
+        既存 key -> uuid 維持、saveId / data を更新
+  = COMMIT -> status ok / 例外・制約違反 -> ROLLBACK -> status failed (Save Event も current も残らない)
+Load (1 Request)
+  = registry.current の key の data を読む -> ok (value = data) / 行なし -> not_found / 例外 -> failed
+Request Order
+  = 1 frame の Request を Execution Plan 順に1件ずつ処理する。Request 間を1 transaction にまとめない (§22 Save Request)
+  = 同一 key への複数 Save は後の Request が最終値
+-X-> Automatic Persistence / Every Frame Persistence / Request に無い key の読み書き
+```
+
+#### Persistence Scope
+
+`registry.current.key` は Application-defined であり、Save Slot / 利用者等の scope は Application が key に含める (§32 Save Identity)。Function Binding の `parameters.key` は定数であるため、生成 Application では Host が Application の決めた Persistence Scope を key に付与する。
+
+```text
+Persistence Scope Mode (1 Deploy で1つ。Application が決める)
+  application (既定)
+    = Application 全体で1つの Save Data 空間。stored key = Binding の key
+    = 全利用者・全 Runtime Instance が同じ key を共有する (Build Log に「Persistence Scope: application (shared)」を出力する)
+  named
+    = Application Module が IPersistenceScopeProvider を登録した場合
+    = stored key = scope + "/" + Binding の key  (scope は [A-Za-z0-9_.-]{1,64}。"/" を含まない)
+    = scope の決定 (利用者 ID / Save Slot / tenant 等) は Application が行う。Core は認証情報から scope を推測しない
+    = named mode で scope が得られない Request (provider が null / 不正な scope を返す、scope 未指定の Instance)
+        -> Storage Operation を行わない (HTTP: 403 ProblemDetails、in-process: status failed + diagnostics)
+        -> application scope へ fallback しない
+Mode の変更
+  = 既存 Save Data の key 変換は Application の Data 移行責務 (Core は自動変換しない)
+Editor Preview
+  = 常に application mode (key をそのまま保存する。既存の Preview 挙動を維持)
+```
+
+#### Backend Persistence Host (生成 C# API)
+
+```text
+供給
+  = contexts に backend を含む Save / Load Binding が Build に含まれる場合、api/RuntimeCore/ の Runtime Instance に
+    PostgreSQL (Npgsql、ConnectionStrings__Application) の Persistence Host を結合する
+Frame
+  = Instance の frame (ExecuteFrame / POST /api/runtime/frame) が commit した後、同じ Instance の直列化の中で
+    Persistence Request を Request Order で処理し、Result を Instance に保持する
+  = 保持した Result は当該 Instance の次 frame の Input Capture で渡す (Editor Preview と同じ frame N+1)
+  = frame reject -> Request を処理しない (§22)
+  = Host が Result を供給するため、frameInput.persistence の外部指定を受け付けない
+      HTTP: body に persistence を含む -> 400 ProblemDetails (Runtime State 不変)
+      in-process: ExecuteFrame に persistence を渡す -> ArgumentException
+  = 200 Frame Result に persistence (発行した Request) と persistenceResults (処理結果) を含める
+Scope
+  = 既定 Instance: application mode では application scope。named mode では scope なし (Save / Load は failed + diagnostics)
+  = Application コードは Instance 生成時に Persistence Scope を指定できる (named mode の利用者単位 Instance 等)
+```
+
+#### Frontend Persistence Host (生成 Next.js UI)
+
+Frontend の Save Data Storage は Backend と同じ PostgreSQL とし、生成 API の Persistence endpoint を経由する。Browser storage (localStorage / IndexedDB 等) を Save Data Storage として使わない。
+
+```text
+生成 API endpoint
+  POST /api/runtime/persistence
+    body     = { requests: [{ binding_uuid, operation, key, data? }] }  (frame の Persistence Request list そのまま)
+    200      = { results: [{ binding_uuid, operation, key, status, value? }] }  (Request 順)
+  Validation (全 Request を検証してから Storage Operation を行う。1件でも不正なら全体 400、Storage 不変)
+    = body が object、requests が array
+    = binding_uuid が Definition の Save / Load Binding であり、その contexts に frontend を含む
+    = operation が Binding の executor と一致 (Save -> save / Load -> load)
+    = key が当該 Binding の parameters.key と一致 (Definition に無い key の読み書きを受け付けない)
+    = save は data (JSON 値) を持つ
+  認証 / 認可
+    = 生成 endpoint と同じく Application policy に従う (§31 Application Code Integration)。AllowAnonymous を付けない
+  Scope
+    = named mode: IPersistenceScopeProvider が当該 HTTP 要求から決めた scope。得られない -> 403 ProblemDetails、Storage 不変
+    = Browser は scope を指定しない (body / header の scope を受け付けない)
+
+Frontend Runtime Host
+  = frame commit 後、Persistence Request を順序を保って endpoint へ送る (同時に送る batch は1つ。後続は前の応答後に送る)
+  = 応答の Result は応答到着後の最初の frame の Input Capture で渡す
+    (到着前の frame では Save / Load target を変更しない、§22 Persistence Result Reflection)
+  = step(frameInput) は未完了の Persistence 処理の完了を待ってから frame を実行する
+    (step 系列は Editor Preview と同じく Request frame N の Result を frame N+1 で反映する。テスト・決定的再生用)
+  = 通信失敗 / 4xx / 5xx -> 当該 batch の全 Request を status failed とし Diagnostics を通知する
+    (通信断で Save の commit 有無が不明な場合も failed とする。確認は Application が Load で行う)
+  = Load 後の frame 計算自体は HTTP を使わない (§31 Generated Function Runtime)。HTTP は Persistence Host の Storage Operation に限る
+```
+
+```text
+Build Validation
+  = §19 Host 能力: PostgreSQL Web Application Output は frontend / backend の両 Context に Persistence Host を供給する
+    -> Save / Load Binding は host capability unavailable にならない
+  = Runtime Storage Target を持たない Build Target (未対応 Target) は Persistence Host を供給しない -> 従来どおり reject
+
+検証 (完了条件)
+  = Persistence Host Conformance Vectors
+      Host 非依存の Storage 初期状態 / Persistence Request 系列 / Scope / 期待 Result と期待 Storage 状態
+      (新規 key / 同一 key 更新で uuid 維持・saveId 更新 / 別 key / not_found / Save 失敗時 ROLLBACK で Save Event が残らない /
+       Request Order / named scope の key 分離 / scope なしの拒否)
+      を Editor Host (project.sqlite) / C# Host (実 PostgreSQL) / 生成 API endpoint 経由の Frontend Host が全件通過する
+      (case の書換え・skip・Host 別期待値を禁止。未実行を成功に数えない)
+  = Deploy Configuration.md 7.2 E2E step 13: Build -> Deploy した生成 Application を Editor 停止状態で実行し、
+    手書きの Core Storage / Host なしに frontend / backend の Save -> Load が成立し、API / DB container 再起動後も保持されることを evidence に記録する
+  = Editor Preview と同じ Definition / Frame Input 系列で Save / Load target の frame 結果が一致すること
+  = 初期データ・project.sqlite の Save Data が PostgreSQL に複製されないこと、Persistence endpoint が Application 認可 policy を迂回しないこと
+  = 生成ファイルの存在のみ・Editor Preview の成功のみを完了としない
+
+Non-Goals
+  = Application 固有の Save System (Save Slot UI / Auto Save / Cloud 同期)、Offline 用 Browser storage、
+    PostgreSQL 以外の Storage Target、registry.current mutation history Table の具体化、Context 間の Save Data 同期通知
 ```
 
 ### Asset Resource Integration
@@ -4450,6 +4630,12 @@ Required Runtime Schema
 ```
 
 ```text
+Required Runtime Schema
+  = Core 所有の固定 Table (Registry の Projection ではない)
+  = Save Data Storage (registry.current / logs.savedata、§31 Persistence Host) と primitive_app.schema_history (§31 PostgreSQL Schema Migration)
+```
+
+```text
 Kind -> PostgreSQL
   date      -> DATE
   timestamp -> TIMESTAMPTZ (UTC基準、§8 Date / Timestamp)
@@ -4535,7 +4721,7 @@ Schema Snapshot
   = PostgreSQL DDL (本節上記) と同じ Registry Projection を UUID Identity 付きで正規化した JSON (key 順・配列順固定、sha256 は UTF-8 bytes)
   tables  = [{ uuid, schema, name, columns: [{ uuid, name, kind, element_kind, type, not_null, unique, searchable, enum_uuid }] }]
   enums   = [{ uuid, values }]   (kind enum 列が参照する enum_registry の値集合)
-  runtime = Required Runtime Schema (Core 固定 Identity の Core 所有 Table)
+  runtime = Required Runtime Schema (Core 固定 Identity の Core 所有 Table。Save Data Storage = core.savedata.event / core.savedata.current、§31 Persistence Host)
   -X-> Raw Data / Seed / Application コードが作る DB Object を含めない
 ```
 
@@ -5078,6 +5264,8 @@ explicit Save / Load
   -> Runtime Loop: Persistence Request
   -> Runtime Host: Storage Operation (registry.current / logs.savedata)
 ```
+
+生成 Application では、Save Data Storage は Runtime Storage Target (PostgreSQL) 上の Core 所有 Table とし、Persistence Host と Persistence Scope (key への scope 付与) は §31 Persistence Host に従う。Editor の project.sqlite の Save Data を生成 Application へ複製しない。
 
 ### Transaction / Integrity
 

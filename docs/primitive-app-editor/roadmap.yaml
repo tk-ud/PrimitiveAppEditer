@@ -5219,6 +5219,109 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Persistence Host (Issue #290)"
+    # Issue #290 Owner judgement (Save / Load of the Editor holds in the generated Application through a Storage-specific Persistence Host).
+    # Added by design_change. Builds on the generated Runtime (#287) and Schema Migration (#289) bundles; Save / Load semantics (§22 / §32) are unchanged.
+    bundle:
+      - id: "runtime.persistence-host-conformance"
+        title: "Persistence Host Conformance Vectors and the Editor Host runner (App Editer.md §31 Persistence Host Storage Operation / Persistence Scope): common/runtimeLibrary/persistence-vectors/*.json holds Host-independent cases (initial registry.current / logs.savedata rows, Persistence Scope mode and scope, Persistence Request sequence, expected Persistence Results and expected Storage state: current uuid / key / data / saveId -> Save Event, Save Event count) covering new key, same-key update keeping uuid with a new saveId, different keys, Load ok / not_found, Save failure rolled back with no Save Event, Request Order with repeated Save of one key, named scope key separation (stored key = scope + '/' + key, scope [A-Za-z0-9_.-]{1,64}) and a request without a scope in named mode refused without Storage change; a vector JSON schema check; common/runtimePersistenceHost.ts gains the Persistence Scope key mapping (Editor Preview keeps application mode, existing behavior unchanged) and test/node/persistenceHostConformance.test.ts runs every vector on a real project.sqlite without rewriting or skipping cases."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Persistence Host"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Persistence Request"
+              - "§22 Persistence Result Reflection"
+              - "§32 Runtime Save Data"
+              - "§32 Save Identity"
+              - "§32 Transaction / Integrity"
+        depends_on:
+          - "editor.inspector-runtime-persistence-binding"
+          - "runtime.conformance-vectors"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.persistence-storage"
+        title: "PostgreSQL Save Data Storage (App Editer.md §31 Persistence Host Save Data Storage, §31 PostgreSQL DDL Required Runtime Schema): the PostgreSQL projection always emits schemas registry / logs and the Core-owned logs.savedata (uuid UUID PK pk_core_savedata, timestamptz TIMESTAMPTZ NOT NULL) and registry.current (uuid UUID PK pk_core_current, saveId UUID NOT NULL, key TEXT NOT NULL UNIQUE uq_core_current_key, data JSONB NOT NULL; no physical FK, no mutation history table) in 001_init_postgresql.sql regardless of Save / Load Bindings; Physical Schema Validate rejects an Application table / constraint / index resolving to a reserved Core relation; the Schema Snapshot runtime carries core.savedata.event / core.savedata.current so a release without them diffs to a Safe Table Add and no Remove / change of Core tables is generated; Seed and application.definition.json tables exclude Save Data and the project.sqlite Save Data is never exported; Function Executor Validate treats the PostgreSQL Web Application Output as supplying a Persistence Host for frontend and backend; the Build Log reports the Persistence Scope mode note for application mode. Tests: generated DDL text and determinism, reserved-name collision rejected, snapshot runtime entries and Safe Add diff, Seed without Save Data while project.sqlite holds registry.current rows, Save / Load Bindings in both contexts pass host capability."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Persistence Host"
+              - "§31 PostgreSQL DDL"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 PostgreSQL Schema Migration"
+              - "§31 PostgreSQL Seed Data"
+              - "§31 Build Validation"
+              - "§19 Execution Context"
+              - "§32 Runtime Save Data"
+              - "§32 Static / Initial Data Boundary"
+        depends_on:
+          - "build.postgresql"
+          - "build.validation"
+          - "build.schema-release"
+          - "build.primitive-library-integration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.persistence-host-backend"
+        title: "Backend Persistence Host and Persistence endpoint in the generated C# API (App Editer.md §31 Persistence Host Backend / Frontend endpoint / Persistence Scope): api/RuntimeCore/ binds a PostgreSQL (Npgsql, ConnectionStrings__Application) Persistence Host to the Runtime Instance when a Save / Load Binding with backend context is included; after a committed frame, inside the Instance serialization, Requests are performed in Request Order (Save = Save Event INSERT + registry.current UPSERT ON CONFLICT (key) keeping uuid in one transaction, ROLLBACK -> failed; Load ok / not_found / failed) and the Results are handed to the next frame of the same Instance; frame reject performs nothing; POST /api/runtime/frame rejects a body persistence with 400 and returns persistence and persistenceResults; ExecuteFrame rejects an external persistence; Instances accept a Persistence Scope; IPersistenceScopeProvider (Application Module DI) switches to named mode (stored key = scope + '/' + key; no scope -> failed + diagnostics, never an application-scope fallback); POST /api/runtime/persistence validates the whole batch (object body, requests array, Save / Load Binding with frontend context, operation matching the executor, key equal to the Binding parameters.key, save data present) before any Storage Operation (400, Storage unchanged), resolves the scope only from the provider (403 when missing, body / header scope ignored), follows the Application authorization policy without AllowAnonymous and returns the Results in order. Verification: the C# runner executes every Persistence Host Conformance Vector against a real PostgreSQL (dotnet test; an unexecuted runner is not success); endpoint tests for each 400 / 403 case leaving Storage unchanged and for 401 / 403 under an Application authorization policy."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Persistence Host"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Generated Function Runtime"
+              - "§31 Application Code Integration"
+              - "§31 Web Application Program"
+              - "§22 Persistence Request"
+              - "§22 Persistence Result Reflection"
+              - "§32 Application Responsibility"
+        depends_on:
+          - "runtime.persistence-host-conformance"
+          - "build.persistence-storage"
+          - "runtime.library-csharp"
+          - "build.generated-runtime-integration"
+          - "build.application-auth-extension-contract"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.persistence-host-frontend"
+        title: "Frontend Persistence Host and Save / Load E2E (App Editer.md §31 Persistence Host Frontend, Deploy Configuration.md 7.2 E2E step 13): ui/lib/runtime/ binds a Persistence Host to the Frontend Runtime Host when a Save / Load Binding with frontend context is included: after a committed frame the Requests are sent in order to POST /api/runtime/persistence with one batch in flight, the Results are passed to the first frame after the response (no Save / Load target change before it), step(frameInput) awaits pending persistence so step sequences reflect frame N Requests in frame N+1, transport failure / 4xx / 5xx marks the batch failed with diagnostics; no browser storage is used and frame computation stays HTTP-free. Verification: the typescript runner executes every Persistence Host Conformance Vector through the generated endpoint; Editor Preview and the generated frontend / backend give the same Save / Load target frame results for the same Definition / Frame Input sequence; Deploy Configuration.md 7.2 step 13 on a real docker compose with the Editor stopped: Save -> Load in frontend and backend without hand-written Core Storage / Host, value kept after restarting API and PostgreSQL, same-key re-save keeps uuid, unsaved key not_found, undeclared key / Binding and unauthorized requests refused with Storage unchanged, named mode separates users, no Seed / project.sqlite Save Data in PostgreSQL. Recreating the volume or reading the Editor DB is never counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Persistence Host"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Generated Function Runtime"
+              - "§22 Persistence Result Reflection"
+              - "§32 Rule"
+        depends_on:
+          - "build.persistence-host-backend"
+          - "runtime.library-typescript"
+          - "completion.end-to-end"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
