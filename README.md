@@ -149,6 +149,16 @@ implementation:
       - Directory Tree Projection (directory.json)
       - GitHub Actions Verification
 
+  docs/primitive-app-editor/Library Release.md:
+    purpose: Library Version Management / 配布の個別把握
+    authority: Library Version Management仕様SSOT
+    defines:
+      - Contract / Library Version / Compatibility
+      - Library Release Registry / Release Ledger
+      - Release Artifact / GitHub Release Distribution
+      - Library Lock / External Build Fetch
+      - Release Verification
+
 manual:
   docs/operation-manual/README.md:
     purpose: 実装済み機能の操作把握 (人間 / AI向け、実機スクリーンショット付き)

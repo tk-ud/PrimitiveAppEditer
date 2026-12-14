@@ -17,6 +17,8 @@ roadmap:
       authority: "Deploy Template / Selection / Docker Projection / Deploy Validation / Deploy E2E SSOT"
     - source: "./GitHub Actions Template.md"
       authority: "GitHub Actions Template Registry / Workflow Scaffold / Directory Tree Projection SSOT"
+    - source: "./Library Release.md"
+      authority: "Library Version Management / Release Artifact / Library Lock / External Build Fetch SSOT"
     - source: "../../README.md"
       authority: "Repository / Upstream / Development Baseline"
   status_values:
@@ -5547,6 +5549,109 @@ section:
         depends_on:
           - "github-actions.template-ui"
           - "tooling.gui-debugger"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+  - name: "Library Version Management (Issue #307)"
+    # Issue #307 Owner decision (independent versions for the common Contracts and the Function / Runtime / Renderer Libraries, immutable GitHub Release distribution, per-Application Library Lock, retrieval from builds outside the Editor).
+    # Added by design_change. Builds on the existing Library bundles (#286 / #287 / #291) without widening their scope; Host / Storage Libraries are #308.
+    bundle:
+      - id: "library.release-registry"
+        title: "Library Release Registry, Release Ledger, deterministic Release Artifact and Lock resolution module (Library Release.md §3 / §4 / §5 / §6.2): common/libraryRelease/registry.ts registers the contracts function-contract / runtime-contract / renderer-contract (sources = contract.json generated deterministically from contract.ts with a drift check, and the vectors) and the libraries primitive-typescript / primitive-csharp / primitive-dart / runtime-typescript / runtime-csharp / renderer-projection-typescript / renderer-react (kind, language / framework, version MAJOR.MINOR.PATCH starting at 1.0.0, implements { contract, version }, depends_on '^X.Y.Z' only, resource selection from the existing *Resources.ts); Registry Validate (unique ids, version format, values equal to the language / framework Registries, implements within the contract's current MAJOR, dependency existence / range / no cycle, sources present in the Library Resource, library id set equal to the language / framework Registry set); ledger.json (id / version / sha256 / status active | deprecated | withdrawn, append-only) with Ledger Validate failing when the current version is in the Ledger and the regenerated Artifact sha256 differs; artifact.ts (self-contained) builds <id>-<version>.tar as uncompressed POSIX ustar (library.json first, then code point path order, mtime / uid / gid 0, mode 0644, regular files only) with library.json { schema, id, kind, version, language / framework / environments, implements, depends_on, symbols from the language Registry, files with sha256 } and contract artifacts carrying the vectors while library artifacts exclude vectors and runners; the §3.3 bump classifier (contract case removal / expect change -> MAJOR, case / executor addition -> MINOR, symbol removal -> MAJOR, addition -> MINOR, identical content with a new version rejected) and the §3.4 satisfies / range / Lock consistency rules; lock.ts (self-contained) parses and validates config/library.lock.json (schema 1, source https only without credentials, contracts / libraries { version, sha256 }, unknown / duplicate keys rejected) and resolves it by verification only with the §6.2 reject kinds, never selecting versions from ranges or falling back. Existing Library sources, Registries, Resource embedding / drift checks and Build outputs are unchanged. Tests: unit / contract tests for every Validate rule, Artifact byte determinism and Resource content equality, the ledger fail case, the bump classifier and every Lock reject kind."
+        reference:
+          - source: "./Library Release.md"
+            role: "implementation"
+            sections:
+              - "§3 Version Model"
+              - "§4 Library Release Registry / Release Ledger"
+              - "§5 Release Artifact"
+              - "§6 Distribution / Library Lock"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§11 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library"
+              - "§17 Primitive Library Registry"
+              - "§17 Primitive Library Conformance"
+              - "§22 Runtime Conformance"
+              - "§27 Renderer Library"
+              - "§27 Renderer Library Registry"
+              - "§27 Renderer Conformance"
+        depends_on:
+          - "function.primitive-library-csharp"
+          - "function.primitive-library-dart"
+          - "runtime.library-typescript"
+          - "runtime.library-csharp"
+          - "renderer.library-react"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.lock-build-integration"
+        title: "Editor Build Library Version Validate and the Application Output library.lock.json (Library Release.md §7.1, App Editer.md §31 Library Version Integration): Build Configuration Validate runs Registry / Ledger Validate, derives the integrated Library set from the existing resolution (Primitive Library Integration / Generated Function Runtime / Renderer Library Integration), uses the bundled versions when config/library.lock.json is not in include.config (Validation shows that the Lock is not selected) and otherwise validates the Lock through lock.ts with Artifacts generated from the bundled Resource, rejecting a missing library, sha256 mismatch, contract conflict / not satisfied, dependency not satisfied and a version or sha256 different from the bundled one (version not bundled, naming the bundled version) as stage LibraryVersion BuildValidationError without any partial Build / Export; the Application Output root gains a deterministic library.lock.json listing the integrated Libraries and their Contracts with bundled version / sha256 (default source); Build never connects to the network and never writes the Lock in the Working Directory; the existing Library integration output paths and contents are unchanged. Tests: Build tests for no Lock, matching Lock, each reject, output determinism, and regression of the existing Primitive / Runtime / Renderer integration outputs; existing Build / Deploy E2E stays green."
+        reference:
+          - source: "./Library Release.md"
+            role: "implementation"
+            sections:
+              - "§7 Build からの利用"
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Library Version Integration"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§6 Distribution / Library Lock"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Primitive Library Integration"
+              - "§31 Generated Function Runtime"
+              - "§31 Renderer Library Integration"
+              - "§31 Application Dependency Declaration"
+              - "§31 Build Validation"
+        depends_on:
+          - "library.release-registry"
+          - "build.primitive-library-integration"
+          - "build.generated-runtime-integration"
+          - "build.renderer-library-integration"
+          - "build.application-dependency-declaration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.release-distribution"
+        title: "library-fetch CLI, Library Release workflow and the external Build fixture (Library Release.md §6.1 / §7.2 / §8): tools/primitive-app-editor/library-release/fetch builds a single-file Node 20+ CLI without npm dependencies from lock.ts / artifact.ts (fetch --lock --out [--cache] [--offline] [--require]: resolves the Lock, verifies every Artifact sha256 and library.json, re-verifies cache entries, refuses existing files in the output, writes the normalized Lock, exit codes 0 / 1 / 2; lock --out [--source] [--ledger] id@version...: records the explicitly listed Artifacts with sha256, never chooses versions, rejects missing dependencies / contracts with the required range and withdrawn versions, warns on deprecated); .github/workflows/library-release.yml validates Registry / Ledger and drift, builds the Ledger entries without a tag, runs the §3.3 bump check against the previous published Artifact, runs every runner of the affected Contracts (typescript mocha, dotnet, dart, react, runtime / renderer runners) without rewriting or skipping cases and fails when a runner is not executed, verifies existing tags' assets against the Ledger sha256, runs as dry run on pull requests / workflow_dispatch and publishes one GitHub Release (tag lib-<id>-v<version>, single asset) only on main with contents: write limited to the publish job; library-fetch itself is released as tag lib-library-fetch-v<version>. Verification: CLI tests (reproducible fetch into two directories with identical bytes, cache / offline, missing / tampered Artifact, manifest mismatch, contract conflict, missing dependency, withdrawn on lock, existing output file, two Application Locks with different versions); the PR dry run executes every runner on GitHub Actions; an external Build fixture job with the Editor not running fetches the dry-run Artifacts through library-fetch and executes the Contract vectors with at least primitive-typescript and primitive-csharp. Evidence separates local, dry-run and real GitHub Release results; a real Release is recorded only after the publishing merge, and unexecuted runs are never counted as success."
+        reference:
+          - source: "./Library Release.md"
+            role: "implementation"
+            sections:
+              - "§7 Build からの利用"
+              - "§8 Release Verification"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§6 Distribution / Library Lock"
+              - "§10 Bundle / Verification"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library Conformance"
+              - "§22 Runtime Conformance"
+              - "§27 Renderer Conformance"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Repository / Upstream"
+        depends_on:
+          - "library.lock-build-integration"
         status: "not started"
         evidence: []
         remaining: []
