@@ -4812,8 +4812,14 @@ section:
         depends_on:
           - "editor.registry-json-import"
           - "docs.operation-manual-application-code"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "docs/operation-manual/02-registry.md R-10 Registry JSON Import: Explorer Context Menu 'Import into Registry' (.json only) and Command Palette 'Primitive App Editor: Import Registry JSON' (Explorer selection, else Active Editor .json), both disabled before Project Ready; input format primitive-app-editor.registry version 1 (enum_registry / table_registry / relation_registry, §8 / §10 / §11 field names, optional uuid, references by uuid, index / created_at / unknown keys / other registries rejected) with a minimal example; confirmation Dialog (relative path, Table / Enum / Relation counts, Cancel = no change); success Notification (counts and names), Diagnostics, first Table selected; rejection all-or-nothing (no Registry / Physical Table / Raw Data change), Error Notification with up to 10 reasons at file positions without UUID, repeated Import of the same uuid rejected, Import only adds; JSON is input, not an Authority (Registry project.sqlite is the source)"
+          - "Content follows App Editer.md §6 Registry JSON Import / Editor UI.md §9 Registry JSON Import and the implementation: common/registryJsonImport.ts, browser/primitiveAppEditorRegistryImport.ts, browser/primitiveAppEditorService.ts importRegistryJson, and tests test/common|node/registryJsonImport.test.ts, test/browser/primitiveAppEditorRegistryImport.test.ts"
+          - "Manual example verified against the implementation: readRegistryJsonImportFile + createRegistryJsonImportPlan accept it (counts tables 2 / enums 1 / relations 1, references resolve) and registryJsonImportSuccessText yields the documented Notification text"
+          - "docs/operation-manual/README.md: feature index R-10 (🧪), document table, supplement note (main 26cd2cd5, P-3), AI guide constraint; docs/operation-manual/11-findings.md: §2 unconfirmed GUI item, §5 reverification b3aee53 Step 6 P-3 resolved (Issue #283 Owner approval)"
+          - "Test: tools/primitive-app-editor/manual-check/check.ts extended to check 'Command Palette `Category: Title`' and 'Context Menu `Title`' labels against src/vs sources; `node --experimental-strip-types tools/primitive-app-editor/manual-check/check.ts` -> OK: 13 manual files, 895 references checked, 0 finding(s); negative check (mutated command / menu label) reports 2 findings"
+          - "No producer integration fix required; no Code OSS / Primitive App Editor source change"
         remaining: []
 
   - name: "Primitive Library (Issue #286)"
