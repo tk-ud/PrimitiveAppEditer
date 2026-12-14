@@ -78,6 +78,9 @@ class RunController:
 				text = f"report: {rec['report']}\n" + text
 			shot = str(run.artifacts.root / failed.screenshot) if failed.screenshot else ""
 			self.on_detail(text, shot)
+		elif run.forced:
+			# environment outcome (precondition_failed / connection_error): its reason, e.g. workspace isolation failed (§17)
+			self.on_detail(f"{run.forced}: {run.message}", "")
 		# Failed keeps the Retry opportunity: diagnostics and result.yaml are written only for a final result
 		if run.state in (FINISHED, STOPPED) and not self._finalized:
 			self._finalized = True

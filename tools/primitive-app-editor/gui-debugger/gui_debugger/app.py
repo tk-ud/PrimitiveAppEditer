@@ -88,7 +88,7 @@ class Worker(QObject):
 		self.controller.retry()
 
 	def do_regression(self, _):
-		self.session.regression(lambda r: self.log.emit(f"regression {r.checkpoint}: {r.result}"))
+		self.session.regression(lambda r: self.log.emit(f"regression {r.checkpoint}: {r.result}" + (f" ({r.message})" if r.message else "")))
 		self.status.emit(f"diagnostics: {self.session.diagnostics_state}")
 
 

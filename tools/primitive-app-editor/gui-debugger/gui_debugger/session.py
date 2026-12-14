@@ -56,6 +56,7 @@ class Session:
 		self.final_results: dict[str, CheckpointResult] = {}  # final result per Checkpoint id within the current Run Artifact
 		self.diagnostics_state = "idle"
 		self.used_fixture_dirs: set[str] = set()  # §17: a Checkpoint's Fixture directory is run on once per --fixtures root
+		self.workspace_history: dict = {}  # §17: the last Checkpoint run on its Fixture (scope of the unsaved-editor isolation)
 		self.commit = repository_commit(Path(config.roadmap).resolve().parent)
 
 	def reload(self) -> list[CheckpointRow]:
@@ -91,7 +92,8 @@ class Session:
 			return CheckpointResult(checkpoint_id, "not_applicable", [], [], reason)
 		artifacts = self.artifacts or self.new_run_artifacts()
 		layout = FixtureLayout(self.config.fixtures_dir) if self.config.fixtures_dir else None
-		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log, used=self.used_fixture_dirs)
+		gate = WorkspaceGate(layout, timeout_ms=self.config.workspace_timeout_ms, log=artifacts.log, used=self.used_fixture_dirs,
+							 history=self.workspace_history, screenshot_path=artifacts.screenshot_path)
 		return CheckpointRun(gm, self.driver, artifacts, self.statuses, repository_commit=self.commit, tool_version=TOOL_VERSION,
 							 workspace=gate, reload_timeout_ms=self.config.workspace_timeout_ms)
 
@@ -110,7 +112,10 @@ class Session:
 		return self.diagnostics_state
 
 	def regression(self, on_result: Callable[[CheckpointResult], None] | None = None) -> list[CheckpointResult]:
-		"""Run every `regression: true` runnable Checkpoint; a Failed Checkpoint does not stop the loop."""
+		"""Run every `regression: true` runnable Checkpoint; a Failed Checkpoint does not stop the loop.
+
+		Each Checkpoint's result, diagnostics and result.yaml entry are final before the next Checkpoint starts (its workspace
+		switch may close the previous Checkpoint's unsaved editors, §17, and never changes that evidence)."""
 		results: list[CheckpointResult] = []
 		self.new_run_artifacts()
 		for row in self.reload():
@@ -123,9 +128,11 @@ class Session:
 				result = prepared.run()
 				self.record(prepared)
 			results.append(result)
+			self.write_result_file([result])
 			if on_result:
 				on_result(result)
-		self.write_result_file(results)
+		if not results:
+			self.write_result_file([])
 		return results
 
 	@staticmethod

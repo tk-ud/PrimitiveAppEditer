@@ -153,12 +153,40 @@ def check_manifest(directory: Path, fixture: str, profile: str | None, checkpoin
 	return None
 
 
+def manifest_checkpoint(directory: Path) -> str | None:
+	"""The Checkpoint id a Fixture Generator output was generated for (fixture.manifest.json), else None."""
+	try:
+		manifest = json.loads((directory / FIXTURE_MANIFEST_FILE).read_text(encoding="utf-8"))
+	except (OSError, ValueError):
+		return None
+	if not isinstance(manifest, dict) or manifest.get("generator") != FIXTURE_GENERATOR:
+		return None
+	checkpoint = manifest.get("checkpoint")
+	return checkpoint if isinstance(checkpoint, str) and checkpoint else None
+
+
+def is_within(path: str, directory: str) -> bool:
+	"""`path` is `directory` itself or below it (both normalized; no `..` escape)."""
+	p, d = normalize_path(path), normalize_path(directory)
+	try:
+		return os.path.commonpath([p, d]) == d and p != d
+	except ValueError:  # different drives
+		return False
+
+
+ISOLATION_FAILED = "workspace isolation failed"
+
+
 class WorkspaceDriver(Protocol):
 	def workbench_context(self) -> dict: ...  # {"folder": str | None, "user_data_dir": str | None}
 	def open_folder(self, path: str) -> None: ...
 	def reconnect(self, window: str | None, timeout_ms: int) -> None: ...
 	def count(self, chain: list[dict], item: dict | None) -> int: ...
 	def observe(self, chain: list[dict], item: dict | None) -> dict: ...
+	# Checkpoint間の未保存Editorの分離 (§17): [{"label": tab resource label, "path": local file path | None}]
+	def dirty_editors(self) -> list[dict]: ...
+	def revert_and_close_editor(self, label: str) -> None: ...
+	def screenshot(self, path: str) -> None: ...
 
 
 class WorkspaceGate:
@@ -166,11 +194,15 @@ class WorkspaceGate:
 
 	def __init__(self, layout: FixtureLayout | None, *, timeout_ms: int = 30000, poll_interval_s: float = 0.25,
 				 clock: Callable[[], float] | None = None, sleep: Callable[[float], None] | None = None, log: Callable[..., None] | None = None,
-				 used: set[str] | None = None):
+				 used: set[str] | None = None, history: dict | None = None, screenshot_path: Callable[[str, str], Path] | None = None):
 		import time
 		self.layout, self.timeout_ms, self.poll_interval_s = layout, timeout_ms, poll_interval_s
 		# Fixture directories already run on in this Tool session (shared by the Session): never reused (§17)
 		self.used = used if used is not None else set()
+		# Tool session state shared by the Session's gates: `checkpoint` = the last Checkpoint whose steps the gate let run on its
+		# own Fixture Working Directory (the scope of the unsaved-editor isolation, §17)
+		self.history = history if history is not None else {}
+		self.screenshot_path = screenshot_path  # Run Artifact screenshots/<checkpoint id>/<name>.png (§13)
 		self.clock, self.sleep = clock or time.monotonic, sleep or time.sleep
 		self.log = log or (lambda *a, **k: None)
 
@@ -218,6 +250,9 @@ class WorkspaceGate:
 				return (f"connected Workbench user-data-dir {ctx.get('user_data_dir')!r} is not the '{profile}' profile {expected} "
 						f"(start the Workbench with --user-data-dir {expected})")
 		if not same_path(ctx.get("folder"), directory):
+			problem = self.isolate(checkpoint_id, ctx.get("folder"), driver)
+			if problem:
+				return problem
 			self.log("workspace_open", checkpoint=checkpoint.get("id"), folder=str(directory), previous=ctx.get("folder"))
 			driver.open_folder(str(directory))
 			driver.reconnect(pre.get("window"), self.timeout_ms)
@@ -235,6 +270,89 @@ class WorkspaceGate:
 		if profile is not None and not same_path(ctx.get("user_data_dir"), self.layout.profile_directory(fixture, profile)):
 			return "connected Workbench user-data-dir changed during the workspace switch"
 		self.used.add(normalize_path(directory))
+		self.history["checkpoint"] = checkpoint_id
+		return None
+
+	def isolate(self, next_checkpoint: str, folder: str | None, driver: WorkspaceDriver) -> str | None:
+		"""Checkpoint間の未保存Editorの分離 (§17), right before the next Checkpoint's Open Folder (--fixtures only).
+
+		No dirty editor -> nothing happens. Otherwise the evidence (run.jsonl `workspace_isolation`, screenshots/<previous
+		checkpoint>/isolation-dirty.png) is recorded first; then, only when the connected folder is a Fixture Working Directory
+		this Tool session ran the previous Checkpoint on (<root>/<previous checkpoint>/..., manifest generator tooling.gui-fixtures
+		and checkpoint = previous Checkpoint) and every dirty resource is a file inside it, each dirty editor is closed without
+		saving ('View: Revert and Close Editor', tab resolved by resource) and the absence of dirty editors is observed.
+		Out of scope / failure -> nothing is discarded and the reason (`workspace isolation failed: ...`) is returned for the next
+		Checkpoint's precondition_failed. The previous Checkpoint's result / evidence are final before this runs and untouched."""
+		from .runner import ConnectionLost  # local import: runner -> gui_map -> this module
+		try:
+			dirty = driver.dirty_editors()
+		except ConnectionLost:
+			raise
+		except Exception as e:
+			self.log("workspace_isolation", checkpoint=self.history.get("checkpoint"), next_checkpoint=next_checkpoint, folder=folder,
+					 dirty_editors=None, result="failed", cause=f"dirty editors could not be read: {e}")
+			return f"{ISOLATION_FAILED}: dirty editors could not be read: {e}"
+		if not dirty:
+			return None
+		previous = self.history.get("checkpoint")
+		paths = [self._relative(e, folder) for e in dirty]
+		evidence_checkpoint = previous or next_checkpoint
+		shot: str | None = None
+		shot_error: str | None = None
+		if self.screenshot_path is not None:
+			target = self.screenshot_path(evidence_checkpoint, "isolation-dirty")
+			try:
+				driver.screenshot(str(target))
+				shot = str(target)
+			except Exception as e:  # without its evidence nothing is discarded
+				shot_error = str(e) or type(e).__name__
+		self.log("workspace_isolation", checkpoint=previous, next_checkpoint=next_checkpoint, folder=folder, dirty_editors=paths,
+				 screenshot=shot, result="detected")
+		cause = shot_error and f"the evidence screenshot could not be taken ({shot_error})"
+		if cause is None:
+			cause = self._out_of_scope(previous, folder, dirty)
+		if cause is None:
+			try:
+				for e in dirty:
+					driver.revert_and_close_editor(e["label"])
+				if not self._wait(lambda: not driver.dirty_editors()):
+					remaining = [self._relative(e, folder) for e in driver.dirty_editors()]
+					cause = f"dirty editors remain after Revert and Close Editor: {remaining}"
+			except ConnectionLost:
+				raise
+			except Exception as e:
+				cause = f"Revert and Close Editor failed: {e}"
+		if cause is None:
+			self.log("workspace_isolation", checkpoint=previous, next_checkpoint=next_checkpoint, folder=folder, dirty_editors=paths,
+					 result="isolated")
+			return None
+		self.log("workspace_isolation", checkpoint=previous, next_checkpoint=next_checkpoint, folder=folder, dirty_editors=paths,
+				 result="failed", cause=cause)
+		return f"{ISOLATION_FAILED}: {cause}; dirty_editors={paths}"
+
+	@staticmethod
+	def _relative(editor: dict, folder: str | None) -> str:
+		"""Working Directory relative path of a dirty resource inside `folder`, else its label (untitled / outside)."""
+		path = editor.get("path")
+		if path and folder and is_within(path, folder):
+			return Path(os.path.relpath(normalize_path(path), normalize_path(folder))).as_posix()
+		return editor.get("label") or ""
+
+	def _out_of_scope(self, previous: str | None, folder: str | None, dirty: list[dict]) -> str | None:
+		"""None when the isolation may discard the dirty editors (the Tool-owned Fixture of the previous Checkpoint), else why not."""
+		if self.layout is None:
+			return "no fixtures directory configured (--fixtures)"
+		if previous is None:
+			return "no earlier Checkpoint of this Tool session ran on a Fixture Working Directory"
+		if folder is None:
+			return "the connected Workbench has no single folder open"
+		if not same_path(Path(folder).parent, Path(self.layout.root).resolve() / previous):
+			return f"the connected folder {folder} is not a Fixture Working Directory of the previous Checkpoint {previous}"
+		if manifest_checkpoint(Path(folder)) != previous:
+			return f"{Path(folder) / FIXTURE_MANIFEST_FILE} does not name generator {FIXTURE_GENERATOR} / checkpoint {previous}"
+		outside = [e.get("label") or "" for e in dirty if not (e.get("path") and is_within(e["path"], folder))]
+		if outside:
+			return f"dirty editors outside the Fixture Working Directory (untitled / other files): {outside}"
 		return None
 
 	@staticmethod
