@@ -5322,6 +5322,92 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Renderer Library (Issue #291)"
+    # Issue #291 Owner judgement (the Core Renderer Primitives Gauge / Sprite / Text hold in the generated Application through a common Renderer Contract and environment / framework specific Renderer Library).
+    # Added by design_change. Builds on the Primitive Library (#286), generated Runtime (#287) and Asset Resource (#288) bundles; renderer.primitive-catalog implemented history is not rewritten.
+    bundle:
+      - id: "renderer.library-contract"
+        title: "Renderer Contract, Renderer Library Registry and the Editor runner (App Editer.md §27 Renderer Library / Renderer Library Registry / Renderer Conformance): common/rendererLibrary/ holds contract.ts (executor / name / inputs, Projection shapes with defaults and the Sprite asset kind image | sprite, error cases, Presentation semantics: canvas constants equal to debugCanvasViewport, Gauge fill = clamp(value, 0, 1), Text value, Sprite image at position / scale with visible, Gauge / Text stacked in Binding order), projection/typescript/ (the Gauge / Sprite / Text projections moved from rendererPrimitive.ts under the Primitive Library typescript dependency rules; rendererPrimitive.ts keeps every public export and Load / Projection result, the Sprite asset gains resource and rejects a kind other than image | sprite) and registry.ts (executor x language x framework with environments; workbench-dom presentation = the existing Debug Viewer Application Canvas; Registry Validate for uniqueness, values, path existence, Catalog match and contract.ts = rendererPrimitive.ts definitions); vectors/<executor>.json cover normal / default (unbound, null) / boundary (Gauge clamp ends, scale 0, visible false) / error (type mismatch, non-finite, incompatible asset kind, unresolved asset, Asset bound to a state input) with a vector JSON schema check; rendererLibraryResources.ts embeds projection/typescript with a drift check; the Debug Viewer Application Canvas draws the Sprite Asset image through the Asset Editor image preview URI instead of the source text. test/common runs every vector through the projection and layoutDebugCanvas without rewriting or skipping cases."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§27 Renderer Library"
+              - "§27 Renderer Library Registry"
+              - "§27 Renderer Conformance"
+              - "§27 Application Canvas Projection"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§27 Primitive Renderer Catalog"
+              - "§28 renderer_registry"
+              - "§29 Asset"
+              - "§17 Primitive Library"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "renderer.primitive-catalog"
+          - "editor.debug-viewer-surface"
+          - "editor.renderer-asset-editor"
+          - "asset.registry-persistence"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "renderer.library-react"
+        title: "React Presentation of the Renderer Library and its runner (App Editer.md §27 Renderer Library / Renderer Conformance, §31 Renderer Library Integration Application Contract): common/rendererLibrary/presentation/react/ holds support.tsx (RendererCanvas layout with the contract canvas constants and identity camera, error element with data-pae-renderer-error, onRendererError notification) and gauge.tsx / sprite.tsx / text.tsx importing only react and the projection/typescript sources; every element carries data-pae-renderer (executor) and data-pae-item (binding uuid); .tsx sources stay outside the Code OSS build; rendererLibraryResources.ts embeds presentation/react with the drift check; registry.ts registers the react presentations (environment browser). tools/primitive-app-editor/renderer-library-conformance/react (package.json pinning react / react-dom, tsc type check, npm test) renders every vector with react-dom/server and compares the Presentation semantics from the marker attributes without rewriting or skipping cases. Evidence records the npm test result; an unexecuted runner is not counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§27 Renderer Library"
+              - "§27 Renderer Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§27 Renderer Library Registry"
+              - "§31 Renderer Library Integration"
+              - "§31 Asset Resource Integration"
+        depends_on:
+          - "renderer.library-contract"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.renderer-library-integration"
+        title: "Build integration of the Renderer Library and Renderer E2E (App Editer.md §31 Renderer Library Integration, Deploy Configuration.md 7.2 E2E step 14): PostgreSQL Web Application Output emits the used Core executors' projection / react sources to ui/lib/renderer-library/ (deterministic paths, collision with Application code rejected, unused executors and the backend excluded); generated ui/lib/renderers.tsx composes Core components from the Library and Application Renderers from ui/application/renderers.(tsx|ts), rejects an Application registration of a Core executor with RendererRegistrationError and an executor without implementation with RendererResolveError, and removes the GenericRenderer JSON fallback; renderer values come from the Frontend Runtime Host state (Initial State includes the rows of Renderer Bindings; ui/lib/runtime/ is emitted for Renderer-only Applications with an empty Plan; redraw on every frame completion; asset inputs receive resolveAsset descriptors) and ui/app/page.tsx renders RendererCanvas as a client component keeping the Application routes nav; Renderer Validate gains Registry Validate, Core Resolve (browser / react), inputs = Renderer Contract and Sprite asset kind image | sprite as stage Renderer BuildValidationError, and lists Application Renderer executors in the Build Log; existing applicationCodeIntegration tests that assume Application precedence over Core are updated to the reject contract. Verification: Deploy Configuration.md 7.2 step 14 on a real docker compose with the Editor stopped compares, for the same Renderer Binding / input values / Asset, the Editor Preview Application Canvas and the generated Renderer Canvas (Gauge fill and value text, Text, Sprite image SHA-256 = Asset Manifest, position / scale / visible), redraw after frame / setInput, Build rejects for missing Asset / incompatible kind / incompatible executor, generated UI rejects for Core-name registration and missing executor without JSON display, and an Application Renderer rendered through the existing path. Hand-written same-name Renderers, generic JSON output, file presence or Editor Preview success alone are never counted as success."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Renderer Library Integration"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§27 Renderer Library Registry"
+              - "§31 Generated Function Runtime"
+              - "§31 Asset Resource Integration"
+              - "§31 Application Code Integration"
+              - "§31 Build Validation"
+              - "§31 Web Application Program"
+              - "§24 Runtime State"
+        depends_on:
+          - "renderer.library-react"
+          - "build.generated-runtime-integration"
+          - "build.asset-web-integration"
+          - "build.application-code-integration"
+          - "build.validation"
+          - "completion.end-to-end"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
