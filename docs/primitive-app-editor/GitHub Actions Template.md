@@ -2,7 +2,7 @@
 
 > **状態:** 採用（Issue #293 Owner決定。roadmap section "GitHub Actions Template (Issue #293)" に登録。Bundle配分は§10、決定事項は§11）  
 > **Authority:** GitHub Actions Template仕様SSOT（GitHub Actions Template Definition / Editor共通GitHub Actions Template Registry / Workflow Scaffold / 組込みTemplate Directory Tree Projection / 検証契約）  
-> **対象:** `github-actions.template-registry` / `github-actions.template-ui` / `github-actions.directory-tree-verification`  
+> **対象:** `github-actions.template-registry` / `github-actions.template-ui` / `github-actions.directory-tree-verification` / `tooling.gui-maps-github-actions-template`  
 > **目的:** Application制作時に、Editor共通Template Registryに登録されたGitHub Actions Workflow Templateを選択し、Project Working Directoryの`.github/workflows/`へ明示的にScaffoldできること。初期の組込みTemplateとして、AIによるApplication Repository探索を補助するDirectory Tree Projection（単一の`directory.json`）を提供する。
 
 ## 1. Purpose / Scope
@@ -368,6 +368,9 @@ github-actions.template-ui (not started)
 github-actions.directory-tree-verification (not started)
   -> 検証用Application Repositoryでの実GitHub Actions実行による§7契約の検証とevidence
   -> depends_on github-actions.template-registry, github-actions.template-ui
+tooling.gui-maps-github-actions-template (not started)
+  -> GUI Debug Tool.md §17 designed_pending (GitHub Actions Template) の2 CheckpointのGUI Map YAML作成とdesigned blockへの移動
+  -> depends_on github-actions.template-ui, tooling.gui-debugger
 ```
 
 ### 検証契約

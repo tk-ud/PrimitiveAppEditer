@@ -5501,6 +5501,29 @@ section:
         evidence: []
         remaining: []
 
+      - id: "tooling.gui-maps-github-actions-template"
+        title: "GUI Maps of the GitHub Actions Template Checkpoints (GUI Debug Tool.md §17 designed_pending, GitHub Actions Template): create tools/primitive-app-editor/gui-debugger/maps/ GUI Map YAML for cp.build.github-actions-template-registrar (writes profile, fixture empty-project + profile clean / invalid-github-actions-template) and cp.build.github-actions-scaffold (writes working-directory, fixture empty-project + profile clean) following their §17 design (bundles / condition.require on registered bundles, writes, Fixture name, locators only from the markers rendered by the implemented UI code), move both entries from designed_pending_github_actions_template to the designed block, and extend tests/test_designed_maps.py (designed count, empty pending block check). GUI execution is README GUI Verification Cycle step 4 and is not a completion condition."
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Checkpoint Coverage"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§5 UI / Registrar Integration"
+              - "§6 Workflow Scaffold"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "github-actions.template-ui"
+          - "tooling.gui-debugger"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
