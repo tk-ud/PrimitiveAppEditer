@@ -4872,6 +4872,30 @@ section:
           - "Verification after the code point fix (measured on Node 24, tsc-compiled out/, npm run test-node): test/node/primitiveLibrary.test.ts + test/common/dataPrimitive.test.ts -> 57 passing, 0 failing, including 'Filter: every case of vectors/filter.json' through the Registry and through dispatch. Mutation check: with the previous support.ts (UTF-16 code unit operators) and the new vectors, the Filter vectors test fails ('lt on text is code point order ...': [{s:'a'}] != expected). eslint on the changed files -> 0 findings. Earlier full measurement on 737ae57e: 794 passing, 0 failing; CI on 737ae57e was green."
         remaining: []
 
+      # Issue #318 (PR #317 audit, non-blocking separate point). Added by design_change. Comment-only fix:
+      # no change to the text order contract (code point order, Issue #316) or to any behavior.
+      - id: "function.primitive-library-text-order-comment"
+        title: "TypeScript Primitive Library text order comment (App Editer.md §17 Primitive Library Conformance text rule, §17 Data Primitive record comparison): the doc comment of compareTextCodePoints in common/primitiveLibrary/typescript/support.ts states unambiguously that the function implements code point order and that the JavaScript string relational operators (<, >) compare UTF-16 code units instead, giving the different result only for an outside-BMP code point vs U+E000-U+FFFF (e.g. compareTextCodePoints: U+FF5E < U+1F600; operators: U+1F600 < U+FF5E); no wording reads as if the operator order were the Library's order. Comment only: compareTextCodePoints / dataCompare behavior, exports, vectors and tests unchanged; primitiveLibraryResources.ts is regenerated from the directory sources (generate.ts --check exits 0, drift check test passes) and the existing Primitive Library tests stay green."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§17 Primitive Library Conformance"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§17 Primitive Library"
+              - "§17 Data Primitive"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+        depends_on:
+          - "function.primitive-library-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "function.primitive-library-csharp"
         title: "C# Primitive Library (App Editer.md §17 Primitive Library / Primitive Library Conformance): csharp/Support.cs + one file per executor for all 32 catalog executors (.NET standard library only, Library-specific namespace / type names), Save / Load produce the Persistence Request only; registry.ts csharp entries (environments [dotnet]) and Library Resource embedding; tools/primitive-app-editor/primitive-library-conformance/csharp runs every vectors/ case with dotnet test without rewriting or skipping cases (numeric rule: bit equality except transcendental functions within 1e-12 relative, non-finite results are errors, text compared by code point); Registry Validate rejects a catalog executor without a csharp implementation. Evidence records the dotnet test result; an unexecuted runner is not counted as success."
         reference:
