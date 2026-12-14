@@ -45,6 +45,7 @@
 | Deploy | GUI で Export した Output での docker compose の実行、`windows_wsl2` / `macos` ホスト、setup script の実行、宣言した依存を含む image build | compose の手順と生成アプリの動作は Deploy E2E (CI) で確認済 ([B-10](08-build-deploy.md#b-10-生成物の実行-editor-外))。左記は実行していない |
 | AI | AI coding extension を使った実作業 | 実行していない |
 | 開発ツール | GUI Debug Tool、roadmap MCP の実行 | 実行していない (gui-fixtures のみ実行。Deploy E2E は CI の実行結果を参照: [B-10](08-build-deploy.md#b-10-生成物の実行-editor-外)) |
+| Registry JSON Import | [R-10](02-registry.md#r-10-registry-json-import) の実機 GUI 操作 (Explorer Context Menu / Command Palette からの実行、確認 Dialog・Notification・Selection の表示) | 自動テスト (【契約テスト】) で確認した範囲のみ記述 |
 | Application コード制作 | [12](12-application-code.md) の C-01〜C-05 の実機 GUI 操作 (Explorer でのファイル作成、Build / Export Configuration の `Dependencies` 一覧の表示、unique / array の Inspector 操作) | 自動テスト (【契約テスト】) で確認した範囲のみ記述。GUI 観測は GUI Debug Tool の Checkpoint の対象 |
 
 ## 3. スクリーンショット網羅状況
@@ -81,3 +82,11 @@ Application 制作検証 (Step 6) の発見事項 N-01〜N-19 の分類は [tria
 | N-13 | App Explorer からファイルを作成できない | 現行契約どおり (作成は Code OSS 標準 Explorer) | [12 本章の前提](12-application-code.md) |
 | N-15 | 本書に Application コード制作と Deploy 手順の記載がない | 解決済: Bundle `docs.operation-manual-application-code` (本追補) | [12](12-application-code.md)、[B-10](08-build-deploy.md#b-10-生成物の実行-editor-外) |
 | N-02, N-07, N-10, N-11, N-12, N-14 | writable の意味、Core Primitive の Program、Raw Data の行順、Row N 表示、Declaration の診断ログ、Scaffold の連番 | 現行契約どおり、または Owner 判断・原因確定待ち (triage §2.3 / §2.4) | なし |
+
+## 5. 再検証 (main b3aee53) Step 6 事前確認の対応状況
+
+再検証の事前確認 P-1〜P-3 は [step6/README.md](../verification/reverification-b3aee53/step6/README.md) にあります。本書に関する項目と対応は次のとおりです。
+
+| ID | 発見事項 | 対応 | 本書の記載 |
+| --- | --- | --- | --- |
+| P-3 | 本書に Registry JSON Import (Explorer Context Menu `Import into Registry` / Command Palette `Primitive App Editor: Import Registry JSON`) の操作手順が無い (本書の更新 #274 は JSON Import の実装 #277 より前) | 解決済: Bundle `docs.operation-manual-registry-json-import` (本追補。Issue #283 Owner 承認) | [R-10](02-registry.md#r-10-registry-json-import) |

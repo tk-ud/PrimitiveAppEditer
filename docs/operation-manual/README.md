@@ -16,6 +16,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 | スクリーンショット | 全て上記 commit の実機 (Windows 10, `--locale=en`, 既定設定 + simple Open Folder dialog) から取得。 |
 | 確認範囲の表記 | **確認済**: 実機で操作し結果を確認した。**未確認**: 実機で操作・確認していない。未確認の操作は確定手順として書かない。**【設計】**: 実機ではなく設計資料・実装コード・画面上の説明文から記述した内容 (動作は実機未確認)。**【契約テスト】**: 実機 GUI ではなく、実装の自動テスト (単体テスト・生成コード契約テスト・Deploy E2E) の結果から記述した内容 (テストが確認した範囲の動作は確定。GUI の操作は実機未確認)。**内部機能**: GUI を持たない機能で、設計資料と実装コードから責務を記述した。 |
 | 追補 (Application コード制作) | [12. Application コード制作](12-application-code.md) と [B-10](08-build-deploy.md#b-10-生成物の実行-editor-外) の手順は `main` の commit `49f30516` 時点の設計資料・実装・自動テスト (Step 6 再検証 N-15 の対応) から記述した。実機スクリーンショットは無い。 |
+| 追補 (Registry JSON Import) | [R-10](02-registry.md#r-10-registry-json-import) は `main` の commit `26cd2cd5` 時点の設計資料・実装・自動テスト (再検証 b3aee53 Step 6 事前確認 P-3 の対応) から記述した。実機スクリーンショットは無い。 |
 | Human Quality Test | 本書の作成は Human Quality Test の完了を意味しない。 |
 
 ## 文書構成
@@ -24,7 +25,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 | --- | --- | --- |
 | 0 | [README.md](README.md) (本書) | 位置づけ、文書構成、機能一覧と索引、AI 向け利用ガイド |
 | 1 | [01-workbench-project.md](01-workbench-project.md) | Workbench 画面構成、Project の作成・Open・切替・失敗、Status Bar、Bottom Panel、App Explorer / Code Editor |
-| 2 | [02-registry.md](02-registry.md) | Registry (Table / Column / Relation / Enum / Function / Renderer) の作成・構造編集・削除、Registry Editor |
+| 2 | [02-registry.md](02-registry.md) | Registry (Table / Column / Relation / Enum / Function / Renderer) の作成・構造編集・削除、Registry Editor、Registry JSON Import |
 | 3 | [03-inspector.md](03-inspector.md) | Registry Driven Inspector (Select → Inspect → Edit → Save)、Help、Validation |
 | 4 | [04-data.md](04-data.md) | Data (Physical Table 表示、Raw Data の Data Grid、行の追加・編集・削除) |
 | 5 | [05-function-binding-graph.md](05-function-binding-graph.md) | Binding Section、Function Binding Component、Functions View、Input Discovery、Function Graph |
@@ -75,6 +76,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
 | R-07 | Registry 定義の削除 | ⚠️ | [02 §7](02-registry.md#r-07-registry-定義の削除) |
 | R-08 | 同名定義の識別 (UUID Identity) | ⚠️ | [02 §8](02-registry.md#r-08-同名定義の識別) |
 | R-09 | Function 定義 (function_registry) の扱い | ⚠️ | [02 §9](02-registry.md#r-09-function-定義-function_registry) |
+| R-10 | Registry JSON Import (Explorer Context Menu `Import into Registry` / Command Palette `Primitive App Editor: Import Registry JSON`) | 🧪 | [02 §10](02-registry.md#r-10-registry-json-import) |
 
 ### Inspector
 
@@ -178,6 +180,7 @@ Primitive App Editor (以下 PAE) の実装済み機能と操作方法を、実�
    - Table / Column の name は小文字 snake_case で、Table の name は重複できない。同名に見せたい場合は label を使う ([名前の規則](02-registry.md#名前-name-と表示名-label-の規則))。
    - **新しい Function (function_registry) は GUI から作らない。** `functions/**/*.function.json` の Declaration を置くと Function Scan が登録し、Function Binding の候補になる ([C-02](12-application-code.md#c-02-function-definition-declaration)、[R-09](02-registry.md#r-09-function-定義-function_registry))。
    - Application 固有の処理・画面・外部 package・認証は、Working Directory の Application コードと宣言ファイルで作り、Build が統合する。生成ファイル (`build/` 配下) は編集しない ([12](12-application-code.md))。
+   - 多数の Table / Enum / Relation をまとめて作る場合は、Working Directory の JSON file に書いて Registry JSON Import で一括追加できる。Import は追加だけ (既存定義の更新・置換は不可) で、1 件でも不正なら何も登録されない。JSON は入力であり、登録後の正本は Registry ([R-10](02-registry.md#r-10-registry-json-import))。
    - Raw Data のセル値は Data Grid 上で直接編集しない。行を選択して Inspector で編集する ([D-03](04-data.md#d-03-行の値編集))。
    - Debug Viewer の直接操作は Runtime Memory のみを変え、Raw Data / SQLite へ保存しない ([V-04](07-debug-viewer-runtime.md#v-04-entity-選択と直接操作))。
    - Editor は生成物 (docker compose / setup script / 生成アプリ) を実行しない。実行は利用者自身が行う ([B-10](08-build-deploy.md#b-10-生成物の実行-editor-外))。生成 API は既定で認証なしで応答するため、公開する場合は保護を登録する ([C-05](12-application-code.md#c-05-生成-endpoint-の保護-認証認可--cors))。
