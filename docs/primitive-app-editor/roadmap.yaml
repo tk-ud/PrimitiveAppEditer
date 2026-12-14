@@ -4782,8 +4782,16 @@ section:
           - "tooling.gui-debugger-command-focus"
           - "build.deploy-inspector-configuration-sync"
           - "tooling.gui-maps-registry-json-import"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "F-2: tools/primitive-app-editor/gui-debugger/maps/cp.build.export-checklists.yaml s14 keeps host / template expects and adds output-path input_value text_equals '', validation data-pae-state equals 'invalid' (was 'valid'), action disabled; report.summary and header comment follow App Editer.md §31 Build Configuration Persistence; s01-s13 unchanged"
+          - "F-3: maps/cp.build.export-selection-persistence.yaml inserts wait step s07b (no target, no fixed sleep) between s07 and s08 expecting role tab:extra.ts within editor visible, aria-selected equals 'true', and css .monaco-editor[data-uri$=\"/scripts/extra.ts\"] (justified) focused; header comment updated; other steps unchanged"
+          - "F-1: maps/cp.build.deploy-template-registrar.yaml bundles / condition.require and docs/primitive-app-editor/GUI Debug Tool.md §17 designed bundles add build.deploy-inspector-configuration-sync; steps / expects unchanged"
+          - "Step diff vs HEAD~: no step removed; only s14 changed (export-checklists), s07b added (export-selection-persistence), registrar steps unchanged"
+          - "tests/test_designed_maps.py: test_export_checklists_s14_expects_the_kept_empty_output_path, test_export_selection_persistence_waits_for_the_new_editor_before_the_command, test_deploy_template_registrar_requires_the_inspector_configuration_sync, plus test_every_designed_checkpoint_has_a_valid_map_following_its_design (designed / map bundle equality, §9 loader validation)"
+          - "cd tools/primitive-app-editor/gui-debugger && python3 -m pytest -q tests: 155 passed, 37 skipped (same skips as before the change), 584 subtests passed"
+          - "commit 725f9fcb"
+          - "No earlier producer bundle required an integration fix"
         remaining: []
 
       - id: "docs.operation-manual-registry-json-import"
