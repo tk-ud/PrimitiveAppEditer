@@ -6,7 +6,7 @@
 
 import assert from 'assert';
 import { readdirSync, readFileSync } from 'fs';
-import { join, resolve } from 'path';
+import { join, resolve } from '../../../../../base/common/path.js';
 import { FileAccess } from '../../../../../base/common/network.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { dispatch, UnknownFunctionException } from '../../common/functionDispatcher.js';
@@ -201,12 +201,12 @@ suite('Primitive App Editor - Primitive Library layout and Library Resource (17.
 		for (const file of files) {
 			const vector = JSON.parse(readFileSync(join(libraryDir, 'vectors', file), 'utf8')) as IVectorFile;
 			assert.ok(primitiveLibraryRegistry.some(entry => entry.executor === vector.executor), file);
-			assert.ok(vector.cases.some(item => 'value' in item.expect), `${file}: a normal case`);
-			assert.ok(vector.cases.some(item => 'error' in item.expect), `${file}: an error case`);
+			assert.ok(vector.cases.some(item => !isErrorExpect(item.expect)), `${file}: a normal case`);
+			assert.ok(vector.cases.some(item => isErrorExpect(item.expect)), `${file}: an error case`);
 			assert.ok(vector.cases.length >= 3, `${file}: normal / boundary / error`);
 			for (const item of vector.cases) {
 				assert.deepStrictEqual(Object.keys(item).filter(key => key !== 'kinds'), ['name', 'constructor', 'input', 'parameters', 'expect'], `${file}: ${item.name}`);
-				assert.ok(('value' in item.expect) !== ('error' in item.expect), `${file}: ${item.name}`);
+				assert.deepStrictEqual(Object.keys(item.expect), [isErrorExpect(item.expect) ? 'error' : 'value'], `${file}: ${item.name}`);
 			}
 		}
 	});
@@ -219,6 +219,10 @@ interface IVectorCase {
 	readonly input: Readonly<Record<string, unknown>>;
 	readonly parameters: Readonly<Record<string, unknown>>;
 	readonly expect: { readonly value: unknown } | { readonly error: true };
+}
+
+function isErrorExpect(expect: IVectorCase['expect']): expect is { readonly error: true } {
+	return Object.prototype.hasOwnProperty.call(expect, 'error');
 }
 
 interface IVectorFile {
@@ -261,7 +265,7 @@ suite('Primitive App Editor - Primitive Library Conformance, typescript runner (
 				// absent key = the Function Definition Contract default; null is a value, never absent.
 				const args = { ...item.constructor, ...item.input, ...item.parameters };
 				const where = `${vector.executor} / ${item.name}`;
-				if ('error' in item.expect) {
+				if (isErrorExpect(item.expect)) {
 					assert.throws(() => implementation.evaluate(args, item.kinds ?? {}), Error, where);
 					assert.throws(() => dispatch(vector.executor, args, item.kinds ?? {}), Error, `${where} (dispatch)`);
 					continue;
