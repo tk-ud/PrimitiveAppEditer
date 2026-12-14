@@ -215,7 +215,8 @@ export function requireStoryIndex(value: unknown, where: string): number {
 /**
  * record comparison: scalar = text | finite number | bool | null; eq / ne = strict scalar match (same kind and value),
  * a record without the field (own key) does not match; lt / le / gt / ge hold only when both are numbers or both are
- * text (text in UTF-16 code unit order), otherwise they do not hold.
+ * text (text as a Unicode code point sequence, ordered by code point, locale independent: 17. Primitive Library
+ * Conformance), otherwise they do not hold.
  */
 export type DataScalar = string | number | boolean | null;
 
@@ -280,12 +281,34 @@ export function dataCompare(op: CompareOperator, record: Readonly<Record<string,
 	if (!member.present || !((typeof left === 'number' && typeof value === 'number' && Number.isFinite(left)) || (typeof left === 'string' && typeof value === 'string'))) {
 		return false;
 	}
+	const order = typeof left === 'number' ? (left < (value as number) ? -1 : left > (value as number) ? 1 : 0) : compareTextCodePoints(left as string, value as string);
 	switch (op) {
-		case CompareOperator.Lt: return left < value;
-		case CompareOperator.Le: return left <= value;
-		case CompareOperator.Gt: return left > value;
-		case CompareOperator.Ge: return left >= value;
+		case CompareOperator.Lt: return order < 0;
+		case CompareOperator.Le: return order <= 0;
+		case CompareOperator.Gt: return order > 0;
+		case CompareOperator.Ge: return order >= 0;
 	}
+}
+
+/**
+ * text order (17. Primitive Library Conformance): both texts as Unicode code point sequences, compared code point by
+ * code point (locale independent); an equal prefix with fewer code points sorts first. Unlike the JavaScript string
+ * operators (UTF-16 code unit order), a code point outside the BMP sorts after every BMP code point (U+FF5E < U+1F600).
+ * Returns a negative number, 0 or a positive number.
+ */
+export function compareTextCodePoints(left: string, right: string): number {
+	let i = 0;
+	let j = 0;
+	while (i < left.length && j < right.length) {
+		const a = left.codePointAt(i)!;
+		const b = right.codePointAt(j)!;
+		if (a !== b) {
+			return a < b ? -1 : 1;
+		}
+		i += a > 0xFFFF ? 2 : 1;
+		j += b > 0xFFFF ? 2 : 1;
+	}
+	return (i < left.length ? 1 : 0) - (j < right.length ? 1 : 0);
 }
 
 // #endregion

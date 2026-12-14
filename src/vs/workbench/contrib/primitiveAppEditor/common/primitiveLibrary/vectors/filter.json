@@ -71,7 +71,7 @@
 			}
 		},
 		{
-			"name": "lt on text (code order)",
+			"name": "lt on text (code point order)",
 			"constructor": {
 				"op": "lt"
 			},
@@ -96,6 +96,186 @@
 				"value": [
 					{
 						"s": "B"
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text is code point order (BMP U+FF5E < U+1F600 outside BMP)",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "😀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			}
+		},
+		{
+			"name": "le on text is code point order (outside BMP)",
+			"constructor": {
+				"op": "le"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "😀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			}
+		},
+		{
+			"name": "gt on text is code point order (U+1F600 > U+FF5E)",
+			"constructor": {
+				"op": "gt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "～"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "😀"
+					}
+				]
+			}
+		},
+		{
+			"name": "ge on text is code point order (surrogate pair vs U+E000-U+FFFF boundary)",
+			"constructor": {
+				"op": "ge"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					},
+					{
+						"s": "a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": ""
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "～"
+					},
+					{
+						"s": "😀"
+					},
+					{
+						"s": ""
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text: U+FFFF sorts before U+10000, an equal prefix with more code points is greater",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "￿￿"
+					},
+					{
+						"s": "𐀀a"
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "𐀀"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "￿￿"
 					}
 				]
 			}
