@@ -2476,7 +2476,7 @@ Context 間の依存
     B.contexts の各 Context は A.contexts に含まれなければならない
     -> 違反は Build Validation reject (Context 間の状態同期・通信を暗黙に導入しない)
   = Preview では全 Binding が同じ editor 環境で実行されるため、この規則で Preview を reject しない
-  = 生成 Application の Context ごとの Execution Plan / Source Resolve / Loop は本節の範囲外 (生成 Runtime の実行契約は別 Issue の設計に従う)
+  = 生成 Application の Context ごとの Execution Plan / Source Resolve / Loop は §22 Runtime Contract / §31 Generated Function Runtime に従う
 
 Host 能力
   = Save / Load (§17 Persistence Primitive) は Persistence Request を処理する Runtime Host を必要とする
@@ -2782,7 +2782,8 @@ Runtime Loop
 ```text
 Runtime Host
   = Runtime Loopを駆動し、Storageへのアクセスを持つ実行環境
-  = Debug Viewer Preview / Build Output Application Runtime 等
+  = Debug Viewer Preview / Build Output Application Runtime (§31 Generated Function Runtime の Frontend / Backend Runtime Host) 等
+  = どの Runtime Host も同じ Runtime Contract (§22 Runtime Contract) を実行する
   != Registry / Raw Data / Binding Authority
   != What-to-Save / When-to-Save Authority (§32 Application Responsibility)
 
@@ -2850,6 +2851,80 @@ Save / Load の結果を利用する Binding
 ```
 
 Save / Loadは同期的なFunction Outputを持たないため、function_output Chain (§20 Chain) のproducerにしない。この規則により、Load失敗 / 不在時に依存Bindingのfunction_outputが未提供になる状態は発生しない。Result frameのtarget反映はRuntime Stateの通常のTarget Mergeであり、Runtime Loopは引き続きSQLiteへアクセスしない。Persistence Resultが渡されないframe (Request未発行、またはRuntime Host未処理) では、Save / Load Bindingのtargetは変更しない。
+
+### Runtime Contract
+
+Function Runtime の実行契約 (§19 Source、§20、§21、§22 Load / Execute / Loop / Persistence Request、§23、§24) は Runtime Host に依存しない共通意味論とする (Issue #287 Owner判断)。Editor Preview (Debug Viewer 等) と生成 Application の各 Execution Context (§31 Generated Function Runtime) は同じ契約を実装し、同じ入力に対して同じ結果を返す。Host が異なることを理由に意味論を変えない。
+
+```text
+Runtime Contract (Host 非依存)
+  入力
+    = Application Definition の function_registry / function_binding / function_dependency / table_registry (address 解決)
+    + Initial State (Load 時点の entity 値。Editor = Raw Data、生成 Application = §31 Generated Function Runtime の Load)
+    + Frame Input 系列 { time, progress, input, events, persistence? }
+  出力 (frame ごと)
+    = Frame Result { executed (Execution Plan順), targets (書込み値), persistence (Request、Execution Plan順), diagnostics }
+    + Next State (target 値、functions[binding].output、time / progress / input / events)
+    または frame reject (error。Runtime State 不変、Request 破棄、Frame Result なし)
+```
+
+```text
+Load
+  = §22 Load (Validate -> Executor Resolve -> Constructor Bind -> Runtime Address Resolve -> Execution Plan)
+  = Execution Plan の順序 = §20 Order (dependency が primary、独立 node は index)。Editor Runtime と同じ決定的順序
+  = cycle / 未保存 Dependency / function_output producer が Save / Load / 未知 executor / 未解決 address -> Load reject (Runtime を開始しない)
+
+Trigger (execution.kind)
+  tick  = 毎 frame 実行
+  input = frame input に Binding の input source key のいずれかが存在する frame で実行
+          (input source を持たない Binding は frame input が1件以上ある frame)
+  event = frame events に Binding の event source key のいずれかが存在する frame で実行
+          (event source を持たない Binding は event が1件以上ある frame)
+
+Source Resolve
+  constant        = Binding の value
+  state           = Current State (frame 開始時点) の address の値。同 frame 内の書込みを読まない
+  input           = frame input[key] (key 不在 -> frame reject)
+  time / progress = frame の time / progress (有限数でない -> frame reject)
+  event           = frame events のうち key が一致するもの (到着順の配列。無ければ空配列)
+  function_output = 同 frame で Execution Plan 上先に実行された producer の output (未実行 -> frame reject)
+
+Target Merge
+  = §21 (Base State = Current State の target 値、overwrite / overlay、§21 Merge Dispatch)
+  = 同一 target に異なる value kind -> frame reject。json overlay -> Load reject
+
+Atomicity
+  = frame 全体が成功した場合のみ Next State を commit する
+  = いずれかの step が reject -> Runtime State 全体不変、Persistence Request 破棄、error を Runtime Host へ返す
+
+Persistence
+  = §22 Persistence Request / Persistence Result Reflection に従う。Request を処理する Persistence Host は Runtime Contract に含めない (§32、Host 側の責務)
+
+Runtime State
+  = transient (§24)。Runtime は Storage (SQLite / PostgreSQL) を読み書きしない (Initial State の Load と Persistence Host を除く)
+```
+
+#### Runtime Conformance
+
+```text
+Runtime Conformance Vectors
+  = Host 非依存のテストデータ (Application Definition の部分集合 / Initial State / Frame Input 系列 / frame ごとの期待結果 or reject)
+  = 同じ vectors を Editor Runtime (runtimeLoop) / 生成 TypeScript Runtime / 生成 C# Runtime が全件実行する
+  = case の書換え・skip・Host 別の期待値を禁止する。未実行の runner を成功に数えない
+
+必須 case
+  = 複数 Function の依存順 (chain / diamond / 独立 node の index 順)
+  = tick / input / event trigger (key 指定あり / なし、trigger 不成立 frame)
+  = 各 Source (constant / state / input / time / progress / event / function_output)
+  = overwrite / overlay (double / vector additive、quaternion compose、bool / text overwrite、json overwrite、json overlay reject)
+  = 同一 target 異 kind reject、途中 step の reject による Runtime State 保全 (先行 step の書込みも commit しない)
+  = Persistence Request の発行と次 frame の Result 反映 (ok / failed / not_found)
+  = Load reject (cycle / 未保存 Dependency / Save・Load を producer とする function_output)
+
+比較規則
+  = 数値・text・json は §17 Primitive Library Conformance と同じ規則
+  = reject は種別 (Load reject / frame reject) と binding uuid で比較し、message 文言は比較しない
+```
 
 ---
 
@@ -3890,7 +3965,7 @@ Build は、Application が利用する Core Primitive の Library 実装を、E
     = 生成 ui/lib/functions.ts が contexts に frontend を含む Binding を Primitive Library で local に評価する
       (Backend / Editor API へ Primitive 実行を要求しない。fetch / HTTP を使わない)
   = 単一 Binding の呼出し契約 (executor / constructor / input / parameters -> output) は Frontend / Backend で同じ。
-    Execution Plan / Source Resolve / Loop / Target Merge の生成 Runtime 実装は本節の範囲外 (別 Issue)
+    Execution Plan / Source Resolve / Loop / Target Merge の生成 Runtime は §31 Generated Function Runtime に従う
   = 出力 path は決定的とする。Application コードの出力 path と衝突する場合は既存規則どおり Build Validation reject (上書きしない)
   = 利用されない executor の実装は出力しない。同じ入力から同じ Application Output を生成する
 
@@ -3918,6 +3993,113 @@ Function Executor Validate (Issue #286 以降)
   = Core Primitive の Program を include.functions に要求しない
     (従来の「executor の Program が include.functions に含まれる」要求を置き換える)
   = 違反は stage FunctionExecutor の BuildValidationError とし、binding / executor / context / language を message に含める
+```
+
+### Generated Function Runtime
+
+Build は Runtime Contract (§22 Runtime Contract) を実装する Runtime Library を Execution Context ごとに Application Output へ統合し、生成 Application が Editor なしで Function Binding / Dependency / Target Merge を実行できるようにする (Issue #287 Owner判断)。Application 開発者に Execution Plan / Source Resolve / Target Merge を再実装させない。
+
+```text
+Runtime Library
+  = Runtime Contract の言語別実装。Function Execute は Primitive Library (§17 Primitive Library Registry) で executor を解決する
+  = typescript: Primitive Library typescript 実装と同じ依存制約 (self-contained、vs/base / Node built-in / npm / DOM-only API を使わない)
+  = csharp: .NET 標準ライブラリのみ
+  = Library Resource として決定的に埋め込む (drift check)。Editor Runtime (runtimeLoop.ts) は置換しない
+    -> Editor Runtime と各 Runtime Library の同一性は §22 Runtime Conformance で検証する
+
+出力 (PostgreSQL Web Application Output)
+  frontend = ui/lib/runtime/  (contexts に frontend を含む Binding が Build に含まれる場合のみ)
+  backend  = api/RuntimeCore/ (contexts に backend を含む Binding が Build に含まれる場合のみ)
+  = 出力 path は決定的。Application コードの出力 path と衝突 -> Build Validation reject (上書きしない)
+```
+
+```text
+Context ごとの Execution Plan
+  = Context C の Execution Plan = Build に含まれ contexts に C を含む Binding と、その間の function_dependency
+  = Context 間 function_output 依存は Build reject (§19 Execution Context) のため、各 Context の Plan は閉じている
+  = 同じ Binding を frontend / backend の両方で実行できる。各 Context は独立した Runtime State を持ち、互いに同期しない
+    (Context 間の状態同期・ネットワーク同期を定義しない。frontend の frame を backend 通信へ固定しない)
+  = 生成 Runtime は application.definition.json から Load 時に Plan を構築する。Build は Plan を手書きコードとして出力しない
+  = Build Validation (Dependency Validate / Runtime Address Validate) と生成 Runtime の Load Validate は同じ規則とする。
+    Build 成功した Definition が生成 Runtime の Load Validate で reject される場合は Build 側の不具合とする
+```
+
+```text
+Frontend Runtime Host (生成 Next.js UI、typescript)
+  Load
+    = 生成 UI が保持する application.definition.json から frontend Plan を構築する
+    = Initial State = Plan が参照する row (state source / target の address) の値を、Load 時に1回だけ生成 Table 読取 API から取得する
+    = 参照 row が存在しない / 取得失敗 -> Load reject (Runtime を開始しない、Application へ error 通知)
+    = Load 後の frame 実行は HTTP を使わない (Primitive / Plan / Merge を backend / Editor へ要求しない)
+  Frame Loop
+    = start 後、Host は表示 frame (requestAnimationFrame) ごとに 1 frame を実行する。stop で停止する
+    = time     = Runtime start からの経過秒 (monotonic clock)
+    = progress = Application が設定した値 (初期値 0)
+    = input    = Application が設定した入力名 -> 値 の frame 開始時点 snapshot (frame 中の変更は次 frame)
+    = events   = 前 frame 以降に Application が発行した event (到着順)。当該 frame で消費する
+    = persistence = 前 frame の Persistence Result (Persistence Host がある場合のみ)
+    = frame reject -> Runtime State 不変、Host は Loop を停止し Application へ error を通知する
+      (reject された frame の events は再配送しない。再開は Application が start を呼ぶ)
+  Application Contract (生成コードの公開 Contract)
+    = start / stop / step(frameInput) (明示 frame 実行。テスト・決定的再生用)
+    = setInput(key, value) / clearInput(key) / emit(key, payload?) / setProgress(value)
+    = Runtime State の読取と frame 完了通知 (Renderer / Application 画面は Next State の consumer)
+  Lifecycle
+    = Runtime State は page の寿命に従う transient state (再読込で Initial State から再 Load、§24 / §32)
+```
+
+```text
+Backend Runtime Host (生成 C# API、csharp)
+  Load
+    = contexts に backend を含む Binding が存在する場合、API 起動時 (endpoint 公開前) に backend Plan を構築し、
+      Initial State を PostgreSQL の参照 row から読む
+    = Load reject -> API 起動失敗 (endpoint を公開しない、binding uuid と理由を log へ出力)
+  Runtime Instance
+    = Runtime State は process memory の transient state。PostgreSQL へ書き戻さない (§24 / §32)。API 再起動で Initial State から再 Load
+    = 既定 Instance は1つ。同一 Instance の frame は直列に実行する (同時要求は順に処理)
+    = Application Module は追加 Instance を生成できる。Instance の scope / 寿命 / 利用者単位の分離は Application Responsibility (§39)
+    = 常駐 frame loop / server-side timer を持たない。backend の frame は明示要求ごとに1回実行する (tick Binding はその frame で実行)
+  Frame 要求
+    = in-process: 生成 Runtime Instance の ExecuteFrame(frameInput) (Application コードから time を明示指定できる)
+    = HTTP: POST /api/runtime/frame { progress?, input?, events?, persistence? }
+        time = Host が付与する Instance Load からの経過秒 (monotonic)。HTTP 要求は time を指定しない
+        200 = Frame Result (executed / targets / persistence / diagnostics)
+        frame reject -> 422 ProblemDetails (binding uuid / 理由)、Runtime State 不変
+        不正な body (object でない / time・progress 以外の型不正) -> 400 ProblemDetails
+    = HTTP: GET /api/runtime/state -> 既定 Instance の Runtime State (Plan 参照 entity 値 / function output / time / progress)
+    = 認証 / 認可は生成 endpoint と同じく Application policy に従う (§31 Application Code Integration)
+```
+
+```text
+既存の /api/functions/{binding} (Single Binding Invocation)
+  = 互換性のため維持する。Runtime Contract ではない
+  = executor 単独呼出し (Primitive Library / IApplicationFunction) のみ行い、Source Resolve / Plan / Target Merge / Runtime State 変更を行わない
+  = contexts に backend を含む Binding のみ実行する (§31 Primitive Library Integration)
+  = Runtime Contract が必要な Application は Frontend Runtime Host / backend の Frame 要求を使う
+
+Persistence
+  = Save / Load Binding の Persistence Request は当該 Context の Persistence Host が処理する (Persistence Host は別 Issue #290)
+  = Persistence Host を持たない Context の Save / Load Binding -> Build Validation reject (host capability unavailable、§31 Primitive Library Integration)
+
+Renderer
+  = Renderer は Frontend Runtime Host の Next State の consumer とする。生成 Application の Renderer 実装は本節の範囲外 (別 Issue #291)
+```
+
+```text
+検証 (完了条件)
+  = §22 Runtime Conformance Vectors を Editor Runtime / typescript Runtime Library / csharp Runtime Library が全件通過する
+  = Build -> Deploy (Deploy Configuration.md 7.2 E2E) した生成 Application を Editor 停止状態で実行し、
+    複数 Function の依存 Chain・Target Merge を含む Binding について
+      frontend: step / start による frame 結果
+      backend : POST /api/runtime/frame の frame 結果
+    が同じ Definition / Initial State / Frame Input 系列の Editor Runtime の結果と一致することを evidence に記録する
+  = 手書きの Execution Plan / Source Resolve / Target Merge を Application コードに置かないこと (fixture の Application 領域が当該処理を持たない)
+  = 生成ファイルの存在のみ・Editor Preview の成功のみを完了としない
+
+Non-Goals
+  = Application 固有のロジック / 新しいゲームエンジン / Flutter Build Target / Multiplayer
+  = Context 間の状態同期・ネットワーク同期、backend の常駐 tick / scheduler
+  = Persistence Host (Issue #290)、生成 Application の Renderer (Issue #291)
 ```
 
 ### Application Dependency Declaration
