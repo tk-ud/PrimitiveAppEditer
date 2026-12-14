@@ -19,6 +19,8 @@ roadmap:
       authority: "GitHub Actions Template Registry / Workflow Scaffold / Directory Tree Projection SSOT"
     - source: "./Library Release.md"
       authority: "Library Version Management / Release Artifact / Library Lock / External Build Fetch SSOT"
+    - source: "./Host Storage Library.md"
+      authority: "Host / Storage Library / Storage Port / Capability / Build Target Host-Storage Resolution SSOT"
     - source: "../../README.md"
       authority: "Repository / Upstream / Development Baseline"
   status_values:
@@ -5652,6 +5654,171 @@ section:
               - "Repository / Upstream"
         depends_on:
           - "library.lock-build-integration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+  - name: "Host / Storage Library (Issue #308)"
+    # Issue #308 Owner decision (separate Host and Storage Libraries next to the Function / Runtime / Renderer Libraries, joined only through the storage-contract Storage Port; environment / language / storage / capability resolved independently; no implicit fallback; no shared SQL assumption).
+    # Added by design_change. Re-homes the Runtime Host / Persistence Host / Save Data Storage designed by #287 / #290 into Libraries without changing their semantics, HTTP contracts or DDL; individual environments (AWS Lambda / DynamoDB etc.) are separate Issues (#309).
+    bundle:
+      - id: "library.host-storage-contract"
+        title: "Host / Storage contracts, capabilities, Registries, Storage Port and Storage Conformance (Host Storage Library.md §4 / §5 / §6 / §7): common/hostLibrary/contract.ts and common/storageLibrary/contract.ts hold the host-contract / storage-contract data (Host Load / Frame entries / Persistence Host / Lifecycle; storage operations savedata.save / savedata.load / state.initial_read with JSON value typing, stored_key 1..512 code points treated as opaque, failed mapping without connection secrets, no partial writes, non-idempotent save with no automatic retry, scope separation by stored key only) and the capability names of §6 (table.crud reserved only); common/hostLibrary/registry.ts and common/storageLibrary/registry.ts register host-aspnetcore-csharp / host-browser-typescript / storage-port-csharp / storage-postgresql-csharp and the build_target_resolution entry postgresql-web-application (frontend host-browser-typescript with remote persistence to backend, backend host-aspnetcore-csharp with storage-postgresql-csharp) with Registry Validate (unique ids, allowed language / environment / storage values, known capability names, requires_storage satisfiable by a same-language adapter, no Host -> concrete adapter dependency, no cycle, same language for host and storage in a Context, remote_context pointing at a persistence.endpoint Context, Resource paths present with drift checks); storage-port-csharp (namespace PrimitiveAppEditor.Storage: ISaveDataStorage, IStateReader, StorageDescriptor, SaveDataStatus; .NET standard library only, no Storage SDK); common/storageLibrary/vectors with the Storage Conformance Vectors of §5.1; tools/primitive-app-editor/storage-library-conformance with a test-only in-memory reference adapter implementing the Port and a dotnet runner. Existing Runtime / Persistence Host semantics, Build outputs and Registries are unchanged. Tests: Registry Validate normal and each violation; the Storage Conformance Vectors all pass on the reference adapter without rewriting or skipping cases (an unexecuted runner is not success); the Port does not reference a Storage SDK."
+        reference:
+          - source: "./Host Storage Library.md"
+            role: "implementation"
+            sections:
+              - "§4 Host Contract（host-contract）"
+              - "§5 Storage Contract（storage-contract）"
+              - "§6 Capability"
+              - "§7 Registry / Build Target 解決"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Execution Context"
+              - "§22 Persistence Request"
+              - "§22 Runtime Contract"
+              - "§31 Persistence Host"
+              - "§32 Runtime Save Data"
+              - "§32 Application Responsibility"
+        depends_on:
+          - "runtime.persistence-host-conformance"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.storage-postgresql-csharp"
+        title: "PostgreSQL Storage Library (Host Storage Library.md §5.3 / §10): storage-postgresql-csharp implements the csharp Storage Port against PostgreSQL with the Save Data Storage and Storage Operation semantics of App Editer.md §31 Persistence Host (one transaction per save: Save Event insert plus registry.current UPSERT on key keeping uuid and updating saveId / data; ROLLBACK -> failed leaving no Save Event; load ok / not_found / failed; state.initial_read point reads of the referenced Application Table rows), registered through IServiceCollection.AddPrimitivePostgreSqlStorage() with StorageDescriptor capabilities savedata.save_load and state.initial_read; the connection string comes from ConnectionStrings__Application supplied by the Application / Deploy and the Library holds no secret; Npgsql is declared as a pinned external dependency equal to the generated C# API project reference. The source moves from the #290 generated Save Data Storage code into the Storage Library Resource (drift check); 001_init_postgresql.sql, Seed, Schema Migration Core identities and the Table API are unchanged. Tests: the Storage Conformance Vectors all pass on a real PostgreSQL (GitHub Actions service container; PostgreSQL absent = not executed, never success); connection failure / constraint violation / transaction failure return failed with the Storage unchanged and diagnostics without connection details."
+        reference:
+          - source: "./Host Storage Library.md"
+            role: "implementation"
+            sections:
+              - "§5 Storage Contract（storage-contract）"
+              - "§10 PostgreSQL 既存実装との適合 / 追加 adapter の接続可能性"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Persistence Host"
+              - "§31 PostgreSQL DDL"
+              - "§31 PostgreSQL Schema Migration"
+              - "§32 Runtime Save Data"
+              - "§32 Transaction / Integrity"
+        depends_on:
+          - "library.host-storage-contract"
+          - "build.persistence-host-backend"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.host-aspnetcore-csharp"
+        title: "dotnet Host Library (Host Storage Library.md §4 / §7 / §8 / §10): host-aspnetcore-csharp supplies the Backend Runtime Host of App Editer.md §31 Generated Function Runtime (Load of the backend Plan from application.definition.json with Initial State through the Storage Port state.initial_read, Runtime Instance with serialized frames, ExecuteFrame, POST /api/runtime/frame, GET /api/runtime/state) and the Backend Persistence Host / POST /api/runtime/persistence server side of §31 Persistence Host (Request Order, application / named Persistence Scope applied by the Host, IPersistenceScopeProvider, 400 on a supplied persistence body, 403 without a named scope, Application authorization policy) depending only on runtime-csharp and storage-port-csharp; at startup it rejects a missing Storage Port registration or a StorageDescriptor that does not satisfy requires_storage (no endpoint published, no fallback to another or a no-op Storage). The public names, namespaces and HTTP contracts used by Application code stay as implemented by #287 / #290; only the Host part of the code previously emitted under api/RuntimeCore/ moves into the Host Library Resource. Tests: the Host Conformance Vectors (the §31 Persistence Host Conformance Vectors plus the §4 cases) pass with both the reference adapter and storage-postgresql-csharp by swapping only the Port registration, with identical Results and Storage states; startup reject cases and the existing 400 / 403 / 422 contracts."
+        reference:
+          - source: "./Host Storage Library.md"
+            role: "implementation"
+            sections:
+              - "§4 Host Contract（host-contract）"
+              - "§7 Registry / Build Target 解決"
+              - "§8 Capability 検証"
+              - "§10 PostgreSQL 既存実装との適合 / 追加 adapter の接続可能性"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Runtime Contract"
+              - "§31 Generated Function Runtime"
+              - "§31 Persistence Host"
+              - "§31 Application Code Integration"
+        depends_on:
+          - "library.storage-postgresql-csharp"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.host-browser-typescript"
+        title: "browser Host Library (Host Storage Library.md §4 / §7 / §10): host-browser-typescript supplies the Frontend Runtime Host of App Editer.md §31 Generated Function Runtime (Load from application.definition.json with the Application-provided Initial State loader, requestAnimationFrame frame loop, start / stop / step / setInput / clearInput / emit / setProgress, frame reject stopping the loop) and the Frontend Persistence Host client of §31 Persistence Host (ordered single in-flight batch to POST /api/runtime/persistence, Result delivered on the first frame after the response, step waiting for pending persistence, communication failure / 4xx / 5xx -> all Requests failed with diagnostics, no automatic retry, no browser storage) depending only on runtime-typescript and the browser environment APIs of its declared environment; capabilities runtime.frame_loop, runtime.in_process, persistence.remote. The public Application Contract names stay as implemented by #287 / #290; only the Host part of the code previously emitted under ui/lib/runtime/ moves into the Host Library Resource (drift check). Tests: unit tests for frame / step / batch ordering / failure mapping and the Frontend path of the §31 Persistence Host Conformance Vectors."
+        reference:
+          - source: "./Host Storage Library.md"
+            role: "implementation"
+            sections:
+              - "§4 Host Contract（host-contract）"
+              - "§7 Registry / Build Target 解決"
+              - "§10 PostgreSQL 既存実装との適合 / 追加 adapter の接続可能性"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§3 解決軸"
+              - "§12 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Persistence Request"
+              - "§31 Generated Function Runtime"
+              - "§31 Persistence Host"
+        depends_on:
+          - "library.host-storage-contract"
+          - "build.persistence-host-frontend"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "library.host-storage-build-integration"
+        title: "Build integration and release registration of the Host / Storage Libraries (Host Storage Library.md §7 / §8 / §9 / §10, App Editer.md §31 Library Version Integration): Build resolves (Build Target, Execution Context) only through build_target_resolution (no fallback to another Build Target / Host / Storage), derives the required capabilities from the filtered Application Definition and rejects missing ones as the existing host capability unavailable (stage FunctionExecutor, naming context / capability / library) without partial Build / Export; it emits host-aspnetcore-csharp to api/PrimitiveHost/, storage-port-csharp to api/PrimitiveStorage/Port/, storage-postgresql-csharp to api/PrimitiveStorage/PostgreSql/ and host-browser-typescript to ui/lib/primitive-host/ from the Library Resources, colliding Application paths rejected as before, while Runtime / Primitive / Renderer outputs keep their paths and contents; the Library Release Registry gains host-contract / storage-contract and the four Host / Storage Libraries (kind host / storage, 1.0.0, depends_on as ^X.Y.Z, external_dependencies recorded in library.json) with the library id set checked against the Host / Storage Library Registries; the integrated set and Application Output library.lock.json include the selected Host / Storage / Port and both contracts; the Library Release workflow runs the host-contract / storage-contract runners including a PostgreSQL service. Tests: Build tests for resolution, each capability reject and output determinism; library.lock.json content; regression of existing Primitive / Runtime / Renderer / Persistence Host outputs and the Build / Deploy E2E (Deploy Configuration.md 7.2 including step 13 Save -> Load surviving API / DB restart); the PR dry run executes the new runners. Evidence separates local, CI and real-environment results and never counts unexecuted runs as success."
+        reference:
+          - source: "./Host Storage Library.md"
+            role: "implementation"
+            sections:
+              - "§7 Registry / Build Target 解決"
+              - "§8 Capability 検証"
+              - "§9 Library Release / Lock への接続"
+              - "§10 PostgreSQL 既存実装との適合 / 追加 adapter の接続可能性"
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Library Version Integration"
+          - source: "./Host Storage Library.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§11 Bundle / Verification"
+              - "§12 Decisions"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§3 Version Model"
+              - "§4 Library Release Registry / Release Ledger"
+              - "§7 Build からの利用"
+              - "§8 Release Verification"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Execution Context"
+              - "§31 Primitive Library Integration"
+              - "§31 Generated Function Runtime"
+              - "§31 Persistence Host"
+              - "§31 Build Validation"
+        depends_on:
+          - "library.host-aspnetcore-csharp"
+          - "library.host-browser-typescript"
+          - "library.lock-build-integration"
+          - "library.release-distribution"
         status: "not started"
         evidence: []
         remaining: []

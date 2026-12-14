@@ -2487,6 +2487,7 @@ Host 能力
   = Build Target の当該 Context が Persistence Host を供給しない場合 -> Build Validation reject (host capability unavailable)
   = Library は Host を供給しない。Host の供給は Build Target / 生成 Runtime の責務とする
   = PostgreSQL Web Application Output は frontend / backend の両 Context に Persistence Host を供給する (§31 Persistence Host)
+  = Host / Storage の Library 化・capability 名・Build Target 解決表・capability 検証は Host Storage Library.md (Issue #308) に従う
 ```
 
 ---
@@ -2790,6 +2791,7 @@ Runtime Host
   = Debug Viewer Preview / Build Output Application Runtime (§31 Generated Function Runtime の Frontend / Backend Runtime Host) 等
   = 生成 Application の Storage Operation / Persistence Scope / Result の受渡し時期は §31 Persistence Host に従う
   = どの Runtime Host も同じ Runtime Contract (§22 Runtime Contract) を実行する
+  = 生成 Application の Runtime Host / Storage は Host Library / Storage Library として供給する (Host Storage Library.md、Issue #308)
   != Registry / Raw Data / Binding Authority
   != What-to-Save / When-to-Save Authority (§32 Application Responsibility)
 
@@ -4308,6 +4310,8 @@ Non-Goals
 
 Build は、生成 Application の各 Execution Context に Save / Load (§17 Persistence Primitive) の Persistence Request を処理する Persistence Host を供給し、Runtime Storage Target に Core 所有の Save Data Storage (§32 Runtime Save Data) を供給する (Issue #290 Owner判断)。Application 開発者に Core の Save Data Storage / Persistence Host を再実装させない。Save / Load の意味論は §22 Persistence Request / Persistence Result Reflection と §32 を変更しない。
 
+Runtime Host / Persistence Host / Save Data Storage の実装は Host Library / Storage Library として Core が供給する (Host Storage Library.md、Issue #308)。Host と Storage は storage-contract の Storage Port でのみ結合し、本節の Storage Operation / Persistence Scope / HTTP 契約 / Save Data Storage DDL の意味論は Host / Storage によらず変更しない。
+
 ```text
 Authority / Boundary
   Runtime Loop / Runtime Library      = Persistence Request の発行と次 frame の Result 反映のみ (Storage を読み書きしない、§22)
@@ -4770,7 +4774,7 @@ Code OSS extension point
 
 ### Library Version Integration
 
-Build が統合する Core Library (Primitive / Runtime / Renderer) の version 検証と記録は Library Release.md §7.1 に従う (Issue #307)。
+Build が統合する Core Library (Primitive / Runtime / Renderer) の version 検証と記録は Library Release.md §7.1 に従う (Issue #307)。 Host / Storage Library (Issue #308) も同じ規則で統合集合に含める (Host Storage Library.md §9)。
 
 ```text
 = Editor Build は同梱版 (Library Release Registry の現在 version) のみを使い、network に接続しない

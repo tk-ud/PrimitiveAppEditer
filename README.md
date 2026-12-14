@@ -159,6 +159,15 @@ implementation:
       - Library Lock / External Build Fetch
       - Release Verification
 
+  docs/primitive-app-editor/Host Storage Library.md:
+    purpose: Host / Storage Libraryの個別把握
+    authority: Host / Storage Library仕様SSOT
+    defines:
+      - Host Contract / Storage Contract / Storage Port
+      - Capability / Host・Storage Library Registry
+      - Build Target Resolution / Capability Validation
+      - Host・Storage Conformance
+
 manual:
   docs/operation-manual/README.md:
     purpose: 実装済み機能の操作把握 (人間 / AI向け、実機スクリーンショット付き)
