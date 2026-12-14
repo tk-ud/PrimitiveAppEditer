@@ -92,7 +92,7 @@ github_actions_template:
 | `github_actions_template.id` | 必須 | string。`^[a-z][a-z0-9-]{0,62}$` |
 | `github_actions_template.label` | 必須 | string。1〜128文字、改行なし |
 | `github_actions_template.description` | 任意 | string。省略時は空 |
-| `github_actions_template.workflow_file` | 必須 | string。既定のScaffold file名。`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\.(yml\|yaml)$`。path区切り（`/` `\`）・`..`を含まない |
+| `github_actions_template.workflow_file` | 必須 | string。既定のScaffold file名。`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\.(yml\|yaml)$`（このpatternのみで判定する）。patternがpath区切り（`/` `\`）を許さず先頭を英数字に限るため、`.` / `..`等のpath segment・隠しfileにはならない。file名中の連続`.`（例 `a..b.yml`）はpath traversalにならないため許可する |
 | `github_actions_template.workflow` | 必須 | string。Workflow本文（§3.2）。Scaffoldはこの文字列をそのまま書く |
 | `github_actions_template.readme_example` | 任意 | string（Markdown）。Application READMEへの記載例（§8）。省略時は空 |
 
@@ -297,8 +297,9 @@ jobs:
 | node `name` | path最終要素 |
 | node `path` | Repository root相対path（`/`区切り、先頭`./`なし） |
 | node `type` | `directory` / `file` / `symlink` / `submodule` |
-| node `children` | `directory`のみ。`name`のUnicode code point順（UTF-8 byte順と同じ） |
+| node `children` | `type: directory`のnodeは常に持つ（子が無い場合は空配列`[]`、省略しない）。`directory`以外のnodeはKey自体を持たない。要素は`name`のUnicode code point順（UTF-8 byte順と同じ） |
 
+- 子を持たないdirectoryはrootのみ（Gitは空directoryを持たないため、root以外のdirectoryは必ず子を持つ）。Repositoryが`directory.json`以外のfileを持たない場合、rootは`"children": []`となる（空配列は改行を挟まず`[]`と書く）。
 - 出力はUTF-8（非ASCIIをescapeしない）、key順は上表の順、2 space indent、LF、末尾改行1つ。同じtreeから同じbyte列を生成する。
 - 全体置換のみ。Directory追加・削除・移動は次の全体生成に自然に反映する。差分・個別recordの更新（UPSERT）・SQLite・JSON独自の履歴 / logは持たない。
 
@@ -376,7 +377,7 @@ tooling.gui-maps-github-actions-template (not started)
 ### 検証契約
 
 - **単体・契約テスト（`github-actions.template-registry`）:** Schema（各Key・未知Key・文書形式・書出しの決定性）、Workflow本文の最小構造（`on` / `jobs` / `permissions`欠落のreject）、file store（原子的置換・unsafe名・Deploy Template保存先との分離）、Service（id予約・一意・builtin読取専用・id不変・保存失敗時不変・直列化）、Scaffold（path逸脱・symbolic link・`.yml` / `.yaml`と大文字小文字の衝突・Validation後に現れた同名fileを上書きしない・内容のbyte一致と決定性・`.github/workflows`の作成）、組込みWorkflowの静的契約（`permissions: {}` + job `contents: write`、`concurrency`、`paths-ignore`、`if`、`actions/checkout`のfull SHA固定、force pushを含まない）。
-- **生成script conformance（`github-actions.template-registry`、test/node）:** 組込みTemplateの`workflow`から生成stepのscriptを取り出し、local bare repository + cloneで実行する（scriptを書き換え・skipしない）。初回生成、Directory追加・削除・移動後の全体置換、変更なし時にcommitしない、`directory.json`自身・未追跡file・`.gitignore`対象・blob内容を含まない、symlink / submoduleの種別、出力の決定性、別cloneが先にpushした状態でのnon-fast-forward拒否から最新commitで再生成して成功、拒否が続く場合の失敗終了。§8の各jqコマンドを生成JSONに実行して期待出力と一致することも検証する。
+- **生成script conformance（`github-actions.template-registry`、test/node）:** 組込みTemplateの`workflow`から生成stepのscriptを取り出し、local bare repository + cloneで実行する（scriptを書き換え・skipしない）。初回生成、`directory.json`以外のfileが無いRepositoryでのroot `"children": []`、Directory追加・削除・移動後の全体置換、変更なし時にcommitしない、`directory.json`自身・未追跡file・`.gitignore`対象・blob内容を含まない、symlink / submoduleの種別、出力の決定性、別cloneが先にpushした状態でのnon-fast-forward拒否から最新commitで再生成して成功、拒否が続く場合の失敗終了。§8の各jqコマンドを生成JSONに実行して期待出力と一致することも検証する。
 - **UI（`github-actions.template-ui`）:** Surface Model / Service連携の単体・統合テスト（builtin読取専用、不正値でSave disabled、Duplicate、Delete確認、Invalid表示、Scaffold Validation表示、Scaffold成功後のLogと再Validationでの衝突表示、Projectなし時のdisabled、Project切替でSelection破棄）。GUI上の観測は`GUI Debug Tool.md` §17の`cp.build.github-actions-template-registrar` / `cp.build.github-actions-scaffold`へ委ね、Bundle完了条件にしない（README GUI Verification Cycle）。
 - **実GitHub検証（`github-actions.directory-tree-verification`）:** Ownerが用意する検証用Application Repository（本Repository以外。Code OSSのtreeを投影しない）に、Editor Scaffold Serviceで生成したWorkflowをcommit / pushし、GitHub Actionsのrun結果で以下を確認する: 初回 / `workflow_dispatch`の生成、Directory追加・削除・移動の各push後に`directory.json`全体が正しいこと、file内容のみを変更したpush（Directory Tree不変）でcommitが作られないこと、bot commitがrunを起動しないこと（run一覧で1 push = 1 run）、短時間に連続した複数pushの後に最終的な`directory.json`が最新treeと一致し古いsnapshotで上書きされていないこと、force pushが無いこと、§8の検索例が更新後のJSONで動作すること。evidenceにrun id / URL、commit SHA、JSONと`git ls-tree`の比較結果を記録する。検証Repositoryまたは実行権限が無い場合は未実行として記録し、成功扱いしない（Bundleは`partial`のまま）。
 
@@ -393,3 +394,5 @@ tooling.gui-maps-github-actions-template (not started)
 | 7 | 再帰・並行対策 | `GITHUB_TOKEN`のみ + `paths-ignore` + bot actor除外、`concurrency`直列化 + 最新commitから生成 + non-force push拒否時の再生成（最大5回） |
 | 8 | README | `readme_example`の表示・Copyのみ。EditorはREADMEを生成・上書きしない |
 | 9 | 実GitHub検証の環境 | Owner提供の検証用Repository。未提供・未実行は成功扱いしない |
+| 10 | `workflow_file`のpattern | §3.1のpatternのみで判定する。path segment `.` / `..`はpatternで排除済みのため、file名中の連続`.`（`a..b.yml`）は許可する（Issue #301） |
+| 11 | 空rootの`children` | `directory` nodeは常に`children`を持ち、子が無ければ`[]`。生成JSONの決定性のため省略しない（Issue #301） |
