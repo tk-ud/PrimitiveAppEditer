@@ -1,0 +1,105 @@
+{
+	"executor": "Dialogue",
+	"cases": [
+		{
+			"name": "default index 0",
+			"constructor": {},
+			"input": {
+				"lines": [
+					"a",
+					"b"
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": "a"
+			}
+		},
+		{
+			"name": "index 1",
+			"constructor": {},
+			"input": {
+				"lines": [
+					"a",
+					"b"
+				]
+			},
+			"parameters": {
+				"index": 1
+			},
+			"expect": {
+				"value": "b"
+			}
+		},
+		{
+			"name": "index past the end -> \"\"",
+			"constructor": {},
+			"input": {
+				"lines": [
+					"a",
+					"b"
+				]
+			},
+			"parameters": {
+				"index": 5
+			},
+			"expect": {
+				"value": ""
+			}
+		},
+		{
+			"name": "negative index -> \"\"",
+			"constructor": {},
+			"input": {
+				"lines": [
+					"a"
+				]
+			},
+			"parameters": {
+				"index": -1
+			},
+			"expect": {
+				"value": ""
+			}
+		},
+		{
+			"name": "empty lines -> \"\"",
+			"constructor": {},
+			"input": {
+				"lines": []
+			},
+			"parameters": {},
+			"expect": {
+				"value": ""
+			}
+		},
+		{
+			"name": "error: index not an integer",
+			"constructor": {},
+			"input": {
+				"lines": [
+					"a"
+				]
+			},
+			"parameters": {
+				"index": 1.5
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: lines not text",
+			"constructor": {},
+			"input": {
+				"lines": [
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

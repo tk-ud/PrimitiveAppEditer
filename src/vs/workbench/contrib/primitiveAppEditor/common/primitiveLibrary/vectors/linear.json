@@ -1,0 +1,123 @@
+{
+	"executor": "Linear",
+	"cases": [
+		{
+			"name": "defaults: a = 1, b = 0, subtract_b = false",
+			"constructor": {},
+			"input": {
+				"x": 2
+			},
+			"parameters": {},
+			"expect": {
+				"value": 2
+			}
+		},
+		{
+			"name": "y = ax + b",
+			"constructor": {},
+			"input": {
+				"x": 2
+			},
+			"parameters": {
+				"a": 3,
+				"b": 1
+			},
+			"expect": {
+				"value": 7
+			}
+		},
+		{
+			"name": "subtract_b: y = ax - b",
+			"constructor": {
+				"subtract_b": true
+			},
+			"input": {
+				"x": 2
+			},
+			"parameters": {
+				"a": 3,
+				"b": 1
+			},
+			"expect": {
+				"value": 5
+			}
+		},
+		{
+			"name": "negative and fractional values",
+			"constructor": {},
+			"input": {
+				"x": -0.5
+			},
+			"parameters": {
+				"a": 4,
+				"b": -1.25
+			},
+			"expect": {
+				"value": -3.25
+			}
+		},
+		{
+			"name": "error: subtract_b is not a bool",
+			"constructor": {
+				"subtract_b": "yes"
+			},
+			"input": {
+				"x": 2
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: subtract_b null is not absent",
+			"constructor": {
+				"subtract_b": null
+			},
+			"input": {
+				"x": 2
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: x is text",
+			"constructor": {},
+			"input": {
+				"x": "2"
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: a null is not absent",
+			"constructor": {},
+			"input": {
+				"x": 2
+			},
+			"parameters": {
+				"a": null
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: overflow is non-finite",
+			"constructor": {},
+			"input": {
+				"x": 1e+308
+			},
+			"parameters": {
+				"a": 10
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

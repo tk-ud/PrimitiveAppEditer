@@ -1,0 +1,69 @@
+{
+	"executor": "Scale",
+	"cases": [
+		{
+			"name": "default factor = 1",
+			"constructor": {},
+			"input": {
+				"value": [
+					1,
+					2
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					1,
+					2
+				]
+			}
+		},
+		{
+			"name": "element-wise factor",
+			"constructor": {},
+			"input": {
+				"value": [
+					1,
+					-2,
+					0.5
+				]
+			},
+			"parameters": {
+				"factor": 2
+			},
+			"expect": {
+				"value": [
+					2,
+					-4,
+					1
+				]
+			}
+		},
+		{
+			"name": "error: overflow is non-finite",
+			"constructor": {},
+			"input": {
+				"value": [
+					1e+308
+				]
+			},
+			"parameters": {
+				"factor": 10
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: value is not a vector",
+			"constructor": {},
+			"input": {
+				"value": 3
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

@@ -1,0 +1,108 @@
+{
+	"executor": "Noise",
+	"cases": [
+		{
+			"name": "lattice point x = 0, seed 0",
+			"constructor": {},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": -1.0
+			}
+		},
+		{
+			"name": "between lattice points",
+			"constructor": {
+				"seed": 42
+			},
+			"input": {
+				"x": 1.25
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.3124163031461454
+			}
+		},
+		{
+			"name": "negative x, amplitude and frequency",
+			"constructor": {
+				"seed": -7
+			},
+			"input": {
+				"x": -3.7
+			},
+			"parameters": {
+				"amplitude": 2.5,
+				"frequency": 0.5
+			},
+			"expect": {
+				"value": 0.20568533038911083
+			}
+		},
+		{
+			"name": "seed range end -2^31",
+			"constructor": {
+				"seed": -2147483648
+			},
+			"input": {
+				"x": 10.5
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.25079886388285055
+			}
+		},
+		{
+			"name": "seed range end 2^31 - 1",
+			"constructor": {
+				"seed": 2147483647
+			},
+			"input": {
+				"x": 0.75
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.5329492109235026
+			}
+		},
+		{
+			"name": "error: seed 2^31 is out of range",
+			"constructor": {
+				"seed": 2147483648
+			},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: seed is not an integer",
+			"constructor": {
+				"seed": 1.5
+			},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: |frequency * x| >= 2^31 - 1",
+			"constructor": {},
+			"input": {
+				"x": 2147483647
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

@@ -1,0 +1,55 @@
+{
+	"executor": "Branch",
+	"cases": [
+		{
+			"name": "condition true",
+			"constructor": {},
+			"input": {
+				"condition": true
+			},
+			"parameters": {
+				"when_true": "yes",
+				"when_false": "no"
+			},
+			"expect": {
+				"value": "yes"
+			}
+		},
+		{
+			"name": "condition false",
+			"constructor": {},
+			"input": {
+				"condition": false
+			},
+			"parameters": {
+				"when_true": "yes",
+				"when_false": "no"
+			},
+			"expect": {
+				"value": "no"
+			}
+		},
+		{
+			"name": "defaults \"\"",
+			"constructor": {},
+			"input": {
+				"condition": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": ""
+			}
+		},
+		{
+			"name": "error: condition text",
+			"constructor": {},
+			"input": {
+				"condition": "true"
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

@@ -1,0 +1,132 @@
+{
+	"executor": "Compare",
+	"cases": [
+		{
+			"name": "default op eq",
+			"constructor": {},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"b": 1
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "eq within epsilon",
+			"constructor": {},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"b": 1.05,
+				"epsilon": 0.1
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "ne outside epsilon",
+			"constructor": {
+				"op": "ne"
+			},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"b": 2
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "lt ignores epsilon",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"b": 1.05,
+				"epsilon": 0.1
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "le at equality",
+			"constructor": {
+				"op": "le"
+			},
+			"input": {
+				"a": 2
+			},
+			"parameters": {
+				"b": 2
+			},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "gt",
+			"constructor": {
+				"op": "gt"
+			},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"b": 2
+			},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "ge",
+			"constructor": {
+				"op": "ge"
+			},
+			"input": {
+				"a": 3
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "error: op outside the enumeration",
+			"constructor": {
+				"op": "xx"
+			},
+			"input": {
+				"a": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: negative epsilon",
+			"constructor": {},
+			"input": {
+				"a": 1
+			},
+			"parameters": {
+				"epsilon": -1
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

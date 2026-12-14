@@ -1,0 +1,66 @@
+{
+	"executor": "Logistic",
+	"cases": [
+		{
+			"name": "midpoint value with defaults",
+			"constructor": {},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0.5
+			}
+		},
+		{
+			"name": "limit / steepness / midpoint",
+			"constructor": {},
+			"input": {
+				"x": 3
+			},
+			"parameters": {
+				"limit": 10,
+				"steepness": 2,
+				"midpoint": 2
+			},
+			"expect": {
+				"value": 8.807970779778824
+			}
+		},
+		{
+			"name": "saturation towards 0 stays finite",
+			"constructor": {},
+			"input": {
+				"x": -1000
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "saturation towards limit",
+			"constructor": {},
+			"input": {
+				"x": 1000
+			},
+			"parameters": {
+				"limit": 4
+			},
+			"expect": {
+				"value": 4
+			}
+		},
+		{
+			"name": "error: x is a bool",
+			"constructor": {},
+			"input": {
+				"x": true
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

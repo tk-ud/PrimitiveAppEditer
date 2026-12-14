@@ -1,0 +1,175 @@
+{
+	"executor": "Filter",
+	"cases": [
+		{
+			"name": "default op eq",
+			"constructor": {},
+			"input": {
+				"records": [
+					{
+						"t": "a"
+					},
+					{
+						"t": "b"
+					},
+					{
+						"t": "a",
+						"x": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "t",
+				"value": "a"
+			},
+			"expect": {
+				"value": [
+					{
+						"t": "a"
+					},
+					{
+						"t": "a",
+						"x": 1
+					}
+				]
+			}
+		},
+		{
+			"name": "gt on numbers keeps order",
+			"constructor": {
+				"op": "gt"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 3
+					},
+					{
+						"p": 1
+					},
+					{
+						"p": 2
+					},
+					{
+						"q": 9
+					}
+				]
+			},
+			"parameters": {
+				"field": "p",
+				"value": 1
+			},
+			"expect": {
+				"value": [
+					{
+						"p": 3
+					},
+					{
+						"p": 2
+					}
+				]
+			}
+		},
+		{
+			"name": "lt on text (code order)",
+			"constructor": {
+				"op": "lt"
+			},
+			"input": {
+				"records": [
+					{
+						"s": "B"
+					},
+					{
+						"s": "a"
+					},
+					{
+						"s": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "s",
+				"value": "a"
+			},
+			"expect": {
+				"value": [
+					{
+						"s": "B"
+					}
+				]
+			}
+		},
+		{
+			"name": "ne includes records without the field",
+			"constructor": {
+				"op": "ne"
+			},
+			"input": {
+				"records": [
+					{
+						"p": 1
+					},
+					{
+						"q": 1
+					}
+				]
+			},
+			"parameters": {
+				"field": "p",
+				"value": 1
+			},
+			"expect": {
+				"value": [
+					{
+						"q": 1
+					}
+				]
+			}
+		},
+		{
+			"name": "empty records",
+			"constructor": {},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"value": []
+			}
+		},
+		{
+			"name": "error: op outside the enumeration",
+			"constructor": {
+				"op": "like"
+			},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p"
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-scalar value",
+			"constructor": {},
+			"input": {
+				"records": []
+			},
+			"parameters": {
+				"field": "p",
+				"value": [
+					1
+				]
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

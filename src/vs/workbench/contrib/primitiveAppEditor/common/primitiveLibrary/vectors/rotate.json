@@ -1,0 +1,98 @@
+{
+	"executor": "Rotate",
+	"cases": [
+		{
+			"name": "angle 0 about the default z axis",
+			"constructor": {},
+			"input": {
+				"angle": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": [
+					0,
+					0,
+					0,
+					1
+				]
+			}
+		},
+		{
+			"name": "angle pi about a non-unit y axis",
+			"constructor": {},
+			"input": {
+				"angle": 3.141592653589793
+			},
+			"parameters": {
+				"axis": [
+					0,
+					2,
+					0
+				]
+			},
+			"expect": {
+				"value": [
+					0.0,
+					1.0,
+					0.0,
+					6.123233995736766e-17
+				]
+			}
+		},
+		{
+			"name": "angle 1 about [1, 1, 1]",
+			"constructor": {},
+			"input": {
+				"angle": 1
+			},
+			"parameters": {
+				"axis": [
+					1,
+					1,
+					1
+				]
+			},
+			"expect": {
+				"value": [
+					0.27679646376951794,
+					0.27679646376951794,
+					0.27679646376951794,
+					0.8775825618903728
+				]
+			}
+		},
+		{
+			"name": "error: zero-length axis",
+			"constructor": {},
+			"input": {
+				"angle": 1
+			},
+			"parameters": {
+				"axis": [
+					0,
+					0,
+					0
+				]
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: axis with 2 elements",
+			"constructor": {},
+			"input": {
+				"angle": 1
+			},
+			"parameters": {
+				"axis": [
+					1,
+					0
+				]
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

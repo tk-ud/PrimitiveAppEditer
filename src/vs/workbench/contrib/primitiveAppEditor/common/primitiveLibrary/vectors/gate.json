@@ -1,0 +1,64 @@
+{
+	"executor": "Gate",
+	"cases": [
+		{
+			"name": "default open = true",
+			"constructor": {},
+			"input": {
+				"signal": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "closed gate",
+			"constructor": {},
+			"input": {
+				"signal": true
+			},
+			"parameters": {
+				"open": false
+			},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "no signal",
+			"constructor": {},
+			"input": {
+				"signal": false
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "error: open null is not absent",
+			"constructor": {},
+			"input": {
+				"signal": true
+			},
+			"parameters": {
+				"open": null
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: number signal",
+			"constructor": {},
+			"input": {
+				"signal": 1
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

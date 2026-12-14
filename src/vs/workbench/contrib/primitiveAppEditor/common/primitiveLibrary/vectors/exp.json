@@ -1,0 +1,66 @@
+{
+	"executor": "Exp",
+	"cases": [
+		{
+			"name": "defaults at x = 0",
+			"constructor": {},
+			"input": {
+				"x": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": 1
+			}
+		},
+		{
+			"name": "a * e^(k * x) + b",
+			"constructor": {},
+			"input": {
+				"x": 1
+			},
+			"parameters": {
+				"a": 2,
+				"k": 0.5,
+				"b": -1
+			},
+			"expect": {
+				"value": 2.2974425414002564
+			}
+		},
+		{
+			"name": "underflow to b is finite",
+			"constructor": {},
+			"input": {
+				"x": -1000
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "error: overflow at x = 710 is non-finite",
+			"constructor": {},
+			"input": {
+				"x": 710
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: k is a bool",
+			"constructor": {},
+			"input": {
+				"x": 1
+			},
+			"parameters": {
+				"k": true
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

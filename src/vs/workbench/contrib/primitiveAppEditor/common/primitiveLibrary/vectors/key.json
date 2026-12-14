@@ -1,0 +1,60 @@
+{
+	"executor": "Key",
+	"cases": [
+		{
+			"name": "bool as is",
+			"constructor": {},
+			"input": {
+				"value": true
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "number 0 -> false",
+			"constructor": {},
+			"input": {
+				"value": 0
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "number != 0 -> true",
+			"constructor": {},
+			"input": {
+				"value": -0.5
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "error: text",
+			"constructor": {},
+			"input": {
+				"value": "a"
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: null",
+			"constructor": {},
+			"input": {
+				"value": null
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

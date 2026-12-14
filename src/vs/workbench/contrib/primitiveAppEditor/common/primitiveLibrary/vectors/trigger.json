@@ -1,0 +1,54 @@
+{
+	"executor": "Trigger",
+	"cases": [
+		{
+			"name": "no event",
+			"constructor": {},
+			"input": {
+				"events": []
+			},
+			"parameters": {},
+			"expect": {
+				"value": false
+			}
+		},
+		{
+			"name": "events present",
+			"constructor": {},
+			"input": {
+				"events": [
+					"a",
+					{
+						"k": 1
+					}
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": true
+			}
+		},
+		{
+			"name": "error: null events",
+			"constructor": {},
+			"input": {
+				"events": null
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: events not an array",
+			"constructor": {},
+			"input": {
+				"events": "a"
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

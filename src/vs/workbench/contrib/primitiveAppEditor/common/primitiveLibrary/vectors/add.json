@@ -1,0 +1,55 @@
+{
+	"executor": "Add",
+	"cases": [
+		{
+			"name": "default amount = 1",
+			"constructor": {},
+			"input": {
+				"value": 1
+			},
+			"parameters": {},
+			"expect": {
+				"value": 2
+			}
+		},
+		{
+			"name": "value + amount",
+			"constructor": {},
+			"input": {
+				"value": 0.5
+			},
+			"parameters": {
+				"amount": -2
+			},
+			"expect": {
+				"value": -1.5
+			}
+		},
+		{
+			"name": "error: overflow is non-finite",
+			"constructor": {},
+			"input": {
+				"value": 1e+308
+			},
+			"parameters": {
+				"amount": 1e+308
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: amount is text",
+			"constructor": {},
+			"input": {
+				"value": 1
+			},
+			"parameters": {
+				"amount": "1"
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

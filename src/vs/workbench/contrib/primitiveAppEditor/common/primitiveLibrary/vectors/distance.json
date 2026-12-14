@@ -1,0 +1,76 @@
+{
+	"executor": "Distance",
+	"cases": [
+		{
+			"name": "3-4-5",
+			"constructor": {},
+			"input": {
+				"a": [
+					0,
+					0
+				],
+				"b": [
+					3,
+					4
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": 5
+			}
+		},
+		{
+			"name": "same point",
+			"constructor": {},
+			"input": {
+				"a": [
+					1
+				],
+				"b": [
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": 0
+			}
+		},
+		{
+			"name": "three dimensions",
+			"constructor": {},
+			"input": {
+				"a": [
+					1,
+					2,
+					3
+				],
+				"b": [
+					-1,
+					0,
+					4
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"value": 3.0
+			}
+		},
+		{
+			"name": "error: dimension mismatch",
+			"constructor": {},
+			"input": {
+				"a": [
+					0,
+					0
+				],
+				"b": [
+					1
+				]
+			},
+			"parameters": {},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}
