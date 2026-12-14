@@ -1989,7 +1989,9 @@ Data Primitive Boundary
 record 比較
   scalar = text | 有限数 | bool | null
   eq / ne = scalar の厳密一致 (kindと値が同じ)。record が field を持たない場合は不一致
-  lt / le / gt / ge = 両方が数、または両方が text の場合のみ比較 (text は UTF-16 code unit 順)。それ以外は不成立
+  lt / le / gt / ge = 両方が数、または両方が text の場合のみ比較。それ以外は不成立
+  text の大小 = Unicode code point 列として code point 順に比較する (locale 非依存。等しい接頭辞では code point 数の少ない方が小さい)
+               UTF-16 code unit 順は採らない (BMP外文字と U+E000..U+FFFF で順序が異なるため)。§17 Primitive Library Conformance の text 規則と同一
 ```
 
 ```text
@@ -2234,7 +2236,7 @@ Runner
   default   = absent key は Function Definition Contract の default を適用する。null は absent と同一視しない
   Kind Variable = case の kinds で確定し、確定外の kind の値は異常
   JSON 値   = object の key 順を意味に含めない。output は入力から切り離した値 (alias しない)
-  text      = Unicode code point 列として比較する。大小比較は code point 順 (locale 非依存)
+  text      = Unicode code point 列として比較する。大小比較は code point 順 (locale 非依存。§17 Data Primitive の record 比較と同一)
   状態依存  = Primitive は純関数 (§17 Catalog Primitive Rules)。frame 間状態は case の input / parameters で与える
   異常      = 言語ごとの例外型は問わず「Evaluate 失敗」として一致すればよい。暗黙の既定値・0・null で補完しない
 ```
