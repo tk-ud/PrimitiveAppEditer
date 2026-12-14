@@ -1598,7 +1598,7 @@ designed:
 
   - id: "cp.build.deploy-template-registrar"
     writes: "profile"
-    bundles: ["build.deploy-template-registrar", "build.deploy-selection-lifecycle", "build.deploy-inspector-reveal"]
+    bundles: ["build.deploy-template-registrar", "build.deploy-selection-lifecycle", "build.deploy-inspector-reveal", "build.deploy-inspector-configuration-sync"]
     spec: "Deploy Configuration.md §3.3 / §4 Template Registrar / §4 Inspector Reveal"
     fixture: "empty-project + profile clean (Invalid表示はprofile invalid-template)"
     steps:

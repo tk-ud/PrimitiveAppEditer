@@ -22,7 +22,11 @@
 #     Palette entry is not one of the confirmed command labels (tests/test_designed_maps.py COMMAND_PALETTE_LABELS). The
 #     keybinding focuses the Explorer tree, so the Folders pane title action "New File..." is shown (focus-within). The
 #     inline file name input is entered as one input event; Enter creates the (empty) file on disk at once, so no Save is
-#     needed. Code OSS opens the new file in the Editor Area; the Build / Export tab is revealed again from the Build view.
+#     needed. Code OSS opens the new file asynchronously in a pinned Editor and moves the focus to it
+#     (fileActions.ts openEditor pinned: true), so s07b waits for the Editor tab 'extra.ts' to be selected and its Monaco
+#     editor focused before the s08 command opens the Command Palette (GUI Debug Tool.md §17 GUI再検証 (main b3aee53) F-3).
+#     The new Editor has no unsaved change (s06 inserts into the Explorer inline input, not the Editor body). The Build /
+#     Export tab is revealed again from the Build view.
 #   - New Table: sidebar.registry.new is shown only while its Group row is hovered / focus-within (Editor UI.md §9), so the
 #     Table Group row is hovered first (s12b). The new Table gets a Registry-generated UUID, captured with new_item.
 #   - Project switch: Workbench GUI Open Folder (simple dialog) to the Checkpoint's own seeded-project-b
@@ -81,6 +85,15 @@ gui_map:
     view.explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
     explorer.new-file: { kind: "role", value: "button:New File...", within: "view.explorer" }
     explorer.input: { kind: "role", value: "textbox:Type file name. Press Enter to confirm or Escape to cancel.", within: "view.explorer" }
+    # Code OSS Editor tab / Code Editor of the file created by Explorer New File (s07b).
+    tab.extra: { kind: "role", value: "tab:extra.ts", within: "editor" }
+    code-editor.extra:
+      kind: "css"
+      value: ".monaco-editor[data-uri$=\"/scripts/extra.ts\"]"
+      within: "editor"
+      justification: >-
+        The Code OSS Code Editor element has no id / role / accessible name identifying its file (and no part / view /
+        status id or Marker); its data-uri attribute is the opened resource, which identifies the scripts/extra.ts Editor.
 
     surface: { kind: "marker", value: "build.export.configuration", within: "editor" }
     raw-data.item: { kind: "marker", value: "build.export.raw-data.item", within: "surface" }
@@ -200,6 +213,17 @@ gui_map:
         - { assert: "absent", target: "explorer.input" }
       report:
         summary: "Code OSS Explorer New File does not create scripts/extra.ts"
+        category: "build-selection"
+        suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
+    - id: "s07b"
+      title: "Code OSS opens scripts/extra.ts in the selected Editor tab and focuses its Code Editor"
+      action: "wait"
+      expect:
+        - { assert: "visible", target: "tab.extra" }
+        - { assert: "attribute", target: "tab.extra", name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "focused", target: "code-editor.extra" }
+      report:
+        summary: "Code OSS does not open / focus the Editor of the new file scripts/extra.ts after Explorer New File"
         category: "build-selection"
         suspected_bundles: ["tooling.gui-fixtures-step6-reverification-fixes"]
     - id: "s08"

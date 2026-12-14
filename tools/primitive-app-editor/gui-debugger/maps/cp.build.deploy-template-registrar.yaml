@@ -2,7 +2,9 @@
 # user Templates, keeps the built-in Template read-only, reveals the Build / Export Selection in the Inspector and shows an
 # Invalid user Template with Delete only
 # (Deploy Configuration.md §3.3 / §4 Template Registrar / §4 Inspector Reveal, GUI Debug Tool.md §17 designed
-# cp.build.deploy-template-registrar).
+# cp.build.deploy-template-registrar). The Inspector `Referenced by Selection` shows the Service's Selection after the
+# asynchronous Build Configuration persistence (Deploy Configuration.md §4 Inspector Selection Sync, bundle
+# build.deploy-inspector-configuration-sync; GUI Debug Tool.md §17 GUI再検証 (main b3aee53) F-1).
 # Write Checkpoint (checkpoint.writes: profile): Save / Duplicate / Delete write the Editor-wide Template Registry of the
 # user-data-dir, so it runs only with --fixtures in a Workbench started with --user-data-dir <fixtures>/empty-project+invalid-template.user-data.
 # Profile: one GUI Map declares one preconditions.profile, but the designed steps use profile clean (Registrar flow) and
@@ -28,11 +30,13 @@ gui_map:
       - "build.deploy-template-registrar"
       - "build.deploy-selection-lifecycle"
       - "build.deploy-inspector-reveal"
+      - "build.deploy-inspector-configuration-sync"
     condition:
       require:
         - { bundle: "build.deploy-template-registrar", status: ["implemented"] }
         - { bundle: "build.deploy-selection-lifecycle", status: ["implemented"] }
         - { bundle: "build.deploy-inspector-reveal", status: ["implemented"] }
+        - { bundle: "build.deploy-inspector-configuration-sync", status: ["implemented"] }
     regression: true
     writes: "profile"
 

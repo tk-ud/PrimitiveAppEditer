@@ -8,7 +8,9 @@
 # scripts / config. Raw Data rows are grouped per included table, so `rows.item` only lists rows of included tables.
 # Scope: Configure / Validate only; the Build / Export / Scaffold action is not executed (no write).
 # "Host change -> kept after re-open": the Surface Model is rebuilt on re-open from the Project-lifetime Deploy Selection
-# (host + Template). The Output Path is not part of that Selection and is back to its default (build/output) after re-open.
+# (host + Template) and the Service's Build Configuration (App Editer.md §31 Build Configuration Persistence). The Output Path
+# the user emptied in s10-s11 is kept by the Service, so the re-opened Surface shows it empty and the configuration stays
+# invalid (validation 'invalid', action disabled, as in s11) (GUI Debug Tool.md §17 GUI再検証 (main b3aee53) F-2).
 gui_map:
   version: 1
   checkpoint:
@@ -229,7 +231,7 @@ gui_map:
       expect:
         - { assert: "absent", target: "surface" }
     - id: "s14"
-      title: "Re-opened Surface keeps the host and the Template selection"
+      title: "Re-opened Surface keeps the host, the Template selection and the empty Output Path"
       action: "click"
       target: "node.build"
       item: { text: "Build / Export Configuration" }
@@ -237,9 +239,11 @@ gui_map:
         - { assert: "visible", target: "surface" }
         - { assert: "text_equals", target: "host", source: "input_value", value: "{{ inputs.changed_host }}" }
         - { assert: "text_equals", target: "template", source: "input_value", value: "{{ inputs.builtin_template_id }}" }
-        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "text_equals", target: "output-path", source: "input_value", value: "" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "action" }
       report:
-        summary: "Deploy host / Template selection is not kept when the Surface is re-opened"
+        summary: "Deploy host / Template selection or the empty Output Path is not kept when the Surface is re-opened"
         category: "build-selection"
         suspected_bundles: ["build.deploy", "build.deploy-ui-conformance"]
 
