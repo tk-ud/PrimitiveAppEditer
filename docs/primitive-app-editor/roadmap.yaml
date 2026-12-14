@@ -5062,6 +5062,84 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Asset Resource (Issue #288)"
+    # Issue #288 Owner judgement (Asset Registry UUIDs resolve to the selected Asset resources in the generated Application).
+    # Added by design_change. Asset kind fit and drawing belong to the generated Renderer (#291); the Renderer consumes the resolved descriptor.
+    bundle:
+      - id: "asset.registry-persistence"
+        title: "Asset Registry persistence (App Editer.md §29 Asset Registry Persistence): a new Editor Built-in DDL resource creates asset_registry (uuid PK / index / name / label / kind / source UNIQUE / metadata json) without changing applied resources; the Project Open Asset Scan step loads asset_registry as the existing entries of Asset Resolve (Identity = source; uuid / name / label / kind sprite kept) and registers the discovered Assets in one transaction (Conflict Identity = uuid); entries whose file is missing are kept as Missing (not shown in the Asset Registry or offered as Build candidates) so a returning source gets the same UUID; Asset Scan never writes Working Directory files and never infers a UUID from content hash or name similarity; name / label / kind (image <-> sprite) changes are saved through the Registry Service transaction. Migration: a pre-existing Project gets UUIDs generated and saved on the first Open; stale renderer_binding.asset_uuid / include.assets are not re-targeted and surface as Missing in Build Validation / Diagnostics. Tests on a real project.sqlite: close and reopen keeps every asset UUID, renderer_binding asset_uuid and include.assets stay valid for Build Validation, removed then restored file keeps its UUID, moved / renamed file gets a new UUID and the old reference is rejected as Missing, sprite kind survives reopen."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§29 Asset Registry Persistence"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§29 Asset"
+              - "§5 Built-in DDL"
+              - "§3 Open"
+              - "§7 Generate"
+              - "§31 Build Validation"
+        depends_on:
+          - "asset.registry"
+          - "foundation.editor-ddl"
+          - "workbench.integration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.asset-manifest"
+        title: "Target-independent Asset projection and Asset Resource Validate (App Editer.md §31 Asset Resource Integration): Application Definition gains the additive key assets (Registry values uuid / index / name / label / kind / metadata of include.assets only, index then uuid ordinal order, no source / absolute path / project.sqlite, existing keys unchanged); createAssetManifest builds per Execution Context entries { uuid, kind, media_type (fixed extension table), size, sha256, resource } from the bytes read once through a file seam, output file name <uuid><.ext> (lower-case ext only when [a-z0-9]{1,16}); Asset Validate extends to Missing entries, source normalized below assets/ (absolute / ../ / drive / backslash rejected), regular readable file, and case-insensitive output path collision with generated / Application code paths, each a stage Asset BuildValidationError with asset uuid and reason; unselected Assets are absent; identical input yields byte-identical Definition / Manifest. Tests: same file name in different directories with different UUIDs, same content under two UUIDs, missing file, path escape, directory as source, collision, determinism, existing Asset Validate rejects kept."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Asset Resource Integration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Build Target Filter"
+              - "§31 Build Validation"
+              - "§31 Application Definition Registry Projection"
+              - "§31 Application Code Integration"
+              - "§29 Asset Registry Persistence"
+        depends_on:
+          - "asset.registry-persistence"
+          - "build.validation"
+          - "build.application-output"
+          - "build.application-definition-registry-projection"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "build.asset-web-integration"
+        title: "PostgreSQL Web Application Output Asset delivery and UUID resolution (App Editer.md §31 Asset Resource Integration, Deploy Configuration.md 7.2 E2E step 11): the Build writes the hashed bytes of each selected Asset to ui/public/assets/<uuid><.ext> and api/Assets/<uuid><.ext> (copied to the publish output by the generated csproj) with ui/lib/asset-manifest.json and api/Assets/asset-manifest.json; generated ui/lib/assets.ts resolveAsset(uuid) returns { uuid, kind, name, label, metadata, media_type, size, sha256, url } with basePath-aware url and throws AssetResolveError for an unknown uuid; generated ui/lib/renderers.tsx resolveValues passes the resolved descriptor for asset inputs (no asset_uuid pass-through, unresolved -> render error notified to the Application, no fallback); generated C# IAssetResolver (DI) Resolve(uuid) + OpenRead() against the publish base directory, AssetNotFoundException for an unknown uuid, no Asset HTTP endpoint. Verification: an E2E fixture with a Sprite renderer_binding to a selected image plus an unselected Asset and two same-name files in different directories is built and deployed (Deploy Configuration.md 7.2) and, with the Editor stopped, the bytes fetched from resolveAsset(uuid).url and read through IAssetResolver.OpenRead match the Manifest sha256 and the Working Directory source; the unselected Asset is absent; a rebuild is byte-identical; the Output and runtime references contain no Working Directory absolute path or project.sqlite. Generated file presence or Editor Preview success alone is not success. Drawing and Asset kind fit stay in the generated Renderer (#291)."
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Asset Resource Integration"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 Web Application Program"
+              - "§31 Application Code Integration"
+              - "§31 Build Validation"
+              - "§29 Asset"
+        depends_on:
+          - "build.asset-manifest"
+          - "build.web-program"
+          - "build.application-code-integration"
+          - "build.deploy"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"

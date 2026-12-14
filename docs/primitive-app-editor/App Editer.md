@@ -3346,6 +3346,50 @@ Runtime State
 Projection
 ```
 
+### Asset Registry Persistence
+
+Asset の UUID は renderer_binding (`asset_uuid`) と Build Configuration (`include.assets`) から参照される Machine Identity であり、Project Open をまたいで保持する (Issue #288 Owner判断)。Asset Registry は project.sqlite の `asset_registry` に保存する。
+
+```text
+asset_registry (Editor Built-in DDL、§5。新しい DDL Resource として追加し、適用済み Resource は変更しない)
+  uuid      PRIMARY KEY
+  index     int
+  name      text
+  label     text
+  kind      image | sprite | audio | font | shader | other
+  source    text UNIQUE   (Working Directory相対path、assets/<category>/...)
+  metadata  json
+```
+
+```text
+Asset Scan (§3 Open の Asset Scan、および assets/ 配下の変更検知時)
+  Registry Load
+    = asset_registry の全 entry を Asset Resolve の existing として渡す
+  Asset Resolve (既存規則)
+    = Identity: source。対応する既存 entry あり -> uuid / name / label / kind sprite を保持
+    = 対応する既存 entry なし -> UUID を生成 (§7 Generate)
+  Register
+    = 発見された Asset を asset_registry へ1 Transaction で INSERT / UPDATE (Conflict Identity = uuid)
+    = file が見つからない既存 entry は削除しない (Missing として保持し、Asset Registry の表示・Build 選択候補には含めない)
+      -> 同じ source の file が戻った場合は同じ UUID で復帰する
+  -X-> Working Directory の file を書き換えない (UUID を file へ書き戻さない)
+  -X-> 内容 hash / file名の類似から別 source の UUID を推測しない
+       (file の移動・改名は別 source = 新しい UUID。既存参照は Build Validation で欠落として reject)
+```
+
+```text
+Asset Registry Mutation
+  = name / label / kind (image <-> sprite) の変更は Registry Service の Transaction で asset_registry へ保存する
+  = uuid / source / index は Asset Scan だけが決定する
+
+移行
+  = asset_registry 導入前の Project は導入後の最初の Open で UUID を生成・保存する
+  = 導入前に保存された renderer_binding.asset_uuid / include.assets が新しい UUID と一致しない場合は推測で付け替えない
+    -> Build Validation (Asset Validate) / Diagnostics で欠落として示し、利用者が再選択する
+```
+
+Asset の Build 出力と生成 Application での UUID 解決は §31 Asset Resource Integration に従う。
+
 ---
 
 ## 30. Function / Program Scan
@@ -3773,6 +3817,7 @@ Runtime Address Validate
 
 Asset Validate
   = Renderer Bindingが参照するAssetがinclude.assetsに含まれる
+  = §31 Asset Resource Integration の Asset Resource Validate (source 実体の存在・path 境界・出力 path 衝突)
 ```
 
 ### Application Output
@@ -4100,6 +4145,112 @@ Non-Goals
   = Application 固有のロジック / 新しいゲームエンジン / Flutter Build Target / Multiplayer
   = Context 間の状態同期・ネットワーク同期、backend の常駐 tick / scheduler
   = Persistence Host (Issue #290)、生成 Application の Renderer (Issue #291)
+```
+
+### Asset Resource Integration
+
+Build は include.assets で選択された Asset の実体を Application Output に含め、生成 Application が Asset の論理 UUID から実行時 Resource を Editor なしで解決できるようにする (Issue #288 Owner判断)。Asset の UUID Authority は Asset Registry (§29 Asset Registry Persistence) とし、Build は UUID を生成・変更しない。
+
+```text
+Selected Authoring View の assets (include.assets のみ)
+        |
+        v
+Asset Resource Validate
+        |
+        v
+Asset Registry Projection  (Application Definition の assets)
+        +
+Asset Manifest             (Execution Context ごとの Resource 参照)
+        +
+Asset Resource             (source の実体 copy)
+        |
+        v
+Application Output
+```
+
+```text
+Application Definition の assets (追加 key、§31 Application Definition Registry Projection と同じ規則)
+  = 選択された Asset の Registry 値: uuid / index / name / label / kind / metadata (補完・推測なし)
+  = source (Working Directory相対path) / Editor の絶対path / project.sqlite の情報を含めない
+  = 順序: index 昇順、同じ index は uuid の ordinal 昇順
+  = 既存 key の名前・構造・値を変更しない。生成 API の既存処理は assets を必要としない
+```
+
+```text
+Asset Manifest (Execution Context ごとに1つ、決定的)
+  entry = { uuid, kind, media_type, size, sha256, resource }
+    resource   = 当該 Context の実行時 Resource 参照 (Context 内相対。Build Target ごとの規則で決定的に導出)
+    media_type = source の拡張子 (小文字) から固定表で決定
+                 png image/png, jpg|jpeg image/jpeg, gif image/gif, webp image/webp, bmp image/bmp, svg image/svg+xml,
+                 wav audio/wav, mp3 audio/mpeg, ogg audio/ogg, ttf font/ttf, otf font/otf, woff font/woff, woff2 font/woff2,
+                 glsl|vert|frag|wgsl text/plain, それ以外 application/octet-stream
+    size / sha256 = Build が読み取った source 実体の byte 数 / SHA-256 (hex 小文字)
+  = entry 順序は Application Definition の assets と同じ。同じ Authoring Data + Build Configuration + 同じ file 内容から byte 単位で同じ Manifest を生成する
+  = 選択されない Asset は Manifest・Resource に含めない
+
+Asset Resource
+  = 出力 file 名 = <uuid (小文字)><.ext>。ext = source の拡張子 (小文字、[a-z0-9]{1,16} のときのみ、それ以外は拡張子なし)
+    -> 同名 file / 異なる UUID / 異なる path の Asset は UUID で区別され、出力 path は衝突しない
+    -> 同じ内容の別 UUID Asset は UUID ごとに出力する (内容で統合しない)
+  = Build は Manifest の sha256 を計算した byte 列をそのまま出力する (読取と copy の間の差異を作らない)
+```
+
+```text
+配置 (PostgreSQL Web Application Output)
+  frontend (Next.js UI)
+    = Resource: ui/public/assets/<uuid><.ext>  (Next.js static file として配信)
+    = Manifest: ui/lib/asset-manifest.json、resource = assets/<uuid><.ext>
+    = 生成 ui/lib/assets.ts: resolveAsset(uuid) -> { uuid, kind, name, label, metadata, media_type, size, sha256, url }
+        url = Next.js の basePath を考慮した Resource の URL (Application コードは path を組み立てない)
+        Manifest に無い uuid -> AssetResolveError (fallback・空画像・JSON表示で代替しない)
+  backend (ASP.NET Core API)
+    = Resource: api/Assets/<uuid><.ext>、Manifest: api/Assets/asset-manifest.json (publish 出力へ copy)
+    = 生成 IAssetResolver (DI 登録): Resolve(uuid) -> descriptor + OpenRead()。publish 出力の base directory 基準で解決する
+        Manifest に無い uuid -> AssetNotFoundException
+    = Asset 配信用の HTTP endpoint は生成しない (配信は frontend の static file。必要な Application は Application Module で追加する)
+  = 出力 path が生成コード / Application コード (§31 Application Code Integration) の出力 path と衝突 (大文字小文字を区別せず比較)
+      -> Build Validation reject (上書きしない)
+  = 現行 Target は全 kind を file Resource として配信できる。kind を配信できない Build Target を追加する場合は、
+    当該 Target の Asset Validate で reject する (未対応 Target を対応済みと扱わない)
+```
+
+```text
+Asset Resource Validate (§31 Build Validation の Asset Validate)
+  = include.assets の各 Asset が Asset Registry に存在する (Missing Definition。file が見つからない Missing entry を含む)
+  = source が assets/ 配下の Working Directory相対path に正規化できる (絶対path / ../ / drive / backslash -> reject)
+  = source の実体が regular file として存在し読み取れる (欠落・directory・読取失敗 -> reject)
+  = Renderer Binding の asset_uuid が include.assets に含まれる (既存規則)
+  = 出力 path の衝突 (上記)
+  = 違反は stage Asset の BuildValidationError とし、asset uuid と理由を message に含める。暗黙 fallback・欠落の黙認をしない
+```
+
+```text
+生成 Application での解決
+  = Renderer Binding の asset_uuid は resolveAsset / IAssetResolver で解決する
+  = 生成 UI の renderer 値解決 (ui/lib/renderers.tsx resolveValues) は asset input に解決済み descriptor を渡す
+    (asset_uuid だけを渡さない)。解決できない asset_uuid -> 当該 Renderer の描画を error とし Application へ通知する
+  = 生成 Application は Working Directory / project.sqlite / Editor を読まない。Asset の実体は Application Output に含まれた Resource のみ
+
+Renderer との境界
+  = Asset input の kind 適合 (Sprite は image | sprite 等) と描画は Renderer Library (Issue #291) の責務。本節は解決済み descriptor を供給する
+  = 新しい描画 / 音声 / font engine、kind 専用 Renderer の新設は本節の対象外
+```
+
+```text
+検証 (完了条件)
+  = Sprite 等が参照する Asset を選択した Application を Build -> Deploy (Deploy Configuration.md 7.2 E2E) し、Editor 停止状態で
+    resolveAsset(uuid) の url から取得した byte 列の SHA-256 が Manifest / Working Directory の source と一致すること、
+    IAssetResolver.OpenRead で同じ結果になることを evidence に記録する
+  = 選択されない Asset が Output に存在しない、参照欠落 (Missing / 未選択) の Build reject、
+    同名 file・異なる UUID・異なる path の Asset が区別されること、再 Build の Output (Manifest / Resource) が byte 一致すること、
+    既存 Asset Validate の reject が維持されることを確認する
+  = 生成 Application の Output・実行中の参照に Working Directory の絶対 path / project.sqlite が現れないことを evidence 化する
+  = Project を閉じて再 Open した後も renderer_binding / include.assets の asset UUID が有効なまま Build できること (§29 Asset Registry Persistence)
+  = 生成 file の存在のみ・Editor Preview の成功のみを完了としない
+
+Non-Goals
+  = 新しい描画 / 音声エンジン、全 kind の専用 Renderer、Asset の変換・圧縮・atlas 化、CDN 配置
+  = 内容 hash による UUID 推測・重複統合
 ```
 
 ### Application Dependency Declaration
