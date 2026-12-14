@@ -11,6 +11,10 @@
  *    - 'DOC `<file>.md` <section sign>N <Title>' references: the design document exists, has section 'N.' and,
  *      when a Title follows, a heading of that section starting with the Title
  *    - commands in code spans (node / npm / python / dotnet ...): every repository path argument exists
+ *    - UI labels (docs.operation-manual-registry-json-import): 'Command Palette `Category: Title`' is a command title
+ *      registered in src/vs (a 'Primitive App Editor' command: title and category in the same source file of
+ *      src/vs/workbench/contrib/primitiveAppEditor), 'Context Menu `Title`' is a title in a src/vs source file
+ *      that appends to a context menu (MenuId.<...>Context)
  *  Exit code 0 = no finding, 1 = findings (each printed as '<file>:<line>: <reason>').
  *--------------------------------------------------------------------------------------------*/
 
@@ -144,6 +148,54 @@ function checkCodeSpans(file: string, lineNo: number, line: string) {
 	}
 }
 
+// #region UI labels
+
+let sourceCache: { readonly path: string; readonly text: string }[] | undefined;
+/** Non-test TypeScript sources of src/vs (read once). */
+function sources(): readonly { readonly path: string; readonly text: string }[] {
+	if (!sourceCache) {
+		sourceCache = [];
+		const walk = (dir: string) => {
+			for (const entry of readdirSync(dir, { withFileTypes: true })) {
+				const path = join(dir, entry.name);
+				if (entry.isDirectory()) {
+					if (entry.name !== 'test') { walk(path); }
+				} else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+					sourceCache!.push({ path, text: readFileSync(path, 'utf8') });
+				}
+			}
+		};
+		walk(join(root, 'src/vs'));
+	}
+	return sourceCache;
+}
+
+const literal = (text: string, value: string) => text.includes(`"${value}"`) || text.includes(`'${value}'`);
+const PAE_CATEGORY = 'Primitive App Editor';
+
+function checkUiLabels(file: string, lineNo: number, line: string) {
+	for (const m of line.matchAll(/Command Palette\s+`([^`]+)`/g)) {
+		checked++;
+		const label = m[1];
+		const split = label.indexOf(': ');
+		const category = split < 0 ? undefined : label.slice(0, split);
+		const title = split < 0 ? label : label.slice(split + 2);
+		const found = category === PAE_CATEGORY
+			? sources().some(source => source.path.startsWith(srcDir) && literal(source.text, title) && literal(source.text, category))
+			: sources().some(source => literal(source.text, title));
+		if (!found) { report(file, lineNo, `command label '${label}' is not registered in src/vs`); }
+	}
+	for (const m of line.matchAll(/Context Menu\s+`([^`]+)`/g)) {
+		checked++;
+		const title = m[1];
+		if (!sources().some(source => literal(source.text, title) && /MenuId\.\w*Context\b/.test(source.text))) {
+			report(file, lineNo, `context menu label '${title}' is not registered in src/vs`);
+		}
+	}
+}
+
+// #endregion
+
 function checkLinks(file: string, lineNo: number, line: string) {
 	for (const m of line.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
 		const target = m[1];
@@ -171,6 +223,7 @@ for (const file of files) {
 		}
 		checkLinks(file, lineNo, line);
 		checkCodeSpans(file, lineNo, line);
+		checkUiLabels(file, lineNo, line);
 		if (line.includes('DOC')) { checkDocReferences(file, lineNo, line); }
 	});
 }

@@ -226,3 +226,66 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 未確認 | Declaration で登録した Function が Side Bar に表示されるまでの実機 GUI 操作。 |
 | 設計資料 | DOC `App Editer.md` §13–§17, §30 |
 | 実装 | SRC `common/functionRegistry.ts`, `common/functionProgramScan.ts` |
+
+---
+
+## R-10 Registry JSON Import
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的・責務 | Working Directory の JSON file に書いた Registry 定義 (enum_registry / table_registry / relation_registry の entry) を一括で追加登録する。手入力 ([R-02](#r-02-table-の新規作成)〜[R-05](#r-05-relation-の新規作成と-join-の追加)) と並ぶ入口で、手入力の経路はそのまま使える。 |
+| UI配置 | Explorer (Code OSS 標準) で `.json` file を右クリックした Context Menu `Import into Registry` (`.json` 以外の file・フォルダには表示されない)。Command Palette `Primitive App Editor: Import Registry JSON` (Explorer で選択中の `.json` file、無ければ Active Editor の `.json` file が対象。対象が無いと表示されない)。OS の file dialog は使わない。 |
+| 操作前提条件 | `Project: Ready`。Project 未 Open / Ready 前は両方の入口が disabled。対象 file は Project Working Directory 内の `.json` file に限る。 |
+| 確認状況 | 🧪【契約テスト】。入口の表示条件・確認 Dialog・成功 / 拒否・全件 ROLLBACK・同じ file の再 Import 拒否・通知文言は自動テストで確認済。実機 GUI では操作していない (スクリーンショットなし)。 |
+
+| 項目 | 内容 |
+| --- | --- |
+| 操作手順 | 1. Working Directory に Import 用の `.json` file を作る (書式は下記)。2. Explorer でその file を右クリック → `Import into Registry`。または file を選択 / Editor で開いた状態で Command Palette `Primitive App Editor: Import Registry JSON`。3. 確認 Dialog `Import <相対 path> into the Registry?` (詳細 `Tables: N, Enums: N, Relations: N. …`) で `Import`。Cancel すると何も変更されない。 |
+| 入力項目 | JSON file (下記の書式)。Dialog 以外の入力は無い。 |
+| 操作結果・状態変化 (成功) | 1 つの Registry Service transaction で enum → table → relation の順に登録し、Table の Physical Table を作る (Raw Data は空)。Notification `Imported <相対 path> into the Registry: N Tables (name, …), N Enums (…), N Relations (…).` が出て、同じ文言が Bottom Panel の Diagnostics にも出る。登録した定義は Side Bar `Registry` に表示され、最初の Table が選択される。index は既存の末尾から file 内の順に採番、created_at は登録時刻。 |
+| 操作結果・状態変化 (拒否) | **全件か無しか。** 1 つでも不正があれば ROLLBACK し、Registry・Physical Table・Raw Data を一切変更しない (部分登録しない)。Error Notification `Registry JSON Import of <相対 path> was rejected; the Registry was not changed. <位置>: <理由> / …` に、file 内の位置 (例 `table_registry[1].columns[2].kind`) と理由を先頭から最大 10 件表示する (11 件目以降は `(+N more)`)。全件は Diagnostics に出る。理由・結果の文言に UUID は出ない (参照先は name で表示)。 |
+| 他機能との関係 | 登録後の定義は手入力と同じ: 構造編集は [R-03](#r-03-column-の追加並べ替え削除)〜[R-05](#r-05-relation-の新規作成と-join-の追加)、Property は [I-02](03-inspector.md#i-02-property-の編集と-save)、Raw Data の入力は [D-01](04-data.md#d-01-physical-table-の表示)。Function / Renderer は対象外 (Function は [C-02](12-application-code.md#c-02-function-definition-declaration)、Renderer は [R-06](#r-06-renderer-の新規作成))。 |
+| 操作上の制約 | **JSON は入力であって正本 (Authority) ではない。** 登録後の正本は Registry (`project.sqlite`) で、Import した file は参照も同期もされない (file を編集・削除しても Registry は変わらない。変更は Registry Editor / Inspector で行う)。**Import は追加だけ**: 既存定義の更新・置換はしない。同じ file をもう一度 Import すると uuid が既存 Registry と重なるため拒否される (uuid を書いていない entry は Physical Table 名の衝突などで Registry Validate が拒否する)。 |
+| 設計資料 | DOC `App Editer.md` §6 Registry JSON Import, §7 UUID Identity, §8 table_registry, §10 relation_registry, §11 enum_registry / `Editor UI.md` §9 Registry JSON Import, §19 UI Marker Regulation |
+| 実装 | SRC `common/registryJsonImport.ts` (書式・UUID・参照の検査、通知文言), `browser/primitiveAppEditorRegistryImport.ts` (Context Menu / Command Palette), `browser/primitiveAppEditorService.ts` (`importRegistryJson`: 確認 Dialog・Selection), `common/registryService.ts` (`importRegistry`: transaction) |
+| 自動テスト | SRC `test/common/registryJsonImport.test.ts` (書式・参照・UUID・通知文言・対象 file), `test/node/registryJsonImport.test.ts` (project.sqlite での登録・ROLLBACK・再 Import 拒否・Registry Validate の理由・確認 Dialog), `test/browser/primitiveAppEditorRegistryImport.test.ts` (入口の表示条件と Project Ready 前の disabled) |
+
+### 書式 (format `primitive-app-editor.registry`、version 1)
+
+| 規則 | 内容 |
+| --- | --- |
+| 全体 | UTF-8 の JSON object。`format` (`"primitive-app-editor.registry"`) と `version` (`1`) は必須。 |
+| 配列 | `enum_registry` / `table_registry` / `relation_registry` は省略可 (省略 = 空)。3 つとも空なら拒否 (登録対象なし)。 |
+| entry の field | `App Editer.md` §11 (enum)、§8 (table / column)、§10 (relation) と同じ field 名と型。enum: `uuid` `name` `label` `values` (`value` / `label`) `group_tags`。table: `uuid` `schema` `name` `label` `columns`。column: `uuid` `name` `label` `kind` `not_null` `unique` `writable` `searchable` `enum` `element_kind`。relation: `uuid` `name` `label` `main_table` `relations` (`join_table` / `main_column` / `join_column` (`column_uuid` または `row_identity`) / `relation_type`)。 |
+| 指定できない key | `index` / `created_at` (登録時に決まる)。未知の key、型違い、同じ object 内の重複 key。`function_registry` / `renderer_registry` / Binding / Raw Data の key。いずれも拒否。 |
+| uuid | 各 entry / column の `uuid` は省略可 (省略すると Registry が生成、書けばその値を保持)。file 内で重複する uuid、既存 Registry と同じ uuid は拒否。 |
+| 参照 | column の `enum`、relation の `main_table` / `join_table` / `column_uuid` は **uuid で書く**。参照される entry / column には uuid を書く。参照先は同じ file 内または既存 Registry の entry。解決できない参照は拒否。 |
+| 検証 | name 規則 ([名前の規則](#名前-name-と表示名-label-の規則))、Physical Table 名の衝突、kind / enum / Relation の規則は手入力と同じ Registry Validate で、既存 Registry と合わせて検証する (Import 専用の規則は無い)。 |
+
+最小の例 (Enum 1 件、Table 2 件 (order は Enum を使う列を持つ)、order の `customer_id` 列と customer の行識別列を結ぶ Relation 1 件)。uuid は参照される entry / column にだけ書いている。
+
+```json
+{
+  "format": "primitive-app-editor.registry",
+  "version": 1,
+  "enum_registry": [
+    { "uuid": "00000000-0000-4000-8000-0000000000e1", "name": "status", "label": "Status", "values": [ { "value": "open", "label": "Open" }, { "value": "closed" } ] }
+  ],
+  "table_registry": [
+    { "uuid": "00000000-0000-4000-8000-0000000000a1", "schema": "items", "name": "order", "label": "Order", "columns": [
+      { "uuid": "00000000-0000-4000-8000-0000000000c1", "name": "customer_id", "kind": "uuid", "not_null": false, "writable": true, "searchable": false },
+      { "name": "status", "kind": "enum", "enum": "00000000-0000-4000-8000-0000000000e1", "not_null": true, "writable": true, "searchable": false }
+    ] },
+    { "uuid": "00000000-0000-4000-8000-0000000000a2", "schema": "items", "name": "customer", "columns": [
+      { "name": "code", "kind": "text", "unique": true, "not_null": false, "writable": true, "searchable": true }
+    ] }
+  ],
+  "relation_registry": [
+    { "name": "order_customer", "main_table": "00000000-0000-4000-8000-0000000000a1", "relations": [
+      { "join_table": "00000000-0000-4000-8000-0000000000a2", "main_column": { "column_uuid": "00000000-0000-4000-8000-0000000000c1" }, "join_column": { "row_identity": true }, "relation_type": "left" }
+    ] }
+  ]
+}
+```
+
+この file を Import すると Notification は `Imported <path> into the Registry: 2 Tables (order, customer), 1 Enum (status), 1 Relation (order_customer).` となる。続けて同じ file を Import すると `enum_registry[0].uuid` / `table_registry[0].uuid` などが「既に Registry で使われている uuid」として拒否され、Registry は変わらない。
