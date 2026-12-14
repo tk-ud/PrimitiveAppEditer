@@ -15,6 +15,8 @@ roadmap:
       authority: "Roadmap Driven GUI Debug Tool specification / roadmap diagnostics write contract SSOT"
     - source: "./Deploy Configuration.md"
       authority: "Deploy Template / Selection / Docker Projection / Deploy Validation / Deploy E2E SSOT"
+    - source: "./GitHub Actions Template.md"
+      authority: "GitHub Actions Template Registry / Workflow Scaffold / Directory Tree Projection SSOT"
     - source: "../../README.md"
       authority: "Repository / Upstream / Development Baseline"
   status_values:
@@ -5404,6 +5406,120 @@ section:
           - "build.application-code-integration"
           - "build.validation"
           - "completion.end-to-end"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+  - name: "GitHub Actions Template (Issue #293)"
+    # Issue #293 Owner decision (Editor-wide GitHub Actions Template Registry, explicit Workflow Scaffold into <Working Directory>/.github/workflows/, built-in Directory Tree Projection to a single directory.json).
+    # Added by design_change. Reuses the Deploy Template Registry common mechanisms without changing the Deploy Template contract.
+    bundle:
+      - id: "github-actions.template-registry"
+        title: "Editor-wide GitHub Actions Template Registry, Workflow Scaffold Service and the built-in Directory Tree Projection (GitHub Actions Template.md §3 / §4 / §6 / §7 / §8 / §9): github_actions_template Schema (id / label / description / workflow_file / workflow / readme_example; unknown keys, multi-document, anchors / tags and type errors rejected with the Key Path; deterministic write with literal block scalars) and the minimal Workflow body check (single YAML mapping with on / jobs (non-empty) / permissions, LF normalized, one trailing newline); file store at globalStorageHome/primitive-app-editor/github-actions-templates/<id>.yml through temp file + move, separate from deploy-templates/, project.sqlite, build.configuration.json and project config/; GitHub Actions Template Service (create / update / duplicate / delete, built-in ids reserved, unique ids, built-in read-only and never written to the store, id immutable on update, serialized Mutations, Registry unchanged on store failure, Invalid entries listed and deletable only); UI-independent Scaffold Service (Selection = template_id + file name held only in memory for the open Project; Validate: Valid Template, open Project, file name pattern, target only <Working Directory>/.github/workflows/<file>, symbolic link or realpath outside the Working Directory rejected, collision with the same stem in .yml / .yaml case-insensitively rejected without sequenced names; Write: creates .github/workflows, writes the normalized workflow bytes through a temp file renamed only if the target is still absent, never overwrites, never runs git or GitHub); built-in directory-tree-projection (workflow_file directory-tree-projection.yml) with the §7.1 workflow (push with paths-ignore directory.json + workflow_dispatch, default branch only via github.event.repository.default_branch, github-actions[bot] excluded, permissions {} with job contents: write, concurrency group without cancel-in-progress, ubuntu-24.04, actions/checkout pinned by full commit SHA, GITHUB_TOKEN only, no force push) and the generation script of §7.2 / §7.3 (git ls-tree of the latest default-branch commit only, directory.json itself / untracked / ignored files / blob contents excluded, file / symlink / submodule types, nested tree with root-relative path, code point order, no commit SHA or time, deterministic UTF-8 2-space JSON, commit only on change, non-force push retried from the new tip up to 5 times then failure) and the §8 readme_example. Tests: unit / contract for Schema, Workflow body, store, Service, Scaffold and the built-in workflow static contract; test/node conformance extracts the generation step script from the built-in workflow and runs it unchanged against a local bare repository and clones (initial generation, directory add / delete / move, no-change without commit, exclusions, types, determinism, non-fast-forward rejection followed by regeneration from the newer tip, failure after repeated rejection) and runs every §8 jq example against the generated JSON with the expected output. Evidence records the test results and the pinned actions/checkout SHA; real GitHub Actions execution belongs to github-actions.directory-tree-verification."
+        reference:
+          - source: "./GitHub Actions Template.md"
+            role: "implementation"
+            sections:
+              - "§3 Definition Schema"
+              - "§4 Editor共通GitHub Actions Template Registry"
+              - "§6 Workflow Scaffold"
+              - "§7 Directory Tree Projection"
+              - "§8 Application READMEの案内"
+              - "§9 Validation"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§11 Decisions"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§3 Definition Schema / 3.3 Editor共通Template Registry"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§3 Project Working Directory"
+              - "§32 Persistence Boundary"
+        depends_on:
+          - "build.deploy-template-registrar"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "github-actions.template-ui"
+        title: "GitHub Actions Template Registrar and Scaffold UI (GitHub Actions Template.md §5.1 / §5.2 / §6 / §8): Primary Side Bar / Build gains the GitHub Actions Templates group (builtin / user / Invalid, New / Duplicate (Quick Input id) / Delete (confirm dialog), open in Editor Area, Scaffold Workflow disabled without an open Project); Editor Area GitHub Actions Template Editor (Controls derived from the Schema only, builtin read-only, Save enabled only for a Valid draft, Validation with Key Path and reason) and GitHub Actions Scaffold Surface (Valid builtin + user Template select, file name defaulting to workflow_file, target .github/workflows/<file> and read-only content display, Scaffold Validation, explicit Scaffold action, open the generated file in the Code Editor, readme_example display with a Copy action to the clipboard; no git / GitHub operation, no README write); Inspector shows origin / id / label / workflow_file and Valid / Invalid with reasons; Bottom Panel shows Template Validation, Scaffold Log and Diagnostics; Project switch / Close drops the Scaffold Selection; Registry changes refresh the Side Bar, Inspector and open Surfaces; UI Markers (Editor UI.md §19) github-actions-template.readonly / github-actions-template.invalid / github-actions-template.field (+item Schema path) / github-actions-template.save / github-actions-scaffold.template (+item origin:id) / github-actions-scaffold.file-name / github-actions-scaffold.target / github-actions-scaffold.validation (data-pae-state valid | invalid) / github-actions-scaffold.diagnostic / github-actions-scaffold.action / github-actions-scaffold.open / github-actions-scaffold.readme-example / github-actions-scaffold.copy, registered through the existing Primitive App Editor view / editor / command contributions without Code OSS core changes; tools/primitive-app-editor/gui-fixtures gains the profile kind invalid-github-actions-template (GUI Debug Tool.md §17 Verification Fixture: a Schema-violating user Template written only to the GitHub Actions Template Registry store). Tests: Surface Model / Service integration (builtin read-only, invalid draft Save disabled, Duplicate, Delete confirmation, Invalid display, Scaffold Validation messages, Scaffold success Log and the collision on re-Validation, disabled without Project, Selection dropped on Project switch). GUI observation belongs to cp.build.github-actions-template-registrar / cp.build.github-actions-scaffold (GUI Debug Tool.md §17) and is not a completion condition."
+        reference:
+          - source: "./GitHub Actions Template.md"
+            role: "implementation"
+            sections:
+              - "§5 UI / Registrar Integration"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§2 Authority / Boundary"
+              - "§6 Workflow Scaffold"
+              - "§8 Application READMEの案内"
+              - "§9 Validation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§3 Workbench Placement"
+              - "§9 Primary Side Bar Regulation"
+              - "§10 Editor Area Regulation"
+              - "§13 Export / Build Configuration"
+              - "§15 UI Responsibility Boundary"
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "github-actions.template-registry"
+          - "workbench.views"
+          - "editor.inspector"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "github-actions.directory-tree-verification"
+        title: "Real GitHub Actions verification of the built-in Directory Tree Projection (GitHub Actions Template.md §10 検証契約 実GitHub検証): on an Owner-provided verification Application Repository other than this repository, the workflow generated by the Editor Scaffold Service is committed and pushed and GitHub Actions runs confirm initial / workflow_dispatch generation, the whole directory.json after directory add / delete / move pushes, no commit for a push that changes file contents only (Directory Tree unchanged), no run triggered by the bot commit (one run per push in the run list), the final directory.json equal to the latest tree after several rapid pushes without an older snapshot overwriting it, no force push, and the §8 jq examples working on the updated JSON; a verification script under tools/primitive-app-editor/ drives the pushes and comparisons through git and the GitHub REST API without changing the built-in workflow. Evidence records run ids / URLs, commit SHAs and the JSON versus git ls-tree comparison. Without the verification repository or permission the verification is recorded as not executed and the bundle stays partial; an unexecuted run is never counted as success."
+        reference:
+          - source: "./GitHub Actions Template.md"
+            role: "implementation"
+            sections:
+              - "§10 Bundle / Verification"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§7 Directory Tree Projection"
+              - "§8 Application READMEの案内"
+              - "§2 Authority / Boundary"
+        depends_on:
+          - "github-actions.template-registry"
+          - "github-actions.template-ui"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-github-actions-template"
+        title: "GUI Maps of the GitHub Actions Template Checkpoints (GUI Debug Tool.md §17 designed_pending, GitHub Actions Template): create tools/primitive-app-editor/gui-debugger/maps/ GUI Map YAML for cp.build.github-actions-template-registrar (writes profile, fixture empty-project + profile clean / invalid-github-actions-template) and cp.build.github-actions-scaffold (writes working-directory, fixture empty-project + profile clean) following their §17 design (bundles / condition.require on registered bundles, writes, Fixture name, locators only from the markers rendered by the implemented UI code), move both entries from designed_pending_github_actions_template to the designed block, and extend tests/test_designed_maps.py (designed count, empty pending block check). GUI execution is README GUI Verification Cycle step 4 and is not a completion condition."
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Checkpoint Coverage"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§5 UI / Registrar Integration"
+              - "§6 Workflow Scaffold"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "github-actions.template-ui"
+          - "tooling.gui-debugger"
         status: "not started"
         evidence: []
         remaining: []

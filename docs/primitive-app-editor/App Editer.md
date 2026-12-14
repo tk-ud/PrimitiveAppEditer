@@ -173,6 +173,8 @@ Build / Export Selection
   = build.configuration.json (§31 Build Configuration Persistence)
 ```
 
+`.github/` はApplication Repositoryのfileであり、Function Scan / Asset Scan / Build / Exportの対象外、Authoring Persistent (§32) にも含めない。Editorが書くのはGitHub Actions Template.md §6 Workflow Scaffoldの明示操作による`.github/workflows/<file>`の新規作成のみとする (既存fileを上書きしない)。
+
 ### Open
 
 ```text

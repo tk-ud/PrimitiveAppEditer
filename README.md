@@ -140,6 +140,15 @@ implementation:
       - Deploy Validation
       - Deploy E2E
 
+  docs/primitive-app-editor/GitHub Actions Template.md:
+    purpose: GitHub Actions Template / Workflow Scaffoldの個別把握
+    authority: GitHub Actions Template仕様SSOT
+    defines:
+      - GitHub Actions Template Registry
+      - Workflow Scaffold
+      - Directory Tree Projection (directory.json)
+      - GitHub Actions Verification
+
 manual:
   docs/operation-manual/README.md:
     purpose: 実装済み機能の操作把握 (人間 / AI向け、実機スクリーンショット付き)
