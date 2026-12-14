@@ -2130,6 +2130,8 @@ Editor Preview
   = 既存の functionPrimitive.ts / functionDispatcher.ts の公開 export・Dispatch 結果・異常時契約は維持する (実装の所在のみ Library へ移す)
 ```
 
+Library の version・Release 配布・Application ごとの版固定 (Library Lock)・Editor 外 Build からの取得は Library Release.md (Issue #307) を SSOT とする。本節の配置・Resource embedding / drift check・Registry の Authority は変更しない。
+
 Save / Load (§17 Persistence Primitive) も Library に含める。Library の Save / Load 実装は Persistence Request の生成 (§22 Persistence Request) までとし、Storage を直接操作しない。Persistence Request を処理する Runtime Host は Library の責務ではない (§32、生成Applicationの Persistence Host は §31 Persistence Host に従う)。
 
 ### Primitive Library Registry
@@ -4764,6 +4766,17 @@ exact version の投影 (宣言の version は範囲表記を含まない plain 
 Code OSS extension point
   = 宣言fileの読込は IFileService。Validation結果の表示は Build / Export Configuration Surface (Editor UI.md §13)
   = Workbench Core を改変しない
+```
+
+### Library Version Integration
+
+Build が統合する Core Library (Primitive / Runtime / Renderer) の version 検証と記録は Library Release.md §7.1 に従う (Issue #307)。
+
+```text
+= Editor Build は同梱版 (Library Release Registry の現在 version) のみを使い、network に接続しない
+= config/library.lock.json が include.config に含まれる場合は Lock を検証し、同梱版と異なる版 -> stage LibraryVersion の BuildValidationError
+= Application Output の出力 root に統合した Library / Contract の版と sha256 を library.lock.json として出力する
+= 既存の Primitive Library Integration / Generated Function Runtime / Renderer Library Integration の出力 path・内容は変更しない
 ```
 
 ### PostgreSQL Web Application Output
