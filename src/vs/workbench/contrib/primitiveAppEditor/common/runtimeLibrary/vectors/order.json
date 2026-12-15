@@ -1,0 +1,884 @@
+{
+	"version": 1,
+	"group": "order",
+	"cases": [
+		{
+			"name": "dependency chain runs producers first regardless of index",
+			"covers": [
+				"order.chain",
+				"source.function_output"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "double"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "double"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000003",
+								"index": 2,
+								"name": "c3",
+								"kind": "double"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000001",
+						"name": "linear",
+						"executor": "Linear",
+						"input": [
+							{
+								"name": "x",
+								"kind": "double"
+							}
+						],
+						"constructor": [
+							{
+								"name": "subtract_b",
+								"kind": "bool",
+								"default": false
+							}
+						],
+						"parameters": [
+							{
+								"name": "a",
+								"kind": "double",
+								"default": 1
+							},
+							{
+								"name": "b",
+								"kind": "double",
+								"default": 0
+							}
+						],
+						"output": {
+							"kind": "double"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000001",
+						"index": 2,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "constant",
+								"value": 1
+							}
+						},
+						"parameters": {
+							"a": {
+								"source": "constant",
+								"value": 2
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000002",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d00000000001"
+							}
+						},
+						"parameters": {
+							"a": {
+								"source": "constant",
+								"value": 3
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000003",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d00000000002"
+							}
+						},
+						"parameters": {
+							"b": {
+								"source": "constant",
+								"value": 1
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000003"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000001"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000002"
+						},
+						"target_input": {
+							"name": "x"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000002"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000003"
+						},
+						"target_input": {
+							"name": "x"
+						}
+					}
+				]
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": 0,
+							"00000000-0000-4000-8000-c00000000002": 0,
+							"00000000-0000-4000-8000-c00000000003": 0
+						}
+					}
+				]
+			},
+			"frames": [
+				{
+					"input": {
+						"time": 1,
+						"progress": 0
+					},
+					"expect": {
+						"result": {
+							"executed": [
+								"00000000-0000-4000-8000-d00000000001",
+								"00000000-0000-4000-8000-d00000000002",
+								"00000000-0000-4000-8000-d00000000003"
+							],
+							"targets": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000001",
+									"value": 2
+								},
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000002",
+									"value": 6
+								},
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000003",
+									"value": 7
+								}
+							],
+							"persistence": [],
+							"diagnostics": []
+						},
+						"state": {
+							"time": 1,
+							"progress": 0,
+							"input": {},
+							"events": [],
+							"entities": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"properties": {
+										"00000000-0000-4000-8000-c00000000001": 2,
+										"00000000-0000-4000-8000-c00000000002": 6,
+										"00000000-0000-4000-8000-c00000000003": 7
+									}
+								}
+							],
+							"functions": {
+								"00000000-0000-4000-8000-d00000000001": 2,
+								"00000000-0000-4000-8000-d00000000002": 6,
+								"00000000-0000-4000-8000-d00000000003": 7
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "diamond: the root first, independent branches by index, the join last",
+			"covers": [
+				"order.diamond",
+				"order.index",
+				"source.function_output"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "json"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "json"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000003",
+								"index": 2,
+								"name": "c3",
+								"kind": "json"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000004",
+								"index": 3,
+								"name": "c4",
+								"kind": "json"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000003",
+						"name": "set_vector",
+						"executor": "Set",
+						"input": [
+							{
+								"name": "value",
+								"kind": "vector"
+							}
+						],
+						"constructor": [],
+						"parameters": [],
+						"output": {
+							"kind": "vector"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-f0000000000a",
+						"name": "scale",
+						"executor": "Scale",
+						"input": [
+							{
+								"name": "value",
+								"kind": "vector"
+							}
+						],
+						"constructor": [],
+						"parameters": [
+							{
+								"name": "factor",
+								"kind": "double",
+								"default": 1
+							}
+						],
+						"output": {
+							"kind": "vector"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-f0000000000b",
+						"name": "move",
+						"executor": "Move",
+						"input": [
+							{
+								"name": "position",
+								"kind": "vector"
+							},
+							{
+								"name": "velocity",
+								"kind": "vector"
+							}
+						],
+						"constructor": [],
+						"parameters": [
+							{
+								"name": "dt",
+								"kind": "double",
+								"default": 1
+							}
+						],
+						"output": {
+							"kind": "vector"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000000b",
+						"index": 3,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000003"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "constant",
+								"value": [
+									1,
+									2
+								]
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000000c",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f0000000000a"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000000b"
+							}
+						},
+						"parameters": {
+							"factor": {
+								"source": "constant",
+								"value": 2
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000000d",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f0000000000a"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000000b"
+							}
+						},
+						"parameters": {
+							"factor": {
+								"source": "constant",
+								"value": 3
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000003"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000000e",
+						"index": 2,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f0000000000b"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"position": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000000c"
+							},
+							"velocity": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000000d"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000004"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": [
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000000b",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000b"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000c"
+						},
+						"target_input": {
+							"name": "value"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000000c",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000b"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000d"
+						},
+						"target_input": {
+							"name": "value"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000000d",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000c"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000e"
+						},
+						"target_input": {
+							"name": "position"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000000e",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000d"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000000e"
+						},
+						"target_input": {
+							"name": "velocity"
+						}
+					}
+				]
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": [
+								0,
+								0
+							],
+							"00000000-0000-4000-8000-c00000000002": [
+								0,
+								0
+							],
+							"00000000-0000-4000-8000-c00000000003": [
+								0,
+								0
+							],
+							"00000000-0000-4000-8000-c00000000004": [
+								0,
+								0
+							]
+						}
+					}
+				]
+			},
+			"frames": [
+				{
+					"input": {
+						"time": 1,
+						"progress": 0
+					},
+					"expect": {
+						"result": {
+							"executed": [
+								"00000000-0000-4000-8000-d0000000000b",
+								"00000000-0000-4000-8000-d0000000000d",
+								"00000000-0000-4000-8000-d0000000000c",
+								"00000000-0000-4000-8000-d0000000000e"
+							],
+							"targets": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000001",
+									"value": [
+										1,
+										2
+									]
+								},
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000002",
+									"value": [
+										2,
+										4
+									]
+								},
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000003",
+									"value": [
+										3,
+										6
+									]
+								},
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000004",
+									"value": [
+										5,
+										10
+									]
+								}
+							],
+							"persistence": [],
+							"diagnostics": []
+						},
+						"state": {
+							"time": 1,
+							"progress": 0,
+							"input": {},
+							"events": [],
+							"entities": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"properties": {
+										"00000000-0000-4000-8000-c00000000001": [
+											1,
+											2
+										],
+										"00000000-0000-4000-8000-c00000000002": [
+											2,
+											4
+										],
+										"00000000-0000-4000-8000-c00000000003": [
+											3,
+											6
+										],
+										"00000000-0000-4000-8000-c00000000004": [
+											5,
+											10
+										]
+									}
+								}
+							],
+							"functions": {
+								"00000000-0000-4000-8000-d0000000000b": [
+									1,
+									2
+								],
+								"00000000-0000-4000-8000-d0000000000c": [
+									2,
+									4
+								],
+								"00000000-0000-4000-8000-d0000000000d": [
+									3,
+									6
+								],
+								"00000000-0000-4000-8000-d0000000000e": [
+									5,
+									10
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "independent nodes run in index order; the last overwrite in plan order wins",
+			"covers": [
+				"order.index",
+				"merge.double.overwrite"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "double"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000002",
+						"name": "set_double",
+						"executor": "Set",
+						"input": [
+							{
+								"name": "value",
+								"kind": "double"
+							}
+						],
+						"constructor": [],
+						"parameters": [],
+						"output": {
+							"kind": "double"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000015",
+						"index": 2,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000002"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "constant",
+								"value": 5
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000016",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000002"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "constant",
+								"value": 7
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000017",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000002"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "constant",
+								"value": 9
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": []
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": 0
+						}
+					}
+				]
+			},
+			"frames": [
+				{
+					"input": {
+						"time": 1,
+						"progress": 0
+					},
+					"expect": {
+						"result": {
+							"executed": [
+								"00000000-0000-4000-8000-d00000000016",
+								"00000000-0000-4000-8000-d00000000017",
+								"00000000-0000-4000-8000-d00000000015"
+							],
+							"targets": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"column_uuid": "00000000-0000-4000-8000-c00000000001",
+									"value": 5
+								}
+							],
+							"persistence": [],
+							"diagnostics": []
+						},
+						"state": {
+							"time": 1,
+							"progress": 0,
+							"input": {},
+							"events": [],
+							"entities": [
+								{
+									"table_uuid": "00000000-0000-4000-8000-a00000000001",
+									"row_uuid": "00000000-0000-4000-8000-b00000000001",
+									"properties": {
+										"00000000-0000-4000-8000-c00000000001": 5
+									}
+								}
+							],
+							"functions": {
+								"00000000-0000-4000-8000-d00000000016": 7,
+								"00000000-0000-4000-8000-d00000000017": 9,
+								"00000000-0000-4000-8000-d00000000015": 5
+							}
+						}
+					}
+				}
+			]
+		}
+	]
+}

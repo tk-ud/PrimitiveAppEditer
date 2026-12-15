@@ -5107,8 +5107,14 @@ section:
           - "runtime.execution-plan"
           - "binding.merge"
           - "binding.dependency"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/runtimeLibrary/vectors/{order,trigger,source,merge,persistence,load-reject}.json: 14 Host-independent cases (order 3, trigger 1, source 1, merge 4, persistence 1, load-reject 4; Application Definition subset tables/functions/bindings/dependencies, Initial State, Frame Input sequence {time, progress, input, events, persistence}, per-frame expected Frame Result {executed, targets, persistence, diagnostics} + full Next State, or Load / frame reject compared by kind + binding uuids); expected values hand-written from App Editer.md 19-24, not produced by the Editor Runtime"
+          - "common/runtimeLibrary/runtimeConformance.ts: vector format types, strict vector schema check (checkRuntimeConformanceVectorFile: unknown members, version, source / execution.kind / merge.kind / persistence status enums, exactly one of load reject or frames, reject kind per position), required-case catalogue runtimeConformanceRequiredCases (33 ids: order 3 chain/diamond/index, trigger 6 tick/input key/input any/event key/event any/not-fired, source 7, merge 8 double additive/overwrite, vector additive, quaternion compose, bool/text/json overwrite, json overlay Load reject, reject 2 same-target different-kind/mid-plan, persistence 4 request/ok/failed/not_found, load-reject 3 cycle/unsaved dependency/Save-Load producer), uncoveredRuntimeConformanceCases, and the 17. comparison rule runtimeConformanceValueEquals"
+          - "test/node/runtimeConformance.test.ts: Editor Runtime runner builds the entries with createTableRegistryEntry / createFunctionRegistryEntry / createFunctionBindingEntry / createFunctionDependencyEntry, the Initial State with createRuntimeState + setRuntimeEntity, the plan with buildRuntimeExecutionPlan (runtime.execution-plan) and steps RuntimeLoop (runtime.loop); every case of every vector file is a test (no skip / rewrite); a frame reject also asserts the Runtime State is unchanged; coverage test asserts every required case is covered, the catalogue size is exactly 33 and the ids are unique; schema check, malformed-vector and comparison-rule tests; mutation check (merge.json 12.5 -> 12) makes the runner fail"
+          - "Integration fix (runtime.loop, common/runtimeLoop.ts): the same-target different-value-kind frame reject did not name a binding, so it could not be compared by binding uuid (22. Runtime Conformance comparison rule); it now names the rejecting binding. No other Editor Runtime deviation from 19-24 was exposed by the vectors"
+          - "Verification: transpile-client + test/unit/node/index.js (Node 24) --runGlob primitiveAppEditor test/{node,common}: 828 passing, 0 failing (19 runtimeConformance tests); eslint --max-warnings 0 and build/hygiene.ts clean on changed files"
+          - "Commits 774c4e6c (implementation), a086f3fc (AUDIT NG fix: exact catalogue size assertion)"
         remaining: []
 
       - id: "runtime.library-typescript"

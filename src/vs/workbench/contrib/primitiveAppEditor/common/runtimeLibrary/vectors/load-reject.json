@@ -1,0 +1,636 @@
+{
+	"version": 1,
+	"group": "load-reject",
+	"cases": [
+		{
+			"name": "a dependency cycle is a Load reject",
+			"covers": [
+				"load-reject.cycle"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "double"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "double"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000001",
+						"name": "linear",
+						"executor": "Linear",
+						"input": [
+							{
+								"name": "x",
+								"kind": "double"
+							}
+						],
+						"constructor": [
+							{
+								"name": "subtract_b",
+								"kind": "bool",
+								"default": false
+							}
+						],
+						"parameters": [
+							{
+								"name": "a",
+								"kind": "double",
+								"default": 1
+							},
+							{
+								"name": "b",
+								"kind": "double",
+								"default": 0
+							}
+						],
+						"output": {
+							"kind": "double"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000005b",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000005c"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000005c",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000005b"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": [
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000005b",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000005b"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000005c"
+						},
+						"target_input": {
+							"name": "x"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000005c",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000005c"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000005b"
+						},
+						"target_input": {
+							"name": "x"
+						}
+					}
+				]
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": 0,
+							"00000000-0000-4000-8000-c00000000002": 0
+						}
+					}
+				]
+			},
+			"load": {
+				"reject": {
+					"kind": "load",
+					"bindings": [
+						"00000000-0000-4000-8000-d0000000005b",
+						"00000000-0000-4000-8000-d0000000005c"
+					]
+				}
+			}
+		},
+		{
+			"name": "function_output without a saved function_dependency is a Load reject",
+			"covers": [
+				"load-reject.unsaved-dependency"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "double"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "double"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000001",
+						"name": "linear",
+						"executor": "Linear",
+						"input": [
+							{
+								"name": "x",
+								"kind": "double"
+							}
+						],
+						"constructor": [
+							{
+								"name": "subtract_b",
+								"kind": "bool",
+								"default": false
+							}
+						],
+						"parameters": [
+							{
+								"name": "a",
+								"kind": "double",
+								"default": 1
+							},
+							{
+								"name": "b",
+								"kind": "double",
+								"default": 0
+							}
+						],
+						"output": {
+							"kind": "double"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000005d",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "constant",
+								"value": 1
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000005e",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000001"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"x": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000005d"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": []
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": 0,
+							"00000000-0000-4000-8000-c00000000002": 0
+						}
+					}
+				]
+			},
+			"load": {
+				"reject": {
+					"kind": "load",
+					"bindings": [
+						"00000000-0000-4000-8000-d0000000005e"
+					]
+				}
+			}
+		},
+		{
+			"name": "function_output of a Save binding is a Load reject",
+			"covers": [
+				"load-reject.persistence-producer"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "bool"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "json"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000008",
+						"name": "save",
+						"executor": "Save",
+						"input": [
+							{
+								"name": "data",
+								"kind": "json"
+							}
+						],
+						"constructor": [],
+						"parameters": [
+							{
+								"name": "key",
+								"kind": "text"
+							}
+						],
+						"output": {
+							"kind": "bool"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000007",
+						"name": "set_json",
+						"executor": "Set",
+						"input": [
+							{
+								"name": "value",
+								"kind": "json"
+							}
+						],
+						"constructor": [],
+						"parameters": [],
+						"output": {
+							"kind": "json"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d0000000005f",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000008"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"data": {
+								"source": "constant",
+								"value": {
+									"a": 1
+								}
+							}
+						},
+						"parameters": {
+							"key": {
+								"source": "constant",
+								"value": "slot"
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000060",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000007"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d0000000005f"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": [
+					{
+						"uuid": "00000000-0000-4000-8000-e0000000005f",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d0000000005f"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000060"
+						},
+						"target_input": {
+							"name": "value"
+						}
+					}
+				]
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": false,
+							"00000000-0000-4000-8000-c00000000002": null
+						}
+					}
+				]
+			},
+			"load": {
+				"reject": {
+					"kind": "load",
+					"bindings": [
+						"00000000-0000-4000-8000-d00000000060"
+					]
+				}
+			}
+		},
+		{
+			"name": "function_output of a Load binding is a Load reject",
+			"covers": [
+				"load-reject.persistence-producer"
+			],
+			"definition": {
+				"tables": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"name": "subject",
+						"columns": [
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000001",
+								"index": 0,
+								"name": "c1",
+								"kind": "json"
+							},
+							{
+								"uuid": "00000000-0000-4000-8000-c00000000002",
+								"index": 1,
+								"name": "c2",
+								"kind": "json"
+							}
+						]
+					}
+				],
+				"functions": [
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000009",
+						"name": "load",
+						"executor": "Load",
+						"input": [],
+						"constructor": [],
+						"parameters": [
+							{
+								"name": "key",
+								"kind": "text"
+							}
+						],
+						"output": {
+							"kind": "json"
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-f00000000007",
+						"name": "set_json",
+						"executor": "Set",
+						"input": [
+							{
+								"name": "value",
+								"kind": "json"
+							}
+						],
+						"constructor": [],
+						"parameters": [],
+						"output": {
+							"kind": "json"
+						}
+					}
+				],
+				"bindings": [
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000061",
+						"index": 0,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000009"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {},
+						"parameters": {
+							"key": {
+								"source": "constant",
+								"value": "slot"
+							}
+						},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000001"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-d00000000062",
+						"index": 1,
+						"function": {
+							"uuid": "00000000-0000-4000-8000-f00000000007"
+						},
+						"constructor": {},
+						"execution": {
+							"kind": "tick"
+						},
+						"inputs": {
+							"value": {
+								"source": "function_output",
+								"function_binding_uuid": "00000000-0000-4000-8000-d00000000061"
+							}
+						},
+						"parameters": {},
+						"target": {
+							"address": {
+								"table_uuid": "00000000-0000-4000-8000-a00000000001",
+								"row_uuid": "00000000-0000-4000-8000-b00000000001",
+								"column_uuid": "00000000-0000-4000-8000-c00000000002"
+							},
+							"merge": {
+								"kind": "overwrite"
+							}
+						}
+					}
+				],
+				"dependencies": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000061",
+						"source_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000061"
+						},
+						"target_binding": {
+							"uuid": "00000000-0000-4000-8000-d00000000062"
+						},
+						"target_input": {
+							"name": "value"
+						}
+					}
+				]
+			},
+			"initial_state": {
+				"entities": [
+					{
+						"table_uuid": "00000000-0000-4000-8000-a00000000001",
+						"row_uuid": "00000000-0000-4000-8000-b00000000001",
+						"properties": {
+							"00000000-0000-4000-8000-c00000000001": null,
+							"00000000-0000-4000-8000-c00000000002": null
+						}
+					}
+				]
+			},
+			"load": {
+				"reject": {
+					"kind": "load",
+					"bindings": [
+						"00000000-0000-4000-8000-d00000000062"
+					]
+				}
+			}
+		}
+	]
+}
