@@ -8,6 +8,7 @@ import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutp
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
 import { projectApplicationDefinitionRegistry } from './applicationDefinitionRegistry.js';
+import { projectApplicationDefinitionAssets } from './assetManifest.js';
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
@@ -234,6 +235,7 @@ function serializeDefinition(output: IApplicationOutput, schema: IPostgresqlSche
 			renderers: definition.binding.renderers,
 		},
 		registry: projectApplicationDefinitionRegistry(definition.schema),
+		assets: projectApplicationDefinitionAssets(output.program.assets),
 	}, null, '\t')}\n`;
 }
 

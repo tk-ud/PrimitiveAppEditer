@@ -18,7 +18,8 @@ import { IUserDataProfilesService } from '../../../../platform/userDataProfile/c
 import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
-import { IAsset } from '../common/assetRegistry.js';
+import { IAsset, readAssetRegistry } from '../common/assetRegistry.js';
+import { readBuildAssetFiles } from '../common/assetManifest.js';
 import { IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
 import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurationStore, IBuildConfigurationFileAccess } from '../common/buildConfigurationPersistence.js';
 import { writeBuildExport } from '../common/buildExportWriter.js';
@@ -664,6 +665,11 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		const applicationDependencyDeclaration = workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE)
 			? await this.readWorkingDirectoryText(joinPath(root, APPLICATION_DEPENDENCIES_FILE))
 			: undefined;
+		// Asset Resource Validate input (31. Asset Resource Integration): the stored Missing entries and each present
+		// Asset's source read once through IFileService (only read, never written).
+		const present = new Set(context.assets.map(asset => asset.uuid.toLowerCase()));
+		const missingAssets = (await services.database.transaction(statements => readAssetRegistry(statements))).filter(asset => !present.has(asset.uuid.toLowerCase()));
+		const assetFiles = await readBuildAssetFiles(this.fileService, root, context.assets);
 		return {
 			tables: context.tables,
 			enums: context.enumEntries,
@@ -678,6 +684,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			workingDirectoryPaths,
 			applicationDependencyDeclaration,
 			executorCatalog: this.executorCatalog,
+			missingAssets,
+			assetFiles,
 		};
 	}
 

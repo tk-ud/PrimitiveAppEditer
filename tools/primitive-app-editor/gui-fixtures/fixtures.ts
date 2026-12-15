@@ -25,7 +25,8 @@ import { FileService } from '../../../src/vs/platform/files/common/fileService.j
 import { DiskFileSystemProvider } from '../../../src/vs/platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../src/vs/platform/log/common/log.js';
 import { APPLICATION_DEPENDENCIES_FILE, parseApplicationDependencyDeclaration, WEB_PROGRAM_GENERATED_DEPENDENCIES } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/applicationDependencies.js';
-import { createAssetScanStep, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
+import { readBuildAssetFiles } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetManifest.js';
+import { createAssetScanStep, IAsset, readAssetRegistry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
 import { BuildExportConfigurationModel } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildExportConfiguration.js';
 import { IBuildAuthoringData, IBuildRawDataTable } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
@@ -977,6 +978,8 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 	const applicationDependencyDeclaration = workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE)
 		? (await fileService.readFile(joinPath(root, ...APPLICATION_DEPENDENCIES_FILE.split('/')))).value.toString()
 		: undefined;
+	const assets = project.assets ?? [];
+	const present = new Set(assets.map(asset => asset.uuid.toLowerCase()));
 	return {
 		tables: registry.tables,
 		enums: registry.enums,
@@ -986,11 +989,14 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 		dependencies: await database.transaction(statements => readFunctionDependencies(statements)),
 		renderers: registry.renderers,
 		rendererBindings: registry.rendererBindings,
-		assets: project.assets ?? [],
+		assets,
 		rawData,
 		workingDirectoryPaths,
 		applicationDependencyDeclaration,
 		executorCatalog,
+		// Asset Resource Validate input (App Editer.md §31 Asset Resource Integration), as the Workbench supplies it.
+		missingAssets: (await database.transaction(statements => readAssetRegistry(statements))).filter(asset => !present.has(asset.uuid.toLowerCase())),
+		assetFiles: await readBuildAssetFiles(fileService, root, assets),
 	};
 }
 

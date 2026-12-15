@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { createHash } from 'crypto';
 import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
@@ -13,6 +14,8 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { FileService } from '../../../../../platform/files/common/fileService.js';
 import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskFileSystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
+import { createAssetManifest, readBuildAssetFiles } from '../../common/assetManifest.js';
+import { createApplicationOutput } from '../../common/applicationOutput.js';
 import { AssetKind, IAsset, readAssetRegistry } from '../../common/assetRegistry.js';
 import {
 	BuildValidationError,
@@ -98,12 +101,20 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		return files;
 	}
 
-	function authoringOf(state: IProjectOpenSessionState): IBuildAuthoringData {
+	/**
+	 * Build Authoring Data of the open Project: the listed Assets, the stored Missing entries and each listed source read
+	 * once through IFileService (31. Asset Resource Validate input, as the Workbench service supplies it).
+	 */
+	async function authoringOf(session: ProjectOpenSession): Promise<IBuildAuthoringData> {
+		const state = session.state;
 		const registry = state.registry!;
+		const present = new Set(state.assets!.map(asset => asset.uuid));
 		return {
 			tables: registry.tables, enums: registry.enums, relations: registry.relations, functions: registry.functions,
 			bindings: [], dependencies: [], renderers: registry.renderers, rendererBindings: registry.rendererBindings,
 			assets: state.assets!, rawData: [], workingDirectoryPaths: state.assets!.map(asset => asset.source), executorCatalog: catalog,
+			missingAssets: (await readAssetRegistry(session.database!)).filter(asset => !present.has(asset.uuid)),
+			assetFiles: await readBuildAssetFiles(fileService, root, state.assets!),
 		};
 	}
 
@@ -161,14 +172,20 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		assert.deepStrictEqual(bySource(await readAssetRegistry(first.session.database!)), uuids, 'the discovered Assets are saved in asset_registry');
 		const hero = uuids['assets/image/hero.png'];
 		await bindSprite(first.session, hero);
-		validateBuild(authoringOf(first.session.state), configuration([hero]));
+		validateBuild(await authoringOf(first.session), configuration([hero]));
 		const files = await workingDirectoryFiles();
 		await first.session.close();
 
 		const second = await open();
 		assert.deepStrictEqual(bySource(second.state.assets), uuids, 'every UUID survives Project Open');
 		assert.deepStrictEqual(second.state.registry!.rendererBindings[0].bindings.asset, { asset_uuid: hero });
-		validateBuild(authoringOf(second.state), configuration([hero]));
+		const { configuration: reopened, view } = validateBuild(await authoringOf(second.session), configuration([hero]));
+		// 31. Asset Resource Integration: after reopen the selected Asset projects into a Manifest whose sha256 / size are
+		// those of the Working Directory source, keyed by the persisted UUID.
+		const layout = new Map([['frontend', { resource: (name: string) => `assets/${name}`, output: (name: string) => `ui/public/assets/${name}` }]]);
+		const [entry] = createAssetManifest(createApplicationOutput(view, reopened).program, layout).manifests.get('frontend')!;
+		const source = await fs.readFile(join(root.fsPath, 'assets', 'image', 'hero.png'));
+		assert.deepStrictEqual([entry.uuid, entry.size, entry.sha256, entry.resource], [hero, source.byteLength, createHash('sha256').update(source).digest('hex'), `assets/${hero}.png`]);
 		assert.deepStrictEqual(await workingDirectoryFiles(), files, 'no UUID or other content is written back to the Working Directory');
 	});
 
@@ -185,14 +202,16 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		const removed = await open();
 		assert.deepStrictEqual(bySource(removed.state.assets), { 'assets/image/hero.png': uuids['assets/image/hero.png'] }, 'Missing is not listed (no Build candidate)');
 		assert.deepStrictEqual(bySource(await readAssetRegistry(removed.session.database!)), uuids, 'Missing stays stored');
-		rejectsBuild(BuildValidationStage.BuildConfiguration, () => validateBuild(authoringOf(removed.state), configuration([villain])), /include\.assets: asset '.*' is not in the Asset Registry/);
-		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(authoringOf(removed.state), configuration([])), /bindings 'asset': asset '.*' is not in the Asset Registry/);
+		const whileRemoved = await authoringOf(removed.session);
+		// 31. Asset Resource Validate: the stored Missing entry is rejected by Asset Validate with its uuid and source.
+		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(whileRemoved, configuration([villain])), new RegExp(`include\\.assets: asset '${villain}' is Missing: no file at source 'assets/image/villain\\.png'`));
+		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(whileRemoved, configuration([])), /bindings 'asset': asset '.*' is not in the Asset Registry/);
 		await removed.session.close();
 
 		await writeAsset('assets/image/villain.png');
 		const restored = await open();
 		assert.deepStrictEqual(bySource(restored.state.assets), uuids, 'the returning source gets the same UUID');
-		validateBuild(authoringOf(restored.state), configuration([villain]));
+		validateBuild(await authoringOf(restored.session), configuration([villain]));
 	});
 
 	test('a moved / renamed file gets a new UUID (no hash or name inference) and the old reference is rejected as Missing', async () => {
@@ -209,8 +228,9 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		assert.ok(movedUuid && movedUuid !== hero, 'a moved file with the same content and name is a new Asset');
 		assert.deepStrictEqual(Object.keys(bySource(moved.state.assets)), ['assets/image/characters/hero.png']);
 		assert.deepStrictEqual(moved.state.registry!.rendererBindings[0].bindings.asset, { asset_uuid: hero }, 'the stale reference is not re-targeted');
-		rejectsBuild(BuildValidationStage.BuildConfiguration, () => validateBuild(authoringOf(moved.state), configuration([hero])), /not in the Asset Registry/);
-		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(authoringOf(moved.state), configuration([movedUuid])), /asset '.*' is not in the Asset Registry/);
+		const afterMove = await authoringOf(moved.session);
+		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(afterMove, configuration([hero])), new RegExp(`asset '${hero}' is Missing: no file at source 'assets/image/hero\\.png'`));
+		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(afterMove, configuration([movedUuid])), /asset '.*' is not in the Asset Registry/);
 		await moved.session.close();
 
 		await fs.rename(join(root.fsPath, 'assets', 'image', 'characters', 'hero.png'), join(root.fsPath, 'assets', 'image', 'player.png'));
@@ -256,8 +276,9 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		assert.ok(migrated && migrated !== oldUuid, 'the first Open generates a UUID (the old one was never stored)');
 		assert.deepStrictEqual(bySource(await readAssetRegistry(first.session.database!)), { 'assets/image/hero.png': migrated });
 		assert.deepStrictEqual(first.state.registry!.rendererBindings[0].bindings.asset, { asset_uuid: oldUuid }, 'not re-targeted');
-		rejectsBuild(BuildValidationStage.BuildConfiguration, () => validateBuild(authoringOf(first.state), configuration([oldUuid])), /not in the Asset Registry/);
-		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(authoringOf(first.state), configuration([migrated])), /not in the Asset Registry/);
+		const migratedAuthoring = await authoringOf(first.session);
+		rejectsBuild(BuildValidationStage.BuildConfiguration, () => validateBuild(migratedAuthoring, configuration([oldUuid])), /not in the Asset Registry/);
+		rejectsBuild(BuildValidationStage.Asset, () => validateBuild(migratedAuthoring, configuration([migrated])), /not in the Asset Registry/);
 		await first.session.close();
 
 		const second = await open();
