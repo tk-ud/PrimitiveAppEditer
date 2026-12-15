@@ -5107,14 +5107,8 @@ section:
           - "runtime.execution-plan"
           - "binding.merge"
           - "binding.dependency"
-        status: "implemented"
-        evidence:
-          - "common/runtimeLibrary/vectors/{order,trigger,source,merge,persistence,load-reject}.json: 14 Host-independent cases (Application Definition subset tables/functions/bindings/dependencies, Initial State, Frame Input sequence {time, progress, input, events, persistence}, per-frame expected Frame Result {executed, targets, persistence, diagnostics} + full Next State, or Load / frame reject compared by kind + binding uuids); expected values hand-written from App Editer.md 19-24, not produced by the Editor Runtime"
-          - "common/runtimeLibrary/runtimeConformance.ts: vector format types, strict vector schema check (checkRuntimeConformanceVectorFile: unknown members, version, source / execution.kind / merge.kind / persistence status enums, exactly one of load reject or frames, reject kind per position), required-case catalogue runtimeConformanceRequiredCases (34 ids: order chain/diamond/index, tick/input/event triggers with and without key and not-fired, 7 sources, double/vector additive, quaternion compose, bool/text/json overwrite, json overlay Load reject, same-target different-kind reject, mid-plan reject, persistence request/ok/failed/not_found, Load rejects cycle/unsaved dependency/Save-Load producer), uncoveredRuntimeConformanceCases, and the 17. comparison rule runtimeConformanceValueEquals"
-          - "test/node/runtimeConformance.test.ts: Editor Runtime runner builds the entries with createTableRegistryEntry / createFunctionRegistryEntry / createFunctionBindingEntry / createFunctionDependencyEntry, the Initial State with createRuntimeState + setRuntimeEntity, the plan with buildRuntimeExecutionPlan (runtime.execution-plan) and steps RuntimeLoop (runtime.loop); every case of every vector file is a test (no skip / rewrite); a frame reject also asserts the Runtime State is unchanged; schema check, coverage, malformed-vector and comparison-rule tests; mutation check (merge.json 12.5 -> 12) makes the runner fail"
-          - "Integration fix (runtime.loop, common/runtimeLoop.ts): the same-target different-value-kind frame reject did not name a binding, so it could not be compared by binding uuid (22. Runtime Conformance comparison rule); it now names the rejecting binding. No other Editor Runtime deviation from 19-24 was exposed by the vectors"
-          - "Verification: transpile-client + mocha (Node 24) primitiveAppEditor test/{node,common}: 828 passing, 0 failing (19 runtimeConformance tests); tsc -p src/tsconfig.json --noEmit: 0 errors in primitiveAppEditor; eslint --max-warnings 0 and build/hygiene.ts clean on changed files"
-          - "Commit 774c4e6c"
+        status: "not started"
+        evidence: []
         remaining: []
 
       - id: "runtime.library-typescript"
