@@ -5135,8 +5135,19 @@ section:
         depends_on:
           - "runtime.conformance-vectors"
           - "function.primitive-library-registry"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/runtimeLibrary/typescript/ (definition.ts, load.ts, frame.ts, merge.ts, runtime.ts, host.ts, support.ts): self-contained TypeScript Runtime Library; imports are relative inside typescript/ only, no vs/base / Node built-in / npm / DOM-only API (layout test also forbids requestAnimationFrame / performance / structuredClone / console / setTimeout / globalThis)"
+          - "Load (load.ts loadRuntime): Validate (definition.ts: function_registry / function_binding / function_dependency / table / Initial State with the Editor model rules: argument members, key trim, contexts set, Registry Resolve, json overlay, Save/Load key and target kind, function_output of Save/Load) -> Executor Resolve through the Primitive Library typescript table (unknown executor = Load reject, no fallback) -> Registry Conformance / Kind Variables -> Execution Plan in 20. Order (dependency first, index, uuid; undeclared function_output / edge mismatch / cycle = Load reject) -> Constructor Bind -> address resolve over the Initial State (missing row / wrong table = Load reject); optional Execution Context Plan (contexts filter; binding without contexts = Load reject)"
+          - "Atomic frame (frame.ts / merge.ts): Trigger (tick / input / event with and without key), Source Resolve (7 sources, state = frame-start Current State), Function Execute in plan order, Target Merge (overwrite / overlay, double / vector additive, quaternion compose, bool / text / json overwrite, same-target different-kind reject), Persistence Request issue and next-frame Result Reflection (ok / failed / not_found with diagnostics); any reject leaves Runtime State unchanged and discards Requests. Rejects are RuntimeLibraryError { kind: load | frame, bindings } attributed like the Editor Runtime"
+          - "runtime.ts Runtime: step(frameInput), detached state read (time / progress / input / events / entities / functions), plan, frames"
+          - "host.ts FrontendRuntimeHost: start / stop / step(frameInput), setInput / clearInput / emit(key, payload?) / setProgress, deliverPersistence (results to the next frame), state, onFrame / onError; one frame per injected scheduler callback (rAF in the generated UI), time = seconds since the first start from the injected monotonic clock, input snapshot at frame start, events consumed in arrival order; a frame reject stops the loop before notifying and does not redeliver its events; listener failures never change a frame"
+          - "common/runtimeLibrary/runtimeLibraryPrimitives.ts: executor table built by Primitive Library Registry Resolve (executor, typescript) -> typescriptPrimitiveModules (32 executors)"
+          - "Library Resource: common/runtimeLibrary/runtimeLibraryResources.ts generated deterministically by tools/primitive-app-editor/runtime-library-resources/generate.ts (--check for drift); drift check test compares it with the typescript/ (and future csharp/) sources; vectors/ and runtimeConformance.ts excluded"
+          - "typescript runner test/node/runtimeLibraryTypescript.test.ts: executes all 14 cases / 25 frames of runtimeLibrary/vectors/*.json without rewriting or skipping, compares executed / targets / persistence / diagnostics / Next State with the 17. comparison rule and rejects by kind + binding uuids, asserts every frame was executed, plus Executor Resolve no-fallback, Context Plan, Host contract (fake clock / scheduler), Persistence Result delivery, layout and drift checks: 31 passing"
+          - "Editor Runtime (runtimeLoop.ts) not replaced or modified; no earlier producer bundle required an integration fix (all vectors passed through the Library with the existing Editor runner unchanged)"
+          - "Verification: npm run transpile-client + node 24 test/unit/node/index.js --runGlob primitiveAppEditor/test/{node,common}: 858 passing, 0 failing; tsc -p src/tsconfig.json: 0 errors in primitiveAppEditor files; eslint --max-warnings 0 and build/hygiene.ts clean on changed files"
+          - "Commit 5de1ecb8 (implementation)"
         remaining: []
 
       - id: "runtime.library-csharp"
