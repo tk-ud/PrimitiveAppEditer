@@ -59,6 +59,12 @@ export const FIXTURE_MANIFEST_VERSION = 1;
 
 /** The fixed timestamp of every generated `created_at` / `applied_at`. */
 export const FIXTURE_TIMESTAMP = '2026-11-01T00:00:00.000Z';
+/**
+ * `execution.contexts` of the seeded-project Function Bindings (App Editer.md §19 Execution Context). `backend` (the
+ * C# API of the PostgreSQL Web Application Output) is where the existing generated `/api/functions/{binding}` runs them;
+ * B1 / B2 / B3 share it, so the function_output dependency B1 -> B2 satisfies the cross-context inclusion rule.
+ */
+export const SEEDED_BINDING_CONTEXTS: readonly string[] = Object.freeze(['backend']);
 const now = () => new Date(FIXTURE_TIMESTAMP);
 
 /** Every UUID is fixed; a Service that would generate one is a generator defect. */
@@ -149,6 +155,11 @@ export interface IFixtureManifest {
 	readonly relations: Readonly<Record<string, string>>;
 	readonly functions: Readonly<Record<string, string>>;
 	readonly function_bindings: Readonly<Record<string, string>>;
+	/**
+	 * `execution.contexts` of every Function Binding the fixture creates, keyed like `function_bindings` (App Editer.md
+	 * §19 Execution Context; GUI Debug Tool.md §17: Build-target bindings declare their contexts explicitly).
+	 */
+	readonly function_binding_contexts: Readonly<Record<string, readonly string[]>>;
 	readonly function_dependencies: Readonly<Record<string, string>>;
 	readonly renderers: Readonly<Record<string, string>>;
 	readonly renderer_bindings: Readonly<Record<string, string>>;
@@ -162,6 +173,7 @@ class ManifestBuilder {
 	readonly relations: Record<string, string> = {};
 	readonly functions: Record<string, string> = {};
 	readonly functionBindings: Record<string, string> = {};
+	readonly functionBindingContexts: Record<string, readonly string[]> = {};
 	readonly functionDependencies: Record<string, string> = {};
 	readonly renderers: Record<string, string> = {};
 	readonly rendererBindings: Record<string, string> = {};
@@ -180,6 +192,7 @@ class ManifestBuilder {
 			relations: this.relations,
 			functions: this.functions,
 			function_bindings: this.functionBindings,
+			function_binding_contexts: this.functionBindingContexts,
 			function_dependencies: this.functionDependencies,
 			renderers: this.renderers,
 			renderer_bindings: this.rendererBindings,
@@ -385,12 +398,15 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 	await database.transaction(statements => statements.run(linearInsert.sql, linearInsert.params));
 	manifest.functions.Linear = S.linear;
 
+	// Every binding declares execution.contexts explicitly (App Editer.md §19 Execution Context): a Build that includes a
+	// binding without contexts is rejected ("execution context undefined"). B2 depends on B1 (function_output), so B2's
+	// contexts must be included in B1's; all use the same set.
 	// bindings: B1 (state -> player.fatigue overwrite), B2 (function_output of B1, dependency saved).
 	// B1 stores no constructor value ({}: subtract_b shows its Registry default, GUI Debug Tool.md §17
 	// cp.inspector.function-binding-constructor); B2 stores subtract_b explicitly. Both evaluate subtract_b = false.
 	const fatigue = (row: number) => ({ table_uuid: S.player, row_uuid: S.playerRows[row], column_uuid: S.playerFatigue });
 	const binding = (uuid: string, index: number, inputs: IFunctionBindingEntryInput['inputs'], targetRow: number, constructor: IFunctionBindingEntryInput['constructor']): IFunctionBindingEntryInput => ({
-		uuid, index, function: { uuid: S.linear }, constructor, execution: { kind: 'tick' },
+		uuid, index, function: { uuid: S.linear }, constructor, execution: { kind: 'tick', contexts: SEEDED_BINDING_CONTEXTS },
 		inputs, parameters: { a: { source: 'constant', value: 1 }, b: { source: 'constant', value: 0.1 } },
 		target: { address: fatigue(targetRow), merge: { kind: 'overwrite' } }, created_at: FIXTURE_TIMESTAMP,
 	});
@@ -399,6 +415,8 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 	await bindings.insert(binding(S.b2, 1, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 1, { subtract_b: false }));
 	manifest.functionBindings.B1 = S.b1;
 	manifest.functionBindings.B2 = S.b2;
+	manifest.functionBindingContexts.B1 = SEEDED_BINDING_CONTEXTS;
+	manifest.functionBindingContexts.B2 = SEEDED_BINDING_CONTEXTS;
 	await new FunctionDependencyService(database, { generateUuid: noGeneratedUuid, now }).insert({
 		uuid: S.d1, source_binding: { uuid: S.b1 }, target_binding: { uuid: S.b2 }, target_input: { name: 'x' }, created_at: FIXTURE_TIMESTAMP,
 	});
@@ -407,6 +425,7 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 		// B3: function_output of B1 without a saved function_dependency (Load / Build reject).
 		await bindings.insert(binding(S.b3, 2, { x: { source: 'function_output', function_binding_uuid: S.b1 } }, 2, { subtract_b: false }));
 		manifest.functionBindings.B3 = S.b3;
+		manifest.functionBindingContexts.B3 = SEEDED_BINDING_CONTEXTS;
 	}
 
 	// renderer: Gauge (Primitive Renderer Catalog) + renderer_binding (value <- player.fatigue)
@@ -888,6 +907,8 @@ export interface IFixtureInspection {
 	readonly relationDetails: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly main_table: string; readonly relations: readonly { readonly join_table: string; readonly main_column: unknown; readonly join_column: unknown }[] }[];
 	readonly functions: readonly string[];
 	readonly bindings: readonly string[];
+	/** `execution.contexts` of each binding as loaded (uuid -> contexts; `null` = unspecified, App Editer.md §19). */
+	readonly bindingContexts: Readonly<Record<string, readonly string[] | null>>;
 	readonly dependencies: readonly string[];
 	/** Execution Plan order, or the Load reject message. */
 	readonly executionPlan: { readonly ok: true; readonly order: readonly string[] } | { readonly ok: false; readonly error: string };
@@ -1052,6 +1073,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				})),
 				functions: registry.functions.map(entry => options.registerDeclarations ? `${entry.executor}:${entry.name}:${entry.source}` : `${entry.executor}:${entry.uuid}`),
 				bindings: bindings.map(row => row.binding.uuid),
+				bindingContexts: Object.fromEntries(bindings.map(row => [row.binding.uuid, row.binding.execution.contexts ? [...row.binding.execution.contexts] : null])),
 				dependencies: (await readFunctionDependencies(database)).map(entry => `${entry.source_binding.uuid}->${entry.target_binding.uuid}.${entry.target_input.name}`),
 				executionPlan,
 				renderers: registry.renderers.map(entry => `${entry.executor}:${entry.uuid}`),

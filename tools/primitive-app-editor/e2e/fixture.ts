@@ -53,8 +53,10 @@ function authoring(): IBuildAuthoringData {
 		enums: [createEnumRegistryEntry({ uuid: STATUS_ENUM, index: 0, name: 'player_status', values: [{ value: 'active' }, { value: 'retired' }], created_at: NOW })],
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
+		// execution.contexts is explicit (App Editer.md §19 Execution Context): Build rejects a binding without contexts.
+		// backend = the generated C# API (/api/functions/{binding}) of the PostgreSQL Web Application Output.
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
