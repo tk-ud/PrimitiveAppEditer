@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFile
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkBackendRuntime, checkFrontendRuntime, readRows } from './runtime-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-e2e-'));
@@ -79,7 +80,7 @@ function readVectors(): Record<string, unknown[]> {
  * Opens the Application page /function-check in Chromium (Playwright) and returns the results its useEffect computed in the
  * browser, with every request URL the page made. PAE_E2E_CHROMIUM may point at a preinstalled Chromium executable.
  */
-async function evaluateInBrowser(url: string): Promise<{ results: any[]; requests: string[] }> {
+async function evaluateInBrowser(url: string, id = 'function-results'): Promise<{ results: any; requests: string[] }> {
 	const { chromium }: any = await import('playwright');
 	const browser = await chromium.launch(process.env.PAE_E2E_CHROMIUM ? { executablePath: process.env.PAE_E2E_CHROMIUM } : {});
 	try {
@@ -87,8 +88,8 @@ async function evaluateInBrowser(url: string): Promise<{ results: any[]; request
 		const requests: string[] = [];
 		page.on('request', (r: any) => requests.push(r.url()));
 		await page.goto(url, { waitUntil: 'networkidle' });
-		await page.waitForFunction(() => document.getElementById('function-results')?.textContent !== 'pending', undefined, { timeout: 60_000 });
-		const text = await page.textContent('#function-results');
+		await page.waitForFunction((element: string) => document.getElementById(element)?.textContent !== 'pending', id, { timeout: 60_000 });
+		const text = await page.textContent(`#${id}`);
 		return { results: JSON.parse(text ?? '[]'), requests };
 	} finally {
 		await browser.close();
@@ -118,7 +119,8 @@ try {
 	// tsc reports type errors of unrelated Code OSS sources (non-zero status); only a missing emit is a harness failure.
 	step('Fixture compiles (tsc emit)', existsSync(fixtureJs), existsSync(fixtureJs) ? '' : `${tsc.status}: ${(tsc.stdout ?? '')}${(tsc.stderr ?? '')}`.slice(-800));
 	writeFileSync(join(jsOut, 'package.json'), '{"type":"module"}');
-	const { buildDeployFiles, functionChecks, BIND, FRONTEND_ONLY } : any = await import(pathToFileURL(fixtureJs).href);
+	const fixture: any = await import(pathToFileURL(fixtureJs).href);
+	const { buildDeployFiles, functionChecks, BIND, FRONTEND_ONLY } = fixture;
 	const vectors = readVectors();
 	const { checks } = functionChecks(vectors);
 	const first = buildDeployFiles([], vectors);
@@ -221,6 +223,22 @@ try {
 	});
 	step('Primitive Library (frontend): a backend-only binding is not evaluated in the frontend', browser.results.at(-1)?.ok === false && String(browser.results.at(-1)?.error).includes(`'${BIND}' is not executed in the frontend`), JSON.stringify(browser.results.at(-1)));
 
+	// 10. Generated Function Runtime (App Editer.md 31.): the Editor is not running; the generated Runtime of each Context executes the
+	// fixture's function_output chain and its results equal the Editor Runtime for the same Definition / Initial State / Frame Inputs.
+	const runtimeFiles = ['ui/lib/runtime/runtime.ts', 'ui/lib/runtime/host.ts', 'ui/lib/runtime/application.ts', 'ui/lib/function-runtime.ts', 'ui/application.definition.json', 'api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/BackendRuntime.cs'];
+	step('Generated Function Runtime: typescript / csharp Runtime Library and Hosts generated (ui/lib/runtime/, api/RuntimeCore/)', runtimeFiles.every(p => first.files[p] !== undefined), runtimeFiles.filter(p => first.files[p] === undefined).join(', '));
+	const applicationCode = Object.keys(first.files).filter(p => p.startsWith('ui/app/runtime-check/') || p.startsWith('ui/application/')).map(p => first.files[p] as string).join('\n');
+	step('Generated Function Runtime: the Application code has no hand-written Execution Plan / Source Resolve / Target Merge', !/loadRuntime|executeFrame|ExecutionPlan|initialStateRowsOf|runtimeDefinitionOf|merge|new Runtime\(/i.test(applicationCode));
+	const definitionFile = JSON.parse(first.files['application.definition.json'] as string);
+	const runtimeRows = await readRows('http://localhost:8080', definitionFile);
+	const runtimeCheck = (name: string, ok: boolean, detail = '') => step(name, ok, detail);
+	await checkBackendRuntime('http://localhost:8080', fixture, vectors, definitionFile, runtimeCheck, 'Generated Function Runtime (backend, POST /api/runtime/frame)');
+	const runtimePage = await evaluateInBrowser('http://localhost:3000/runtime-check', 'runtime-results');
+	checkFrontendRuntime(runtimePage.results, runtimeRows, fixture, vectors, runtimeCheck, 'Generated Function Runtime (frontend, browser step / start)');
+	step('Generated Function Runtime (frontend): the browser requested only the generated Table read API (Initial State), never a frame / function endpoint',
+		runtimePage.requests.filter(u => u.includes(':8080')).every(u => u.includes('/api/tables/')), runtimePage.requests.filter(u => u.includes(':8080')).join(' '));
+	const backendInitial = fixture.editorRuntimeFrames(vectors, 'backend', runtimeRows, []).initial;
+
 	// 8. Application keeps running with no Editor process: the harness holds no Editor module state after this point.
 	step('Application is standalone (compose services run without the Editor)', compose(composeFile, 'ps', '--status', 'running', '-q').stdout.trim().split('\n').length >= 3);
 
@@ -229,6 +247,10 @@ try {
 	step('docker compose start succeeds', compose(composeFile, 'start').status === 0);
 	const persisted = await waitFor('persisted rows after restart', async () => { const r = await api('/api/tables/items/player'); return r.status === 200 && r.body.length > 0 ? r.body : undefined; });
 	step('Persisted data survives stop / restart', JSON.stringify(persisted).includes('persist-me') && keep.status === 201);
+	// 31. Generated Function Runtime: Runtime State is transient; the restarted API Loads the Initial State again.
+	const reloaded = await waitFor('backend Runtime State after restart', async () => { const r = await api('/api/runtime/state'); return r.status === 200 ? r.body : undefined; });
+	step('Generated Function Runtime (backend): after restart the Runtime State is the Initial State again (never persisted)',
+		canonical(fixture.comparableFrame(false, undefined, reloaded).state) === canonical(backendInitial), canonical(reloaded.entities).slice(0, 400));
 	console.log(`\nE2E OK: ${results.length} checks passed`);
 } catch (error: any) {
 	console.error(String(error?.stack ?? error));

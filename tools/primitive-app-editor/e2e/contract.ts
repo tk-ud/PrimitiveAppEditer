@@ -12,20 +12,26 @@
  *  Library (Linear / Filter vectors, no hand-written Application Function), answers 404 ProblemDetails for a frontend-only
  *  binding, and an Application Function whose Executor is a Core Primitive executor stops the startup (App Editer.md 31.
  *  Primitive Library Integration).
+ *  build.generated-runtime-integration: the generated api/ project Loads its backend Runtime from PostgreSQL at startup, so it
+ *  runs against a throwaway PostgreSQL cluster (the host's initdb / pg_ctl; no Docker) with the generated DDL and Seed applied.
+ *  POST /api/runtime/frame equals the Editor Runtime, invalid bodies are 400, a frame reject 422, the runtime endpoints follow the
+ *  Application authorization policy, and a missing Initial State row stops the startup (App Editer.md 31. Generated Function Runtime).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkBackendRuntime } from './runtime-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-contract-'));
 const jsOut = join(work, 'js');
 const outDir = join(work, 'app');
 let failures = 0;
+let database: { connection: string; psql(args: string[]): string; stop(): void } | undefined;
 
 function check(name: string, ok: boolean, detail = '') {
 	console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? ` - ${detail}` : ''}`);
@@ -125,8 +131,40 @@ function freePort(): Promise<number> {
 	});
 }
 
-/** Builds the generated api/ project in `apiDir`, runs it without a database and hands its base URL to `probe`. */
-async function withRunningApi(name: string, apiDir: string, probe: (base: string) => Promise<void>) {
+const CLOSED_DATABASE = 'Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1';
+
+/**
+ * A throwaway PostgreSQL cluster from the host's PostgreSQL binaries (PAE_PG_BIN, else the newest /usr/lib/postgresql/<v>/bin, else
+ * PATH): initdb (trust, 127.0.0.1 only) -> pg_ctl start -> database 'application'. As root the cluster runs as the 'postgres' user.
+ */
+async function startPostgres(dir: string) {
+	const versions = existsSync('/usr/lib/postgresql') ? readdirSync('/usr/lib/postgresql').filter(v => /^\d+$/.test(v)).sort((a, b) => Number(b) - Number(a)) : [];
+	const bin = process.env.PAE_PG_BIN ?? (versions.length > 0 ? `/usr/lib/postgresql/${versions[0]}/bin` : '');
+	const tool = (name: string) => bin ? join(bin, name) : name;
+	const asRoot = process.getuid?.() === 0;
+	// Only the server tools run as 'postgres' (initdb refuses root); psql is a TCP client and runs as the caller.
+	const run = (name: string, args: string[]) => {
+		const result = asRoot && name !== 'psql' ? spawnSync('runuser', ['-u', 'postgres', '--', tool(name), ...args], { encoding: 'utf8' }) : spawnSync(tool(name), args, { encoding: 'utf8' });
+		if (result.status !== 0) { throw new Error(`${name} ${args.join(' ')} failed: ${result.stdout}${result.stderr}${result.error ?? ''}`); }
+		return result.stdout;
+	};
+	mkdirSync(dir, { recursive: true });
+	if (asRoot) { chmodSync(dirname(dir), 0o711); spawnSync('chown', ['postgres', dir]); }
+	const data = join(dir, 'data');
+	const port = await freePort();
+	run('initdb', ['-D', data, '-U', 'application', '--auth=trust', '-E', 'UTF8', '--no-sync']);
+	run('pg_ctl', ['-D', data, '-l', join(dir, 'postgres.log'), '-w', '-o', `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1`, 'start']);
+	const psql = (database: string, args: string[]) => run('psql', ['-h', '127.0.0.1', '-p', String(port), '-U', 'application', '-d', database, '-v', 'ON_ERROR_STOP=1', '-q', ...args]);
+	psql('postgres', ['-c', 'CREATE DATABASE application']);
+	return {
+		connection: `Host=127.0.0.1;Port=${port};Database=application;Username=application;Password=unused`,
+		psql: (args: string[]) => psql('application', args),
+		stop: () => { try { run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']); } catch { /* already stopped */ } },
+	};
+}
+
+/** Builds the generated api/ project in `apiDir`, runs it with `connection` and hands its base URL to `probe`. */
+async function withRunningApi(name: string, apiDir: string, connection: string, probe: (base: string) => Promise<void>) {
 	const bin = join(apiDir, 'bin-contract');
 	const build = spawnSync('dotnet', ['build', '-c', 'Release', '-nologo', '-v', 'q', '-o', bin], { cwd: apiDir, encoding: 'utf8' });
 	check(`${name}: generated api/ project compiles`, build.status === 0, `${build.stdout}${build.stderr}`.slice(-2000));
@@ -136,7 +174,7 @@ async function withRunningApi(name: string, apiDir: string, probe: (base: string
 	let log = '';
 	const server = spawn('dotnet', [join(bin, 'PrimitiveApplication.Api.dll')], {
 		cwd: bin,
-		env: { ...process.env, ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: 'Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1' },
+		env: { ...process.env, ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: connection },
 		stdio: ['ignore', 'pipe', 'pipe'],
 	});
 	server.stdout.on('data', chunk => { log += chunk; });
@@ -167,7 +205,7 @@ public sealed class ShadowLinear : IApplicationFunction
 `;
 
 /** Builds and starts the api/ project and expects it to exit before listening, with `message` in its output. */
-async function checkStartupRejected(name: string, apiDir: string, message: string) {
+async function checkStartupRejected(name: string, apiDir: string, message: string, connection = CLOSED_DATABASE) {
 	const bin = join(apiDir, 'bin-contract');
 	const build = spawnSync('dotnet', ['build', '-c', 'Release', '-nologo', '-v', 'q', '-o', bin], { cwd: apiDir, encoding: 'utf8' });
 	check(`${name}: api/ project with the Application Function compiles`, build.status === 0, `${build.stdout}${build.stderr}`.slice(-2000));
@@ -175,7 +213,7 @@ async function checkStartupRejected(name: string, apiDir: string, message: strin
 	const port = await freePort();
 	const run = spawnSync('dotnet', [join(bin, 'PrimitiveApplication.Api.dll')], {
 		cwd: bin, encoding: 'utf8', timeout: 60_000,
-		env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${port}`, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: 'Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1' },
+		env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${port}`, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: connection },
 	});
 	const log = `${run.stdout}${run.stderr}`;
 	// An unhandled startup exception terminates the process (non-zero exit code, or SIGABRT from the .NET host).
@@ -208,6 +246,9 @@ const GENERATED_ENDPOINTS: { method: string; path: string; body?: unknown; reach
 	{ method: 'GET', path: `/api/tables/items/unknown/${ROW}`, reached: 404 },
 	{ method: 'DELETE', path: `/api/tables/items/unknown/${ROW}`, reached: 404 },
 	{ method: 'POST', path: '/api/functions/unknown-binding', body: {}, reached: 404 },
+	// Generated Function Runtime (backend): the frame / state endpoints follow the same Application policy.
+	{ method: 'POST', path: '/api/runtime/frame', body: [], reached: 400 },
+	{ method: 'GET', path: '/api/runtime/state', reached: 200 },
 ];
 
 async function checkPreflight(name: string, base: string) {
@@ -267,7 +308,8 @@ try {
 	const fixtureJs = join(jsOut, 'tools/primitive-app-editor/e2e/fixture.js');
 	if (!existsSync(fixtureJs)) { throw new Error('fixture did not compile'); }
 	writeFileSync(join(jsOut, 'package.json'), '{"type":"module"}');
-	const { buildDeployFiles, functionChecks, FRONTEND_ONLY }: any = await import(pathToFileURL(fixtureJs).href);
+	const fixture: any = await import(pathToFileURL(fixtureJs).href);
+	const { buildDeployFiles, functionChecks, FRONTEND_ONLY } = fixture;
 	const vectors = readVectors();
 	const { files } = buildDeployFiles([], vectors);
 	const { checks } = functionChecks(vectors);
@@ -319,7 +361,15 @@ try {
 	check('Primitive Library: csharp Linear / Filter / Support copied to api/PrimitiveLibrary/, no api/Application/ code', ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs'].every(path => files[path] !== undefined)
 		&& !Object.keys(files).some(path => path.startsWith('api/Application/')), Object.keys(files).filter(path => path.startsWith('api/')).join(', '));
 
-	await withRunningApi('Auth (no Application registration)', plainApi, async base => {
+	// build.generated-runtime-integration: the backend Runtime Loads its Initial State from PostgreSQL (DDL + Seed applied).
+	database = await startPostgres(join(work, 'postgres'));
+	database.psql(['-f', join(outDir, '001_init_postgresql.sql')]);
+	database.psql(['-f', join(outDir, '002_seed_data.sql')]);
+	const connection = database.connection;
+	check('Generated Function Runtime: api/RuntimeCore/ (csharp Runtime Library) and api/BackendRuntime.cs are generated', ['api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/BackendRuntime.cs'].every(path => files[path] !== undefined)
+		&& files['api/Program.cs'].includes('/api/runtime/frame') && !/ExecutionPlan|TargetMerge/.test(files['api/BackendRuntime.cs']));
+
+	await withRunningApi('Auth (no Application registration)', plainApi, connection, async base => {
 		for (const e of GENERATED_ENDPOINTS) {
 			const r = await request(base, e.method, e.path, {}, e.body);
 			check(`Auth (no Application registration): unauthenticated ${e.method} ${e.path} is not challenged -> ${e.reached}`, r.status === e.reached, `${r.status} ${r.text.slice(0, 200)}`);
@@ -335,11 +385,12 @@ try {
 		}
 		const frontendOnly = await request(base, 'POST', `/api/functions/${FRONTEND_ONLY}`, {}, { x: 1 });
 		check('Primitive Library (backend): a binding whose contexts do not include backend -> 404 ProblemDetails', frontendOnly.status === 404 && (frontendOnly.headers.get('content-type') ?? '').includes('application/problem+json'), `${frontendOnly.status} ${frontendOnly.text.slice(0, 300)}`);
+		await checkBackendRuntime(base, fixture, vectors, definition, check, 'Generated Function Runtime (backend)');
 	});
 
 	await checkStartupRejected('Primitive Library (Application Function with a Core Primitive executor)', shadowApi, `uses the Core Primitive executor 'Linear'`);
 
-	await withRunningApi('Auth (Application Module)', authApi, async base => {
+	await withRunningApi('Auth (Application Module)', authApi, connection, async base => {
 		for (const e of GENERATED_ENDPOINTS) {
 			const r = await request(base, e.method, e.path, {}, e.body);
 			check(`Auth (Application Module): unauthenticated ${e.method} ${e.path} -> 401`, r.status === 401, `${r.status} ${r.text.slice(0, 200)}`);
@@ -358,11 +409,16 @@ try {
 		await checkPreflight('Auth (Application Module)', base);
 	});
 
+	// Load reject: a row the backend Plan addresses does not exist -> the API does not start (binding uuid and reason logged).
+	database.psql(['-c', `DELETE FROM "items"."runtime_check" WHERE "uuid" = '${fixture.RUNTIME_ROW}'`]);
+	await checkStartupRejected('Generated Function Runtime (backend Initial State row missing)', plainApi, fixture.RUNTIME_CHAIN, connection);
+
 	console.log(failures === 0 ? '\nContract OK' : `\nContract FAILED: ${failures} check(s)`);
 	process.exitCode = failures === 0 ? 0 : 1;
 } catch (error: any) {
 	console.error(String(error?.stack ?? error));
 	process.exitCode = 1;
 } finally {
+	database?.stop();
 	rmSync(work, { recursive: true, force: true });
 }

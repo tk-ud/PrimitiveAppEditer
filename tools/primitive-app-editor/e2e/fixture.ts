@@ -6,11 +6,15 @@
 import { IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, projectDeployScaffold } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { createEnumRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/enumRegistry.js';
-import { createFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
+import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
+import { createFunctionDependencyEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, filterDefinition, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
 import { LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
+import { buildRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
+import { IRuntimeFrameInput, RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
+import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeState.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
 
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';
@@ -37,6 +41,30 @@ const CHECK_ROW = '00000000-0000-4000-8000-0000000001b1';
 const FN_FILTER = '00000000-0000-4000-8000-0000000000f2';
 /** A Linear binding that runs only in the frontend Execution Context (the backend answers 404 for it). */
 export const FRONTEND_ONLY = '00000000-0000-4000-8000-0000000001d0';
+// Generated Function Runtime (App Editer.md 31.): a function_output chain with overwrite / overlay targets in both Contexts.
+export const RUNTIME_CHECK = '00000000-0000-4000-8000-0000000002a1';
+export const RUNTIME_ROW = '00000000-0000-4000-8000-0000000002b1';
+const RUNTIME_BASE = '00000000-0000-4000-8000-0000000002c1';
+const RUNTIME_CHAINED = '00000000-0000-4000-8000-0000000002c2';
+const RUNTIME_ACCUM = '00000000-0000-4000-8000-0000000002c3';
+/** input 'boost' -> base (overlay, input trigger). */
+export const RUNTIME_INPUT = '00000000-0000-4000-8000-0000000002d1';
+/** 3 x base (state) -> chained (overwrite, tick): the producer of the chain. */
+export const RUNTIME_CHAIN = '00000000-0000-4000-8000-0000000002d2';
+/** 0.5 x function_output(chain) -> accum (overlay, tick): the consumer of the chain. */
+export const RUNTIME_ACCUM_BINDING = '00000000-0000-4000-8000-0000000002d3';
+const RUNTIME_DEPENDENCY = '00000000-0000-4000-8000-0000000002f1';
+const RUNTIME_SEED = { base: 2, chained: 0, accum: 10 };
+
+/** Frame Input sequence of the explicit frames (frontend step / backend POST /api/runtime/frame); one frame is rejected. */
+export const RUNTIME_FRAMES: readonly { readonly time: number; readonly progress: number; readonly input: Record<string, unknown>; readonly events: unknown[] }[] = [
+	{ time: 0.5, progress: 0, input: {}, events: [] },
+	{ time: 1, progress: 0.25, input: { boost: 2 }, events: [] },
+	{ time: 1.5, progress: 0.5, input: { boost: 'not-a-number' }, events: [] },
+	{ time: 2, progress: 0.75, input: {}, events: [{ key: 'ignored' }] },
+	{ time: 2.5, progress: 1, input: { boost: -1.5 }, events: [] },
+];
+
 const checkColumn = (index: number) => `00000000-0000-4000-8000-0000000001c${index.toString(16)}`;
 const checkBinding = (index: number) => `00000000-0000-4000-8000-0000000001e${index.toString(16)}`;
 
@@ -117,6 +145,51 @@ function workingDirectory(checks: readonly IFunctionCheck[]): Record<string, str
 			`}`,
 			``,
 		].join('\n'),
+		// Generated Function Runtime: the Application drives the generated Frontend Runtime Host only (no Plan / Source Resolve / Merge here).
+		'functions/ui/application/runtime-frames.ts': `// E2E Application code: the explicit Frame Input sequence of /runtime-check.\nexport const runtimeFrames = ${JSON.stringify(RUNTIME_FRAMES)};\n`,
+		'functions/ui/app/runtime-check/page.tsx': [
+			`'use client';`,
+			``,
+			`import { useEffect, useState } from 'react';`,
+			`import { loadFrontendRuntime } from '../../lib/function-runtime';`,
+			`import type { IRuntimeFrameEvent } from '../../lib/function-runtime';`,
+			`import { runtimeFrames } from '../../application/runtime-frames';`,
+			``,
+			`const apiRequests = () => performance.getEntriesByType('resource').filter(entry => entry.name.includes('/api/')).length;`,
+			``,
+			`// Load once, then explicit frames (step), then the Frame Loop (start / stop): results are produced in the browser.`,
+			`export default function RuntimeCheck() {`,
+			`\tconst [results, setResults] = useState<string>('pending');`,
+			`\tuseEffect(() => {`,
+			`\t\t(async () => {`,
+			`\t\t\tconst host = await loadFrontendRuntime();`,
+			`\t\t\tconst initial = host.state;`,
+			`\t\t\tconst requestsAfterLoad = apiRequests();`,
+			`\t\t\tconst stepped = runtimeFrames.map(input => {`,
+			`\t\t\t\ttry {`,
+			`\t\t\t\t\treturn { ok: true, input, result: host.step(input), state: host.state };`,
+			`\t\t\t\t} catch (error) {`,
+			`\t\t\t\t\treturn { ok: false, input, error: String(error), state: host.state };`,
+			`\t\t\t\t}`,
+			`\t\t\t});`,
+			`\t\t\tconst looped = await new Promise<unknown[]>(resolve => {`,
+			`\t\t\t\tconst frames: unknown[] = [];`,
+			`\t\t\t\tconst off = host.onFrame((event: IRuntimeFrameEvent) => {`,
+			`\t\t\t\t\tframes.push({ ok: true, input: event.input, result: event.result, state: host.state });`,
+			`\t\t\t\t\tif (frames.length === 1) { host.clearInput('boost'); }`,
+			`\t\t\t\t\tif (frames.length >= 3) { host.stop(); off(); resolve(frames); }`,
+			`\t\t\t\t});`,
+			`\t\t\t\thost.setInput('boost', 4);`,
+			`\t\t\t\thost.setProgress(0.5);`,
+			`\t\t\t\thost.start();`,
+			`\t\t\t});`,
+			`\t\t\tsetResults(JSON.stringify({ initial, stepped, looped, requestsAfterLoad, requestsAfterFrames: apiRequests() }));`,
+			`\t\t})().catch(error => setResults(JSON.stringify({ error: String(error) })));`,
+			`\t}, []);`,
+			`\treturn <pre id="runtime-results">{results}</pre>;`,
+			`}`,
+			``,
+		].join('\n'),
 	};
 }
 
@@ -137,11 +210,16 @@ function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): I
 	const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
 	const now = () => new Date(NOW);
 	const { bindings: checks } = functionChecks(vectors);
+	// The check row carries a value in every double column: it is the Base State of the bindings' overwrite targets (21.).
 	const checkColumns = [...checks, { kind: TableColumnKind.Double }].map((check, index) => ({ uuid: checkColumn(index), index, name: `out_${index}`, kind: check.kind, not_null: false, writable: true, searchable: false }));
 	const functionCheck = createTableRegistryEntry({ uuid: FUNCTION_CHECK, index: 1, schema: LogicalNamespace.Items, name: 'function_check', columns: checkColumns, created_at: NOW });
 	const checkAddress = (index: number) => ({ table_uuid: FUNCTION_CHECK, row_uuid: CHECK_ROW, column_uuid: checkColumn(index) });
+	const runtimeColumns = [[RUNTIME_BASE, 'base'], [RUNTIME_CHAINED, 'chained'], [RUNTIME_ACCUM, 'accum']].map(([uuid, columnName], index) => ({ uuid, index, name: columnName, kind: TableColumnKind.Double, not_null: false, writable: true, searchable: false }));
+	const runtimeCheck = createTableRegistryEntry({ uuid: RUNTIME_CHECK, index: 2, schema: LogicalNamespace.Items, name: 'runtime_check', columns: runtimeColumns, created_at: NOW });
+	const runtimeAddress = (column: string) => ({ table_uuid: RUNTIME_CHECK, row_uuid: RUNTIME_ROW, column_uuid: column });
+	const both = ['frontend', 'backend'] as const;
 	return {
-		tables: [player, functionCheck],
+		tables: [player, functionCheck, runtimeCheck],
 		enums: [createEnumRegistryEntry({ uuid: STATUS_ENUM, index: 0, name: 'player_status', values: [{ value: 'active' }, { value: 'retired' }], created_at: NOW })],
 		relations: [],
 		functions: [
@@ -164,12 +242,27 @@ function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): I
 		createFunctionBindingEntry({
 			uuid: FRONTEND_ONLY, index: checks.length + 1, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['frontend'] },
 			inputs: { x: { source: 'constant', value: 0 } }, target: { address: checkAddress(checks.length), merge: { kind: 'overwrite' } },
+		}, undefined, now),
+		// Generated Function Runtime: input-triggered overlay, and a function_output chain (overwrite producer -> overlay consumer).
+		createFunctionBindingEntry({
+			uuid: RUNTIME_INPUT, index: checks.length + 2, function: { uuid: FN }, constructor: {}, execution: { kind: 'input', contexts: [...both] },
+			inputs: { x: { source: 'input', key: 'boost' } }, target: { address: runtimeAddress(RUNTIME_BASE), merge: { kind: 'overlay' } },
+		}, undefined, now),
+		createFunctionBindingEntry({
+			uuid: RUNTIME_CHAIN, index: checks.length + 3, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: [...both] },
+			inputs: { x: { source: 'state', address: runtimeAddress(RUNTIME_BASE) } }, parameters: { a: { source: 'constant', value: 3 } },
+			target: { address: runtimeAddress(RUNTIME_CHAINED), merge: { kind: 'overwrite' } },
+		}, undefined, now),
+		createFunctionBindingEntry({
+			uuid: RUNTIME_ACCUM_BINDING, index: checks.length + 4, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: [...both] },
+			inputs: { x: { source: 'function_output', function_binding_uuid: RUNTIME_CHAIN } }, parameters: { a: { source: 'constant', value: 0.5 } },
+			target: { address: runtimeAddress(RUNTIME_ACCUM), merge: { kind: 'overlay' } },
 		}, undefined, now)],
-		dependencies: [],
+		dependencies: [createFunctionDependencyEntry({ uuid: RUNTIME_DEPENDENCY, source_binding: { uuid: RUNTIME_CHAIN }, target_binding: { uuid: RUNTIME_ACCUM_BINDING }, target_input: { name: 'x' } }, undefined, now)],
 		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now)],
 		assets: [],
-		rawData: [{ table_uuid: FUNCTION_CHECK, rows: [{ uuid: CHECK_ROW, values: {} }] }, { table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01', [CODE]: 'P-1', [SCORES]: [3, 1], [TAGS]: ['active'], [SEEN]: ['2026-12-01T10:00:00+09:00'] } }] }],
+		rawData: [{ table_uuid: RUNTIME_CHECK, rows: [{ uuid: RUNTIME_ROW, values: { [RUNTIME_BASE]: RUNTIME_SEED.base, [RUNTIME_CHAINED]: RUNTIME_SEED.chained, [RUNTIME_ACCUM]: RUNTIME_SEED.accum } }] }, { table_uuid: FUNCTION_CHECK, rows: [{ uuid: CHECK_ROW, values: Object.fromEntries(checkColumns.filter(column => column.kind === TableColumnKind.Double).map(column => [column.uuid, 0])) }] }, { table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01', [CODE]: 'P-1', [SCORES]: [3, 1], [TAGS]: ['active'], [SEEN]: ['2026-12-01T10:00:00+09:00'] } }] }],
 		workingDirectoryPaths: Object.keys(workingDirectory([])).sort(),
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
 	};
@@ -183,7 +276,7 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 	const configuration = {
 		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
 		runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
-		seed_data: { include: true, raw_data: { tables: [PLAYER, FUNCTION_CHECK], exclude_rows: [] } },
+		seed_data: { include: true, raw_data: { tables: [PLAYER, FUNCTION_CHECK, RUNTIME_CHECK], exclude_rows: [] } },
 		include: { assets: [], functions: Object.keys(workingDirectory([])).sort(), scripts: [], config: [] },
 		output_path: 'build/out',
 		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
@@ -200,3 +293,88 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 	const compose = scaffold.files.find(file => file.requested === 'compose.yml')!.path;
 	return { files, compose };
 }
+
+// #region Editor Runtime reference (Generated Function Runtime verification)
+
+/** One frame as compared: Frame Result + Next State (entities sorted by row, function outputs), or a frame reject. */
+export interface IComparedFrame {
+	readonly ok: boolean;
+	readonly result?: { readonly executed: readonly string[]; readonly targets: readonly unknown[]; readonly persistence: readonly unknown[]; readonly diagnostics: readonly unknown[] };
+	readonly state: { readonly entities: readonly unknown[]; readonly functions: Readonly<Record<string, unknown>> };
+}
+
+const byKey = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+
+/** The comparable part of a Frame Result (targets by address) and of a Runtime State (entities by row, without time / input). */
+export function comparableFrame(ok: boolean, result: any, state: any): IComparedFrame {
+	const key = (t: any) => `${t.table_uuid}/${t.row_uuid}/${t.column_uuid}`;
+	return {
+		ok,
+		...(ok ? { result: { executed: [...result.executed], targets: [...result.targets].sort((a, b) => byKey(key(a), key(b))), persistence: [...result.persistence], diagnostics: [...result.diagnostics] } } : {}),
+		state: { entities: [...state.entities].sort((a: any, b: any) => byKey(a.row_uuid, b.row_uuid)), functions: state.functions },
+	};
+}
+
+function editorSnapshot(state: IRuntimeState): { entities: unknown[]; functions: Record<string, unknown> } {
+	const functions: Record<string, unknown> = {};
+	for (const [uuid, slot] of state.functions) {
+		if (slot.output !== undefined) {
+			functions[uuid] = slot.output;
+		}
+	}
+	return structuredClone({ entities: [...state.entities].map(([row_uuid, entity]) => ({ table_uuid: entity.table_uuid, row_uuid, properties: Object.fromEntries(entity.properties) })), functions });
+}
+
+/**
+ * The Editor Runtime (runtime.execution-plan + runtime.loop, the Editor Preview semantics) over the Bindings of `context` and the
+ * dependencies between them, with the Initial State built from `rows` (table uuid -> rows as the generated Table read API returns
+ * them, keyed by column name) for the rows those Bindings address, then the Frame Input sequence `frames`.
+ */
+export function editorRuntimeFrames(vectors: Readonly<Record<string, readonly IVectorCase[]>>, context: 'frontend' | 'backend', rows: Readonly<Record<string, readonly Record<string, unknown>[]>>, frames: readonly unknown[]): { readonly plan: readonly string[]; readonly initial: IComparedFrame['state']; readonly frames: readonly IComparedFrame[] } {
+	const data = authoring(vectors);
+	const bindings: IFunctionBindingEntry[] = data.bindings.filter(binding => (binding.execution.contexts as readonly string[] | undefined)?.includes(context));
+	const included = new Set(bindings.map(binding => binding.uuid));
+	const dependencies = data.dependencies.filter(dependency => included.has(dependency.target_binding.uuid));
+	const addressed = new Set<string>();
+	for (const binding of bindings) {
+		for (const argument of [...Object.values(binding.inputs), ...Object.values(binding.parameters)]) {
+			if (argument.source === 'state' && argument.address) {
+				addressed.add(`${argument.address.table_uuid}/${argument.address.row_uuid}`);
+			}
+		}
+		addressed.add(`${binding.target.address.table_uuid}/${binding.target.address.row_uuid}`);
+	}
+	const state = createRuntimeState();
+	for (const key of [...addressed].sort()) {
+		const [tableUuid, rowUuid] = key.split('/');
+		const table = data.tables.find(candidate => candidate.uuid === tableUuid)!;
+		const row = (rows[tableUuid] ?? []).find(candidate => candidate.uuid === rowUuid);
+		if (!row) {
+			throw new Error(`Editor Runtime reference: row '${rowUuid}' of table '${table.name}' was not read`);
+		}
+		setRuntimeEntity(state, tableUuid, rowUuid, Object.fromEntries(table.columns.filter(column => Object.prototype.hasOwnProperty.call(row, column.name)).map(column => [column.uuid, structuredClone(row[column.name])])));
+	}
+	const plan = buildRuntimeExecutionPlan(state, { functions: data.functions, bindings, dependencies, tables: data.tables, catalog: data.executorCatalog });
+	const loop = new RuntimeLoop(state, plan);
+	const initial = comparableFrame(false, undefined, editorSnapshot(loop.state)).state;
+	const results = frames.map(input => {
+		try {
+			const result = loop.step(structuredClone(input) as IRuntimeFrameInput);
+			const generated = {
+				executed: [...result.executed],
+				targets: [...result.targets].map(([key, value]) => {
+					const [table_uuid, row_uuid, column_uuid] = key.split('/');
+					return { table_uuid, row_uuid, column_uuid, value };
+				}),
+				persistence: result.persistence.map(request => ({ ...request })),
+				diagnostics: result.diagnostics.map(diagnostic => ({ ...diagnostic })),
+			};
+			return comparableFrame(true, structuredClone(generated), editorSnapshot(loop.state));
+		} catch {
+			return comparableFrame(false, undefined, editorSnapshot(loop.state));
+		}
+	});
+	return { plan: plan.map(step => step.binding.uuid), initial, frames: results };
+}
+
+// #endregion

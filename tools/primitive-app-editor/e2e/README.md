@@ -24,13 +24,37 @@ problem+json for an error case; the frontend-only binding is 404 problem+json) a
 in the browser. The results must match the vectors, agree between frontend and backend, and the page must make no request
 to the API. `PAE_E2E_CHROMIUM` may name a preinstalled Chromium executable (CI installs one with `npx playwright install`).
 
+### Generated Function Runtime (build.generated-runtime-integration, Deploy Configuration.md 7.2 step 10)
+
+The fixture adds the table `runtime_check` and, in `execution.contexts` `[frontend, backend]`, an input-triggered overlay binding
+(`input 'boost' -> base`) and a `function_output` chain (`3 x base -> chained` overwrite, `0.5 x chain -> accum` overlay, with its
+`function_dependency`). The Build emits the typescript / csharp Runtime Library (`ui/lib/runtime/`, `api/RuntimeCore/`) and the
+generated Hosts (`ui/lib/function-runtime.ts`, `api/BackendRuntime.cs`); the fixture's Application code (`/runtime-check`) only calls
+`loadFrontendRuntime()` and the Host contract (`step` / `setInput` / `setProgress` / `start` / `stop` / `onFrame`), never a Plan,
+Source Resolve or Target Merge. With the Editor not running, the harness
+
+- posts the Frame Input sequence `RUNTIME_FRAMES` to `POST /api/runtime/frame` (time = Host time read back from `GET /api/runtime/state`)
+  and opens `/runtime-check` in Chromium (explicit `step` frames, then three Frame Loop frames);
+- compares every Frame Result + Next State (and the rejected frame) with the Editor Runtime (`runtime.execution-plan` + `runtime.loop`,
+  `fixture.editorRuntimeFrames`) over the same Context Plan, the same Initial State (the rows read through the generated Table read API)
+  and the same Frame Inputs (`runtime-check.ts`);
+- checks 400 ProblemDetails for invalid bodies (non-object, `time`, `persistence`, input / events of the wrong type, unknown member),
+  422 for the frame reject, that `/api/functions/{binding}` and invalid requests leave the Runtime State unchanged, that the Runtime
+  State is never written to PostgreSQL, that the browser requests only the Table read API (at Load) and nothing during frames, and
+  that after `stop` / `start` the backend Runtime State is the Initial State again.
+
+The compose healthcheck uses `pg_isready -h 127.0.0.1` so the API (which Loads its backend Runtime from PostgreSQL at startup) starts
+only after the image's init phase (DDL / Seed) has finished.
+
 ## Generated C# contract test (build.web-program-value-conformance)
 
 ```
 node --experimental-strip-types tools/primitive-app-editor/e2e/contract.ts
 ```
 
-Needs only the .NET 8 SDK (NuGet restore of Npgsql), no Docker. It compiles the generated `ApplicationDefinition.cs` /
+Needs the .NET 8 SDK (NuGet restore of Npgsql) and the host's PostgreSQL server binaries (`initdb` / `pg_ctl` / `psql`; `PAE_PG_BIN`,
+else the newest `/usr/lib/postgresql/<version>/bin`), no Docker: the generated API Loads its backend Runtime from PostgreSQL at startup,
+so the script starts a throwaway cluster on a free port (as the `postgres` user when run as root) and applies the generated DDL and Seed. It compiles the generated `ApplicationDefinition.cs` /
 `RequestValidation.cs` / `TableRuntime.cs` as is and checks them against the fixture's Application Definition:
 enum values outside `values[].value`, zone-less timestamps and dates with a time part are rejected (all violations in
 one response), and response values are JSON values for json, UTC ISO 8601 (Z) for timestamp and YYYY-MM-DD for date.
@@ -42,8 +66,8 @@ array round trip, 409 ProblemDetails on a duplicated unique value for POST and P
 
 ### Authentication / Authorization Extension (build.application-auth-extension-contract)
 
-The same script builds the full generated `api/` project twice and runs it without a database (the connection string
-points to a closed port; every probed request is answered before SQL): once as generated, once with a test-only
+The same script builds the full generated `api/` project twice and runs it against the throwaway PostgreSQL (every probed
+generated request is answered before SQL): once as generated, once with a test-only
 Application Module (`api/Application/ContractAuthModule.cs`) that registers the framework-provided BearerToken
 authentication and an Authorization FallbackPolicy requiring an authenticated user.
 With the Module, unauthenticated requests to the generated endpoints (Definition / Table CRUD / Function) and to an
@@ -51,9 +75,15 @@ Application endpoint return 401, a token issued by the Application's own AllowAn
 CORS preflight (OPTIONS) is answered 204 with CORS headers before authorization. Without the Module the generated
 endpoints stay anonymous and the preflight is still 204.
 
+### Generated Function Runtime (build.generated-runtime-integration)
+
+The generated `api/` project runs `checkBackendRuntime` (the same comparison with the Editor Runtime as the Deploy E2E), the runtime
+endpoints follow the Application authorization policy (401 / reached with the test Module), and after the `runtime_check` row is
+deleted the API refuses to start (Load reject naming the binding uuids, before listening).
+
 ### Primitive Library (build.primitive-library-integration)
 
-The generated `api/` project (no database) executes the Linear / Filter vector cases through `POST /api/functions/{binding}`
+The generated `api/` project executes the Linear / Filter vector cases through `POST /api/functions/{binding}`
 with the copied csharp Library, answers 404 ProblemDetails for the frontend-only binding, and a third copy with a test-only
 Application Function whose `Executor` is `Linear` must stop at startup (before listening) with the Core Primitive collision
 message.

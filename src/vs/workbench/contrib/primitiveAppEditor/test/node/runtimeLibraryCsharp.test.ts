@@ -36,7 +36,7 @@ suite('Primitive App Editor - C# Runtime Library: layout, contract data and Libr
 
 	test('csharp/ holds the Runtime Library sources in the Library-specific namespace, over the .NET standard library and the Primitive Library only', () => {
 		const files = readdirSync(csharpDir).filter(file => file.endsWith('.cs')).sort();
-		assert.deepStrictEqual(files, ['RuntimeDefinition.cs', 'RuntimeFrame.cs', 'RuntimeInstance.cs', 'RuntimeLoad.cs', 'RuntimeMerge.cs', 'RuntimePrimitiveContractData.cs', 'RuntimePrimitiveContracts.cs', 'RuntimeSupport.cs']);
+		assert.deepStrictEqual(files, ['RuntimeApplication.cs', 'RuntimeDefinition.cs', 'RuntimeFrame.cs', 'RuntimeInstance.cs', 'RuntimeLoad.cs', 'RuntimeMerge.cs', 'RuntimePrimitiveContractData.cs', 'RuntimePrimitiveContracts.cs', 'RuntimeSupport.cs']);
 		const allowed = new Set(['System', 'System.Collections.Generic', 'System.Linq', 'System.Text.Json', 'System.Text.Json.Nodes', 'System.Text.RegularExpressions', 'PrimitiveAppEditor.PrimitiveLibrary']);
 		for (const file of files) {
 			const source = readFileSync(join(csharpDir, file), 'utf8');

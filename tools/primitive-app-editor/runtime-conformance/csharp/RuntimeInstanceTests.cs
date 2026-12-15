@@ -173,13 +173,46 @@ namespace PrimitiveAppEditor.RuntimeConformance
 			Assert.False(linear.Constructor.Single().Default!.GetValue<bool>());
 		}
 
+		/// <summary>
+		/// application.definition.json input (build.generated-runtime-integration): the row identity column (no Registry uuid) is not
+		/// addressable, function_registry entries the Context does not reference (here an executor without implementation) are not
+		/// read, the Context Plan equals the one of the Runtime Definition, and the Initial State rows are the addressed rows.
+		/// </summary>
+		[Fact]
+		public void ApplicationDefinitionLoadsTheContextPlan()
+		{
+			var runtime = Definition();
+			var table = (JsonObject)runtime["tables"]![0]!.DeepClone();
+			table["schema"] = "items";
+			((JsonArray)table["columns"]!).Insert(0, new JsonObject { ["uuid"] = null, ["name"] = "uuid", ["kind"] = "uuid" });
+			var functions = (JsonArray)runtime["functions"]!.DeepClone();
+			functions.Add(new JsonObject { ["uuid"] = "00000000-0000-4000-8000-f000000000ff", ["name"] = "application_only", ["executor"] = "ApplicationOnly", ["input"] = new JsonArray(), ["constructor"] = new JsonArray(), ["parameters"] = new JsonArray(), ["output"] = new JsonObject { ["kind"] = "double" } });
+			var application = new JsonObject
+			{
+				["tables"] = new JsonArray(table),
+				["functions"] = functions,
+				["bindings"] = new JsonObject { ["functions"] = runtime["bindings"]!.DeepClone(), ["dependencies"] = runtime["dependencies"]!.DeepClone(), ["renderers"] = new JsonArray() },
+			};
+			foreach (var context in new[] { "frontend", "backend" })
+			{
+				var definition = RuntimeApplicationDefinition.DefinitionOf(application, context);
+				var loaded = new RuntimeInstance(definition, InitialState(), new RuntimeLoadOptions(Primitives(), context));
+				Assert.Equal(new RuntimeInstance(Definition(), InitialState(), new RuntimeLoadOptions(Primitives(), context)).Plan, loaded.Plan);
+				Assert.Equal(new[] { R }, RuntimeApplicationDefinition.InitialStateRowsOf(definition, context).Select(row => row.RowUuid).ToArray());
+			}
+			Assert.Equal(new[] { BInput, BEvent }, RuntimeApplicationDefinition.InitialStateRowsOf(RuntimeApplicationDefinition.DefinitionOf(application, "backend"), "backend").Single().Bindings);
+			Assert.Throws<RuntimeLibraryException>(() => new RuntimeInstance(application, InitialState(), new RuntimeLoadOptions(Primitives(), "backend")));
+			var entity = RuntimeApplicationDefinition.EntityOf(table, R.ToUpperInvariant(), new Dictionary<string, JsonNode?> { ["uuid"] = R, ["c1"] = 1.5, ["c2"] = null });
+			Assert.Equal($"{{\"table_uuid\":\"{T}\",\"row_uuid\":\"{R}\",\"properties\":{{\"{C1}\":1.5,\"{C2}\":null}}}}", entity.ToJsonString());
+		}
+
 		/// <summary>csharp/ depends on the .NET standard library and the Primitive Library only; the Library never touches Storage.</summary>
 		[Fact]
 		public void TheLibraryUsesTheStandardLibraryOnlyAndNeverTouchesStorage()
 		{
 			var files = Directory.GetFiles(Path.Combine(LibraryDirectory, "csharp"), "*.cs", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal).ToArray();
 			Assert.Equal(
-				new[] { "RuntimeDefinition.cs", "RuntimeFrame.cs", "RuntimeInstance.cs", "RuntimeLoad.cs", "RuntimeMerge.cs", "RuntimePrimitiveContractData.cs", "RuntimePrimitiveContracts.cs", "RuntimeSupport.cs" },
+				new[] { "RuntimeApplication.cs", "RuntimeDefinition.cs", "RuntimeFrame.cs", "RuntimeInstance.cs", "RuntimeLoad.cs", "RuntimeMerge.cs", "RuntimePrimitiveContractData.cs", "RuntimePrimitiveContracts.cs", "RuntimeSupport.cs" },
 				files.Select(Path.GetFileName).ToArray());
 			var allowed = new HashSet<string>(StringComparer.Ordinal)
 			{
