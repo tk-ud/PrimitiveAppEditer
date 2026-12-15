@@ -3,7 +3,8 @@
  *  Authoring Data -> Build Validation -> Application Output -> Deploy Scaffold, using the shipped projections.
  *--------------------------------------------------------------------------------------------*/
 
-import { IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
+import { AssetKind, createAsset, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
+import { BuildAssetFileState, IBuildAssetFile, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, projectDeployScaffold } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { createEnumRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/enumRegistry.js';
 import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
@@ -55,6 +56,36 @@ export const RUNTIME_CHAIN = '00000000-0000-4000-8000-0000000002d2';
 export const RUNTIME_ACCUM_BINDING = '00000000-0000-4000-8000-0000000002d3';
 const RUNTIME_DEPENDENCY = '00000000-0000-4000-8000-0000000002f1';
 const RUNTIME_SEED = { base: 2, chained: 0, accum: 10 };
+// Asset Resource Integration (App Editer.md 31.): a Sprite bound to a selected image, a same-name file in another directory
+// (another UUID) and an unselected Asset.
+export const ASSET_HERO = '00000000-0000-4000-8000-0000000003a1';
+export const ASSET_HERO_UI = '00000000-0000-4000-8000-0000000003a2';
+export const ASSET_UNSELECTED = '00000000-0000-4000-8000-0000000003a3';
+/** A uuid that is not in the Asset Manifest (resolveAsset -> AssetResolveError, IAssetResolver -> AssetNotFoundException). */
+export const ASSET_UNKNOWN = '00000000-0000-4000-8000-0000000003ff';
+const SPRITE_RENDERER = '00000000-0000-4000-8000-0000000003e1';
+const SPRITE_BINDING = '00000000-0000-4000-8000-0000000003e2';
+const byteRange = (from: number, count: number) => Array.from({ length: count }, (_, i) => (from + i) & 0xff);
+/** Working Directory Asset files (binary content: every byte value, so a text conversion would be visible). */
+export const ASSET_SOURCES: Readonly<Record<string, Uint8Array>> = {
+	'assets/image/hero.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...byteRange(0, 256)]),
+	'assets/image/ui/hero.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...byteRange(128, 300)]),
+	'assets/other/unused.bin': new Uint8Array([0xde, 0xad, 0xbe, 0xef]),
+};
+export const SELECTED_ASSETS: readonly string[] = [ASSET_HERO, ASSET_HERO_UI];
+
+function fixtureAssets(): IAsset[] {
+	return [
+		createAsset({ uuid: ASSET_HERO, index: 0, name: 'hero', label: 'Hero', kind: AssetKind.Sprite, source: 'assets/image/hero.png', metadata: { frames: 1 } }),
+		createAsset({ uuid: ASSET_HERO_UI, index: 1, name: 'hero', kind: AssetKind.Image, source: 'assets/image/ui/hero.png' }),
+		createAsset({ uuid: ASSET_UNSELECTED, index: 2, name: 'unused', kind: AssetKind.Other, source: 'assets/other/unused.bin' }),
+	];
+}
+
+/** The Asset source of an Asset uuid in the fixture's Working Directory. */
+export function assetSource(uuid: string): string {
+	return fixtureAssets().find(asset => asset.uuid === uuid)!.source;
+}
 
 /** Frame Input sequence of the explicit frames (frontend step / backend POST /api/runtime/frame); one frame is rejected. */
 export const RUNTIME_FRAMES: readonly { readonly time: number; readonly progress: number; readonly input: Record<string, unknown>; readonly events: unknown[] }[] = [
@@ -144,6 +175,72 @@ function workingDirectory(checks: readonly IFunctionCheck[]): Record<string, str
 			`\treturn <pre id="function-results">{results}</pre>;`,
 			`}`,
 			``,
+		].join('\n'),
+		// Asset Resource Integration: the Application resolves Assets by UUID only (generated ui/lib/assets.ts / IAssetResolver), never by path.
+		'functions/ui/application/asset-checks.ts': `// E2E Application code: the Asset UUIDs /asset-check resolves.\nexport const assetChecks = ${JSON.stringify({ selected: SELECTED_ASSETS, unknown: ASSET_UNKNOWN })};\n`,
+		'functions/ui/app/asset-check/page.tsx': [
+			`'use client';`,
+			``,
+			`import { useEffect, useState } from 'react';`,
+			`import { AssetResolveError, assets, resolveAsset } from '../../lib/assets';`,
+			`import { assetChecks } from '../../application/asset-checks';`,
+			``,
+			`const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, '0')).join('');`,
+			``,
+			`// Resolves each Asset UUID, fetches its url and hashes the bytes in the browser.`,
+			`export default function AssetCheck() {`,
+			`\tconst [results, setResults] = useState<string>('pending');`,
+			`\tuseEffect(() => {`,
+			`\t\t(async () => {`,
+			`\t\t\tconst checked = [];`,
+			`\t\t\tfor (const uuid of assetChecks.selected) {`,
+			`\t\t\t\tconst descriptor = resolveAsset(uuid);`,
+			`\t\t\t\tconst response = await fetch(descriptor.url, { cache: 'no-store' });`,
+			`\t\t\t\tconst bytes = await response.arrayBuffer();`,
+			`\t\t\t\tchecked.push({ descriptor, status: response.status, size: bytes.byteLength, sha256: hex(await crypto.subtle.digest('SHA-256', bytes)) });`,
+			`\t\t\t}`,
+			`\t\t\tlet unknown: unknown;`,
+			`\t\t\ttry {`,
+			`\t\t\t\tunknown = { resolved: resolveAsset(assetChecks.unknown) };`,
+			`\t\t\t} catch (error) {`,
+			`\t\t\t\tunknown = { error: error instanceof AssetResolveError ? 'AssetResolveError' : String(error), uuid: error instanceof AssetResolveError ? error.uuid : undefined };`,
+			`\t\t\t}`,
+			`\t\t\tsetResults(JSON.stringify({ assets: assets.map(asset => asset.uuid), checked, unknown }));`,
+			`\t\t})().catch(error => setResults(JSON.stringify({ error: String(error) })));`,
+			`\t}, []);`,
+			`\treturn <pre id="asset-results">{results}</pre>;`,
+			`}`,
+			``,
+		].join('\n'),
+		// Application Module (C#): reads each Asset through the generated IAssetResolver (the generated API has no Asset endpoint).
+		'functions/AssetCheckModule.cs': [
+			'using System.Security.Cryptography;',
+			'',
+			'namespace PrimitiveApplication.Api;',
+			'',
+			'/// <summary>E2E Application code: GET /asset-check/{uuid} resolves the Asset by UUID and hashes the bytes of OpenRead().</summary>',
+			'public sealed class AssetCheckModule : IApplicationModule',
+			'{',
+			'\tpublic void MapEndpoints(IEndpointRouteBuilder endpoints)',
+			'\t{',
+			'\t\tendpoints.MapGet("/asset-check/{uuid}", (string uuid, IAssetResolver assets) =>',
+			'\t\t{',
+			'\t\t\ttry',
+			'\t\t\t{',
+			'\t\t\t\tvar asset = assets.Resolve(uuid);',
+			'\t\t\t\tusing var stream = asset.OpenRead();',
+			'\t\t\t\tusing var buffer = new MemoryStream();',
+			'\t\t\t\tstream.CopyTo(buffer);',
+			'\t\t\t\treturn Results.Ok(new { uuid = asset.Uuid, kind = asset.Kind, name = asset.Name, label = asset.Label, metadata = asset.Metadata, media_type = asset.MediaType, size = asset.Size, sha256 = asset.Sha256, resource = asset.Resource, read_size = buffer.Length, read_sha256 = Convert.ToHexString(SHA256.HashData(buffer.ToArray())).ToLowerInvariant() });',
+			'\t\t\t}',
+			'\t\t\tcatch (AssetNotFoundException e)',
+			'\t\t\t{',
+			'\t\t\t\treturn Results.NotFound(new { error = nameof(AssetNotFoundException), uuid = e.Uuid });',
+			'\t\t\t}',
+			'\t\t});',
+			'\t}',
+			'}',
+			'',
 		].join('\n'),
 		// Generated Function Runtime: the Application drives the generated Frontend Runtime Host only (no Plan / Source Resolve / Merge here).
 		'functions/ui/application/runtime-frames.ts': `// E2E Application code: the explicit Frame Input sequence of /runtime-check.\nexport const runtimeFrames = ${JSON.stringify(RUNTIME_FRAMES)};\n`,
@@ -259,9 +356,17 @@ function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): I
 			target: { address: runtimeAddress(RUNTIME_ACCUM), merge: { kind: 'overlay' } },
 		}, undefined, now)],
 		dependencies: [createFunctionDependencyEntry({ uuid: RUNTIME_DEPENDENCY, source_binding: { uuid: RUNTIME_CHAIN }, target_binding: { uuid: RUNTIME_ACCUM_BINDING }, target_input: { name: 'x' } }, undefined, now)],
-		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now)],
-		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now)],
-		assets: [],
+		renderers: [
+			createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now),
+			createRendererRegistryEntry({ uuid: SPRITE_RENDERER, index: 1, name: 'hero_sprite', executor: 'Sprite', inputs: [{ name: 'asset', kind: 'asset' }] }, undefined, now),
+		],
+		rendererBindings: [
+			createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now),
+			createRendererBindingEntry({ uuid: SPRITE_BINDING, renderer: { uuid: SPRITE_RENDERER }, bindings: { asset: { asset_uuid: ASSET_HERO } } }, undefined, now),
+		],
+		assets: fixtureAssets(),
+		// The Build file seam: each Asset source read once from the Working Directory.
+		assetFiles: new Map<string, IBuildAssetFile>(Object.entries(ASSET_SOURCES).map(([path, bytes]) => [path, { state: BuildAssetFileState.File, bytes }])),
 		rawData: [{ table_uuid: RUNTIME_CHECK, rows: [{ uuid: RUNTIME_ROW, values: { [RUNTIME_BASE]: RUNTIME_SEED.base, [RUNTIME_CHAINED]: RUNTIME_SEED.chained, [RUNTIME_ACCUM]: RUNTIME_SEED.accum } }] }, { table_uuid: FUNCTION_CHECK, rows: [{ uuid: CHECK_ROW, values: Object.fromEntries(checkColumns.filter(column => column.kind === TableColumnKind.Double).map(column => [column.uuid, 0])) }] }, { table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 4242.5, [NAME]: 'seed-player', [STATUS]: 'active', [PAYLOAD]: { level: 3, tags: ['a'] }, [HAPPENED_AT]: '2026-12-01T10:00:00+09:00', [DAY]: '2026-12-01', [CODE]: 'P-1', [SCORES]: [3, 1], [TAGS]: ['active'], [SEEN]: ['2026-12-01T10:00:00+09:00'] } }] }],
 		workingDirectoryPaths: Object.keys(workingDirectory([])).sort(),
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
@@ -270,14 +375,15 @@ function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): I
 
 /**
  * Returns every file (Application Output + Deploy Scaffold + Application code copied from the Working Directory) the Build /
- * Export would write, path -> content. No `functions/*.cs` exists: Core Primitives come from the Primitive Library.
+ * Export would write, path -> content, and the Asset Resources (path -> bytes). No `functions/*.cs` implements a Function:
+ * Core Primitives come from the Primitive Library (the only C# Application code is the Asset check Application Module).
  */
-export function buildDeployFiles(existingFiles: readonly string[] = [], vectors: Readonly<Record<string, readonly IVectorCase[]>> = {}): { files: Record<string, string>; compose: string } {
+export function buildDeployFiles(existingFiles: readonly string[] = [], vectors: Readonly<Record<string, readonly IVectorCase[]>> = {}): { files: Record<string, string>; assets: Record<string, Uint8Array>; compose: string } {
 	const configuration = {
 		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
 		runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
 		seed_data: { include: true, raw_data: { tables: [PLAYER, FUNCTION_CHECK, RUNTIME_CHECK], exclude_rows: [] } },
-		include: { assets: [], functions: Object.keys(workingDirectory([])).sort(), scripts: [], config: [] },
+		include: { assets: [...SELECTED_ASSETS], functions: Object.keys(workingDirectory([])).sort(), scripts: [], config: [] },
 		output_path: 'build/out',
 		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
 	};
@@ -290,8 +396,13 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 	for (const file of result.webProgram.application) {
 		files[file.path] = sources[file.source];
 	}
+	// Asset Resources (binary): the bytes the Asset Manifest hashed.
+	const assets: Record<string, Uint8Array> = {};
+	for (const file of result.webProgram.assets) {
+		assets[file.path] = file.bytes;
+	}
 	const compose = scaffold.files.find(file => file.requested === 'compose.yml')!.path;
-	return { files, compose };
+	return { files, assets, compose };
 }
 
 // #region Editor Runtime reference (Generated Function Runtime verification)

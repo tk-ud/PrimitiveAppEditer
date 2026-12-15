@@ -293,9 +293,10 @@ suite('Primitive App Editor - Asset projection / Manifest / Asset Resource Valid
 		assert.ok(projectWebProgramApplicationOutput(other.data, other.input));
 		const unselected = withCode(`functions/ui/public/assets/${UNSELECTED}.bin`);
 		assert.ok(projectWebProgramApplicationOutput(unselected.data, unselected.input));
-		// Every generated path stays free of Asset outputs: the layout of webProgramAssetLayouts / webProgramAssetManifestFiles is not generated code.
+		// Every generated code path stays free of Asset outputs: below the Asset layout only the Manifests (text files) and the Resources (binary) appear.
 		const files = projectWebProgramApplicationOutput(authoring(), configuration()).result.files.map(file => file.path.toLowerCase());
-		assert.ok(![...webProgramAssetManifestFiles.values()].some(path => files.includes(path)) && !files.some(path => path.startsWith('ui/public/assets/') || path.startsWith('api/assets/')));
+		const manifests = [...webProgramAssetManifestFiles.values()].map(path => path.toLowerCase());
+		assert.ok(manifests.every(path => files.includes(path)) && !files.some(path => !manifests.includes(path) && (path.startsWith('ui/public/assets/') || path.startsWith('api/assets/'))));
 		assert.deepStrictEqual([...webProgramAssetLayouts.keys()], ['frontend', 'backend']);
 	});
 

@@ -10,6 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFile
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkAssetOutput, checkBackendAssets, checkFrontendAssets } from './asset-check.ts';
 import { checkBackendRuntime, checkFrontendRuntime, readRows } from './runtime-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -129,13 +130,19 @@ try {
 	step('Re-scaffold with existing files yields sequenced names and the same input is deterministic', second.compose === 'compose-001.yml' && JSON.stringify(buildDeployFiles([], vectors).files) === JSON.stringify(first.files), second.compose);
 	// App Editer.md 31. Primitive Library Integration: no hand-written C# Function; the Library is copied per Execution Context.
 	step('Primitive Library: Core Primitives have no Application Function; csharp / typescript Library copied (api/PrimitiveLibrary/, ui/lib/primitive-library/)',
-		!Object.keys(first.files).some(p => p.startsWith('api/Application/'))
+		!Object.entries(first.files).some(([p, content]) => p.startsWith('api/Application/') && (content as string).includes('IApplicationFunction'))
 		&& ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs', 'ui/lib/primitive-library/linear.ts', 'ui/lib/primitive-library/filter.ts', 'ui/lib/primitive-library/support.ts', 'ui/lib/functions.ts'].every(p => first.files[p] !== undefined),
 		`${checks.length} vector checks`);
 	for (const [path, content] of Object.entries(first.files)) {
 		mkdirSync(dirname(join(outDir, path)), { recursive: true });
 		writeFileSync(join(outDir, path), content as string);
 	}
+	// 11. Asset Resource Integration: the Asset Resources are written byte for byte (the bytes the Manifest hashed).
+	for (const [path, bytes] of Object.entries(first.assets as Record<string, Uint8Array>)) {
+		mkdirSync(dirname(join(outDir, path)), { recursive: true });
+		writeFileSync(join(outDir, path), bytes);
+	}
+	checkAssetOutput(first, buildDeployFiles([], vectors), fixture, step, root);
 	composeFile = first.compose;
 	step('Editor-independent Output excludes Editor modules', !Object.keys(first.files).some(p => p.includes('vs/workbench')));
 
@@ -238,6 +245,12 @@ try {
 	step('Generated Function Runtime (frontend): the browser requested only the generated Table read API (Initial State), never a frame / function endpoint',
 		runtimePage.requests.filter(u => u.includes(':8080')).every(u => u.includes('/api/tables/')), runtimePage.requests.filter(u => u.includes(':8080')).join(' '));
 	const backendInitial = fixture.editorRuntimeFrames(vectors, 'backend', runtimeRows, []).initial;
+
+	// 11. Asset Resource Integration (App Editer.md 31.): with the Editor not running, the bytes reached through the generated UI's
+	// resolveAsset(uuid).url and the generated API's IAssetResolver.OpenRead equal the Manifest sha256 and the Working Directory source.
+	await checkBackendAssets('http://localhost:8080', fixture, step, 'Asset (backend, IAssetResolver)');
+	const assetPage = await evaluateInBrowser('http://localhost:3000/asset-check', 'asset-results');
+	await checkFrontendAssets('http://localhost:3000', assetPage, html, fixture, step, 'Asset (frontend, resolveAsset)');
 
 	// 8. Application keeps running with no Editor process: the harness holds no Editor module state after this point.
 	step('Application is standalone (compose services run without the Editor)', compose(composeFile, 'ps', '--status', 'running', '-q').stdout.trim().split('\n').length >= 3);

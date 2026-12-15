@@ -135,6 +135,7 @@ class WorkingDirectory implements IBuildExportFileSystem {
 	}
 	async exists(path: string): Promise<boolean> { return this.files.has(path); }
 	async write(path: string, content: string): Promise<void> { this.files.set(path, content); this.touched.push(path); }
+	async writeBytes(path: string, bytes: Uint8Array): Promise<void> { this.files.set(path, new TextDecoder().decode(bytes)); this.touched.push(path); }
 	async copy(source: string, target: string): Promise<void> {
 		const content = this.files.get(source);
 		if (content === undefined) {

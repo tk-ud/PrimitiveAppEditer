@@ -329,14 +329,15 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		test('generated API (Request Validation / Definition loader / Runtime) is unchanged and reads only the existing keys', () => {
 			// SHA-1 of the generated C# files before the change, for the rich fixture (Program.cs / FunctionRuntime.cs: as changed by
 			// build.primitive-library-integration, Core Primitives resolved from the Primitive Library; ApplicationDefinition.cs / Program.cs:
-			// as changed by build.generated-runtime-integration, Definition Root for the backend Runtime Load and the runtime endpoints).
+			// as changed by build.generated-runtime-integration, Definition Root for the backend Runtime Load and the runtime endpoints;
+			// Program.cs: as changed by build.asset-web-integration, IAssetResolver registered in DI and created before any endpoint).
 			const files = projectWebProgramApplicationOutput(rich(), configuration()).result.files;
 			const hashes = Object.fromEntries(['api/ApplicationDefinition.cs', 'api/RequestValidation.cs', 'api/TableRuntime.cs', 'api/Program.cs', 'api/FunctionRuntime.cs'].map(path => [path, sha1(files.find(f => f.path === path)!.content)]));
 			assert.deepStrictEqual(hashes, {
 				'api/ApplicationDefinition.cs': '6eeb0a37685bb3477f0358e2d69e648fa9492f25',
 				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
 				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
-				'api/Program.cs': '02838c4133aa3794e4c9ccc428c7f77126697c22',
+				'api/Program.cs': '5aaa12b541d2f0fd9dd526c273aa5835ae39c1f6',
 				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
 			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));
