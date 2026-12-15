@@ -51,8 +51,24 @@ function binding(uuid: string, fn: string, contexts: readonly string[] | undefin
 
 const linear = (uuid: string, contexts: readonly string[] | undefined) => binding(uuid, LINEAR, contexts, { x: { source: 'constant', value: 2 } });
 
+/**
+ * `assert.throws` with a predicate: the browser test runner's assert shim treats a function
+ * validator as a constructor (`instanceof`), which an arrow function cannot be, so the
+ * predicate is checked explicitly here.
+ */
+function throwsWhere(run: () => unknown, predicate: (error: unknown) => boolean, message: string): void {
+	let thrown: { error: unknown } | undefined;
+	try {
+		run();
+	} catch (error) {
+		thrown = { error };
+	}
+	assert.ok(thrown, `expected an error: ${message}`);
+	assert.ok(predicate(thrown.error), `unexpected error (${message}): ${thrown.error instanceof Error ? thrown.error.message : String(thrown.error)}`);
+}
+
 function rejects(run: () => unknown, message: RegExp): void {
-	assert.throws(run, (error: unknown) => error instanceof PrimitiveLibraryIntegrationError && message.test(error.message), String(message));
+	throwsWhere(run, error => error instanceof PrimitiveLibraryIntegrationError && message.test(error.message), String(message));
 }
 
 suite('Primitive App Editor - Primitive Library Integration (31. Function Executor Validate / Library output)', () => {
@@ -127,8 +143,8 @@ suite('Primitive App Editor - Primitive Library Integration (31. Function Execut
 
 	test('Build: violations are stage FunctionExecutor BuildValidationErrors; nothing is required in include.functions', () => {
 		assert.ok(validateBuild(authoring([linear(A, ['frontend'])]), configuration()));
-		assert.throws(() => validateBuild(authoring([linear(A, ['backend']), binding(B, LINEAR, ['frontend'], { x: { source: 'function_output', function_binding_uuid: A } })]), configuration()),
-			(error: unknown) => error instanceof BuildValidationError && error.stage === BuildValidationStage.FunctionExecutor && /cross-context dependency/.test(error.message));
+		throwsWhere(() => validateBuild(authoring([linear(A, ['backend']), binding(B, LINEAR, ['frontend'], { x: { source: 'function_output', function_binding_uuid: A } })]), configuration()),
+			error => error instanceof BuildValidationError && error.stage === BuildValidationStage.FunctionExecutor && /cross-context dependency/.test(error.message), 'cross-context dependency');
 	});
 
 	test('Output: Library files, FunctionRuntime / functions.ts per Context; Application code colliding with a Library path is rejected', () => {
@@ -157,7 +173,7 @@ suite('Primitive App Editor - Primitive Library Integration (31. Function Execut
 		const csharp = projectWebProgramApplicationOutput(authoring([linear(A, ['backend'])], ['functions/PrimitiveLibrary/Linear.cs']), configuration(['functions/PrimitiveLibrary/Linear.cs'])).result;
 		assert.deepStrictEqual(csharp.application.map(file => file.path), ['api/Application/PrimitiveLibrary/Linear.cs']);
 		assert.strictEqual(csharp.files.find(file => file.path === 'api/PrimitiveLibrary/Linear.cs')!.content, primitiveLibraryResources.find(resource => resource.path === 'csharp/Linear.cs')!.content);
-		assert.throws(() => projectWebProgramApplicationOutput(authoring([binding(B, SET, ['frontend'], { value: { source: 'constant', value: 1 } })], ['functions/ui/lib/primitive-library/set.ts']), configuration(['functions/ui/lib/primitive-library/set.ts'])),
-			(error: unknown) => error instanceof BuildValidationError && /collides with the generated file 'ui\/lib\/primitive-library\/set\.ts'/.test(error.message));
+		throwsWhere(() => projectWebProgramApplicationOutput(authoring([binding(B, SET, ['frontend'], { value: { source: 'constant', value: 1 } })], ['functions/ui/lib/primitive-library/set.ts']), configuration(['functions/ui/lib/primitive-library/set.ts'])),
+			error => error instanceof BuildValidationError && /collides with the generated file 'ui\/lib\/primitive-library\/set\.ts'/.test(error.message), 'library path collision');
 	});
 });
