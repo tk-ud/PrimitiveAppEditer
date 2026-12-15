@@ -122,13 +122,21 @@ function project(data: IBuildAuthoringData = authoring(), include?: readonly str
 	return createApplicationOutput(view, config);
 }
 
-function rejects(run: () => unknown, pattern: RegExp): void {
-	assert.throws(run, (error: unknown) => {
-		assert.ok(error instanceof BuildValidationError, String(error));
-		assert.strictEqual(error.stage, BuildValidationStage.Asset);
-		assert.match(error.message, pattern);
-		return true;
-	});
+/** try / catch (not an assert.throws validator function, which the browser unit runner's assert treats as a constructor). */
+function thrownBy(run: () => unknown): unknown {
+	try {
+		run();
+	} catch (error) {
+		return error;
+	}
+	return undefined;
+}
+
+function rejects(run: () => unknown, pattern: RegExp, stage: BuildValidationStage = BuildValidationStage.Asset): void {
+	const error = thrownBy(run);
+	assert.ok(error instanceof BuildValidationError, `expected a BuildValidationError, got ${String(error)}`);
+	assert.strictEqual(error.stage, stage);
+	assert.match(error.message, pattern);
 }
 
 suite('Primitive App Editor - Asset projection / Manifest / Asset Resource Validate (build.asset-manifest)', () => {
@@ -234,7 +242,7 @@ suite('Primitive App Editor - Asset projection / Manifest / Asset Resource Valid
 		// An unselected Asset is not validated (its file state does not matter).
 		assert.ok(validateBuild(authoring({ assetFiles: files([['assets/other/unused.bin', { state: BuildAssetFileState.Missing }]]) }), configuration()));
 		// A uuid unknown to the Asset Registry stays a Build Configuration Validate reject (existing rule).
-		assert.throws(() => validateBuild(authoring(), configuration([HERO, UNKNOWN])), (error: unknown) => error instanceof BuildValidationError && error.stage === BuildValidationStage.BuildConfiguration && /not in the Asset Registry/.test(error.message));
+		rejects(() => validateBuild(authoring(), configuration([HERO, UNKNOWN])), /not in the Asset Registry/, BuildValidationStage.BuildConfiguration);
 	});
 
 	test('Asset Resource Validate: a source that does not normalize below assets/ is rejected and not read', () => {
