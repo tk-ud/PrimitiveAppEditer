@@ -182,4 +182,11 @@ export const editorDdlResources: readonly IEditorDdlResource[] = Object.freeze([
 			');',
 		].join('\n'),
 	}),
+	Object.freeze({
+		name: '012_function_binding_execution_contexts.sql',
+		// 19. Execution Context (Issue #324): `execution.contexts` = nullable JSON array column. `execution_kind` and the
+		// applied 006 are unchanged and no table is rebuilt. NULL = unspecified; existing rows stay NULL (nothing is
+		// written). Element values / empty set / duplicates are rejected by Function Binding Validate.
+		sql: 'ALTER TABLE "binding__function_binding" ADD COLUMN "execution_contexts" TEXT CHECK ("execution_contexts" IS NULL OR (json_valid("execution_contexts") AND json_type("execution_contexts") = \'array\'));',
+	}),
 ]);

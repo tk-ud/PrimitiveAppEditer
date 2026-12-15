@@ -8,7 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import {
 	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
 	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER,
-	INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
+	INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER, INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
 	INSPECTOR_FUNCTION_BINDING_KEY_MARKER, INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorBinding.js';
 import { INSPECTOR_PROPERTY_CONTROL_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
@@ -83,7 +83,11 @@ function createProject(extra: { readonly functions?: readonly IFunctionRegistryE
 		update: async (request: IResolverOperationRequest) => {
 			requests.push({ operation: 'update', request });
 			if (request.target.kind === 'function_binding') {
-				functionBindings = functionBindings.map(entry => entry.uuid === request.target.uuid ? createFunctionBindingEntry({ ...entry, ...(request.payload as object) }) : entry);
+				// Like FunctionBindingService.update: the given execution members replace the stored ones, the others are kept.
+				const payload = request.payload as { readonly execution?: object };
+				functionBindings = functionBindings.map(entry => entry.uuid === request.target.uuid ? createFunctionBindingEntry({
+					...entry, ...payload, execution: payload.execution ? { ...entry.execution, ...payload.execution } as IFunctionBindingEntry['execution'] : entry.execution,
+				} as IFunctionBindingEntry) : entry);
 			} else {
 				Object.assign(values, request.payload);
 			}
@@ -419,6 +423,61 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		save().click();
 		await view.settle();
 		assert.deepStrictEqual(view.project.functionBindings()[0].constructor, { scale: 2.5 });
+		view.model.dispose();
+	});
+
+	test('Function Binding execution.contexts: frontend / backend multi-select, unspecified notice, empty set Inline Message, Header Save = UPDATE execution.contexts only (binding.execution-context)', async () => {
+		const view = createView();
+		await view.show(ROW, PLAYER);
+		const bindingUuid = await view.model.insertFunctionBinding({ functionUuid: FN, columnUuid: FATIGUE, inputs: { x: { source: 'time' } } });
+		assert.ok(!Object.prototype.hasOwnProperty.call(view.project.functionBindings()[0].execution, 'contexts'), 'creation sets no contexts default');
+		await view.show(bindingUuid);
+		const group = () => view.marker<HTMLFieldSetElement>(INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER)!;
+		const box = (value: string) => view.marker<HTMLInputElement>(INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER, value)!;
+		const toggle = (value: string, checked: boolean) => {
+			box(value).checked = checked;
+			box(value).dispatchEvent(new Event('change'));
+		};
+		const save = () => view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+
+		// Unspecified: no option checked, the Build reject notice (status, not an error), Save disabled, nothing written
+		assert.deepStrictEqual(view.all(INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER).map(element => [element.getAttribute('data-pae-item'), (element as HTMLInputElement).type, (element as HTMLInputElement).checked]), [['frontend', 'checkbox', false], ['backend', 'checkbox', false]]);
+		assert.strictEqual(group().getAttribute('data-pae-state'), 'unspecified');
+		const notice = group().querySelector('[role="status"]');
+		assert.ok(notice && /Build rejects/.test(notice.textContent ?? ''), `notice: ${notice?.textContent}`);
+		assert.deepStrictEqual([group().querySelector('[role="alert"]'), save().disabled], [null, true]);
+		assert.ok(!UUID.test(view.container.textContent ?? ''), 'no UUID is displayed');
+
+		// Select frontend and backend -> Save = UPDATE { execution: { contexts } } only
+		toggle('frontend', true);
+		toggle('backend', true);
+		assert.deepStrictEqual([group().getAttribute('data-pae-state'), box('frontend').checked, box('backend').checked, group().querySelector('[role="status"]'), save().disabled], ['specified', true, true, null, false]);
+		assert.deepStrictEqual(view.project.requests.filter(r => r.operation === 'update'), [], 'Edit Values are not Mutations');
+		save().click();
+		await view.settle();
+		const updates = () => view.project.requests.filter(r => r.operation === 'update').map(r => r.request.payload);
+		assert.deepStrictEqual(updates(), [{ execution: { contexts: ['frontend', 'backend'] } }]);
+		assert.deepStrictEqual(view.project.functionBindings()[0].execution, { kind: 'tick', contexts: ['frontend', 'backend'] });
+		assert.deepStrictEqual([group().getAttribute('data-pae-state'), box('frontend').checked, box('backend').checked, save().disabled], ['specified', true, true, true]);
+
+		// Clearing every option: Inline Message next to the Control, Save disabled (no return to unspecified)
+		toggle('frontend', false);
+		toggle('backend', false);
+		const message = group().querySelector('[role="alert"]');
+		assert.ok(message && /at least one/.test(message.textContent ?? '') && !UUID.test(message.textContent ?? ''), `Inline Message: ${message?.textContent}`);
+		assert.deepStrictEqual([group().getAttribute('aria-invalid'), group().getAttribute('data-pae-state'), save().disabled], ['true', 'specified', true]);
+		toggle('backend', true);
+		assert.deepStrictEqual([group().querySelector('[role="alert"]'), save().disabled], [null, false]);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(updates()[1], { execution: { contexts: ['backend'] } });
+		assert.deepStrictEqual(view.project.functionBindings()[0].execution, { kind: 'tick', contexts: ['backend'] });
+		// execution.kind edit keeps the contexts
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER)!, 'event');
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(updates()[2], { execution: { kind: 'event' } });
+		assert.deepStrictEqual(view.project.functionBindings()[0].execution, { kind: 'event', contexts: ['backend'] });
 		view.model.dispose();
 	});
 });

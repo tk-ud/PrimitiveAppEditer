@@ -84,6 +84,64 @@ export function isFunctionBindingExecutionKind(value: unknown): value is Functio
 	return (functionBindingExecutionKinds as readonly unknown[]).includes(value);
 }
 
+/**
+ * `execution.contexts` element (19. Execution Context): the logical place an Application runs the binding.
+ * `frontend` = the Application user side, `backend` = the Application server side. Only these two values exist.
+ */
+export const enum FunctionBindingExecutionContext {
+	Frontend = 'frontend',
+	Backend = 'backend',
+}
+
+export const functionBindingExecutionContexts: readonly FunctionBindingExecutionContext[] = Object.freeze([
+	FunctionBindingExecutionContext.Frontend,
+	FunctionBindingExecutionContext.Backend,
+]);
+
+export function isFunctionBindingExecutionContext(value: unknown): value is FunctionBindingExecutionContext {
+	return (functionBindingExecutionContexts as readonly unknown[]).includes(value);
+}
+
+/**
+ * Function Binding Validate of `execution.contexts` (19. Execution Context): a set of `frontend | backend` with at least
+ * one element and no duplicates. Order carries no meaning and is kept as given. An empty set, an unknown value or a
+ * duplicate is rejected; there is no implicit default (an absent `contexts` is not this function's concern).
+ */
+export function createFunctionBindingExecutionContexts(raw: unknown, where: string): readonly FunctionBindingExecutionContext[] {
+	if (!Array.isArray(raw)) {
+		throw new FunctionBindingError(`${where}: execution.contexts must be a list of ${functionBindingExecutionContexts.join(' | ')}`);
+	}
+	if (raw.length === 0) {
+		throw new FunctionBindingError(`${where}: execution.contexts must name at least one of ${functionBindingExecutionContexts.join(' | ')}`);
+	}
+	const seen = new Set<string>();
+	for (const value of raw) {
+		if (!isFunctionBindingExecutionContext(value)) {
+			throw new FunctionBindingError(`${where}: execution context '${String(value)}' is not one of ${functionBindingExecutionContexts.join(' | ')}`);
+		}
+		if (seen.has(value)) {
+			throw new FunctionBindingError(`${where}: execution context '${value}' is duplicated`);
+		}
+		seen.add(value);
+	}
+	return Object.freeze([...raw] as FunctionBindingExecutionContext[]);
+}
+
+/** Whether two `execution.contexts` name the same set (order carries no meaning); `undefined` = unspecified. */
+export function sameFunctionBindingExecutionContexts(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+	if (a === undefined || b === undefined) {
+		return a === b;
+	}
+	return a.length === b.length && a.every(value => b.includes(value));
+}
+
+/** `execution` of a binding: `kind`, and `contexts` only when specified (absent = unspecified, never defaulted). */
+export interface IFunctionBindingExecution {
+	readonly kind: FunctionBindingExecutionKind;
+	/** 19. Execution Context. Absent on a binding whose contexts were never specified (Issue #286 earlier bindings). */
+	readonly contexts?: readonly FunctionBindingExecutionContext[];
+}
+
 /** `Persistent Address`. */
 export interface IFunctionBindingAddress {
 	readonly table_uuid: string;
@@ -135,7 +193,7 @@ export interface IFunctionBindingEntry {
 	readonly function: { readonly uuid: string };
 	/** `constructor` values keyed by `function_registry.constructor[].name`. */
 	readonly constructor: Readonly<Record<string, unknown>>;
-	readonly execution: { readonly kind: FunctionBindingExecutionKind };
+	readonly execution: IFunctionBindingExecution;
 	readonly inputs: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly parameters: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly target: IFunctionBindingTarget;
@@ -150,7 +208,7 @@ export interface IFunctionBindingEntryInput {
 	readonly function: { readonly uuid: string };
 	/** Required by type: an object type inherits `Object.prototype.constructor`, so an optional `constructor` cannot be omitted. */
 	readonly constructor: Readonly<Record<string, unknown>>;
-	readonly execution: { readonly kind: FunctionBindingExecutionKind | string };
+	readonly execution: { readonly kind: FunctionBindingExecutionKind | string; readonly contexts?: readonly (FunctionBindingExecutionContext | string)[] };
 	readonly inputs?: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly parameters?: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly target: { readonly address: IFunctionBindingAddress; readonly merge: { readonly kind: Composition | string } };
@@ -319,6 +377,8 @@ export function createFunctionBindingEntry(
 	if (!isPlainRecord(input.execution) || !isFunctionBindingExecutionKind(input.execution.kind)) {
 		throw new FunctionBindingError(`${where}: execution.kind must be one of ${functionBindingExecutionKinds.join(' | ')}`);
 	}
+	// 19. Execution Context: absent stays absent (unspecified); a given value is Validated, never defaulted.
+	const contexts = input.execution.contexts === undefined ? undefined : createFunctionBindingExecutionContexts(input.execution.contexts, where);
 	if (!isPlainRecord(input.target)) {
 		throw new FunctionBindingError(`${where}: target must be an object with an address and merge`);
 	}
@@ -336,7 +396,7 @@ export function createFunctionBindingEntry(
 		index: input.index,
 		function: Object.freeze({ uuid: functionUuid }),
 		constructor: Object.freeze(constructorValues),
-		execution: Object.freeze({ kind: input.execution.kind }),
+		execution: Object.freeze(contexts === undefined ? { kind: input.execution.kind } : { kind: input.execution.kind, contexts }),
 		inputs: createArguments(input.inputs, 'inputs', where),
 		parameters: createArguments(input.parameters, 'parameters', where),
 		target: Object.freeze({
@@ -547,9 +607,13 @@ export const functionBindingTable = Object.freeze({ schema: 'binding', table: 'f
 
 export const functionBindingPhysicalTable = corePhysicalTableNameResolver.resolve(functionBindingTable.schema, functionBindingTable.table);
 
-const storedColumns = ['uuid', 'index', 'function_uuid', 'constructor', 'execution_kind', 'inputs', 'parameters', 'target', 'created_at'] as const;
+const storedColumns = ['uuid', 'index', 'function_uuid', 'constructor', 'execution_kind', 'execution_contexts', 'inputs', 'parameters', 'target', 'created_at'] as const;
 
-/** Stored form: scalars as columns, `constructor` / `inputs` / `parameters` / `target` as JSON (UUID addresses only). */
+/**
+ * Stored form: scalars as columns, `constructor` / `inputs` / `parameters` / `target` as JSON (UUID addresses only).
+ * `execution.kind` stays in `execution_kind`; `execution.contexts` is the nullable JSON array `execution_contexts`
+ * (`012_function_binding_execution_contexts.sql`, Issue #324): NULL = unspecified.
+ */
 export function encodeFunctionBindingRow(entry: IFunctionBindingEntry): ProjectSqliteRow {
 	return Object.freeze({
 		uuid: entry.uuid,
@@ -557,6 +621,7 @@ export function encodeFunctionBindingRow(entry: IFunctionBindingEntry): ProjectS
 		function_uuid: entry.function.uuid,
 		constructor: JSON.stringify(entry.constructor),
 		execution_kind: entry.execution.kind,
+		execution_contexts: entry.execution.contexts === undefined ? null : JSON.stringify(entry.execution.contexts),
 		inputs: JSON.stringify(entry.inputs),
 		parameters: JSON.stringify(entry.parameters),
 		target: JSON.stringify(entry.target),
@@ -564,7 +629,7 @@ export function encodeFunctionBindingRow(entry: IFunctionBindingEntry): ProjectS
 	});
 }
 
-function parseJson(row: ProjectSqliteRow, field: 'constructor' | 'inputs' | 'parameters' | 'target', uuid: string): unknown {
+function parseJson(row: ProjectSqliteRow, field: 'constructor' | 'execution_contexts' | 'inputs' | 'parameters' | 'target', uuid: string): unknown {
 	try {
 		return JSON.parse(String(row[field]));
 	} catch {
@@ -581,7 +646,10 @@ export function decodeFunctionBindingRow(row: ProjectSqliteRow): IFunctionBindin
 		index: row.index as number,
 		function: { uuid: row.function_uuid as string },
 		constructor: parseJson(row, 'constructor', uuid) as Record<string, unknown>,
-		execution: { kind: row.execution_kind as string },
+		// NULL (or a row read before 012) = unspecified: no `contexts`, never an empty set or a default.
+		execution: row.execution_contexts === null || row.execution_contexts === undefined
+			? { kind: row.execution_kind as string }
+			: { kind: row.execution_kind as string, contexts: parseJson(row, 'execution_contexts', uuid) as string[] },
 		inputs: parseJson(row, 'inputs', uuid) as Record<string, IFunctionBindingArgument>,
 		parameters: parseJson(row, 'parameters', uuid) as Record<string, IFunctionBindingArgument>,
 		target: parseJson(row, 'target', uuid) as IFunctionBindingEntryInput['target'],
@@ -645,7 +713,11 @@ export interface IFunctionBindingUpdate {
 	 * (a function). Only an own plain-object `constructor` is accepted at runtime.
 	 */
 	readonly constructor?: object;
-	readonly execution?: { readonly kind: FunctionBindingExecutionKind | string };
+	/**
+	 * Merged into the stored `execution`: a given `kind` / `contexts` replaces that member only, an omitted one is kept.
+	 * `contexts` cannot be returned to unspecified (an empty set is rejected by Function Binding Validate).
+	 */
+	readonly execution?: { readonly kind?: FunctionBindingExecutionKind | string; readonly contexts?: readonly (FunctionBindingExecutionContext | string)[] };
 	readonly inputs?: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly parameters?: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly target?: IFunctionBindingEntryInput['target'];
@@ -806,7 +878,7 @@ export class FunctionBindingService {
 			index: values.index ?? existing.index,
 			function: existing.function,
 			constructor: Object.prototype.hasOwnProperty.call(values, 'constructor') ? values.constructor as Record<string, unknown> : existing.constructor,
-			execution: values.execution ?? existing.execution,
+			execution: mergeExecution(existing.execution, values.execution),
 			inputs: values.inputs ?? existing.inputs,
 			parameters: values.parameters ?? existing.parameters,
 			target: values.target ?? existing.target,
@@ -855,6 +927,24 @@ export class FunctionBindingService {
 	}
 
 	// #endregion
+}
+
+/** `update` of `execution`: each given member replaces the stored one; an omitted member (or `execution`) is kept. */
+function mergeExecution(existing: IFunctionBindingExecution, values: IFunctionBindingUpdate['execution']): IFunctionBindingEntryInput['execution'] {
+	if (values === undefined) {
+		return existing;
+	}
+	if (!isPlainRecord(values)) {
+		throw new FunctionBindingError('update execution must be an object');
+	}
+	for (const key of Object.keys(values)) {
+		if (key !== 'kind' && key !== 'contexts') {
+			throw new FunctionBindingError(`update cannot change execution '${key}'`);
+		}
+	}
+	const kind = values.kind === undefined ? existing.kind : values.kind;
+	const contexts = values.contexts === undefined ? existing.contexts : values.contexts;
+	return contexts === undefined ? { kind } : { kind, contexts };
 }
 
 interface IRegistryContext {
