@@ -5167,8 +5167,18 @@ section:
         depends_on:
           - "runtime.conformance-vectors"
           - "function.primitive-library-csharp"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/runtimeLibrary/csharp/ (RuntimeSupport.cs, RuntimeDefinition.cs, RuntimeLoad.cs, RuntimeFrame.cs, RuntimeMerge.cs, RuntimeInstance.cs, RuntimePrimitiveContracts.cs, RuntimePrimitiveContractData.cs): C# Runtime Library in the Library-specific namespace PrimitiveAppEditor.RuntimeLibrary, depending only on the .NET standard library (System / Collections.Generic / Linq / Text.Json / Text.RegularExpressions) and the Primitive Library csharp implementations; no PostgreSQL / SQLite / IO / network access (layout tests in both runners)"
+          - "Load (RuntimeLoader.Load): Validate (Definition / Initial State, same rules and reject attribution as the typescript Runtime Library) -> Executor Resolve through the host-supplied Primitive Library csharp table (RuntimePrimitives.Create pairs EvaluateArguments with the contract; missing executor = Load reject, no fallback) -> Registry Conformance / Kind Variables -> Execution Plan in 20. Order -> Constructor Bind -> address resolve over the Initial State; optional Execution Context Plan (contexts filter, binding without contexts = Load reject)"
+          - "Atomic frame (RuntimeFrame.Execute / RuntimeMerge): Trigger, 7 Sources, Function Execute in plan order, Target Merge (overwrite / overlay, additive / compose / overwrite dispatch, json overlay and same-target kind rejects), Persistence Request issue and next-frame Result Reflection (ok / failed / not_found diagnostics); any reject leaves the Runtime State unchanged; RuntimeLibraryException { Kind, Bindings }"
+          - "Backend Runtime Instance (RuntimeInstance): process-memory transient state, frames serialized by a lock (200 concurrent overlay frames applied exactly once), ExecuteFrame(JsonNode) and ExecuteFrame(RuntimeFrameInput) with the caller's explicit time, no clock / timer / loop, detached State { time, progress, input, events, entities, functions }, independent additional Instances creatable by Application code"
+          - "Code Primitive contracts: csharp/RuntimePrimitiveContractData.cs generated from primitiveLibrary/contract.ts by tools/primitive-app-editor/runtime-library-resources/generate.ts (--check passes); test/node/runtimeLibraryCsharp.test.ts compares it with contract.ts (32 executors)"
+          - "Library Resource: runtimeLibraryResources.ts regenerated with the csharp/ sources (8 files); existing drift check (runtimeLibraryTypescript.test.ts) and new csharp Resource test pass; vectors / runners / csproj excluded"
+          - "csharp runner tools/primitive-app-editor/runtime-conformance/csharp (RuntimeConformance.csproj compiles runtimeLibrary/csharp and primitiveLibrary/csharp by relative path): `dotnet test` (.NET 8.0.134) executed: Passed 27, Failed 0, Skipped 0 — all 14 cases / 25 frames of runtimeLibrary/vectors/*.json without rewriting or skipping (every frame counted), reject compared by kind + binding uuids, plus Executor Resolve no-fallback, backend Plan, explicit time, reject state preservation, serialized frames, additional Instances, detached state, layout tests; a mutation (overlay double subtract) made 3 vector tests fail, confirming detection"
+          - "Integration note: values built in process with int-backed JsonValue failed GetValue<double>; the Library canonicalizes Definition / Initial State / Frame Input (serialize + parse) at its boundary. No earlier producer bundle required an integration fix (Primitive Library csharp used unchanged)"
+          - "Verification: npm run transpile-client + node test/unit/node/index.js --runGlob primitiveAppEditor/test/{node,common}: 862 passing, 0 failing; tsc -p src/tsconfig.json: 0 errors in primitiveAppEditor files; eslint --max-warnings 0 and build/hygiene.ts clean on changed files"
+          - "Commit ad414a04 (implementation)"
         remaining: []
 
       - id: "build.generated-runtime-integration"
