@@ -291,9 +291,15 @@ export function dataCompare(op: CompareOperator, record: Readonly<Record<string,
 }
 
 /**
- * text order (17. Primitive Library Conformance): both texts as Unicode code point sequences, compared code point by
- * code point (locale independent); an equal prefix with fewer code points sorts first. Unlike the JavaScript string
- * operators (UTF-16 code unit order), a code point outside the BMP sorts after every BMP code point (U+FF5E < U+1F600).
+ * The Library's text order (17. Primitive Library Conformance text rule, 17. Data Primitive record comparison):
+ * this function implements code point order. Both texts are read as Unicode code point sequences and compared code
+ * point by code point (locale independent); on an equal prefix the text with fewer code points sorts first.
+ *
+ * The JavaScript string relational operators (<, >) are NOT this order: they compare UTF-16 code units. The two
+ * orders differ only when a code point outside the BMP (U+10000 and above, a surrogate pair) is compared with a code
+ * point in U+E000-U+FFFF, e.g. U+FF5E vs U+1F600:
+ *   compareTextCodePoints: U+FF5E < U+1F600 (the Library's order)
+ *   operators (<, >):      U+1F600 < U+FF5E (code unit 0xD83D < 0xFF5E; not used by the Library)
  * Returns a negative number, 0 or a positive number.
  */
 export function compareTextCodePoints(left: string, right: string): number {
