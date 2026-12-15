@@ -1,5 +1,6 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Primitive Library / Primitive Library Registry / Conformance (function.primitive-library-registry)
+ *  Primitive App Editor - Primitive Library / Primitive Library Registry / Conformance (function.primitive-library-registry,
+ *  function.primitive-library-csharp)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (17. Primitive Library, 17. Primitive Library Registry,
  *  17. Primitive Library Conformance, 18. Executor Dispatch)
  *--------------------------------------------------------------------------------------------*/
@@ -47,20 +48,26 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('the Registry holds the 32 Catalog executors, each with its typescript implementation, and passes Registry Validate', () => {
+	test('the Registry holds the 32 Catalog executors, each with its typescript and csharp implementation, and passes Registry Validate', () => {
 		assert.strictEqual(primitiveLibraryRegistry.length, 32);
 		assert.deepStrictEqual(primitiveLibraryRegistry.map(entry => entry.executor).sort(), [...catalogExecutors].sort());
 		assert.deepStrictEqual(primitiveContracts.map(contract => contract.executor).sort(), [...catalogExecutors].sort());
 		for (const entry of primitiveLibraryRegistry) {
-			assert.deepStrictEqual(entry.implementations.map(implementation => implementation.language), ['typescript'], entry.executor);
+			assert.deepStrictEqual(entry.implementations.map(implementation => implementation.language), ['typescript', 'csharp'], entry.executor);
 			assert.deepStrictEqual(entry.implementations[0].environments, ['editor', 'browser']);
+			assert.deepStrictEqual(entry.implementations[1], { language: 'csharp', path: `csharp/${entry.executor}.cs`, symbol: entry.executor, environments: ['dotnet'] });
 		}
 		assert.deepStrictEqual(messages(primitiveLibraryRegistry), []);
 	});
 
-	test('Registry example: Linear -> typescript/linear.ts (symbol Linear, environments editor | browser)', () => {
+	test('Registry example: Linear -> typescript/linear.ts (editor | browser) and csharp/Linear.cs (dotnet), symbol Linear', () => {
 		const linear = primitiveLibraryRegistry.find(entry => entry.executor === 'Linear')!;
-		assert.deepStrictEqual(linear, { executor: 'Linear', category: 'math', implementations: [{ language: 'typescript', path: 'typescript/linear.ts', symbol: 'Linear', environments: ['editor', 'browser'] }] });
+		assert.deepStrictEqual(linear, {
+			executor: 'Linear', category: 'math', implementations: [
+				{ language: 'typescript', path: 'typescript/linear.ts', symbol: 'Linear', environments: ['editor', 'browser'] },
+				{ language: 'csharp', path: 'csharp/Linear.cs', symbol: 'Linear', environments: ['dotnet'] },
+			]
+		});
 	});
 
 	test('Resolve (executor, language): match, unknown executor, missing implementation without a fallback to another language', () => {
@@ -69,7 +76,9 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 		assert.strictEqual(resolved.implementation.path, 'typescript/noise.ts');
 		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('noise', 'typescript'), { ok: false, reason: PrimitiveLibraryResolveFailure.UnknownExecutor });
 		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Median', 'typescript'), { ok: false, reason: PrimitiveLibraryResolveFailure.UnknownExecutor });
-		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Noise', 'csharp'), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
+		const csharp = resolvePrimitiveLibraryImplementation('Noise', 'csharp');
+		assert.ok(csharp.ok);
+		assert.deepStrictEqual(csharp.implementation, { language: 'csharp', path: 'csharp/Noise.cs', symbol: 'Noise', environments: ['dotnet'] });
 		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Noise', 'dart'), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
 	});
 
@@ -94,9 +103,11 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 	});
 
 	test('Registry Validate rejects a path that does not exist in the Library Resource or lies outside its language directory', () => {
-		const registered = withEntry('Exp', entry => ({ ...entry, implementations: [...entry.implementations, { language: 'csharp', path: 'csharp/Exp.cs', symbol: 'Exp', environments: ['dotnet'] }] }));
-		assert.ok(messages(registered).includes('Exp: path \'csharp/Exp.cs\' does not exist in the Library Resource'));
-		assert.deepStrictEqual(messages(registered, { resources: [...primitiveLibraryResources, { language: 'csharp', path: 'csharp/Exp.cs' }] }), [], 'a csharp source present in the Resource is accepted');
+		const registered = withEntry('Exp', entry => ({ ...entry, implementations: entry.implementations.map(implementation => implementation.language === 'csharp' ? { ...implementation, path: 'csharp/Exponential.cs' } : implementation) }));
+		assert.ok(messages(registered).includes('Exp: path \'csharp/Exponential.cs\' does not exist in the Library Resource'));
+		assert.deepStrictEqual(messages(registered, { resources: [...primitiveLibraryResources, { language: 'csharp', path: 'csharp/Exponential.cs' }] }), [], 'a csharp source present in the Resource is accepted');
+		assert.ok(messages(primitiveLibraryRegistry, { resources: primitiveLibraryResources.filter(resource => resource.path !== 'csharp/Exp.cs') })
+			.includes('Exp: path \'csharp/Exp.cs\' does not exist in the Library Resource'));
 		assert.ok(messages(primitiveLibraryRegistry, { resources: primitiveLibraryResources.filter(resource => resource.path !== 'typescript/exp.ts') })
 			.includes('Exp: path \'typescript/exp.ts\' does not exist in the Library Resource'));
 		assert.ok(messages(withEntry('Exp', entry => ({ ...entry, implementations: [{ ...entry.implementations[0], path: 'csharp/exp.ts' }] })))
@@ -106,8 +117,16 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 	test('Registry Validate requires the executor set = the 32 Catalog executors and a typescript implementation for each', () => {
 		assert.ok(messages(primitiveLibraryRegistry.filter(entry => entry.executor !== 'Load')).includes('Load: Catalog executor is missing from the Registry'));
 		assert.ok(messages(primitiveLibraryRegistry, { catalogExecutors: catalogExecutors.filter(executor => executor !== 'Load') }).includes('Load: executor is not a Catalog executor'));
-		assert.ok(messages(withEntry('Load', entry => ({ ...entry, implementations: [{ language: 'csharp', path: 'csharp/Load.cs', symbol: 'Load', environments: ['dotnet'] }] })), { resources: [...primitiveLibraryResources, { language: 'csharp', path: 'csharp/Load.cs' }] })
+		assert.ok(messages(withEntry('Load', entry => ({ ...entry, implementations: [{ language: 'csharp', path: 'csharp/Load.cs', symbol: 'Load', environments: ['dotnet'] }] })))
 			.includes('Load: executor has no typescript implementation (Editor Preview Code Primitive)'));
+	});
+
+	test('Registry Validate rejects a Catalog executor without a csharp implementation', () => {
+		const withoutCSharp = withEntry('Aggregate', entry => ({ ...entry, implementations: entry.implementations.filter(implementation => implementation.language !== 'csharp') }));
+		assert.deepStrictEqual(messages(withoutCSharp), ['Aggregate: executor has no csharp implementation']);
+		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Aggregate', 'csharp', withoutCSharp), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
+		assert.ok(messages(withEntry('Aggregate', entry => ({ ...entry, implementations: entry.implementations.map(implementation => implementation.language === 'csharp' ? { ...implementation, environments: ['dotnet', 'browser'] } : implementation) })))
+			.includes('Aggregate: environment \'browser\' is not allowed for csharp (dotnet)'));
 	});
 
 	test('Registry Validate requires the module to export the symbol and implement the executor', () => {
@@ -171,7 +190,7 @@ suite('Primitive App Editor - Primitive Library layout and Library Resource (17.
 			}
 		}
 		expected.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-		assert.strictEqual(expected.length, 33, 'support.ts + 32 executor files');
+		assert.strictEqual(expected.length, 66, 'support.ts + 32 executor files, Support.cs + 32 executor files');
 		assert.deepStrictEqual(primitiveLibraryResources.map(resource => ({ ...resource })), expected,
 			'Library Resource drift: run node --experimental-strip-types tools/primitive-app-editor/primitive-library-resources/generate.ts');
 		assert.ok(primitiveLibraryResources.every(resource => !resource.path.startsWith('vectors/')));
@@ -192,6 +211,24 @@ suite('Primitive App Editor - Primitive Library layout and Library Resource (17.
 			}
 			assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*\(/, file);
 			assert.doesNotMatch(code, /\b(process|Buffer|__dirname|__filename|global|module|exports|window|document|navigator|globalThis|setTimeout|setInterval|fetch|localStorage)\b(?!\s*:)/, file);
+		}
+	});
+
+	test('csharp/ declares every Registry symbol in the Library-specific namespace and depends on the .NET standard library only', () => {
+		const files = listSources(join(libraryDir, 'csharp'), '.cs');
+		assert.strictEqual(files.length, 33, 'Support.cs + 32 executor files');
+		for (const entry of primitiveLibraryRegistry) {
+			const implementation = entry.implementations.find(candidate => candidate.language === 'csharp')!;
+			const resource = primitiveLibraryResources.find(candidate => candidate.path === implementation.path)!;
+			assert.ok(resource, implementation.path);
+			assert.match(resource.content, /^namespace PrimitiveAppEditor\.PrimitiveLibrary$/m, implementation.path);
+			assert.match(resource.content, new RegExp(`^\tpublic sealed class ${implementation.symbol}$`, 'm'), implementation.path);
+			assert.match(resource.content, new RegExp(`public static JsonNode\\? EvaluateArguments\\(PrimitiveArguments args, PrimitiveKindBindings kinds\\)`), implementation.path);
+		}
+		for (const file of files) {
+			for (const using of readFileSync(file, 'utf8').split('\n').filter(line => line.startsWith('using '))) {
+				assert.match(using, /^using System(\.Collections\.Generic|\.Text\.Json|\.Text\.Json\.Nodes)?;$/, file);
+			}
 		}
 	});
 

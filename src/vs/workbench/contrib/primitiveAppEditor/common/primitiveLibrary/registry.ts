@@ -47,54 +47,60 @@ export interface IPrimitiveLibraryRegistryEntry {
 	readonly implementations: readonly IPrimitiveLibraryImplementation[];
 }
 
-function typescriptEntry(executor: string, category: string, file: string, symbol: string = executor): IPrimitiveLibraryRegistryEntry {
+/**
+ * One Registry entry: the TypeScript implementation (`typescript/<file>.ts`, environments editor | browser) and the C#
+ * implementation (`csharp/<Executor>.cs`, class `PrimitiveAppEditor.PrimitiveLibrary.<Executor>`, environment dotnet).
+ */
+function libraryEntry(executor: string, category: string, file: string, symbol: string = executor): IPrimitiveLibraryRegistryEntry {
 	return Object.freeze({
 		executor,
 		category,
 		implementations: Object.freeze([
 			Object.freeze({ language: PrimitiveLibraryLanguage.TypeScript, path: `typescript/${file}.ts`, symbol, environments: Object.freeze(['editor', 'browser']) }),
+			Object.freeze({ language: PrimitiveLibraryLanguage.CSharp, path: `csharp/${executor}.cs`, symbol: executor, environments: Object.freeze(['dotnet']) }),
 		]),
 	});
 }
 
 /**
  * The Registry of the 32 Catalog executors. Every executor has its TypeScript implementation (the Editor Preview Code
- * Primitive). The csharp / dart implementations are registered by their own bundles together with their sources.
+ * Primitive) and its C# implementation (Web Backend). The dart implementations are registered by their own bundle
+ * together with their sources.
  */
 export const primitiveLibraryRegistry: readonly IPrimitiveLibraryRegistryEntry[] = Object.freeze([
-	typescriptEntry('Linear', 'math', 'linear'),
-	typescriptEntry('Sin', 'math', 'sin'),
-	typescriptEntry('Exp', 'math', 'exp'),
-	typescriptEntry('Logistic', 'math', 'logistic'),
-	typescriptEntry('Noise', 'math', 'noise'),
+	libraryEntry('Linear', 'math', 'linear'),
+	libraryEntry('Sin', 'math', 'sin'),
+	libraryEntry('Exp', 'math', 'exp'),
+	libraryEntry('Logistic', 'math', 'logistic'),
+	libraryEntry('Noise', 'math', 'noise'),
 	// Named `SetPrimitive` in TypeScript so the module does not shadow the global `Set`.
-	typescriptEntry('Set', 'state', 'set', 'SetPrimitive'),
-	typescriptEntry('Add', 'state', 'add'),
-	typescriptEntry('Clamp', 'state', 'clamp'),
-	typescriptEntry('Toggle', 'state', 'toggle'),
-	typescriptEntry('Compare', 'state', 'compare'),
-	typescriptEntry('Key', 'input', 'key'),
-	typescriptEntry('Axis', 'input', 'axis'),
-	typescriptEntry('Pointer', 'input', 'pointer'),
-	typescriptEntry('Action', 'input', 'action'),
-	typescriptEntry('Move', 'spatial', 'move'),
-	typescriptEntry('Rotate', 'spatial', 'rotate'),
-	typescriptEntry('Scale', 'spatial', 'scale'),
-	typescriptEntry('Distance', 'spatial', 'distance'),
-	typescriptEntry('Trigger', 'event', 'trigger'),
-	typescriptEntry('Gate', 'event', 'gate'),
-	typescriptEntry('Delay', 'event', 'delay'),
-	typescriptEntry('Repeat', 'event', 'repeat'),
-	typescriptEntry('Dialogue', 'story', 'dialogue'),
-	typescriptEntry('Choice', 'story', 'choice'),
-	typescriptEntry('Branch', 'story', 'branch'),
-	typescriptEntry('Flag', 'story', 'flag'),
-	typescriptEntry('Query', 'data', 'query'),
-	typescriptEntry('Filter', 'data', 'filter'),
-	typescriptEntry('Aggregate', 'data', 'aggregate'),
-	typescriptEntry('Snapshot', 'data', 'snapshot'),
-	typescriptEntry('Save', 'persistence', 'save'),
-	typescriptEntry('Load', 'persistence', 'load'),
+	libraryEntry('Set', 'state', 'set', 'SetPrimitive'),
+	libraryEntry('Add', 'state', 'add'),
+	libraryEntry('Clamp', 'state', 'clamp'),
+	libraryEntry('Toggle', 'state', 'toggle'),
+	libraryEntry('Compare', 'state', 'compare'),
+	libraryEntry('Key', 'input', 'key'),
+	libraryEntry('Axis', 'input', 'axis'),
+	libraryEntry('Pointer', 'input', 'pointer'),
+	libraryEntry('Action', 'input', 'action'),
+	libraryEntry('Move', 'spatial', 'move'),
+	libraryEntry('Rotate', 'spatial', 'rotate'),
+	libraryEntry('Scale', 'spatial', 'scale'),
+	libraryEntry('Distance', 'spatial', 'distance'),
+	libraryEntry('Trigger', 'event', 'trigger'),
+	libraryEntry('Gate', 'event', 'gate'),
+	libraryEntry('Delay', 'event', 'delay'),
+	libraryEntry('Repeat', 'event', 'repeat'),
+	libraryEntry('Dialogue', 'story', 'dialogue'),
+	libraryEntry('Choice', 'story', 'choice'),
+	libraryEntry('Branch', 'story', 'branch'),
+	libraryEntry('Flag', 'story', 'flag'),
+	libraryEntry('Query', 'data', 'query'),
+	libraryEntry('Filter', 'data', 'filter'),
+	libraryEntry('Aggregate', 'data', 'aggregate'),
+	libraryEntry('Snapshot', 'data', 'snapshot'),
+	libraryEntry('Save', 'persistence', 'save'),
+	libraryEntry('Load', 'persistence', 'load'),
 ]);
 
 // #region Resolve
@@ -178,9 +184,10 @@ function contractFields(value: unknown): unknown {
 /**
  * Registry Validate (17. Primitive Library Registry): uniqueness of executor / (executor, language) / path, language and
  * environment values, path existence in the Library Resource, executor set = the Catalog executors, a TypeScript
- * implementation for every executor whose module exports the symbol, and contract.ts = the TypeScript definition.
+ * implementation for every executor whose module exports the symbol, a csharp implementation for every executor
+ * (17. Catalog: csharp is supplied for all 32 executors) and contract.ts = the TypeScript definition.
  * A violation rejects the Build; the Registry's own inconsistency is never compensated on the Application side.
- * Completeness of csharp / dart (every executor in every language) is validated by the bundles that add them.
+ * Completeness of dart is validated by the bundle that adds it.
  */
 export function validatePrimitiveLibraryRegistry(registry: readonly IPrimitiveLibraryRegistryEntry[], context: IPrimitiveLibraryValidateContext): readonly IPrimitiveLibraryRegistryDiagnostic[] {
 	const diagnostics: IPrimitiveLibraryRegistryDiagnostic[] = [];
@@ -233,6 +240,9 @@ export function validatePrimitiveLibraryRegistry(registry: readonly IPrimitiveLi
 			report(entry.executor, 'executor has no Function Definition Contract in contract.ts');
 		} else if (contract.category !== entry.category) {
 			report(entry.executor, `category '${entry.category}' differs from the contract category '${contract.category}'`);
+		}
+		if (!entry.implementations.some(implementation => implementation.language === PrimitiveLibraryLanguage.CSharp)) {
+			report(entry.executor, 'executor has no csharp implementation');
 		}
 		const typescript = entry.implementations.find(implementation => implementation.language === PrimitiveLibraryLanguage.TypeScript);
 		if (!typescript) {
