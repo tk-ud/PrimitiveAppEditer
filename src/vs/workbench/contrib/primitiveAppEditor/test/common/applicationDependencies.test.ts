@@ -101,7 +101,6 @@ function authoring(files: Readonly<Record<string, string>> = WORKING_DIRECTORY):
 		workingDirectoryPaths: Object.keys(files).sort(),
 		applicationDependencyDeclaration: files[APPLICATION_DEPENDENCIES_FILE],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: () => undefined,
 	};
 }
 

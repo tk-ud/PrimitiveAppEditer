@@ -12,7 +12,7 @@ import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
-import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, createExecutorProgramResolver, IBuildExportGeneratedFile, IBuildExportPlanFile, isBuildExportApplicationCodeFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, DeploySelectionHolder, BuildItemState, checklistSurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes, createDeployTemplateInspectorView, IBuildExportGeneratedFile, IBuildExportPlanFile, isBuildExportApplicationCodeFile, listDeployTemplates } from '../../common/buildExportConfiguration.js';
 import { BottomPanelOutput, BottomPanelSeverity, BottomPanelView, WorkbenchViewsModel } from '../../common/workbenchViews.js';
 import { DeployTemplateConfirmationRequired, DeployTemplateService, InMemoryDeployTemplateStore, templateBody } from '../../common/deployTemplateService.js';
 import { writeBuildExport, IBuildExportFileSystem } from '../../common/buildExportWriter.js';
@@ -38,7 +38,7 @@ function authoring(tableName = 'player'): IBuildAuthoringData {
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -48,7 +48,6 @@ function authoring(tableName = 'player'): IBuildAuthoringData {
 		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 1 } }] }],
 		workingDirectoryPaths: ['functions/linear.ts'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 	};
 }
 
@@ -145,16 +144,7 @@ suite('Primitive App Editor - Build / Export Configuration surface model', () =>
 		surface.outputPath = 'build/output';
 		surface.setFunction('functions/linear.ts', false);
 		preview = surface.preview();
-		assert.strictEqual(preview.valid, false, 'a Binding references an executor whose Program is no longer included');
-		assert.ok(preview.report.diagnostics.length > 0);
-	});
-
-	test('executor Programs resolve by file name under functions/', () => {
-		const resolve = createExecutorProgramResolver([{ path: 'ai/enemy.cs' }, { path: 'linear.ts' }, { path: 'README' }]);
-		assert.strictEqual(resolve('Linear'), 'functions/linear.ts');
-		assert.strictEqual(resolve('Enemy'), 'functions/ai/enemy.cs');
-		assert.strictEqual(resolve('README'), 'functions/README');
-		assert.strictEqual(resolve('Missing'), undefined);
+		assert.strictEqual(preview.valid, true, 'a Core Primitive resolves from the Primitive Library; no Program is required in include.functions');
 	});
 
 	test('Inspector supplementary information of the selected Template; Invalid shows the diagnostic; unknown id has none', () => {

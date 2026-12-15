@@ -26,7 +26,7 @@ import { DiskFileSystemProvider } from '../../../src/vs/platform/files/node/disk
 import { NullLogService } from '../../../src/vs/platform/log/common/log.js';
 import { APPLICATION_DEPENDENCIES_FILE, parseApplicationDependencyDeclaration, WEB_PROGRAM_GENERATED_DEPENDENCIES } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/applicationDependencies.js';
 import { createAssetScanStep, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
-import { BuildExportConfigurationModel, createExecutorProgramResolver } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildExportConfiguration.js';
 import { IBuildAuthoringData, IBuildRawDataTable } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { DeployTemplateFileStore } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateFileStore.js';
@@ -443,8 +443,8 @@ async function seedProject(writer: IFixtureWriter, withPendingDependency: boolea
 
 	// Working Directory files. Images live in `assets/image/` (Working Directory layout, App Editer.md §3).
 	await writeFile(writer, 'assets/image/goblin.png', VSBuffer.wrap(Buffer.from(GOBLIN_PNG, 'base64')));
-	// The Program of executor Linear (`Linear` -> `functions/linear.ts`, the Build executor Program resolution):
-	// without it Build Function Executor Validate rejects the B1 / B2 bindings ("executor 'Linear' has no Program").
+	// A TypeScript Program of executor Linear (Working Directory content). The Build does not require it: the Core Primitive
+	// Linear is resolved from the Primitive Library by Execution Context (App Editer.md §31 Primitive Library Integration).
 	await writeFile(writer, LINEAR_PROGRAM_PATH, VSBuffer.fromString(LINEAR_PROGRAM));
 	await writeFile(writer, 'functions/player.ts', VSBuffer.fromString('// Fixture program (tooling.gui-fixtures)\nexport function fatigue(x: number): number {\n\treturn x;\n}\n'));
 	await writeFile(writer, 'scripts/setup.ts', VSBuffer.fromString('// Fixture script (tooling.gui-fixtures)\nexport function setup(): void { }\n'));
@@ -991,7 +991,6 @@ async function loadBuildAuthoringData(fileService: FileService, root: URI, proje
 		workingDirectoryPaths,
 		applicationDependencyDeclaration,
 		executorCatalog,
-		resolveExecutorProgram: createExecutorProgramResolver(project.functionScan?.programs ?? []),
 	};
 }
 

@@ -13,6 +13,17 @@ writes the files to a temp directory, then explicitly runs `docker compose -f <Y
 (the Editor never does), probes API health, CRUD, validation (400 problem+json), the Next.js UI, and stop / start persistence.
 Container builds need direct access to the NuGet and npm registries; Docker Hub library images fall back to public mirrors.
 
+### Primitive Library Integration (build.primitive-library-integration)
+
+The fixture binds the Core Primitives Linear and Filter in `execution.contexts` `[frontend, backend]` (one binding per distinct
+constructor of `primitiveLibrary/vectors/linear.json` / `filter.json`) and one Linear binding in `[frontend]` only, with **no**
+hand-written Application Function: the Build copies the csharp / typescript Library (`api/PrimitiveLibrary/`,
+`ui/lib/primitive-library/`). The harness posts every vector case to `POST /api/functions/{binding}` (value, or 400
+problem+json for an error case; the frontend-only binding is 404 problem+json) and opens the fixture's Application page
+`/function-check` in Chromium (Playwright): its `useEffect` evaluates the same cases with the generated `ui/lib/functions.ts`
+in the browser. The results must match the vectors, agree between frontend and backend, and the page must make no request
+to the API. `PAE_E2E_CHROMIUM` may name a preinstalled Chromium executable (CI installs one with `npx playwright install`).
+
 ## Generated C# contract test (build.web-program-value-conformance)
 
 ```
@@ -39,6 +50,13 @@ With the Module, unauthenticated requests to the generated endpoints (Definition
 Application endpoint return 401, a token issued by the Application's own AllowAnonymous endpoint reaches them, and a
 CORS preflight (OPTIONS) is answered 204 with CORS headers before authorization. Without the Module the generated
 endpoints stay anonymous and the preflight is still 204.
+
+### Primitive Library (build.primitive-library-integration)
+
+The generated `api/` project (no database) executes the Linear / Filter vector cases through `POST /api/functions/{binding}`
+with the copied csharp Library, answers 404 ProblemDetails for the frontend-only binding, and a third copy with a test-only
+Application Function whose `Executor` is `Linear` must stop at startup (before listening) with the Core Primitive collision
+message.
 
 ## CI / diagnostics
 

@@ -315,23 +315,6 @@ function joinOutput(outputPath: string, path: string): string {
 	return `${outputPath.replace(/\/+$/, '')}/${path}`;
 }
 
-/**
- * Executor -> Program: a Program under `functions/` whose file name (without extension, case-insensitive)
- * is the Registry `executor` name (e.g. `Linear` -> `functions/linear.ts`). `programs` are paths relative
- * to `functions/`. No Program -> `undefined` (Function Executor Validate rejects it).
- */
-export function createExecutorProgramResolver(programs: readonly { readonly path: string }[]): (executor: string) => string | undefined {
-	return executor => {
-		const wanted = executor.toLowerCase();
-		const match = [...programs].map(program => program.path).sort().find(path => {
-			const name = path.slice(path.lastIndexOf('/') + 1);
-			const dot = name.lastIndexOf('.');
-			return (dot > 0 ? name.slice(0, dot) : name).toLowerCase() === wanted;
-		});
-		return match === undefined ? undefined : `${FUNCTIONS_PREFIX}${match}`;
-	};
-}
-
 /** The Compose launch guidance for the adopted Compose file name. */
 export function composeStartCommand(composeFile: string): string {
 	return `docker compose -f ${composeFile} up -d`;

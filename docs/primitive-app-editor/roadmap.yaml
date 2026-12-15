@@ -5065,8 +5065,19 @@ section:
           - "build.web-program"
           - "build.application-code-integration"
           - "build.deploy"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibraryIntegration.ts: Function Executor resolution function_registry entry -> executor -> execution.contexts x Build Target -> environment / language -> Primitive Library Registry Resolve (Registry Validate first); rejects execution context undefined / unsupported execution context / missing implementation / incompatible environment / host capability unavailable (Save / Load without Persistence Host) / cross-context function_output dependency with messages naming binding / executor / context / language"
+          - "common/buildValidation.ts: Function Executor Validate uses postgresqlWebApplicationExecutionContexts (frontend browser/typescript, backend dotnet/csharp, both Persistence Host) with stage FunctionExecutor BuildValidationErrors; the 'Program must be in include.functions' rule and resolveExecutorProgram / createExecutorProgramResolver removed"
+          - "common/webProgramProjection.ts: used executors' csharp implementations + Support.cs -> api/PrimitiveLibrary/, typescript implementations + support.ts -> ui/lib/primitive-library/, copied verbatim from the Library Resource per Context (unused executors not emitted, deterministic paths, collision with Application code paths rejected); FunctionRuntime.cs resolves Core Primitives by executor and rejects at startup an IApplicationFunction with a Core executor (created in Program.cs before any endpoint); /api/functions/{binding} executes backend-context bindings only (others 404 ProblemDetails); ui/lib/functions.ts evaluates frontend-context bindings locally with no fetch / HTTP; Application Code Integration path kept; next.config.mjs resolve.extensionAlias integration fix (build.web-program)"
+          - "test/node/functionCatalogIntegration.test.ts: contract changed from 'Build does not generate the Primitive Program' to Library integration (all 32 executors copied verbatim in csharp and typescript, no Program required, call table equals the Editor Runtime instance)"
+          - "test/common/primitiveLibraryIntegration.test.ts: every rejection, per-Context file selection, Output and collisions; predicate assertions use an explicit throwsWhere helper so they run under the browser unit-test assert shim (Linux / Browser fix, commit 51df472a); 6/6 passing locally on the fixed file"
+          - "Unit tests: transpile-client + mocha primitiveAppEditor common + node 810 passing / 0 failing; tsc -p src/tsconfig.json --noEmit 0 errors in primitiveAppEditor; eslint --max-warnings 0 and hygiene clean on changed files"
+          - "tools/primitive-app-editor/e2e: fixture binds Linear and Filter in [frontend, backend] plus a frontend-only binding, no hand-written Application Function; contract.ts Contract OK 94 checks (18 Linear / Filter vectors via copied C# Library, 404 ProblemDetails for frontend-only binding, startup rejection of ShadowLinear Core-executor Application Function)"
+          - "Deploy E2E (Deploy Configuration.md 7.2 steps 1-9) on PR #328 head 119fb5a2, GitHub Actions run 49504234923 job 152402144266: E2E OK 90 checks passed, including backend vector results, frontend (browser, Playwright /function-check) vector results, 'frontend and backend agree' for every Linear / Filter vector, backend-only binding not evaluated in frontend, no API request from the frontend, standalone compose and persistence across stop/start"
+          - "GUI fixtures: node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts 31 pass (removing functions/linear.ts no longer invalidates the Build)"
+          - "Integration fixes in earlier bundles: tooling.fixtures-execution-context (unit-test fixtures without contexts), build.web-program (next.config.mjs .js specifier resolution)"
+          - "commits 119fb5a2, 51df472a"
         remaining: []
 
   - name: "Generated Runtime (Issue #287)"

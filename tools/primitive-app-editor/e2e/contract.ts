@@ -8,10 +8,14 @@
  *  build.application-auth-extension-contract: the full generated api/ project is built and run (no database) with and
  *  without a test-only Application Module registering framework-provided authentication (App Editer.md 31. Application
  *  Code Integration, Authentication / Authorization Extension).
+ *  build.primitive-library-integration: the same api/ project executes Core Primitive bindings with the copied csharp Primitive
+ *  Library (Linear / Filter vectors, no hand-written Application Function), answers 404 ProblemDetails for a frontend-only
+ *  binding, and an Application Function whose Executor is a Core Primitive executor stops the startup (App Editer.md 31.
+ *  Primitive Library Integration).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -149,6 +153,47 @@ async function withRunningApi(name: string, apiDir: string, probe: (base: string
 	}
 }
 
+/** An Application Function that claims a Core Primitive executor: the generated API must refuse to start. */
+const CORE_EXECUTOR_FUNCTION_CS = `using System.Text.Json;
+
+namespace PrimitiveApplication.Api.Application;
+
+public sealed class ShadowLinear : IApplicationFunction
+{
+	public string Executor => "Linear";
+
+	public Task<JsonElement> InvokeAsync(FunctionInvocation invocation, CancellationToken cancellation) => Task.FromResult(JsonDocument.Parse("0").RootElement);
+}
+`;
+
+/** Builds and starts the api/ project and expects it to exit before listening, with `message` in its output. */
+async function checkStartupRejected(name: string, apiDir: string, message: string) {
+	const bin = join(apiDir, 'bin-contract');
+	const build = spawnSync('dotnet', ['build', '-c', 'Release', '-nologo', '-v', 'q', '-o', bin], { cwd: apiDir, encoding: 'utf8' });
+	check(`${name}: api/ project with the Application Function compiles`, build.status === 0, `${build.stdout}${build.stderr}`.slice(-2000));
+	if (build.status !== 0) { return; }
+	const port = await freePort();
+	const run = spawnSync('dotnet', [join(bin, 'PrimitiveApplication.Api.dll')], {
+		cwd: bin, encoding: 'utf8', timeout: 60_000,
+		env: { ...process.env, ASPNETCORE_URLS: `http://127.0.0.1:${port}`, ASPNETCORE_ENVIRONMENT: 'Production', ConnectionStrings__Application: 'Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1' },
+	});
+	const log = `${run.stdout}${run.stderr}`;
+	// An unhandled startup exception terminates the process (non-zero exit code, or SIGABRT from the .NET host).
+	const stopped = (run.status !== null && run.status !== 0) || (run.signal !== null && run.signal !== 'SIGTERM');
+	check(`${name}: startup is rejected before any endpoint is served`, stopped && !log.includes('Now listening') && log.includes(message), `${run.status} ${run.signal} ${log.slice(0, 1500)}`);
+}
+
+const canonicalJson = (value: unknown): string => JSON.stringify(value, (_key, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
+
+/** The Primitive Library Conformance vectors the fixture binds (Linear: math / constructor, Filter: json / code point order). */
+function readVectors(): Record<string, unknown[]> {
+	const dir = join(root, 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/vectors');
+	return Object.fromEntries(['linear', 'filter'].map(file => {
+		const vector = JSON.parse(readFileSync(join(dir, `${file}.json`), 'utf8'));
+		return [vector.executor, vector.cases];
+	}));
+}
+
 async function request(base: string, method: string, path: string, headers: Record<string, string> = {}, body?: unknown) {
 	const response = await fetch(`${base}${path}`, { method, headers: body === undefined ? headers : { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 	return { status: response.status, headers: response.headers, text: await response.text() };
@@ -222,8 +267,10 @@ try {
 	const fixtureJs = join(jsOut, 'tools/primitive-app-editor/e2e/fixture.js');
 	if (!existsSync(fixtureJs)) { throw new Error('fixture did not compile'); }
 	writeFileSync(join(jsOut, 'package.json'), '{"type":"module"}');
-	const { buildDeployFiles }: any = await import(pathToFileURL(fixtureJs).href);
-	const { files } = buildDeployFiles();
+	const { buildDeployFiles, functionChecks, FRONTEND_ONLY }: any = await import(pathToFileURL(fixtureJs).href);
+	const vectors = readVectors();
+	const { files } = buildDeployFiles([], vectors);
+	const { checks } = functionChecks(vectors);
 	for (const [path, content] of Object.entries(files as Record<string, string>)) {
 		mkdirSync(dirname(join(outDir, path)), { recursive: true });
 		writeFileSync(join(outDir, path), content);
@@ -258,12 +305,19 @@ try {
 	// build.application-auth-extension-contract: the full generated api/ project, run without a database.
 	const plainApi = join(work, 'api-plain');
 	const authApi = join(work, 'api-auth');
-	for (const target of [plainApi, authApi]) {
+	const shadowApi = join(work, 'api-shadow');
+	for (const target of [plainApi, authApi, shadowApi]) {
 		cpSync(join(outDir, 'api'), target, { recursive: true });
 		writeFileSync(join(target, 'PrimitiveApplication.Api.csproj'), files['api/PrimitiveApplication.Api.csproj'].replace(`../${'application.definition.json'}`, join(outDir, 'application.definition.json')));
 	}
 	mkdirSync(join(authApi, 'Application'), { recursive: true });
 	writeFileSync(join(authApi, 'Application', 'ContractAuthModule.cs'), AUTH_MODULE_CS);
+	mkdirSync(join(shadowApi, 'Application'), { recursive: true });
+	writeFileSync(join(shadowApi, 'Application', 'ShadowLinear.cs'), CORE_EXECUTOR_FUNCTION_CS);
+
+	// build.primitive-library-integration: no Application code implements a Core Primitive; the Library is copied.
+	check('Primitive Library: csharp Linear / Filter / Support copied to api/PrimitiveLibrary/, no api/Application/ code', ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs'].every(path => files[path] !== undefined)
+		&& !Object.keys(files).some(path => path.startsWith('api/Application/')), Object.keys(files).filter(path => path.startsWith('api/')).join(', '));
 
 	await withRunningApi('Auth (no Application registration)', plainApi, async base => {
 		for (const e of GENERATED_ENDPOINTS) {
@@ -271,7 +325,19 @@ try {
 			check(`Auth (no Application registration): unauthenticated ${e.method} ${e.path} is not challenged -> ${e.reached}`, r.status === e.reached, `${r.status} ${r.text.slice(0, 200)}`);
 		}
 		await checkPreflight('Auth (no Application registration)', base);
+		// Primitive Library Integration: backend Core Primitive execution (vectors) without any Application Function.
+		for (const c of checks) {
+			const r = await request(base, 'POST', `/api/functions/${c.binding}`, {}, c.args);
+			const ok = c.expect.error
+				? r.status === 400 && (r.headers.get('content-type') ?? '').includes('application/problem+json')
+				: r.status === 200 && canonicalJson(JSON.parse(r.text)) === canonicalJson(c.expect.value);
+			check(`Primitive Library (backend): ${c.name}`, ok, `${r.status} ${r.text.slice(0, 300)}`);
+		}
+		const frontendOnly = await request(base, 'POST', `/api/functions/${FRONTEND_ONLY}`, {}, { x: 1 });
+		check('Primitive Library (backend): a binding whose contexts do not include backend -> 404 ProblemDetails', frontendOnly.status === 404 && (frontendOnly.headers.get('content-type') ?? '').includes('application/problem+json'), `${frontendOnly.status} ${frontendOnly.text.slice(0, 300)}`);
 	});
+
+	await checkStartupRejected('Primitive Library (Application Function with a Core Primitive executor)', shadowApi, `uses the Core Primitive executor 'Linear'`);
 
 	await withRunningApi('Auth (Application Module)', authApi, async base => {
 		for (const e of GENERATED_ENDPOINTS) {

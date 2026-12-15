@@ -6,7 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -66,6 +66,35 @@ async function api(path: string, init?: RequestInit): Promise<{ status: number; 
 /** JSON text with object keys sorted: jsonb does not keep object key order, so json values are compared by content. */
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
 
+/** The Primitive Library Conformance vectors the fixture binds (App Editer.md 31. Primitive Library Integration). */
+function readVectors(): Record<string, unknown[]> {
+	const dir = join(root, 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/vectors');
+	return Object.fromEntries(['linear', 'filter'].map(file => {
+		const vector = JSON.parse(readFileSync(join(dir, `${file}.json`), 'utf8'));
+		return [vector.executor, vector.cases];
+	}));
+}
+
+/**
+ * Opens the Application page /function-check in Chromium (Playwright) and returns the results its useEffect computed in the
+ * browser, with every request URL the page made. PAE_E2E_CHROMIUM may point at a preinstalled Chromium executable.
+ */
+async function evaluateInBrowser(url: string): Promise<{ results: any[]; requests: string[] }> {
+	const { chromium }: any = await import('playwright');
+	const browser = await chromium.launch(process.env.PAE_E2E_CHROMIUM ? { executablePath: process.env.PAE_E2E_CHROMIUM } : {});
+	try {
+		const page = await browser.newPage();
+		const requests: string[] = [];
+		page.on('request', (r: any) => requests.push(r.url()));
+		await page.goto(url, { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => document.getElementById('function-results')?.textContent !== 'pending', undefined, { timeout: 60_000 });
+		const text = await page.textContent('#function-results');
+		return { results: JSON.parse(text ?? '[]'), requests };
+	} finally {
+		await browser.close();
+	}
+}
+
 const json = (method: string, body: unknown) => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 /** Capture `compose ps -a` and logs of all services (including build output of a failed step) before teardown. */
@@ -89,11 +118,18 @@ try {
 	// tsc reports type errors of unrelated Code OSS sources (non-zero status); only a missing emit is a harness failure.
 	step('Fixture compiles (tsc emit)', existsSync(fixtureJs), existsSync(fixtureJs) ? '' : `${tsc.status}: ${(tsc.stdout ?? '')}${(tsc.stderr ?? '')}`.slice(-800));
 	writeFileSync(join(jsOut, 'package.json'), '{"type":"module"}');
-	const { buildDeployFiles } : any = await import(pathToFileURL(fixtureJs).href);
-	const first = buildDeployFiles();
+	const { buildDeployFiles, functionChecks, BIND, FRONTEND_ONLY } : any = await import(pathToFileURL(fixtureJs).href);
+	const vectors = readVectors();
+	const { checks } = functionChecks(vectors);
+	const first = buildDeployFiles([], vectors);
 	step('Build Validation succeeds and Application Output + Scaffold are generated', Object.keys(first.files).length > 10 && first.files['001_init_postgresql.sql'] !== undefined, `${Object.keys(first.files).length} files`);
-	const second = buildDeployFiles(Object.keys(first.files));
-	step('Re-scaffold with existing files yields sequenced names and the same input is deterministic', second.compose === 'compose-001.yml' && JSON.stringify(buildDeployFiles().files) === JSON.stringify(first.files), second.compose);
+	const second = buildDeployFiles(Object.keys(first.files), vectors);
+	step('Re-scaffold with existing files yields sequenced names and the same input is deterministic', second.compose === 'compose-001.yml' && JSON.stringify(buildDeployFiles([], vectors).files) === JSON.stringify(first.files), second.compose);
+	// App Editer.md 31. Primitive Library Integration: no hand-written C# Function; the Library is copied per Execution Context.
+	step('Primitive Library: Core Primitives have no Application Function; csharp / typescript Library copied (api/PrimitiveLibrary/, ui/lib/primitive-library/)',
+		!Object.keys(first.files).some(p => p.startsWith('api/Application/'))
+		&& ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs', 'ui/lib/primitive-library/linear.ts', 'ui/lib/primitive-library/filter.ts', 'ui/lib/primitive-library/support.ts', 'ui/lib/functions.ts'].every(p => first.files[p] !== undefined),
+		`${checks.length} vector checks`);
 	for (const [path, content] of Object.entries(first.files)) {
 		mkdirSync(dirname(join(outDir, path)), { recursive: true });
 		writeFileSync(join(outDir, path), content as string);
@@ -164,6 +200,26 @@ try {
 	// 7. Next.js UI renders API results.
 	const html = await waitFor('UI', async () => { const r = await fetch('http://localhost:3000/'); return r.status === 200 ? await r.text() : undefined; });
 	step('Next.js UI is served and renders API data', html.length > 0 && /seed-player|4242\.5/.test(html));
+
+	// 31. Primitive Library Integration: the same bindings in the backend (C# API) and the frontend (browser, local evaluation).
+	const backend: unknown[] = [];
+	for (const c of checks) {
+		const r = await api(`/api/functions/${c.binding}`, json('POST', c.args));
+		backend.push(r.status === 200 ? { ok: true, value: r.body } : { ok: false, status: r.status });
+		step(`Primitive Library (backend, C# API): ${c.name}`, c.expect.error ? r.status === 400 && r.type.includes('application/problem+json') : r.status === 200 && canonical(r.body) === canonical(c.expect.value), `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+	}
+	const frontendOnly = await api(`/api/functions/${FRONTEND_ONLY}`, json('POST', { x: 1 }));
+	step('Primitive Library (backend): a frontend-only binding is 404 ProblemDetails', frontendOnly.status === 404 && frontendOnly.type.includes('application/problem+json'), `${frontendOnly.status}`);
+	const browser = await evaluateInBrowser('http://localhost:3000/function-check');
+	step('Primitive Library (frontend): /function-check evaluates in the browser with no request to the API (no fetch / HTTP for Primitives)',
+		browser.results.length === checks.length + 1 && !browser.requests.some(u => u.includes(':8080') || u.includes('/api/functions')), browser.requests.join(' '));
+	checks.forEach((c: any, i: number) => {
+		const result = browser.results[i];
+		step(`Primitive Library (frontend, browser): ${c.name}`, c.expect.error ? result?.ok === false : result?.ok === true && canonical(result.value) === canonical(c.expect.value), JSON.stringify(result).slice(0, 200));
+		const b: any = backend[i];
+		step(`Primitive Library: frontend and backend agree: ${c.name}`, c.expect.error ? result?.ok === false && b.ok === false : canonical(result.value) === canonical(b.value));
+	});
+	step('Primitive Library (frontend): a backend-only binding is not evaluated in the frontend', browser.results.at(-1)?.ok === false && String(browser.results.at(-1)?.error).includes(`'${BIND}' is not executed in the frontend`), JSON.stringify(browser.results.at(-1)));
 
 	// 8. Application keeps running with no Editor process: the harness holds no Editor module state after this point.
 	step('Application is standalone (compose services run without the Editor)', compose(composeFile, 'ps', '--status', 'running', '-q').stdout.trim().split('\n').length >= 3);

@@ -49,7 +49,7 @@ function authoring(): IBuildAuthoringData {
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -65,7 +65,6 @@ function authoring(): IBuildAuthoringData {
 		],
 		workingDirectoryPaths: ['functions/linear.ts', 'scripts/start.ts', 'scripts/a.ts', 'config/app.json', 'assets/image/hero.png'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 	};
 }
 

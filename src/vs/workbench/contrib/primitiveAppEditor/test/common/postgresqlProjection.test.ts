@@ -74,7 +74,6 @@ function authoring(): IBuildAuthoringData {
 		],
 		workingDirectoryPaths: [],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: () => undefined,
 	};
 }
 

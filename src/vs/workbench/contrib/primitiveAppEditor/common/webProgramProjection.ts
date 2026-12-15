@@ -11,6 +11,7 @@ import { projectApplicationDefinitionRegistry } from './applicationDefinitionReg
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
+import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, postgresqlWebApplicationExecutionContexts, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 
 /**
  * ```text
@@ -81,6 +82,10 @@ export const APPLICATION_FUNCTIONS_SOURCE_DIRECTORY = 'functions/';
 export const APPLICATION_API_DIRECTORY = 'api/Application/';
 /** Output area of every other Application content (functions / scripts / config), keeping its relative path. */
 export const APPLICATION_CONTENT_DIRECTORY = 'application/';
+/** Output area of the csharp Primitive Library implementations inside the ASP.NET Core project (31. Primitive Library Integration). */
+export const PRIMITIVE_LIBRARY_API_DIRECTORY = 'api/PrimitiveLibrary/';
+/** Output area of the typescript Primitive Library implementations inside the Next.js UI project. */
+export const PRIMITIVE_LIBRARY_UI_DIRECTORY = 'ui/lib/primitive-library/';
 /** Application renderer registration module inside the UI project (`export const rendererComponents`). */
 const APPLICATION_RENDERERS_MODULES = ['ui/application/renderers.tsx', 'ui/application/renderers.ts'];
 
@@ -587,13 +592,39 @@ public static class RequestValidation
 }
 `;
 
-const FUNCTION_RUNTIME_CS = `using System.Text.Json;
+/** A C# verbatim string literal (`@"..."`, quotes doubled): any JSON text embeds safely. */
+function csharpVerbatim(text: string): string {
+	return `@"${text.replaceAll('"', '""')}"`;
+}
 
+/** The single-binding call table (31. Primitive Library Integration): binding uuid -> executor / constructor / parameters / kinds. */
+function bindingCallTable(bindings: readonly IResolvedBindingExecution[]): Record<string, unknown> {
+	const table: Record<string, unknown> = {};
+	for (const binding of bindings) {
+		table[binding.binding] = { executor: binding.executor, constructor: binding.constructor, parameters: binding.parameters, kinds: binding.kinds };
+	}
+	return table;
+}
+
+/**
+ * `api/FunctionRuntime.cs`: Function Binding -> executor -> result. A Core Primitive (Primitive Library Registry executor) is
+ * resolved by executor to the copied csharp Library implementation (`api/PrimitiveLibrary/`), never to an Application Function;
+ * an IApplicationFunction whose Executor is a Core Primitive executor is rejected when the runtime is created (at startup,
+ * before any endpoint is served). Only bindings whose `execution.contexts` include backend are executed.
+ */
+function functionRuntimeCs(resolved: readonly IResolvedBindingExecution[]): string {
+	const backend = bindingsInContext(resolved, 'backend');
+	const executors = [...new Set(backend.map(binding => binding.executor))].sort();
+	const implementations = executors.map(executor => `\t\t\t["${executor}"] = global::PrimitiveAppEditor.PrimitiveLibrary.${executor}.EvaluateArguments,\n`).join('');
+	return `using System.Text.Json;
+using System.Text.Json.Nodes;
+${executors.length > 0 ? 'using PrimitiveAppEditor.PrimitiveLibrary;\n' : ''}
 namespace ${API_NAMESPACE};
 
 /// <summary>
 /// Application-specific Function. Its semantics are the Application's responsibility; the generated API only
-/// resolves it by the <c>executor</c> name of <c>function_registry</c> and invokes it.
+/// resolves it by the <c>executor</c> name of <c>function_registry</c> and invokes it. Its Executor must not be a Core
+/// Primitive executor (<see cref="CorePrimitives.Executors"/>): such a Function is rejected at startup.
 /// </summary>
 public interface IApplicationFunction
 {
@@ -604,32 +635,132 @@ public interface IApplicationFunction
 
 public sealed record FunctionInvocation(string Executor, JsonElement Constructor, JsonElement Input, JsonElement Parameters);
 
-/// <summary>Function Runtime: Function Binding -> executor -> result. Register Application Functions in the service container.</summary>
-public sealed class FunctionRuntime(ApplicationDefinition definition, IEnumerable<IApplicationFunction> functions)
+/// <summary>
+/// Core Primitives (App Editer.md 31. Primitive Library Integration): the Primitive Library implementations the Build copied
+/// into api/PrimitiveLibrary/ for the executors of the bindings that run in the backend Execution Context.
+/// </summary>
+public static class CorePrimitives
 {
-\tprivate readonly Dictionary<string, IApplicationFunction> _functions = functions.ToDictionary(f => f.Executor);
-
-\tpublic async Task<JsonElement?> InvokeBindingAsync(string bindingUuid, JsonElement input, CancellationToken cancellation)
+\t/// <summary>Every Core Primitive executor of the Primitive Library Registry.</summary>
+\tpublic static readonly IReadOnlySet<string> Executors = new HashSet<string>(StringComparer.Ordinal)
 \t{
-\t\tvar binding = definition.Bindings.GetProperty("functions").EnumerateArray()
+${corePrimitiveExecutors().map(executor => `\t\t"${executor}",\n`).join('')}\t};
+
+${executors.length > 0 ? `\t/// <summary>executor -> csharp Library implementation (Registry-shaped arguments, resolved Kind Variables).</summary>
+\tinternal static readonly IReadOnlyDictionary<string, Func<PrimitiveArguments, PrimitiveKindBindings, JsonNode?>> Implementations =
+\t\tnew Dictionary<string, Func<PrimitiveArguments, PrimitiveKindBindings, JsonNode?>>(StringComparer.Ordinal)
+\t\t{
+${implementations}\t\t};
+
+` : ''}\t/// <summary>Backend bindings: uuid -> executor / constructor (Constructor Bind values) / parameters (defaults) / kinds.</summary>
+\tinternal static readonly JsonObject Bindings = JsonNode.Parse(${csharpVerbatim(JSON.stringify(bindingCallTable(backend)))})!.AsObject();
+}
+
+public enum FunctionInvocationStatus
+{
+\tOk,
+\tUnknownBinding,
+\tNotInBackendContext,
+\tInvalidArguments,
+}
+
+public sealed record FunctionInvocationResult(FunctionInvocationStatus Status, JsonNode? Output = null, string? Detail = null);
+
+/// <summary>Function Runtime: Function Binding -> executor -> result. Register Application Functions in the service container.</summary>
+public sealed class FunctionRuntime
+{
+\tprivate readonly ApplicationDefinition _definition;
+\tprivate readonly Dictionary<string, IApplicationFunction> _functions;
+
+\tpublic FunctionRuntime(ApplicationDefinition definition, IEnumerable<IApplicationFunction> functions)
+\t{
+\t\t_definition = definition;
+\t\tvar registered = functions.ToList();
+\t\tforeach (var function in registered)
+\t\t{
+\t\t\tif (CorePrimitives.Executors.Contains(function.Executor))
+\t\t\t{
+\t\t\t\tthrow new InvalidOperationException($"Application Function '{function.GetType().FullName}' uses the Core Primitive executor '{function.Executor}'. Core Primitives are resolved from the Primitive Library; an Application Function must not provide or override one.");
+\t\t\t}
+\t\t}
+\t\t_functions = registered.ToDictionary(f => f.Executor);
+\t}
+
+\tpublic async Task<FunctionInvocationResult> InvokeBindingAsync(string bindingUuid, JsonElement input, CancellationToken cancellation)
+\t{
+\t\tvar binding = _definition.Bindings.GetProperty("functions").EnumerateArray()
 \t\t\t.Where(b => b.GetProperty("uuid").GetString() == bindingUuid).Select(b => (JsonElement?)b).FirstOrDefault();
 \t\tif (binding is null)
 \t\t{
-\t\t\treturn null;
+\t\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.UnknownBinding, Detail: $"Function Binding '{bindingUuid}' does not exist.");
+\t\t}
+\t\tvar execution = binding.Value.GetProperty("execution");
+\t\tvar backend = execution.TryGetProperty("contexts", out var contexts) && contexts.ValueKind == JsonValueKind.Array
+\t\t\t&& contexts.EnumerateArray().Any(context => context.GetString() == "backend");
+\t\tif (!backend)
+\t\t{
+\t\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.NotInBackendContext, Detail: $"Function Binding '{bindingUuid}' is not executed in the backend Execution Context.");
 \t\t}
 \t\tvar functionUuid = binding.Value.GetProperty("function").GetProperty("uuid").GetString();
-\t\tvar entry = definition.Functions.EnumerateArray().First(f => f.GetProperty("uuid").GetString() == functionUuid);
+\t\tvar entry = _definition.Functions.EnumerateArray().First(f => f.GetProperty("uuid").GetString() == functionUuid);
 \t\tvar executor = entry.GetProperty("executor").GetString()!;
+\t\tif (CorePrimitives.Executors.Contains(executor))
+\t\t{
+\t\t\treturn EvaluateCorePrimitive(bindingUuid, executor, input);
+\t\t}
 \t\tif (!_functions.TryGetValue(executor, out var function))
 \t\t{
 \t\t\tthrow new InvalidOperationException($"No Application Function is registered for executor '{executor}'.");
 \t\t}
-\t\treturn await function.InvokeAsync(
+\t\tvar result = await function.InvokeAsync(
 \t\t\tnew FunctionInvocation(executor, binding.Value.GetProperty("constructor"), input, binding.Value.GetProperty("parameters")),
 \t\t\tcancellation);
+\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.Ok, JsonNode.Parse(result.GetRawText()));
+\t}
+
+\t/// <summary>
+\t/// Single-binding call contract (shared with the Frontend): arguments = constructor values + parameter defaults, overridden by
+\t/// the request's input / parameter values (a JSON object keyed by Registry names). An Evaluate failure is an invalid request.
+\t/// </summary>
+\tprivate static FunctionInvocationResult EvaluateCorePrimitive(string bindingUuid, string executor, JsonElement input)
+\t{
+\t\tif (input.ValueKind != JsonValueKind.Object)
+\t\t{
+\t\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.InvalidArguments, Detail: "The request body must be a JSON object of input / parameter values.");
+\t\t}
+${executors.length > 0 ? `\t\tif (CorePrimitives.Bindings[bindingUuid] is not JsonObject call || !CorePrimitives.Implementations.TryGetValue(executor, out var implementation))
+\t\t{
+\t\t\tthrow new InvalidOperationException($"Function Binding '{bindingUuid}' (executor '{executor}') has no integrated Primitive Library implementation.");
+\t\t}
+\t\tvar values = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+\t\tforeach (var field in new[] { "constructor", "parameters" })
+\t\t{
+\t\t\tforeach (var member in call[field]!.AsObject())
+\t\t\t{
+\t\t\t\tvalues[member.Key] = member.Value?.DeepClone();
+\t\t\t}
+\t\t}
+\t\tforeach (var member in input.EnumerateObject())
+\t\t{
+\t\t\tvalues[member.Name] = JsonNode.Parse(member.Value.GetRawText());
+\t\t}
+\t\tvar kinds = new Dictionary<string, string>(StringComparer.Ordinal);
+\t\tforeach (var member in call["kinds"]!.AsObject())
+\t\t{
+\t\t\tkinds[member.Key] = member.Value!.GetValue<string>();
+\t\t}
+\t\ttry
+\t\t{
+\t\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.Ok, implementation(new PrimitiveArguments(values), new PrimitiveKindBindings(kinds)));
+\t\t}
+\t\tcatch (PrimitiveEvaluateException e)
+\t\t{
+\t\t\treturn new FunctionInvocationResult(FunctionInvocationStatus.InvalidArguments, Detail: e.Message);
+\t\t}` : `\t\tthrow new InvalidOperationException($"Function Binding '{bindingUuid}' (executor '{executor}') has no integrated Primitive Library implementation.");`}
 \t}
 }
 `;
+}
 
 const APPLICATION_MODULE_CS = `using System.Reflection;
 
@@ -697,6 +828,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 \t.WithOrigins(builder.Configuration["Ui:Origin"] ?? "http://localhost:3000").AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+// Primitive Library Integration: create the Function Runtime before any endpoint is served, so an Application Function
+// whose Executor is a Core Primitive executor stops the startup (no implicit override or precedence).
+app.Services.GetRequiredService<FunctionRuntime>();
 // Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
 // CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
 // Application policy applies to them and to Application endpoints alike.
@@ -759,8 +893,18 @@ tables.MapDelete("{uuid:guid}", async (string schema, string table, Guid uuid, A
 \treturn await runtime.DeleteAsync(t, uuid, cancellation) ? Results.NoContent() : Results.NotFound();
 });
 
+// Function Binding call (backend Execution Context only): a binding whose execution.contexts do not include backend is 404.
 app.MapPost("/api/functions/{binding}", async (string binding, JsonElement input, FunctionRuntime runtime, CancellationToken cancellation) =>
-\tawait runtime.InvokeBindingAsync(binding, input, cancellation) is { } result ? Results.Ok(result) : Results.NotFound());
+{
+\tvar result = await runtime.InvokeBindingAsync(binding, input, cancellation);
+\treturn result.Status switch
+\t{
+\t\tFunctionInvocationStatus.Ok => Results.Json(result.Output),
+\t\tFunctionInvocationStatus.UnknownBinding => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Function Binding not found.", detail: result.Detail),
+\t\tFunctionInvocationStatus.NotInBackendContext => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Function Binding is not executed in the backend Execution Context.", detail: result.Detail),
+\t\t_ => Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Function evaluation failed.", detail: result.Detail),
+\t};
+});
 
 foreach (var module in applicationModules)
 {
@@ -796,7 +940,14 @@ const UI_TSCONFIG = `${JSON.stringify({
 }, null, '\t')}\n`;
 
 const UI_NEXT_CONFIG = `/** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+\t// The Primitive Library copied into lib/primitive-library/ (App Editer.md 31. Primitive Library Integration) is ESM TypeScript
+\t// that imports its siblings with '.js' specifiers; resolve them to the '.ts' sources (falling back to '.js').
+\twebpack: config => {
+\t\tconfig.resolve.extensionAlias = { ...config.resolve.extensionAlias, '.js': ['.ts', '.tsx', '.js'] };
+\t\treturn config;
+\t},
+};
 
 export default nextConfig;
 `;
@@ -942,12 +1093,85 @@ export default async function Page() {
 }
 `;
 
+/** `ui/lib/primitive-library/<file>.ts` module specifier of a typescript Library implementation, and its implementation export. */
+function typescriptImplementationImport(path: string): { readonly module: string; readonly symbol: string } {
+	const file = path.slice(path.lastIndexOf('/') + 1).replace(/\.ts$/, '');
+	return { module: `./primitive-library/${file}`, symbol: `${file}Implementation` };
+}
+
+/**
+ * `ui/lib/functions.ts` (31. Primitive Library Integration): the bindings whose `execution.contexts` include frontend are
+ * evaluated locally with the copied typescript Library (`ui/lib/primitive-library/`); nothing is requested from the Backend /
+ * Editor API (no fetch / HTTP). Same single-binding call contract as `POST /api/functions/{binding}`.
+ */
+function serializeUiFunctions(resolved: readonly IResolvedBindingExecution[]): string {
+	const frontend = bindingsInContext(resolved, 'frontend');
+	const implementations = new Map<string, { readonly module: string; readonly symbol: string }>();
+	for (const binding of frontend) {
+		const context = binding.contexts.find(candidate => candidate.context === 'frontend')!;
+		implementations.set(binding.executor, typescriptImplementationImport(context.implementation.path));
+	}
+	const executors = [...implementations.keys()].sort();
+	const table: Record<string, unknown> = {};
+	for (const binding of frontend) {
+		table[binding.binding] = { executor: binding.executor, constructorValues: binding.constructor, parameters: binding.parameters, kinds: binding.kinds };
+	}
+	// With no frontend binding no Library source is copied, so nothing is imported and every call is rejected.
+	const library = executors.length > 0;
+	return [
+		'// Generated by the Build (App Editer.md 31. Primitive Library Integration). Do not edit.',
+		'// Frontend Execution Context: every Function Binding whose execution.contexts include frontend is evaluated here, locally,',
+		'// with the Primitive Library copied into ./primitive-library/ (no fetch / HTTP; nothing is requested from the Backend or the Editor).',
+		...(library ? [
+			`import type { IPrimitiveImplementation } from './primitive-library/support';`,
+			...executors.map(executor => `import { ${implementations.get(executor)!.symbol} } from '${implementations.get(executor)!.module}';`),
+		] : []),
+		'',
+		'export interface FrontendFunctionBinding {',
+		'\treadonly executor: string;',
+		'\t/** Constructor Bind values (Registry default, else the Code Primitive default, overridden by the binding). */',
+		'\treadonly constructorValues: Readonly<Record<string, unknown>>;',
+		'\t/** Parameter defaults; the caller\'s input / parameter values (Registry names) take precedence. */',
+		'\treadonly parameters: Readonly<Record<string, unknown>>;',
+		'\treadonly kinds: Readonly<Record<string, string>>;',
+		'}',
+		'',
+		...(library ? [
+			'const implementations: Readonly<Record<string, IPrimitiveImplementation>> = {',
+			...executors.map(executor => `\t${executor}: ${implementations.get(executor)!.symbol},`),
+			'};',
+			'',
+		] : []),
+		'/** Function Bindings of the frontend Execution Context, keyed by binding uuid. */',
+		`export const frontendFunctionBindings: Readonly<Record<string, FrontendFunctionBinding>> = ${JSON.stringify(table, null, '\t')};`,
+		'',
+		'/** Evaluates one frontend Function Binding with the resolved input / parameter values and returns its output (same contract as POST /api/functions/{binding}). */',
+		'export function evaluateFunctionBinding(binding: string, args: Readonly<Record<string, unknown>> = {}): unknown {',
+		'\tconst entry = Object.prototype.hasOwnProperty.call(frontendFunctionBindings, binding) ? frontendFunctionBindings[binding] : undefined;',
+		'\tif (!entry) {',
+		'\t\tthrow new Error(`Function Binding \'${binding}\' is not executed in the frontend Execution Context`);',
+		'\t}',
+		library
+			? '\treturn implementations[entry.executor].evaluate({ ...entry.constructorValues, ...entry.parameters, ...args }, entry.kinds);'
+			: '\tthrow new Error(`Function Binding \'${binding}\' (executor \'${entry.executor}\', ${Object.keys(args).length} argument(s)) has no Primitive Library implementation`);',
+		'}',
+		'',
+	].join('\n');
+}
+
 // #endregion
 
 /** `build_target` 'PostgreSQL Web Application Output': Application Output -> ASP.NET Core API + Next.js UI. */
 export const webProgramApplicationOutputProjection: ApplicationOutputProjection<IWebProgramProjection> = (output: IApplicationOutput) => {
 	const schema = projectPostgresqlSchema(output.definition.schema.tables);
 	const application = createApplicationCodeFiles(output);
+	// 31. Primitive Library Integration (already validated by Function Executor Validate): the Library implementations of the
+	// used executors per Execution Context, copied from the Library Resource.
+	const resolved = resolvePrimitiveLibraryIntegration(output.definition.binding.functions, output.definition.schema.functions, postgresqlWebApplicationExecutionContexts);
+	const library = [
+		...projectPrimitiveLibraryFiles(resolved, 'backend', PRIMITIVE_LIBRARY_API_DIRECTORY),
+		...projectPrimitiveLibraryFiles(resolved, 'frontend', PRIMITIVE_LIBRARY_UI_DIRECTORY),
+	];
 	const files: IWebProgramFile[] = [
 		{ path: WEB_PROGRAM_DEFINITION_FILE, content: serializeDefinition(output, schema) },
 		{ path: 'api/PrimitiveApplication.Api.csproj', content: csproj(output.program.dependencies) },
@@ -955,7 +1179,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/ApplicationDefinition.cs', content: DEFINITION_CS },
 		{ path: 'api/TableRuntime.cs', content: TABLE_RUNTIME_CS },
 		{ path: 'api/RequestValidation.cs', content: REQUEST_VALIDATION_CS },
-		{ path: 'api/FunctionRuntime.cs', content: FUNCTION_RUNTIME_CS },
+		{ path: 'api/FunctionRuntime.cs', content: functionRuntimeCs(resolved) },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
 		{ path: 'api/Program.cs', content: PROGRAM_CS },
 		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
@@ -966,6 +1190,8 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'ui/lib/renderers.tsx', content: UI_RENDERERS_TSX },
 		{ path: 'ui/app/layout.tsx', content: UI_LAYOUT_TSX },
 		{ path: 'ui/app/page.tsx', content: UI_PAGE_TSX },
+		{ path: 'ui/lib/functions.ts', content: serializeUiFunctions(resolved) },
+		...library.map(file => ({ path: file.path, content: file.content })),
 	];
 	files.sort(byPath);
 	rejectApplicationCodeCollisions(application, files.map(file => file.path));

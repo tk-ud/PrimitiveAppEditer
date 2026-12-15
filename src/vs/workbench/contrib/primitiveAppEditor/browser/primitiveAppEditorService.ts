@@ -19,7 +19,7 @@ import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
 import { IAsset } from '../common/assetRegistry.js';
-import { createExecutorProgramResolver, IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
+import { IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../common/buildExportConfiguration.js';
 import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurationStore, IBuildConfigurationFileAccess } from '../common/buildConfigurationPersistence.js';
 import { writeBuildExport } from '../common/buildExportWriter.js';
 import { APPLICATION_DEPENDENCIES_FILE } from '../common/applicationDependencies.js';
@@ -640,7 +640,6 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			workingDirectoryPaths,
 			applicationDependencyDeclaration,
 			executorCatalog: this.executorCatalog,
-			resolveExecutorProgram: createExecutorProgramResolver(this.session.state.functionScan?.programs ?? []),
 		};
 	}
 

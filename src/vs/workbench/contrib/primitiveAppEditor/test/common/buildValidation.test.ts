@@ -52,7 +52,7 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBinding
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -68,7 +68,6 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBinding
 		],
 		workingDirectoryPaths: ['functions/linear.ts', 'scripts/start.ts', 'config/app.json', 'assets/image/hero.png'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 		...overrides,
 	};
 }
@@ -164,14 +163,20 @@ suite('Primitive App Editor - Build Configuration / Target Filter / Validation',
 		rejects(stage, () => validateBuild(authoring(), configuration({ include: { assets: [ASSET], functions: ['functions/linear.ts'], scripts: ['scripts/nope.ts'], config: [] } })), /Working Directory/);
 	});
 
-	test('Function Executor Validate: the Program of every required executor must be in include.functions', () => {
+	test('Function Executor Validate: Core Primitives resolve from the Primitive Library by Execution Context, never from include.functions', () => {
 		const stage = BuildValidationStage.FunctionExecutor;
 		const noFunctions = { assets: [ASSET], functions: [], scripts: [], config: [] };
-		rejects(stage, () => validateBuild(authoring(), configuration({ include: noFunctions })), /not in include\.functions/);
-		rejects(stage, () => validateBuild(authoring({ resolveExecutorProgram: () => undefined }), configuration()), /has no Program/);
+		// No Program of the Core Primitive is required in include.functions (App Editer 31. Primitive Library Integration).
+		assert.ok(validateBuild(authoring(), configuration({ include: noFunctions })));
+		assert.ok(validateBuild(authoring({ workingDirectoryPaths: [] }), configuration({ include: { assets: [ASSET], functions: [], scripts: [], config: [] } })));
 		rejects(stage, () => validateBuild(authoring({ executorCatalog: { has: () => false } }), configuration()), /does not exist in Code/);
-		// An executor no binding uses is not required.
-		assert.ok(validateBuild(authoring({ bindings: [] }), configuration({ include: noFunctions })));
+		// execution context undefined: a binding without execution.contexts is never assigned a Context implicitly.
+		const data = authoring();
+		const undefinedContexts = createFunctionBindingEntry({ ...data.bindings[0], execution: { kind: 'tick' } });
+		rejects(stage, () => validateBuild(authoring({ bindings: [undefinedContexts] }), configuration()), new RegExp(`binding '${BIND}' executor 'Linear': execution context undefined`));
+		// Both Contexts of the PostgreSQL Web Application Output resolve (frontend -> typescript, backend -> csharp).
+		const both = createFunctionBindingEntry({ ...data.bindings[0], execution: { kind: 'tick', contexts: ['frontend', 'backend'] } });
+		assert.ok(validateBuild(authoring({ bindings: [both] }), configuration({ include: noFunctions })));
 	});
 
 	test('Registry / Dependency / Relation stages reject through their existing validators', () => {

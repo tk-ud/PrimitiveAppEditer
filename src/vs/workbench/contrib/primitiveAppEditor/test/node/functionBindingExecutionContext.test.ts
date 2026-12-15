@@ -337,18 +337,24 @@ suite('Primitive App Editor - Function Binding Execution Context (binding.execut
 		await inspector.refresh();
 		const other = await inspector.insertFunctionBinding({ functionUuid: FN, columnUuid: FATIGUE, inputs: { x: { source: 'state', address } }, parameters: { a: { source: 'constant', value: 1 }, b: { source: 'constant', value: 0 } } });
 		const context = await loadContext();
-		const { configuration, view } = validateBuild({
+		const authoringData = {
 			tables: context.tables, enums: [], relations: [], functions: context.functions, bindings: context.functionBindings, dependencies: [],
 			renderers: [], rendererBindings: [], assets: [], rawData: [], workingDirectoryPaths: ['functions/linear.ts'],
-			executorCatalog: catalog, resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
-		}, {
+			executorCatalog: catalog,
+		};
+		const buildConfiguration = {
 			build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT, runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
 			seed_data: { include: false, raw_data: { tables: [], exclude_rows: [] } },
-			include: { assets: [], functions: ['functions/linear.ts'], scripts: [], config: [] }, output_path: 'build/out',
-		});
+			include: { assets: [], functions: [], scripts: [], config: [] }, output_path: 'build/out',
+		};
+		// A Build that includes the unspecified binding is rejected (31. Primitive Library Integration: execution context undefined).
+		assert.throws(() => validateBuild(authoringData, buildConfiguration), new RegExp(`binding '${other}' executor 'Linear': execution context undefined`));
+		const { configuration, view } = validateBuild({ ...authoringData, bindings: authoringData.bindings.filter(entry => entry.uuid !== other) }, buildConfiguration);
 		const output = createApplicationOutput(view, configuration);
-		assert.deepStrictEqual(Object.fromEntries(output.definition.binding.functions.map(entry => [entry.uuid, entry.execution])), { [created]: { kind: 'tick', contexts: ['backend'] }, [other]: { kind: 'tick' } });
+		assert.deepStrictEqual(Object.fromEntries(output.definition.binding.functions.map(entry => [entry.uuid, entry.execution])), { [created]: { kind: 'tick', contexts: ['backend'] } });
 		assert.deepStrictEqual(JSON.parse(JSON.stringify(output.definition.binding.functions.find(entry => entry.uuid === created)!.execution)), { kind: 'tick', contexts: ['backend'] });
+		// The model still loads the unspecified binding without contexts (never defaulted).
+		assert.deepStrictEqual(context.functionBindings.find(entry => entry.uuid === other)!.execution, { kind: 'tick' });
 		inspector.dispose();
 	});
 });
