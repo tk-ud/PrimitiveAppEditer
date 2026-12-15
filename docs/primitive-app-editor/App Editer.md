@@ -2469,7 +2469,15 @@ Build Target による解決 (§31 Primitive Library Integration)
   = Build Target が当該 Context を定義しない -> Build Validation reject (別 Context / 別 language へ割り当てない)
 
 永続化・互換性
-  = contexts は function_binding.execution (JSON) の key として保存する。新しい column / table を追加しない
+  = 論理形 (Function Binding model / Application Definition projection / Inspector) は function_binding.execution.contexts とする
+  = project.sqlite の物理保存形 (Issue #324)
+      binding__function_binding.execution_kind (既存 TEXT column) は変更しない (execution.kind の保存先のまま)
+      contexts は nullable な execution_contexts column (TEXT、JSON array) に保存する
+        = Editor Built-in DDL migration (§5 Built-in DDL) で ADD COLUMN する。新しい DDL Resource として追加し、適用済み Resource (006_function_binding.sql) は変更しない
+        = NULL = contexts 未指定。既存行は NULL のまま (migration で値を書き込まない)
+        = 非 NULL の場合は JSON array (json_valid かつ json_type = 'array')。要素の値域・空集合・重複は Function Binding Validate が reject する
+      新しい table は追加しない。execution_kind を JSON column へ置換しない (適用済み table の再構築を行わない)
+      Load: execution_contexts が NULL -> model の execution.contexts を持たない (空集合・既定値へ変換しない)
   = contexts が無い既存 Binding (Issue #286 以前の Binding)
       Editor Preview: 従来どおり実行する
       Build: 当該 Binding が Build に含まれる場合 Build Validation reject ("execution context undefined")

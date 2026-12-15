@@ -4963,7 +4963,7 @@ section:
         remaining: []
 
       - id: "binding.execution-context"
-        title: "Function Binding Execution Context (App Editer.md §19 Execution Context, Editor UI.md §11 Execution Context): function_binding.execution.contexts (set of frontend | backend, at least one, no duplicates, stored in the execution JSON without new column / table) is validated by Function Binding Validate (empty / unknown / duplicate reject), absent contexts on existing Bindings stay valid for the Editor Preview and are never migrated or defaulted implicitly; the Debug Viewer Preview Load / Execution Plan / Dispatch / Target Merge ignore contexts (existing Preview behavior and tests unchanged); the Application Definition projection carries contexts unchanged; the Registry-driven Inspector edits contexts with a frontend / backend multi-select (Inline Validation, Save updates execution.contexts only, absent shown as unspecified with the Build reject message, no return to unspecified); Binding creation flow and Save conditions are unchanged."
+        title: "Function Binding Execution Context (App Editer.md §19 Execution Context, Editor UI.md §11 Execution Context): function_binding.execution.contexts (set of frontend | backend, at least one, no duplicates, persisted in a nullable execution_contexts JSON array column added to binding__function_binding by a new Editor Built-in DDL Resource (ALTER TABLE ADD COLUMN; applied 006_function_binding.sql and execution_kind unchanged; no new table; NULL = unspecified, existing rows stay NULL; Load of NULL gives no execution.contexts), Issue #324) is validated by Function Binding Validate (empty / unknown / duplicate reject), absent contexts on existing Bindings stay valid for the Editor Preview and are never migrated or defaulted implicitly; the Debug Viewer Preview Load / Execution Plan / Dispatch / Target Merge ignore contexts (existing Preview behavior and tests unchanged); the Application Definition projection carries contexts unchanged; the Registry-driven Inspector edits contexts with a frontend / backend multi-select (Inline Validation, Save updates execution.contexts only, absent shown as unspecified with the Build reject message, no return to unspecified); Binding creation flow and Save conditions are unchanged."
         reference:
           - source: "./App Editer.md"
             role: "implementation"
@@ -4976,6 +4976,7 @@ section:
           - source: "./App Editer.md"
             role: "boundary"
             sections:
+              - "§5 Built-in DDL"
               - "§19 Function Binding"
               - "§22 Function Runtime"
               - "§31 Primitive Library Integration"

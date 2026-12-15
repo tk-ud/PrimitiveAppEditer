@@ -732,6 +732,7 @@ Execution Contextの編集
     = 一度指定した contexts を「未指定」へ戻す操作は持たない (空集合は保存できない)
   Save
     = UPDATE function_binding.execution.contexts のみ (execution.kind / constructor / inputs / parameters / target / merge は変更しない)
+    = 物理保存先は binding__function_binding.execution_contexts (App Editer.md §19 Execution Context 永続化・互換性)
   新規作成 (Binding Section Authoring)
     = 既存の作成フロー・Save条件は変更しない。contexts は既定値を暗黙に設定せず、未指定のまま作成される
     = 作成後に本節の Control で明示する (未指定の Binding は Preview で実行でき、Build では reject される)
