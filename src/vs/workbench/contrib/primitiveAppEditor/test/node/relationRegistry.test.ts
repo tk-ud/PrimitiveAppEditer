@@ -242,8 +242,9 @@ suite('Primitive App Editor - relation_registry on project.sqlite', () => {
 
 	test('011_relation_registry_identity.sql: existing relations get the default-rule name in Registry order and an empty label; uuid / main_table / relations unchanged', async () => {
 		// A Project created by an Editor before name / label, holding three relations.
-		const before = editorDdlResources.filter(resource => resource.name !== '011_relation_registry_identity.sql');
-		assert.strictEqual(before.length, editorDdlResources.length - 1);
+		// The resources before 011 (later resources, such as 012, require 011 to be contiguous).
+		const before = editorDdlResources.filter(resource => resource.name < '011_relation_registry_identity.sql');
+		assert.strictEqual(before.length, 10);
 		const old = await open(before, false);
 		const service = new RegistryService(old.storage.database);
 		await service.create(playerTable);

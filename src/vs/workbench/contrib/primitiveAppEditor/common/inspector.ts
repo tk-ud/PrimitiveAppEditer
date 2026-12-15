@@ -21,8 +21,8 @@ import {
 	IInspectorPropertyState, InspectorPropertyInput, parseInspectorPropertyInput,
 } from './inspectorProperty.js';
 import {
-	createFunctionBindingEntry, FunctionBindingSource, functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress,
-	IFunctionBindingArgument, IFunctionBindingEntry, isFunctionBindingExecutionKind, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
+	createFunctionBindingEntry, createFunctionBindingExecutionContexts, FunctionBindingSource, functionBindingExecutionContexts, functionBindingExecutionKinds, functionBindingSources, IFunctionBindingAddress,
+	IFunctionBindingArgument, IFunctionBindingEntry, IFunctionBindingExecution, isFunctionBindingExecutionKind, sameFunctionBindingExecutionContexts, isFunctionBindingKeySource, isFunctionBindingSource, normalizeFunctionBindingKey,
 	resolveFunctionBindingAddressDisplay, validateFunctionBindingAgainstRegistry,
 } from './functionBinding.js';
 import { functionPrimitiveConstructorValuesOf, functionPrimitiveDefaultOf, requireValueOfKind } from './functionPrimitive.js';
@@ -183,9 +183,34 @@ export interface IInspectorConstructorElement {
 	readonly message?: string;
 }
 
+/** Presented state of `execution.contexts` (Editor UI 11 Execution Context). */
+export const enum InspectorExecutionContextsState {
+	/** The binding stores contexts (or they are edited). */
+	Specified = 'specified',
+	/** No contexts stored (Issue #286 earlier binding): presented as unspecified, never written implicitly. */
+	Unspecified = 'unspecified',
+}
+
+/**
+ * `execution.contexts` multi-select (Editor UI 11 Execution Context): the selectable `frontend | backend` and the selected
+ * values (the edited draft over the stored ones). Unspecified presents no selection and the Build reject notice.
+ */
+export interface IInspectorExecutionContexts {
+	readonly values: readonly string[];
+	readonly options: readonly string[];
+	readonly state: InspectorExecutionContextsState;
+	/** Inline Message of an invalid edit (empty set / unknown value / duplicate): Save is disabled. */
+	readonly message?: string;
+	/** Unspecified only: the Build rejects this binding until contexts are specified (Preview still runs it). */
+	readonly notice?: string;
+}
+
+/** Inline notice of an unspecified `execution.contexts` (App Editer.md 19 Execution Context, Build Validation). */
+export const executionContextsUnspecifiedNotice = 'Execution context unspecified: Build rejects this binding (execution context undefined). Preview still runs it.';
+
 /** Compact Source / Target / Runtime settings of a Selected Function Binding (UPDATE function_binding). */
 export interface IInspectorFunctionBindingComponent {
-	readonly execution: { readonly kind: string; readonly options: readonly string[] };
+	readonly execution: { readonly kind: string; readonly options: readonly string[]; readonly contexts: IInspectorExecutionContexts };
 	/** The elements of the bound Function Definition's `constructor` (Registry-driven Components). */
 	readonly constructorElements: readonly IInspectorConstructorElement[];
 	readonly inputs: readonly IInspectorArgument[];
@@ -314,6 +339,11 @@ export interface IFunctionBindingComponentPatch {
 	 */
 	readonly constructor_?: Readonly<Record<string, IFunctionBindingConstructorEdit>>;
 	readonly execution?: string;
+	/**
+	 * `execution.contexts`: the whole selected set of the multi-select (replaces the edited set). An empty set is an
+	 * invalid Edit Value (there is no return to unspecified).
+	 */
+	readonly contexts?: readonly string[];
 	readonly inputs?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
 	readonly parameters?: Readonly<Record<string, IFunctionBindingArgumentPatch>>;
 	readonly merge?: string;
@@ -424,6 +454,19 @@ function constructorEditErrors(definition: IFunctionRegistryEntry | undefined, e
 	return errors;
 }
 
+/** Inline Validation of an edited `execution.contexts` set (Function Binding Validate); `undefined` when valid or not edited. */
+function contextsEditError(contexts: readonly string[] | undefined): string | undefined {
+	if (contexts === undefined) {
+		return undefined;
+	}
+	try {
+		createFunctionBindingExecutionContexts(contexts, 'execution.contexts');
+		return undefined;
+	} catch (error) {
+		return inlineMessage(error).replace(/^execution\.contexts:\s*/, '');
+	}
+}
+
 /** Component Dispatch of a `constructor` element by kind (an enumerated text value is a select of exactly those values). */
 function constructorControlOf(definition: IFunctionRegistryEntry, item: IFunctionRegistryArgument): { readonly control: InspectorConstructorControl; readonly options?: readonly string[] } {
 	switch (item.kind) {
@@ -458,6 +501,16 @@ function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctio
 		}
 		if (patch.execution !== entry.execution.kind) {
 			payload.execution = { kind: patch.execution };
+		}
+	}
+	let contexts: IFunctionBindingExecution['contexts'];
+	if (patch.contexts !== undefined) {
+		// Function Binding Validate (empty / unknown / duplicate reject). A set equal to the stored one is no change.
+		contexts = createFunctionBindingExecutionContexts(patch.contexts, 'execution.contexts');
+		if (!sameFunctionBindingExecutionContexts(contexts, entry.execution.contexts)) {
+			payload.execution = { ...(payload.execution as object | undefined), contexts };
+		} else {
+			contexts = undefined;
 		}
 	}
 	for (const group of ['inputs', 'parameters'] as const) {
@@ -511,10 +564,14 @@ function applyFunctionBindingPatch(entry: IFunctionBindingEntry, patch: IFunctio
 			payload.target = { address: entry.target.address, merge: { kind: patch.merge } };
 		}
 	}
+	const nextContexts = contexts ?? entry.execution.contexts;
 	const next = createFunctionBindingEntry({
 		uuid: entry.uuid, index: entry.index, function: entry.function, created_at: entry.created_at,
 		constructor: constructorValues ?? entry.constructor,
-		execution: (payload.execution as IFunctionBindingEntry['execution'] | undefined) ?? entry.execution,
+		execution: {
+			kind: (payload.execution as { readonly kind?: string } | undefined)?.kind ?? entry.execution.kind,
+			...(nextContexts === undefined ? {} : { contexts: nextContexts }),
+		},
 		inputs: (payload.inputs as IFunctionBindingEntry['inputs'] | undefined) ?? entry.inputs,
 		parameters: (payload.parameters as IFunctionBindingEntry['parameters'] | undefined) ?? entry.parameters,
 		target: (payload.target as IFunctionBindingEntry['target'] | undefined) ?? entry.target,
@@ -842,8 +899,19 @@ export class RegistryDrivenInspector {
 				...(elementMessage === undefined ? {} : { message: elementMessage }),
 			});
 		}));
+		// execution.contexts: the edited set (also an invalid one, so it stays presented) over the stored set.
+		const editedContexts = this.functionBindingDraft?.contexts;
+		const contextsMessage = contextsEditError(editedContexts);
+		const presentedContexts = editedContexts ?? stored.execution.contexts;
+		const contexts: IInspectorExecutionContexts = Object.freeze({
+			values: Object.freeze([...(presentedContexts ?? [])]),
+			options: functionBindingExecutionContexts,
+			state: presentedContexts === undefined ? InspectorExecutionContextsState.Unspecified : InspectorExecutionContextsState.Specified,
+			...(contextsMessage === undefined ? {} : { message: contextsMessage }),
+			...(presentedContexts === undefined ? { notice: executionContextsUnspecifiedNotice } : {}),
+		});
 		return Object.freeze({
-				execution: Object.freeze({ kind: draft?.execution ?? entry.execution.kind, options: functionBindingExecutionKinds }),
+				execution: Object.freeze({ kind: draft?.execution ?? entry.execution.kind, options: functionBindingExecutionKinds, contexts }),
 				constructorElements,
 				inputs: Object.freeze(Object.entries(entry.inputs).map(argument('inputs'))),
 				parameters: Object.freeze(Object.entries(entry.parameters).map(argument('parameters'))),
