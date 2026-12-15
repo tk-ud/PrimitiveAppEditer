@@ -306,7 +306,7 @@ export function executeRuntimeFrame(
 		}
 		const existing = targets.get(key);
 		if (existing && existing.kind !== kind) {
-			throw new RuntimeLoopError(`target ${key}: bindings write different value kinds ('${existing.kind}' and '${kind}')`);
+			throw new RuntimeLoopError(`binding '${step.binding.uuid}': target ${key}: bindings write different value kinds ('${existing.kind}' and '${kind}')`);
 		}
 		if (!existing) {
 			// An all-overwrite Target does not depend on its Base State, so an unset one is not a failure.
