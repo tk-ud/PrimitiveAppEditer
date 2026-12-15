@@ -8,6 +8,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { AssetKind, createAsset } from '../../common/assetRegistry.js';
 import {
 	applyBuildTargetFilter,
+	BuildAssetFileState,
 	BuildValidationError,
 	BuildValidationStage,
 	buildValidationStages,
@@ -68,6 +69,10 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBinding
 		],
 		workingDirectoryPaths: ['functions/linear.ts', 'scripts/start.ts', 'config/app.json', 'assets/image/hero.png'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
+		assetFiles: new Map([
+			['assets/image/hero.png', { state: BuildAssetFileState.File, bytes: new Uint8Array([1, 2, 3]) }],
+			['assets/image/villain.png', { state: BuildAssetFileState.File, bytes: new Uint8Array([4, 5]) }],
+		]),
 		...overrides,
 	};
 }

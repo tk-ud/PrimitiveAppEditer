@@ -307,6 +307,46 @@ export interface IBuildAuthoringData {
 	readonly applicationDependencyDeclaration?: string;
 	/** Code Primitive executors (`Registry executor -> Code Primitive`). */
 	readonly executorCatalog: IFunctionExecutorCatalog;
+	/**
+	 * Stored Asset Registry entries whose file was not found by the Asset Scan (29. Asset Registry Persistence: Missing).
+	 * They are not Build candidates; an `include.assets` naming one is rejected by Asset Validate.
+	 */
+	readonly missingAssets?: readonly IAsset[];
+	/**
+	 * The file seam of Asset Resource Validate (31. Asset Resource Integration): the result of reading each Asset
+	 * `source` once, keyed by the normalized Working Directory relative path. The bytes read here are the bytes the
+	 * Manifest hashes and the Build outputs. A selected Asset whose `source` has no entry was not read and is rejected.
+	 */
+	readonly assetFiles?: ReadonlyMap<string, IBuildAssetFile>;
+}
+
+/** What reading an Asset `source` found (31. Asset Resource Integration, Asset Resource Validate). */
+export const enum BuildAssetFileState {
+	File = 'file',
+	Missing = 'missing',
+	Directory = 'directory',
+	Unreadable = 'unreadable',
+}
+
+export type IBuildAssetFile =
+	| { readonly state: BuildAssetFileState.File; readonly bytes: Uint8Array }
+	| { readonly state: BuildAssetFileState.Missing }
+	| { readonly state: BuildAssetFileState.Directory }
+	| { readonly state: BuildAssetFileState.Unreadable; readonly reason: string };
+
+/** The Working Directory directory every Asset `source` lives under. */
+export const ASSET_SOURCE_DIRECTORY = 'assets';
+
+/**
+ * The normalized Working Directory relative path of an Asset `source` below `assets/`; `undefined` when it is absolute,
+ * has a drive, a backslash or a `..` segment, or is not below `assets/` (31. Asset Resource Validate).
+ */
+export function normalizeAssetSourcePath(source: string): string | undefined {
+	if (source.split('/').includes('..')) {
+		return undefined;
+	}
+	const path = normalizeWorkingDirectoryPath(source);
+	return path !== undefined && path.startsWith(`${ASSET_SOURCE_DIRECTORY}/`) ? path : undefined;
 }
 
 /** `Selected Authoring View`: what the Application Output Projection is given. */
@@ -324,6 +364,8 @@ export interface ISelectedAuthoringView {
 	readonly rawData: readonly IBuildRawDataTable[];
 	/** `include.assets` only. */
 	readonly assets: readonly IAsset[];
+	/** The bytes read once from the `source` of each selected Asset (asset uuid, lower case -> bytes); a selected Asset not read is absent. */
+	readonly assetContents: ReadonlyMap<string, Uint8Array>;
 	readonly functionPaths: readonly string[];
 	readonly scriptPaths: readonly string[];
 	readonly configPaths: readonly string[];
@@ -359,6 +401,15 @@ export function applyBuildTargetFilter(authoring: IBuildAuthoringData, configura
 	const seedTables = new Set(configuration.seed_data.raw_data.tables);
 	const excludedRows = new Set(configuration.seed_data.raw_data.exclude_rows);
 	const includedAssets = new Set(configuration.include.assets);
+	const assets = authoring.assets.filter(asset => includedAssets.has(normalizeRegistryUuid(asset.uuid)));
+	const assetContents = new Map<string, Uint8Array>();
+	for (const asset of assets) {
+		const path = normalizeAssetSourcePath(asset.source);
+		const file = path === undefined ? undefined : authoring.assetFiles?.get(path);
+		if (file?.state === BuildAssetFileState.File) {
+			assetContents.set(normalizeRegistryUuid(asset.uuid), file.bytes);
+		}
+	}
 
 	const rawData = configuration.seed_data.include
 		? authoring.rawData
@@ -376,7 +427,8 @@ export function applyBuildTargetFilter(authoring: IBuildAuthoringData, configura
 		dependencies: authoring.dependencies,
 		rendererBindings: authoring.rendererBindings,
 		rawData: Object.freeze(rawData),
-		assets: Object.freeze(authoring.assets.filter(asset => includedAssets.has(normalizeRegistryUuid(asset.uuid)))),
+		assets: Object.freeze(assets),
+		assetContents,
 		functionPaths: configuration.include.functions,
 		scriptPaths: configuration.include.scripts,
 		configPaths: configuration.include.config,
@@ -439,7 +491,8 @@ function validateBuildConfigurationAgainst(authoring: IBuildAuthoringData, confi
 			fail(stage, `seed_data.raw_data.exclude_rows: row '${uuid}' does not exist in Raw Data`);
 		}
 	}
-	const assets = new Set(authoring.assets.map(asset => normalizeRegistryUuid(asset.uuid)));
+	// A Missing entry (file not found) is in the Asset Registry: Asset Validate rejects it with its uuid and reason.
+	const assets = new Set([...authoring.assets, ...authoring.missingAssets ?? []].map(asset => normalizeRegistryUuid(asset.uuid)));
 	for (const uuid of configuration.include.assets) {
 		if (!assets.has(uuid)) {
 			fail(stage, `include.assets: asset '${uuid}' is not in the Asset Registry`);
@@ -455,6 +508,47 @@ function validateBuildConfigurationAgainst(authoring: IBuildAuthoringData, confi
 	}
 	// Application Dependency Declaration Validate: rejected before anything is projected or written.
 	resolveApplicationDependencies(authoring, configuration);
+}
+
+/**
+ * Asset Resource Validate (31. Asset Resource Integration): every `include.assets` entry is a present Asset Registry
+ * entry (not Missing), its `source` normalizes below `assets/`, and the file seam read it as a regular file. Each
+ * violation is an Asset stage error naming the asset uuid and the reason; nothing falls back or is skipped. The output
+ * path collision depends on the Build target layout: the Build target projection rejects it with the same Asset stage
+ * error before anything is written (assetManifest.ts rejectAssetOutputCollisions; PostgreSQL Web Application Output:
+ * webProgramProjection.ts).
+ */
+function validateAssetResources(authoring: IBuildAuthoringData, configuration: IBuildConfiguration): void {
+	const stage = BuildValidationStage.Asset;
+	const present = new Map(authoring.assets.map(asset => [normalizeRegistryUuid(asset.uuid), asset]));
+	const missing = new Map((authoring.missingAssets ?? []).map(asset => [normalizeRegistryUuid(asset.uuid), asset]));
+	for (const uuid of configuration.include.assets) {
+		const asset = present.get(uuid);
+		if (!asset) {
+			const stored = missing.get(uuid);
+			fail(stage, stored
+				? `include.assets: asset '${uuid}' is Missing: no file at source '${stored.source}' (Missing Definition)`
+				: `include.assets: asset '${uuid}' is not in the Asset Registry (Missing Definition)`);
+		}
+		const path = normalizeAssetSourcePath(asset.source);
+		if (path === undefined) {
+			fail(stage, `include.assets: asset '${uuid}' source '${asset.source}' is not a Working Directory relative path below ${ASSET_SOURCE_DIRECTORY}/ (absolute / ../ / drive / backslash are rejected)`);
+		}
+		const file = authoring.assetFiles?.get(path);
+		if (!file) {
+			fail(stage, `include.assets: asset '${uuid}' source '${path}' was not read by the Build`);
+		}
+		switch (file.state) {
+			case BuildAssetFileState.File:
+				break;
+			case BuildAssetFileState.Missing:
+				throw new BuildValidationError(stage, `include.assets: asset '${uuid}' source '${path}' does not exist`);
+			case BuildAssetFileState.Directory:
+				throw new BuildValidationError(stage, `include.assets: asset '${uuid}' source '${path}' is a directory, not a regular file`);
+			case BuildAssetFileState.Unreadable:
+				throw new BuildValidationError(stage, `include.assets: asset '${uuid}' source '${path}' could not be read: ${file.reason}`);
+		}
+	}
 }
 
 /**
@@ -535,6 +629,7 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 	});
 
 	wrap(BuildValidationStage.Asset, () => {
+		validateAssetResources(authoring, configuration);
 		const known = new Set(authoring.assets.map(asset => normalizeRegistryUuid(asset.uuid)));
 		const included = new Set(view.assets.map(asset => normalizeRegistryUuid(asset.uuid)));
 		for (const binding of authoring.rendererBindings) {

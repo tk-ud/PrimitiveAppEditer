@@ -65,6 +65,8 @@ export interface IApplicationProgram {
 	readonly scripts: readonly string[];
 	readonly config: readonly string[];
 	readonly assets: readonly IAsset[];
+	/** The bytes read once from each selected Asset's `source` (asset uuid -> bytes): the Asset Manifest / Resource input (31. Asset Resource Integration). */
+	readonly assetContents: ReadonlyMap<string, Uint8Array>;
 	/** External packages: the `build_target`'s generated set + the selected Application Dependency Declaration. */
 	readonly dependencies: IApplicationDependencies;
 }
@@ -102,6 +104,7 @@ export function createApplicationOutput(view: ISelectedAuthoringView, configurat
 			scripts: sorted(view.scriptPaths),
 			config: sorted(view.configPaths),
 			assets: view.assets,
+			assetContents: view.assetContents,
 			dependencies: view.applicationDependencies,
 		}),
 	});

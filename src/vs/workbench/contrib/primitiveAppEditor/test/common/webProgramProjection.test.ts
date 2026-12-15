@@ -78,7 +78,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 	test('Application Definition carries Registry / Binding but no Seed Raw Data', () => {
 		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
 		const definition = JSON.parse(result.files.find(file => file.path === WEB_PROGRAM_DEFINITION_FILE)!.content);
-		assert.deepStrictEqual(Object.keys(definition).sort(), ['bindings', 'functions', 'registry', 'relations', 'renderers', 'tables']);
+		assert.deepStrictEqual(Object.keys(definition).sort(), ['assets', 'bindings', 'functions', 'registry', 'relations', 'renderers', 'tables']);
 		assert.deepStrictEqual(definition.tables[0].columns.map((c: { enumValues: unknown }) => c.enumValues), [null, null]);
 		assert.deepStrictEqual(definition.tables.map((t: { uuid: string; schema: string; name: string }) => [t.uuid, t.schema, t.name]), [[PLAYER, 'items', 'player']]);
 		assert.deepStrictEqual(definition.tables[0].columns.map((c: { name: string; kind: string }) => [c.name, c.kind]), [['uuid', 'uuid'], ['fatigue', 'double']]);
@@ -311,16 +311,18 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 			};
 		}
 
-		test('the existing keys (tables / relations / functions / renderers / bindings) are byte-identical to the output before the change; registry is the added last key', () => {
+		test('the existing keys (tables / relations / functions / renderers / bindings) are byte-identical to the output before the change; registry then assets are the added last keys', () => {
 			// SHA-1 of application.definition.json produced by the Build before `registry` was added, for the same fixtures
 			// (their bindings declare execution.contexts [backend] since build.primitive-library-integration).
 			const before: [IBuildAuthoringData, string][] = [[authoring(), '32a891c3083aea42570ebd29d90ecd7b8792d561'], [rich(), 'ee78138a150498777dd8fee1cf1ed3a1eb786082']];
 			for (const [data, expected] of before) {
 				const content = definitionFile(data);
 				const at = content.indexOf(',\n\t"registry": {');
-				assert.ok(at > 0 && content.endsWith('\n\t}\n}\n'), 'registry is the last key');
+				// build.asset-manifest appends the additive key `assets` after `registry` (31. Asset Resource Integration).
+				const assets = content.indexOf(',\n\t"assets": ');
+				assert.ok(at > 0 && assets > at && content.slice(assets).endsWith('\n}\n'), 'registry then assets are the last keys');
 				assert.strictEqual(sha1(`${content.slice(0, at)}\n}\n`), expected);
-				assert.deepStrictEqual(Object.keys(JSON.parse(content)), ['tables', 'relations', 'functions', 'renderers', 'bindings', 'registry']);
+				assert.deepStrictEqual(Object.keys(JSON.parse(content)), ['tables', 'relations', 'functions', 'renderers', 'bindings', 'registry', 'assets']);
 			}
 		});
 

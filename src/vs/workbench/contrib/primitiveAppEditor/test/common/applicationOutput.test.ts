@@ -9,6 +9,7 @@ import { AssetKind, createAsset } from '../../common/assetRegistry.js';
 import { createApplicationOutput, projectApplicationOutput } from '../../common/applicationOutput.js';
 import {
 	applyBuildTargetFilter,
+	BuildAssetFileState,
 	BuildValidationError,
 	BuildValidationStage,
 	createBuildConfiguration,
@@ -65,6 +66,10 @@ function authoring(): IBuildAuthoringData {
 		],
 		workingDirectoryPaths: ['functions/linear.ts', 'scripts/start.ts', 'scripts/a.ts', 'config/app.json', 'assets/image/hero.png'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
+		assetFiles: new Map([
+			['assets/image/hero.png', { state: BuildAssetFileState.File, bytes: new Uint8Array([1, 2, 3]) }],
+			['assets/image/villain.png', { state: BuildAssetFileState.File, bytes: new Uint8Array([4, 5]) }],
+		]),
 	};
 }
 
