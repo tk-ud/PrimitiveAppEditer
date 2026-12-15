@@ -5024,8 +5024,17 @@ section:
         depends_on:
           - "binding.execution-context"
           - "tooling.gui-fixtures-registry-json-import"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: seeded-project B1 / B2 and seeded-project-pending-dependency B3 are inserted through FunctionBindingService with execution.contexts SEEDED_BINDING_CONTEXTS = [backend] (fixed UUIDs, no direct SQL); B2 (function_output of B1) stays within B1's contexts (cross-context inclusion)"
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: fixture.manifest.json gains function_binding_contexts (keyed like function_bindings); inspectFixture reports bindingContexts loaded from project.sqlite (null = unspecified)"
+          - "tools/primitive-app-editor/e2e/fixture.ts: the Deploy E2E Linear binding declares execution.contexts [backend]; buildDeployFiles() projects application.definition.json with execution.contexts [\"backend\"] (tsc emit + import checked)"
+          - "functions/linear.ts hand-written Program fixture not extended (kept as is)"
+          - "tools/primitive-app-editor/gui-fixtures/test/generate.test.ts asserts contexts of B1/B2 (seeded-project) and B1/B2/B3 (pending-dependency) in inspection and manifest; node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 31 pass / 0 fail (includes same-input -> same-fixture and seeded-project Build Validation valid)"
+          - "generate.ts seeded-project <new dir>: manifest function_binding_contexts = {B1: [backend], B2: [backend]}"
+          - "READMEs (gui-fixtures, e2e) document explicit contexts; eslint clean on changed files"
+          - "No earlier producer bundle required an integration fix"
+          - "commit f33812c6"
         remaining: []
 
       - id: "build.primitive-library-integration"

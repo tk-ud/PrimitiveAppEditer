@@ -152,6 +152,9 @@ describe('gui-fixtures: fixtures', () => {
 		assert.deepEqual(inspection.bindings, [B1, B2]);
 		assert.deepEqual(inspection.dependencies, [`${B1}->${B2}.x`]);
 		assert.deepEqual(inspection.executionPlan, { ok: true, order: [B1, B2] }, 'Load / Build / Preview normal case');
+		// execution.contexts is explicit on every binding (App Editer.md §19 Execution Context; GUI Debug Tool.md §17).
+		assert.deepEqual(inspection.bindingContexts, { [B1]: ['backend'], [B2]: ['backend'] });
+		assert.deepEqual(inspection.manifest.function_binding_contexts, { B1: ['backend'], B2: ['backend'] });
 		assert.deepEqual(inspection.renderers, ['Gauge:00000000-0000-4000-8000-000000000800']);
 		assert.deepEqual(inspection.rendererBindings, [inspection.manifest.renderer_bindings['Gauge.value<-player.fatigue']]);
 		assert.deepEqual(inspection.assets, ['image:assets/image/goblin.png']);
@@ -186,6 +189,8 @@ describe('gui-fixtures: fixtures', () => {
 	test('seeded-project-pending-dependency: seeded-project + B3 without function_dependency -> Load / Build reject', async () => {
 		const { inspection } = await generate('seeded-project-pending-dependency');
 		assert.deepEqual(inspection.bindings, [B1, B2, B3]);
+		assert.deepEqual(inspection.bindingContexts, { [B1]: ['backend'], [B2]: ['backend'], [B3]: ['backend'] });
+		assert.deepEqual(inspection.manifest.function_binding_contexts, { B1: ['backend'], B2: ['backend'], B3: ['backend'] });
 		assert.deepEqual(inspection.dependencies, [`${B1}->${B2}.x`]);
 		assert.equal(inspection.executionPlan.ok, false);
 		assert.match(inspection.executionPlan.error, /without a function_dependency/);
