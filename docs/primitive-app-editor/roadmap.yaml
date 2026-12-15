@@ -5246,8 +5246,20 @@ section:
           - "asset.registry"
           - "foundation.editor-ddl"
           - "workbench.integration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/editorDdlResources.ts: new Editor Built-in DDL 013_asset_registry.sql creates registry__asset_registry (uuid TEXT PK / index INTEGER / name / label / kind CHECK image|sprite|audio|font|shader|other / source TEXT NOT NULL UNIQUE / metadata json object CHECK); resources 001-012 unchanged (CREATE TABLE only)"
+          - "common/assetRegistry.ts: asset_registry storage (encode/decodeAssetRegistryRow, getAssetRegistryUpsert = INSERT ... ON CONFLICT(uuid) DO UPDATE, readAssetRegistry), planAssetRegistration (registered / updated / unchanged by uuid; stored entries not discovered = Missing, never deleted; a stored uuid is never re-targeted to another source), applyAssetChange (name / label / kind image<->sprite only; uuid / source / index / metadata kept); createAssetScanStep gains a register callback run before onScanned. Asset Resolve identity stays source only (no content-hash / name inference)"
+          - "common/registryService.ts: RegistryService.registerAssets (Asset Scan Register in one transaction) and RegistryService.alterAsset (Asset Registry Mutation in one transaction), both under RegistryMutation -> AppEditorRegistryService boundary"
+          - "common/projectOpenSession.ts: Project Open Asset Scan loads asset_registry as existing, registers the discovered Assets through the Registry Service and lists only discovered Assets (Missing excluded from Asset Registry display / Build candidates); rescanAssets() and alterAsset() keep state.assets following the Registry without a Project Open state change"
+          - "browser/primitiveAppEditorService.ts: assets/ watcher (debounced) re-runs the Asset Scan via session.rescanAssets and fires project / authoring-data change so Build Configuration inventory follows"
+          - "test/node/assetRegistryPersistence.test.ts (real project.sqlite via node vscode-sqlite3): 013 DDL shape and constraints; close and reopen keeps every asset UUID, renderer_binding asset_uuid and include.assets pass validateBuild, Working Directory files unchanged by Asset Scan; removed file is Missing (stored, not listed, include.assets rejected at Build Configuration Validate, renderer binding rejected at Asset Validate) and restored file keeps its UUID; moved / renamed file with identical bytes gets a new UUID and the old reference is rejected as Missing; name / label / kind sprite saved through Registry Service survive reopen, audio->image and unknown uuid rejected; migration of a pre-013 project.sqlite generates and saves UUIDs on first Open and does not re-target the stale renderer_binding / include.assets; rescanAssets registers / keeps Missing / restores UUID in-session"
+          - "test/common/assetRegistry.test.ts: row round-trip / upsert SQL, Register plan (Missing kept, no re-target, Missing still owns its source, returning source resolves to stored UUID), Asset Registry Mutation rules"
+          - "Integration fixes to existing tests for the new DDL resource only: test/common/editorDdl.test.ts, test/node/editorDdl.test.ts (target version 13, test-only resources renumbered to 014), test/node/projectSqliteDatabase.test.ts (table list incl. registry__asset_registry), test/node/functionBindingExecutionContext.test.ts (pre-012 resource set by position instead of last element). No earlier producer bundle implementation required a fix"
+          - "mocha (transpile-client, primitiveAppEditor test/{common,node}/**): 876 passing, 0 failing (vscode-sqlite3 native module built locally)"
+          - "node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 31 pass, 0 fail"
+          - "tsc -p src/tsconfig.json --noEmit: no errors in primitiveAppEditor (remaining errors are environment-only Electron / original-fs typings from an --ignore-scripts install); eslint --max-warnings 0 and build/hygiene.ts pass on all changed files"
+          - "commit c59f3fce"
         remaining: []
 
       - id: "build.asset-manifest"
