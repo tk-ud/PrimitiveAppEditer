@@ -584,6 +584,13 @@
         "$generated": true
       },
       {
+        "command": "markdown.editor.openInsertMenu",
+        "title": "%markdown.editor.openInsertMenu.title%",
+        "category": "Markdown Editor",
+        "enablement": "activeCustomEditorId == 'vscode.markdown.editor'",
+        "$generated": true
+      },
+      {
         "command": "markdown.editor.insertTable",
         "title": "%markdown.editor.insertTable.title%",
         "category": "Markdown Editor",
@@ -1069,6 +1076,11 @@
         },
         {
           "command": "markdown.editor.insertParagraph",
+          "when": "false",
+          "$generated": true
+        },
+        {
+          "command": "markdown.editor.openInsertMenu",
           "when": "false",
           "$generated": true
         },
@@ -1625,6 +1637,24 @@
       {
         "command": "markdown.editor.insertParagraph",
         "key": "ctrl+enter",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.openInsertMenu",
+        "key": "cmd+.",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.openInsertMenu",
+        "key": "ctrl+.",
+        "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus && !isMac",
+        "$generated": true
+      },
+      {
+        "command": "markdown.editor.openInsertMenu",
+        "key": "alt+insert",
         "when": "activeCustomEditorId == 'vscode.markdown.editor' && markdownEditorFocus",
         "$generated": true
       }
