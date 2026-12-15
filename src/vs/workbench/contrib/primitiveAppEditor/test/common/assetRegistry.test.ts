@@ -13,7 +13,7 @@ import { FileOperationError, FileOperationResult, IFileService } from '../../../
 import { FileService } from '../../../../../platform/files/common/fileService.js';
 import { InMemoryFileSystemProvider } from '../../../../../platform/files/common/inMemoryFilesystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { AssetKind, createAsset, createAssetScanStep, discoverAssets, IAsset, resolveAssets, scanAssets, validateAssetRegistry } from '../../common/assetRegistry.js';
+import { applyAssetChange, AssetKind, createAsset, createAssetScanStep, decodeAssetRegistryRow, discoverAssets, encodeAssetRegistryRow, getAssetRegistryUpsert, IAsset, planAssetRegistration, resolveAssets, scanAssets, validateAssetRegistry } from '../../common/assetRegistry.js';
 import { openProjectDirectory, ProjectOpenPhase, ProjectOpenStatus } from '../../common/projectDirectory.js';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
@@ -145,5 +145,52 @@ suite('Primitive App Editor - Asset (29. Asset)', () => {
 			return badFs.resolve(resource, options);
 		}) as IFileService['resolve'];
 		await assert.rejects(() => openProjectDirectory(deniedFs, root, stepsFor(deniedFs)), /denied/);
+	});
+
+	test('asset_registry row: encode / decode round-trip keeps uuid / name / label / kind / source / metadata (29. Asset Registry Persistence)', () => {
+		const asset = createAsset({ uuid: 'AAAAAAAA-0000-4000-8000-000000000001', index: 2, name: 'hero', label: 'Hero', kind: AssetKind.Sprite, source: 'assets/image/hero.png', metadata: { extension: 'png', size: 3 } });
+		const row = encodeAssetRegistryRow(asset);
+		assert.deepStrictEqual(row, { uuid: 'aaaaaaaa-0000-4000-8000-000000000001', index: 2, name: 'hero', label: 'Hero', kind: 'sprite', source: 'assets/image/hero.png', metadata: '{"extension":"png","size":3}' });
+		assert.deepStrictEqual(decodeAssetRegistryRow(row), asset);
+		assert.strictEqual(decodeAssetRegistryRow({ ...row, label: '' }).label, undefined, 'an empty stored label is no label');
+		assert.throws(() => decodeAssetRegistryRow({ ...row, uuid: null }), /no uuid/);
+		assert.throws(() => decodeAssetRegistryRow({ ...row, metadata: '{' }), /metadata is not JSON/);
+		assert.throws(() => decodeAssetRegistryRow({ ...row, kind: 'video' }), /kind 'video'/);
+		const upsert = getAssetRegistryUpsert(asset);
+		assert.match(upsert.sql, /^INSERT INTO "registry__asset_registry" .* ON CONFLICT \("uuid"\) DO UPDATE SET "index" = excluded\."index", .*"metadata" = excluded\."metadata"$/);
+		assert.deepStrictEqual(upsert.params, ['aaaaaaaa-0000-4000-8000-000000000001', 2, 'hero', 'Hero', 'sprite', 'assets/image/hero.png', '{"extension":"png","size":3}']);
+	});
+
+	test('Register plan: discovered Assets are registered / updated by uuid, stored entries without a file stay as Missing, a source is never re-targeted', () => {
+		const a = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a1', index: 0, name: 'a.png', kind: AssetKind.Image, source: 'assets/image/a.png', metadata: { size: 1 } });
+		const b = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a2', index: 1, name: 'b.png', kind: AssetKind.Image, source: 'assets/image/b.png', metadata: { size: 1 } });
+		const aMoved = createAsset({ ...a, index: 1, metadata: { size: 1 } });
+		const c = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a3', index: 0, name: 'c.png', kind: AssetKind.Image, source: 'assets/image/c.png' });
+
+		const plan = planAssetRegistration([a, b], [c, aMoved]);
+		assert.deepStrictEqual(plan.registered, [c]);
+		assert.deepStrictEqual(plan.updated, [aMoved]);
+		assert.deepStrictEqual(plan.unchanged, []);
+		assert.deepStrictEqual(plan.missing, [b], 'b is not discovered: Missing, kept stored');
+		assert.deepStrictEqual(planAssetRegistration([a], [a]).unchanged, [a]);
+
+		assert.throws(() => planAssetRegistration([a], [createAsset({ ...a, source: 'assets/image/z.png' })]), /cannot be re-targeted/);
+		assert.throws(() => planAssetRegistration([b], [createAsset({ ...c, source: b.source })]), /duplicate asset source/, 'a Missing entry still owns its source');
+
+		// Asset Resolve against stored entries (Missing included): a returning source gets its stored UUID back.
+		const discovered = [{ category: 'image', path: 'b.png', source: 'assets/image/b.png', resource: URI.file('/p/assets/image/b.png') }] as const;
+		assert.strictEqual(resolveAssets(discovered as never, [a, b])[0].uuid, b.uuid);
+	});
+
+	test('Asset Registry Mutation: name / label / kind image <-> sprite change, uuid / source / index / metadata kept', () => {
+		const image = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a1', index: 3, name: 'a.png', kind: AssetKind.Image, source: 'assets/image/a.png', metadata: { size: 1 } });
+		const sprite = applyAssetChange(image, { uuid: image.uuid, name: 'hero', label: 'Hero', kind: AssetKind.Sprite });
+		assert.deepStrictEqual(sprite, { uuid: image.uuid, index: 3, name: 'hero', label: 'Hero', kind: AssetKind.Sprite, source: 'assets/image/a.png', metadata: { size: 1 } });
+		assert.strictEqual(applyAssetChange(sprite, { uuid: image.uuid, kind: AssetKind.Image }).kind, AssetKind.Image);
+		assert.strictEqual(applyAssetChange(sprite, { uuid: image.uuid, label: '' }).label, undefined);
+		assert.throws(() => applyAssetChange(image, { uuid: image.uuid, kind: AssetKind.Audio }), /only change between image and sprite/);
+		const audio = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a2', index: 0, name: 'a.ogg', kind: AssetKind.Audio, source: 'assets/audio/a.ogg' });
+		assert.throws(() => applyAssetChange(audio, { uuid: audio.uuid, kind: AssetKind.Sprite }), /only change between image and sprite/);
+		assert.throws(() => applyAssetChange(image, { uuid: image.uuid, name: ' ' }), /name/);
 	});
 });

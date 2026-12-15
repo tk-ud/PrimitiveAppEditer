@@ -172,10 +172,11 @@ suite('Primitive App Editor - Function Binding Execution Context (binding.execut
 	});
 
 	test('012 Built-in DDL adds the nullable execution_contexts column; 006 / execution_kind unchanged; rows created before it stay NULL and load without contexts', async () => {
-		const before = editorDdlResources.filter(resource => resource.name !== '012_function_binding_execution_contexts.sql');
-		assert.strictEqual(before.length, editorDdlResources.length - 1);
+		const at = editorDdlResources.findIndex(resource => resource.name === '012_function_binding_execution_contexts.sql');
+		const before = editorDdlResources.slice(0, at);
+		assert.strictEqual(before.length, 11);
 		assert.ok(editorDdlResources.find(resource => resource.name === '006_function_binding.sql')!.sql.includes('"execution_kind" TEXT NOT NULL'), '006 is unchanged');
-		const migration = editorDdlResources[editorDdlResources.length - 1];
+		const migration = editorDdlResources[at];
 		assert.strictEqual(migration.name, '012_function_binding_execution_contexts.sql');
 		assert.ok(/^ALTER TABLE "binding__function_binding" ADD COLUMN "execution_contexts" TEXT CHECK/.test(migration.sql) && !/CREATE TABLE|UPDATE|DROP/.test(migration.sql), migration.sql);
 
