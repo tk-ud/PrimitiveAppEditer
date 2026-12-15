@@ -8,6 +8,7 @@ import { URI } from '../../../../base/common/uri.js';
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
 import { AssetCategory, assetCategories, IProjectOpenContext, IProjectOpenSteps } from './projectDirectory.js';
+import { assertProjectSqliteAccess, corePhysicalTableNameResolver, IProjectSqliteStatements, ProjectSqliteAccessor, ProjectSqliteRow, quoteIdentifier, REGISTRY_SCHEMA } from './projectSqlite.js';
 import { ensureRegistryIdentity, IRegistryIdentity, normalizeRegistryUuid, RegistryIdentityError } from './registryIdentity.js';
 
 /**
@@ -223,7 +224,9 @@ function extensionOf(path: string): string | undefined {
  * `Asset Resolve`: maps discovered files to Assets. `kind` follows the `assets/<category>/`
  * directory; an `existing` Registry entry with the same `source` keeps its `uuid` / `name` / `label`
  * (Machine Identity survives rescans), a new file gets a generated UUID and its path as `name`.
- * `index` is the position in source order. Registry entries whose file is gone are not carried over.
+ * `index` is the position in source order. Registry entries whose file is gone are not carried over
+ * (they stay stored as Missing, see {@link planAssetRegistration}). Identity is `source` only: no UUID is
+ * inferred from the content or from a similar file name, so a moved / renamed file is a new Asset.
  */
 export function resolveAssets(
 	discovered: readonly IDiscoveredAsset[],
@@ -251,6 +254,161 @@ export function resolveAssets(
 
 // #endregion
 
+// #region asset_registry storage (29. Asset Registry Persistence)
+
+/** `registry.asset_registry`: the Registry schema table holding the Asset Registry (Editor Built-in DDL 013). */
+export const assetRegistryTable = Object.freeze({ schema: REGISTRY_SCHEMA, table: 'asset_registry' } as const);
+
+export const assetRegistryPhysicalTable = corePhysicalTableNameResolver.resolve(assetRegistryTable.schema, assetRegistryTable.table);
+
+const assetRegistryColumns = ['uuid', 'index', 'name', 'label', 'kind', 'source', 'metadata'] as const;
+
+/** Stored form: scalars as columns, `metadata` as JSON, an absent label as `''`. */
+export function encodeAssetRegistryRow(asset: IAsset): ProjectSqliteRow {
+	return Object.freeze({
+		uuid: normalizeRegistryUuid(asset.uuid),
+		index: asset.index,
+		name: asset.name,
+		label: asset.label ?? '',
+		kind: asset.kind,
+		source: asset.source,
+		metadata: JSON.stringify(asset.metadata),
+	});
+}
+
+/** Reads a stored row back into a validated Asset. Stored UUIDs are kept, never generated. */
+export function decodeAssetRegistryRow(row: ProjectSqliteRow): IAsset {
+	const missingUuid = (): string => { throw new AssetRegistryError('stored asset has no uuid'); };
+	const uuid = typeof row.uuid === 'string' && row.uuid ? row.uuid : missingUuid();
+	let metadata: unknown;
+	try {
+		metadata = JSON.parse(String(row.metadata));
+	} catch {
+		throw new AssetRegistryError(`stored asset '${uuid}': metadata is not JSON`);
+	}
+	return createAsset({
+		uuid,
+		index: row.index as number,
+		name: row.name as string,
+		label: typeof row.label === 'string' ? row.label : undefined,
+		kind: row.kind as AssetKind,
+		source: row.source as string,
+		metadata: metadata as Record<string, unknown>,
+	}, missingUuid);
+}
+
+/**
+ * `INSERT ... ON CONFLICT ("uuid") DO UPDATE`: writes `asset` into `registry.asset_registry`
+ * (Conflict Identity = uuid; the stored entry of the same Machine Identity is replaced).
+ */
+export function getAssetRegistryUpsert(asset: IAsset): { readonly sql: string; readonly params: readonly (string | number)[] } {
+	const row = encodeAssetRegistryRow(asset);
+	const assigned = assetRegistryColumns.filter(column => column !== 'uuid');
+	return Object.freeze({
+		sql: `INSERT INTO ${quoteIdentifier(assetRegistryPhysicalTable)} (${assetRegistryColumns.map(quoteIdentifier).join(', ')}) VALUES (${assetRegistryColumns.map(() => '?').join(', ')}) `
+			+ `ON CONFLICT ("uuid") DO UPDATE SET ${assigned.map(column => `${quoteIdentifier(column)} = excluded.${quoteIdentifier(column)}`).join(', ')}`,
+		params: Object.freeze(assetRegistryColumns.map(column => row[column] as string | number)),
+	});
+}
+
+/** Reads every stored Asset (present and Missing) in source order. Each row is validated; uuid / source are unique. */
+export async function readAssetRegistry(database: IProjectSqliteStatements): Promise<readonly IAsset[]> {
+	assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+	const rows = await database.all(`SELECT ${assetRegistryColumns.map(quoteIdentifier).join(', ')} FROM ${quoteIdentifier(assetRegistryPhysicalTable)} ORDER BY "source"`);
+	const assets = rows.map(decodeAssetRegistryRow);
+	validateAssetRegistry(assets);
+	return Object.freeze(assets);
+}
+
+/** What one Asset Scan writes to `asset_registry`. */
+export interface IAssetRegistrationPlan {
+	/** Discovered Assets without a stored entry (new UUID). */
+	readonly registered: readonly IAsset[];
+	/** Discovered Assets whose stored entry differs (e.g. index / metadata). */
+	readonly updated: readonly IAsset[];
+	readonly unchanged: readonly IAsset[];
+	/** Stored entries whose file was not discovered: kept (never deleted), not shown, not Build candidates. */
+	readonly missing: readonly IAsset[];
+}
+
+function sameStoredAsset(a: IAsset, b: IAsset): boolean {
+	return JSON.stringify(encodeAssetRegistryRow(a)) === JSON.stringify(encodeAssetRegistryRow(b));
+}
+
+/**
+ * `Register` of the Asset Scan: pairs the resolved (discovered) Assets with the stored entries by UUID.
+ * Stored entries that were not discovered are Missing and stay stored, so the same `source` returning
+ * later is resolved to the same UUID. The resulting Registry (stored + resolved) must keep uuid and
+ * source unique.
+ */
+export function planAssetRegistration(stored: readonly IAsset[], resolved: readonly IAsset[]): IAssetRegistrationPlan {
+	const byUuid = new Map(stored.map(asset => [normalizeRegistryUuid(asset.uuid), asset]));
+	const registered: IAsset[] = [];
+	const updated: IAsset[] = [];
+	const unchanged: IAsset[] = [];
+	const next = new Map(byUuid);
+	for (const asset of resolved) {
+		const uuid = normalizeRegistryUuid(asset.uuid);
+		const before = byUuid.get(uuid);
+		if (!before) {
+			registered.push(asset);
+		} else if (before.source !== asset.source) {
+			throw new AssetRegistryError(`asset '${uuid}' is stored for source '${before.source}' and cannot be re-targeted to '${asset.source}'`);
+		} else if (sameStoredAsset(before, asset)) {
+			unchanged.push(before);
+		} else {
+			updated.push(asset);
+		}
+		next.set(uuid, asset);
+	}
+	validateAssetRegistry([...next.values()]);
+	const present = new Set(resolved.map(asset => normalizeRegistryUuid(asset.uuid)));
+	const missing = stored.filter(asset => !present.has(normalizeRegistryUuid(asset.uuid)));
+	return Object.freeze({ registered: Object.freeze(registered), updated: Object.freeze(updated), unchanged: Object.freeze(unchanged), missing: Object.freeze(missing) });
+}
+
+/** UUID of an asset reference in its stored (lowercase) form; a non-UUID is rejected. */
+export function normalizeAssetUuid(uuid: string): string {
+	try {
+		return normalizeRegistryUuid(uuid);
+	} catch (error) {
+		throw error instanceof RegistryIdentityError ? new AssetRegistryError(error.message) : error;
+	}
+}
+
+/** Asset Registry Mutation: only the Human Identity and the `image <-> sprite` classification change. */
+export interface IAssetChange {
+	readonly uuid: string;
+	readonly name?: string;
+	readonly label?: string;
+	readonly kind?: AssetKind;
+}
+
+/**
+ * Applies `change` to the stored `asset`: `name` / `label` / `kind` (image <-> sprite only). `uuid` /
+ * `source` / `index` / `metadata` are decided by the Asset Scan and are kept.
+ */
+export function applyAssetChange(asset: IAsset, change: IAssetChange): IAsset {
+	const kind = change.kind ?? asset.kind;
+	if (kind !== asset.kind) {
+		const imageKinds: ReadonlySet<string> = new Set([AssetKind.Image, AssetKind.Sprite]);
+		if (!imageKinds.has(asset.kind) || !imageKinds.has(kind)) {
+			throw new AssetRegistryError(`asset '${asset.name}': kind can only change between image and sprite ('${asset.kind}' -> '${String(kind)}')`);
+		}
+	}
+	return createAsset({
+		uuid: asset.uuid,
+		index: asset.index,
+		name: change.name ?? asset.name,
+		label: change.label ?? asset.label,
+		kind,
+		source: asset.source,
+		metadata: asset.metadata,
+	});
+}
+
+// #endregion
+
 // #region Asset Scan
 
 /** Directory Scan -> Asset Resolve -> Asset Registry. */
@@ -260,15 +418,19 @@ export async function scanAssets(fileService: IFileService, assetsDirectory: URI
 
 /**
  * The `assetScan` step of {@link IProjectOpenSteps}. `loadEntries` supplies the Assets known after
- * `Registry Load`; a rejection of the scan rejects the whole open before Editor Ready.
+ * `Registry Load` (the stored `asset_registry`, Missing entries included); `register` saves the
+ * resolved Assets (one transaction) before `onScanned` receives them. A rejection of the scan or
+ * of the registration rejects the whole open before Editor Ready.
  */
 export function createAssetScanStep(
 	fileService: IFileService,
 	loadEntries: (context: IProjectOpenContext) => Promise<readonly IAsset[]> = async () => [],
 	onScanned?: (assets: readonly IAsset[], context: IProjectOpenContext) => void,
+	register?: (assets: readonly IAsset[], context: IProjectOpenContext) => Promise<unknown>,
 ): NonNullable<IProjectOpenSteps['assetScan']> {
 	return async context => {
 		const assets = await scanAssets(fileService, context.paths.assets, await loadEntries(context));
+		await register?.(assets, context);
 		onScanned?.(assets, context);
 	};
 }

@@ -189,4 +189,22 @@ export const editorDdlResources: readonly IEditorDdlResource[] = Object.freeze([
 		// written). Element values / empty set / duplicates are rejected by Function Binding Validate.
 		sql: 'ALTER TABLE "binding__function_binding" ADD COLUMN "execution_contexts" TEXT CHECK ("execution_contexts" IS NULL OR (json_valid("execution_contexts") AND json_type("execution_contexts") = \'array\'));',
 	}),
+	Object.freeze({
+		name: '013_asset_registry.sql',
+		// 29. Asset Registry Persistence (Issue #288): Asset UUIDs survive Project Open. `source` (Working Directory relative
+		// path) is the Asset Resolve identity and is UNIQUE; `metadata` = one JSON object. Entries whose file is gone stay
+		// (Missing) so a returning source keeps its UUID. Applied resources are unchanged; existing Projects start empty and
+		// get their UUIDs generated and saved by the first Asset Scan.
+		sql: [
+			'CREATE TABLE "registry__asset_registry" (',
+			'\t"uuid" TEXT NOT NULL PRIMARY KEY,',
+			'\t"index" INTEGER NOT NULL,',
+			'\t"name" TEXT NOT NULL,',
+			'\t"label" TEXT NOT NULL,',
+			'\t"kind" TEXT NOT NULL CHECK ("kind" IN (\'image\', \'sprite\', \'audio\', \'font\', \'shader\', \'other\')),',
+			'\t"source" TEXT NOT NULL UNIQUE,',
+			'\t"metadata" TEXT NOT NULL CHECK (json_valid("metadata") AND json_type("metadata") = \'object\')',
+			');',
+		].join('\n'),
+	}),
 ]);

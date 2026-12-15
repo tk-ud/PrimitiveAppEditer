@@ -9,7 +9,7 @@ import { IEditorDdlResource, EditorDdlMigrator } from './editorDdl.js';
 import { EnumRegistryIndex, IEnumRegistryEntry, readEnumRegistry, validateTableEnumReferences } from './enumRegistry.js';
 import { IFunctionRegistryEntry, IFunctionExecutorCatalog, readFunctionRegistry } from './functionRegistry.js';
 import { createFunctionScanStep, FunctionDeclarationRegistrar, IFunctionScanResult, scanFunctions } from './functionProgramScan.js';
-import { createAssetScanStep, IAsset } from './assetRegistry.js';
+import { createAssetScanStep, IAsset, IAssetChange, IAssetRegistrationPlan, normalizeAssetUuid, readAssetRegistry, scanAssets } from './assetRegistry.js';
 import { IProjectOpenResult, IProjectOpenSteps, IProjectOpenContext, openProjectDirectory, ProjectOpenStatus } from './projectDirectory.js';
 import { IProjectSqliteDatabaseFactory, ProjectSqliteStorage } from './projectSqlite.js';
 import { IRelationRegistryEntry, readRelationRegistry, validateRelationReferences } from './relationRegistry.js';
@@ -183,6 +183,51 @@ export class ProjectOpenSession {
 		});
 	}
 
+	/**
+	 * Re-runs the Asset Scan on the open Project after a change below `assets/` (29. Asset Registry Persistence):
+	 * stored entries are the existing of Asset Resolve, the discovered Assets are registered and listed. Like
+	 * {@link reloadRegistry} it is not a Project Open state change. Without a Ready Project nothing is scanned.
+	 */
+	rescanAssets(): Promise<readonly IAsset[] | undefined> {
+		return this.sequence(async () => {
+			const storage = this.storage;
+			const state = this._state;
+			if (!storage || state.state !== ProjectOpenState.Ready || !state.result) {
+				return undefined;
+			}
+			const assets = await scanAssets(this.fileService, state.result.paths.assets, await readAssetRegistry(storage.database));
+			await this.assetRegistrar(storage)(assets);
+			if (this.storage === storage && this._state.state === ProjectOpenState.Ready) {
+				this._state = Object.freeze({ ...this._state, assets });
+			}
+			return assets;
+		});
+	}
+
+	/**
+	 * Asset Registry Mutation (name / label / kind image <-> sprite) through the Registry Service transaction; the
+	 * listed Asset follows. Not a Project Open state change. Without a Ready Project nothing is written.
+	 */
+	alterAsset(change: IAssetChange): Promise<IAsset | undefined> {
+		return this.sequence(async () => {
+			const storage = this.storage;
+			if (!storage || this._state.state !== ProjectOpenState.Ready) {
+				return undefined;
+			}
+			const { entry } = await new RegistryService(storage.database).alterAsset(change);
+			if (this.storage === storage && this._state.state === ProjectOpenState.Ready && this._state.assets) {
+				const uuid = normalizeAssetUuid(change.uuid);
+				this._state = Object.freeze({ ...this._state, assets: Object.freeze(this._state.assets.map(asset => asset.uuid === uuid ? entry : asset)) });
+			}
+			return entry;
+		});
+	}
+
+	/** asset_registry Register through the Registry Service (one transaction per scan). */
+	private assetRegistrar(storage: ProjectSqliteStorage): (assets: readonly IAsset[]) => Promise<IAssetRegistrationPlan> {
+		return assets => new RegistryService(storage.database).registerAssets(assets);
+	}
+
 	/** function_registry Register through the Registry Service (one transaction per scan). */
 	private functionRegistrar(storage: ProjectSqliteStorage): FunctionDeclarationRegistrar {
 		return declarations => new RegistryService(storage.database).registerFunctionDeclarations(declarations, this.executorCatalog);
@@ -225,7 +270,9 @@ export class ProjectOpenSession {
 				registry = Object.freeze({ ...registry!, functions });
 				return functions;
 			}, result => { functionScan = result; }, () => this.functionRegistrar(storage)),
-			assetScan: createAssetScanStep(this.fileService, async () => [], found => { assets = found; }),
+			// Asset Scan: the stored asset_registry is the existing of Asset Resolve; the discovered Assets are registered
+			// (one transaction) and only they are listed (Missing entries stay stored, 29. Asset Registry Persistence).
+			assetScan: createAssetScanStep(this.fileService, () => readAssetRegistry(storage.database), found => { assets = found; }, found => this.assetRegistrar(storage)(found)),
 		};
 
 		let next: IProjectOpenSessionState;

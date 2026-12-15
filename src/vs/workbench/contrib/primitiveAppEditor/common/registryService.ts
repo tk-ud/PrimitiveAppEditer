@@ -5,6 +5,7 @@
 
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
+import { applyAssetChange, AssetRegistryError, getAssetRegistryUpsert, IAsset, IAssetChange, IAssetRegistrationPlan, normalizeAssetUuid, planAssetRegistration, readAssetRegistry } from './assetRegistry.js';
 import {
 	createEnumRegistryEntry,
 	EnumRegistryError,
@@ -1129,6 +1130,62 @@ export class RegistryService {
 		await statements.run(write.sql, write.params);
 
 		return Object.freeze({ entry: after, before });
+	}
+
+	/**
+	 * asset_registry Register of the Asset Scan (29. Asset Registry Persistence) in one transaction:
+	 *
+	 * ```text
+	 * BEGIN -> asset_registry read -> pair resolved Assets by uuid -> Registry Validate (unique uuid / source)
+	 *       -> Registry Mutation (INSERT / UPDATE, Conflict Identity = uuid) -> COMMIT
+	 * Failure -> ROLLBACK
+	 * ```
+	 *
+	 * `assets` are the Assets the Asset Resolve produced from the discovered files (identity = source). Stored entries
+	 * that were not discovered are kept as Missing (never deleted). Nothing is written to the Working Directory.
+	 */
+	registerAssets(assets: readonly IAsset[]): Promise<IAssetRegistrationPlan> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(async statements => {
+			let plan: IAssetRegistrationPlan;
+			try {
+				plan = planAssetRegistration(await readAssetRegistry(statements), assets);
+			} catch (error) {
+				throw error instanceof AssetRegistryError ? new RegistryServiceError(error.message) : error;
+			}
+			for (const asset of [...plan.registered, ...plan.updated]) {
+				const write = getAssetRegistryUpsert(asset);
+				await statements.run(write.sql, write.params);
+			}
+			return plan;
+		});
+	}
+
+	/**
+	 * asset_registry UPDATE (29. Asset Registry Mutation) in one transaction: `name` / `label` / `kind`
+	 * (image <-> sprite). `uuid` / `source` / `index` are decided by the Asset Scan only and are kept.
+	 */
+	alterAsset(change: IAssetChange): Promise<{ readonly entry: IAsset; readonly before: IAsset }> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(async statements => {
+			const registry = await readAssetRegistry(statements);
+			const uuid = normalizeAssetUuid(change.uuid);
+			const before = registry.find(asset => asset.uuid === uuid);
+			if (!before) {
+				throw new RegistryServiceError(`asset_registry has no entry '${change.uuid}'`);
+			}
+			let entry: IAsset;
+			try {
+				entry = applyAssetChange(before, change);
+			} catch (error) {
+				throw error instanceof AssetRegistryError ? new RegistryServiceError(error.message) : error;
+			}
+			const write = getAssetRegistryUpsert(entry);
+			await statements.run(write.sql, write.params);
+			return Object.freeze({ entry, before });
+		});
 	}
 
 	/**

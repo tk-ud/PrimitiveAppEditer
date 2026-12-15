@@ -100,6 +100,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	private generation = 0;
 	/** Watches `functions/` of the Ready Project: a Declaration change re-runs the Function Scan (30). */
 	private readonly functionWatcher = this._register(new MutableDisposable<DisposableStore>());
+	private readonly assetWatcher = this._register(new MutableDisposable<DisposableStore>());
 	/** App Explorer Program listing of the Ready Project (functions/ / scripts/), refreshed on file create / delete / rename. */
 	private readonly programs = this._register(new MutableDisposable<WorkingDirectoryPrograms>());
 
@@ -160,6 +161,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.output.clear();
 		this.functionBindings = [];
 		this.functionWatcher.clear();
+		this.assetWatcher.clear();
 		this.buildConfigurationWatcher.clear();
 		this.programs.clear();
 		switch (state.state) {
@@ -170,6 +172,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this.output.append(BottomPanelView.Console, localize('primitiveAppEditor.console.ready', "Project ready: {0}", state.root ? basename(state.root) : ''));
 				this.reportFunctionScan(state.functionScan);
 				this.watchFunctionDeclarations(state, generation);
+				this.watchAssets(state, generation);
 				this.watchPrograms(state, generation);
 				this.watchBuildConfiguration(state, generation);
 				void this.loadFunctionBindings(generation);
@@ -216,6 +219,41 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			}
 		}));
 		this.functionWatcher.value = store;
+	}
+
+	/**
+	 * Asset change detection (29. Asset Registry Persistence): a change under `assets/` re-runs the Asset Scan
+	 * (debounced); the discovered Assets are registered in asset_registry and a removed file stays stored as Missing.
+	 */
+	private watchAssets(state: IProjectOpenSessionState, generation: number): void {
+		const assets = state.result?.paths.assets;
+		if (!assets) {
+			return;
+		}
+		const store = new DisposableStore();
+		const scheduler = store.add(new RunOnceScheduler(() => { void this.rescanAssets(generation); }, 300));
+		store.add(this.fileService.watch(assets, { recursive: true, excludes: [] }));
+		store.add(this.fileService.onDidFilesChange(event => {
+			if (event.affects(assets)) {
+				scheduler.schedule();
+			}
+		}));
+		this.assetWatcher.value = store;
+	}
+
+	private async rescanAssets(generation: number): Promise<void> {
+		try {
+			const assets = await this.session.rescanAssets();
+			if (!assets || generation !== this.generation) {
+				return;
+			}
+			this._onDidChangeProject.fire();
+			this._onDidChangeAuthoringData.fire();
+		} catch (error) {
+			if (generation === this.generation) {
+				this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			}
+		}
 	}
 
 	/** App Explorer (39. Side Bar): lists functions/ and scripts/ and follows their file create / delete / rename. */
