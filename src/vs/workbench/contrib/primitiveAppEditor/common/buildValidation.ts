@@ -514,7 +514,9 @@ function validateBuildConfigurationAgainst(authoring: IBuildAuthoringData, confi
  * Asset Resource Validate (31. Asset Resource Integration): every `include.assets` entry is a present Asset Registry
  * entry (not Missing), its `source` normalizes below `assets/`, and the file seam read it as a regular file. Each
  * violation is an Asset stage error naming the asset uuid and the reason; nothing falls back or is skipped. The output
- * path collision is checked by the Build target that lays the Resources out ({@link ISelectedAuthoringView.assetContents}).
+ * path collision depends on the Build target layout: the Build target projection rejects it with the same Asset stage
+ * error before anything is written (assetManifest.ts rejectAssetOutputCollisions; PostgreSQL Web Application Output:
+ * webProgramProjection.ts).
  */
 function validateAssetResources(authoring: IBuildAuthoringData, configuration: IBuildConfiguration): void {
 	const stage = BuildValidationStage.Asset;

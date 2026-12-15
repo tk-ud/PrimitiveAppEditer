@@ -38,7 +38,9 @@ import {
 } from '../../common/buildValidation.js';
 import { createFunctionPrimitiveExecutorCatalog } from '../../common/functionPrimitive.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
-import { projectWebProgramApplicationOutput, WEB_PROGRAM_DEFINITION_FILE } from '../../common/webProgramProjection.js';
+import { projectWebProgramApplicationOutput, WEB_PROGRAM_DEFINITION_FILE, webProgramAssetLayouts, webProgramAssetManifestFiles } from '../../common/webProgramProjection.js';
+import { BuildExportConfigurationModel } from '../../common/buildExportConfiguration.js';
+import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry } from '../../common/deployProjection.js';
 
 const HERO = '00000000-0000-4000-8000-0000000003a1';
 const HERO2 = '00000000-0000-4000-8000-0000000003a2';
@@ -268,6 +270,33 @@ suite('Primitive App Editor - Asset projection / Manifest / Asset Resource Valid
 		rejects(() => rejectAssetOutputCollisions([{ path: 'a/X.png', uuid: HERO }, { path: 'a/x.PNG', uuid: HERO2 }], []), new RegExp(`asset '${HERO2}'.*collides with asset '${HERO}' output`));
 		const missingContent = { assets: [assets()[2]], assetContents: new Map<string, Uint8Array>() };
 		rejects(() => createAssetManifest(missingContent, layouts), new RegExp(`asset '${HERO}' .* was not read`));
+	});
+
+	test('Build (validateBuild + PostgreSQL Web projection) rejects an Asset output path colliding, ignoring case, with Application code or a generated path as a stage Asset error', () => {
+		const withCode = (path: string) => {
+			const data = authoring({ workingDirectoryPaths: [path] });
+			return { data, input: { ...configuration(), include: { assets: [HERO, HERO2, COPY, BGM], functions: [path], scripts: [], config: [] } } };
+		};
+		// functions/ui/<rest> maps to ui/<rest> (Application Code Integration): equal to the frontend Resource of HERO but for case.
+		const resource = withCode(`functions/ui/public/assets/${HERO.toUpperCase()}.PNG`);
+		rejects(() => projectWebProgramApplicationOutput(resource.data, resource.input), new RegExp(`asset '${HERO}': output path 'ui/public/assets/${HERO}\\.png' collides with Application code 'functions/ui/public/assets/${HERO.toUpperCase()}\\.PNG'`));
+		const manifest = withCode('functions/ui/lib/Asset-Manifest.json');
+		rejects(() => projectWebProgramApplicationOutput(manifest.data, manifest.input), /Asset Manifest: output path 'ui\/lib\/asset-manifest\.json' collides with Application code 'functions\/ui\/lib\/Asset-Manifest\.json'/);
+		// The Build / Export Surface reports the same reject at the Asset stage (Export preview runs the Build).
+		const model = new BuildExportConfigurationModel(resource.data, createDeployTemplateRegistry([]));
+		model.selectTemplate(BUILTIN_DEPLOY_TEMPLATE_ID);
+		const { report } = model.preview();
+		assert.deepStrictEqual([report.valid, report.stage], [false, BuildValidationStage.Asset]);
+		assert.match(report.diagnostics[0], new RegExp(`asset '${HERO}': output path .* collides with Application code`));
+		// Not colliding (another name under ui/public/assets/, or the Asset not selected): the Build passes.
+		const other = withCode('functions/ui/public/assets/logo.png');
+		assert.ok(projectWebProgramApplicationOutput(other.data, other.input));
+		const unselected = withCode(`functions/ui/public/assets/${UNSELECTED}.bin`);
+		assert.ok(projectWebProgramApplicationOutput(unselected.data, unselected.input));
+		// Every generated path stays free of Asset outputs: the layout of webProgramAssetLayouts / webProgramAssetManifestFiles is not generated code.
+		const files = projectWebProgramApplicationOutput(authoring(), configuration()).result.files.map(file => file.path.toLowerCase());
+		assert.ok(![...webProgramAssetManifestFiles.values()].some(path => files.includes(path)) && !files.some(path => path.startsWith('ui/public/assets/') || path.startsWith('api/assets/')));
+		assert.deepStrictEqual([...webProgramAssetLayouts.keys()], ['frontend', 'backend']);
 	});
 
 	test('readBuildAssetFiles reads each source once through IFileService: file bytes, missing, directory; escaping sources are not read', async () => {

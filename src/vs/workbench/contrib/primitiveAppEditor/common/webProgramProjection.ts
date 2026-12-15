@@ -8,7 +8,7 @@ import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutp
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
 import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
 import { projectApplicationDefinitionRegistry } from './applicationDefinitionRegistry.js';
-import { projectApplicationDefinitionAssets } from './assetManifest.js';
+import { createAssetManifest, IAssetContextLayout, projectApplicationDefinitionAssets, rejectAssetOutputCollisions } from './assetManifest.js';
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
@@ -170,6 +170,43 @@ function applicationRoute(path: string): string | undefined {
 	const route = segments.filter(segment => !/^\(.*\)$/.test(segment));
 	return route.length === 0 ? undefined : `/${route.join('/')}`;
 }
+
+// #region Asset Resource Integration (31.): output paths
+
+/**
+ * PostgreSQL Web Application Output Asset placement (31. Asset Resource Integration): frontend Resources under
+ * `ui/public/assets/` (Next.js static files, Manifest resource `assets/<file>`), backend Resources under `api/Assets/`
+ * (Manifest resource `Assets/<file>`, relative to the publish base directory).
+ */
+export const webProgramAssetLayouts: ReadonlyMap<string, IAssetContextLayout> = new Map<string, IAssetContextLayout>([
+	['frontend', { resource: name => `assets/${name}`, output: name => `ui/public/assets/${name}` }],
+	['backend', { resource: name => `Assets/${name}`, output: name => `api/Assets/${name}` }],
+]);
+
+/** The Asset Manifest output path of each Execution Context. */
+export const webProgramAssetManifestFiles: ReadonlyMap<string, string> = new Map([
+	['frontend', 'ui/lib/asset-manifest.json'],
+	['backend', 'api/Assets/asset-manifest.json'],
+]);
+
+/**
+ * Asset Validate, output path collision (31. Asset Resource Integration / Build Validation): the Resource and Manifest
+ * paths of the selected Assets in this Build target's layout must not equal (ignoring case) a generated file or an
+ * Application code output path. A collision is a stage Asset BuildValidationError naming the asset uuid; nothing is
+ * overwritten. Runs inside the Build before anything is written, like the Application code collision reject.
+ */
+function rejectWebProgramAssetOutputCollisions(output: IApplicationOutput, generated: readonly IWebProgramFile[], application: readonly IApplicationCodeFile[]): void {
+	const { resources } = createAssetManifest(output.program, webProgramAssetLayouts);
+	rejectAssetOutputCollisions(
+		[...resources.map(resource => ({ path: resource.path, uuid: resource.uuid })), ...[...webProgramAssetManifestFiles.values()].map(path => ({ path }))],
+		[
+			...generated.map(file => ({ path: file.path, origin: 'the generated file' })),
+			...application.map(file => ({ path: file.path, origin: `Application code '${file.source}'` })),
+		],
+	);
+}
+
+// #endregion
 
 /** `ui/lib/application.ts`: the generated seam through which Application UI code is registered. */
 function serializeUiApplication(application: readonly IApplicationCodeFile[]): string {
@@ -1257,6 +1294,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 	];
 	files.sort(byPath);
 	rejectApplicationCodeCollisions(application, files.map(file => file.path));
+	rejectWebProgramAssetOutputCollisions(output, files, application);
 	return Object.freeze({ schema, files: Object.freeze(files.map(file => Object.freeze(file))), application });
 };
 
