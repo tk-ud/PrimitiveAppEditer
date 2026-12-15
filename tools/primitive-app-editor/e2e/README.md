@@ -43,6 +43,23 @@ Source Resolve or Target Merge. With the Editor not running, the harness
   State is never written to PostgreSQL, that the browser requests only the Table read API (at Load) and nothing during frames, and
   that after `stop` / `start` the backend Runtime State is the Initial State again.
 
+### Asset Resource Integration (build.asset-web-integration, Deploy Configuration.md 7.2 step 11)
+
+The fixture's Asset Registry has `assets/image/hero.png` (sprite, bound by a Sprite Renderer Binding), `assets/image/ui/hero.png`
+(the same file name in another directory, another UUID) and `assets/other/unused.bin` (not in `include.assets`); the Working Directory
+bytes cover every byte value. Before compose, `asset-check.ts` checks the Output: `ui/public/assets/<uuid>.png` / `api/Assets/<uuid>.png`
+carry the source bytes, `ui/lib/asset-manifest.json` / `api/Assets/asset-manifest.json` list exactly the selected Assets with the source
+SHA-256, the unselected Asset is absent, a rebuild is byte-identical and no Output file names a Working Directory path or `project.sqlite`.
+With the Editor not running, the harness
+
+- calls the fixture's Application Module endpoint `GET /asset-check/{uuid}`, which reads each Asset through the generated
+  `IAssetResolver.Resolve(uuid).OpenRead()` (hash = Manifest = source; unknown uuid -> `AssetNotFoundException`; no Asset HTTP endpoint);
+- opens `/asset-check` in Chromium: the Application page calls the generated `resolveAsset(uuid)`, fetches `url` and hashes the bytes in
+  the browser (hash = Manifest = source; unknown uuid -> `AssetResolveError`); the unselected Asset is not served;
+- checks that the generated page passes the resolved descriptor (url / sha256) to the Sprite Renderer Binding, not the bare `asset_uuid`.
+
+The contract test (`contract.ts`) runs the same Output and `IAssetResolver` checks against the built API, without Docker.
+
 The compose healthcheck uses `pg_isready -h 127.0.0.1` so the API (which Loads its backend Runtime from PostgreSQL at startup) starts
 only after the image's init phase (DDL / Seed) has finished.
 

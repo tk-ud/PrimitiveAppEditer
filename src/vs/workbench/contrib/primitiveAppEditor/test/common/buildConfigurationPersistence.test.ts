@@ -10,7 +10,7 @@ import {
 	BUILD_CONFIGURATION_FILE, BuildConfigurationFileError, BuildConfigurationItemKind, buildConfigurationInventory, BuildConfigurationLogSeverity, BuildConfigurationState, BuildConfigurationStore,
 	DEFAULT_BUILD_OUTPUT_PATH, IBuildConfigurationFileAccess, IBuildConfigurationInventory, initialBuildConfiguration, parseBuildConfiguration, serializeBuildConfiguration,
 } from '../../common/buildConfigurationPersistence.js';
-import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, isBuildExportApplicationCodeFile, resolveDeployTemplateInspectorView } from '../../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, IBuildSurfaceNode, isBuildExportApplicationCodeFile, isBuildExportAssetFile, resolveDeployTemplateInspectorView } from '../../common/buildExportConfiguration.js';
 import { IBuildAuthoringData } from '../../common/buildValidation.js';
 import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, DeployHost } from '../../common/deployProjection.js';
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
@@ -415,7 +415,7 @@ suite('Primitive App Editor - Build Configuration persistence (integration with 
 		const preview = rerendered.preview();
 		assert.strictEqual(preview.valid, true, preview.report.diagnostics.join('\n'));
 		const seed = preview.plan.find(planned => planned.path.endsWith(POSTGRESQL_SEED_FILE));
-		assert.ok(seed && !isBuildExportApplicationCodeFile(seed));
+		assert.ok(seed && !isBuildExportApplicationCodeFile(seed) && !isBuildExportAssetFile(seed));
 		assert.match(seed.content, /INSERT INTO [^\n]*"player"/);
 		assert.ok(!/INSERT INTO [^\n]*"enemy"/.test(seed.content), 'no Row of the excluded table');
 		assert.ok(!seed.content.includes(ROW2));

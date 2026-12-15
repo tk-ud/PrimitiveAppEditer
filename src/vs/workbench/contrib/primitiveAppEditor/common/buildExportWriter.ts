@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { localize } from '../../../../nls.js';
-import { IBuildExportPlanFile, isBuildExportApplicationCodeFile } from './buildExportConfiguration.js';
+import { IBuildExportPlanFile, isBuildExportApplicationCodeFile, isBuildExportAssetFile } from './buildExportConfiguration.js';
 import { BUILD_OUTPUT_DIRECTORY, normalizeWorkingDirectoryPath } from './buildValidation.js';
 import { BottomPanelSeverity } from './workbenchViews.js';
 
@@ -16,6 +16,8 @@ import { BottomPanelSeverity } from './workbenchViews.js';
 export interface IBuildExportFileSystem {
 	exists(path: string): Promise<boolean>;
 	write(path: string, content: string): Promise<void>;
+	/** Writes `bytes` unmodified (an Asset Resource: the bytes the Asset Manifest hashed), replacing a previous Build's file. */
+	writeBytes(path: string, bytes: Uint8Array): Promise<void>;
 	/** Copies `source` (byte for byte, unmodified) to `target`, replacing a previous Build's copy. */
 	copy(source: string, target: string): Promise<void>;
 }
@@ -60,6 +62,11 @@ export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fi
 		if (isBuildExportApplicationCodeFile(file)) {
 			await fileSystem.copy(normalizeWorkingDirectoryPath(file.source)!, path!);
 			log(localize('primitiveAppEditor.build.copied', "Application code: {0} -> {1}", file.source, file.path));
+			continue;
+		}
+		if (isBuildExportAssetFile(file)) {
+			await fileSystem.writeBytes(path!, file.bytes);
+			log(localize('primitiveAppEditor.build.assetWritten', "Asset Resource: {0} ({1} bytes)", file.path, file.bytes.byteLength));
 			continue;
 		}
 		await fileSystem.write(path!, file.content);

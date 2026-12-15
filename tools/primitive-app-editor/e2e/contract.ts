@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkBackendRuntime } from './runtime-check.ts';
+import { checkAssetOutput, checkBackendAssets } from './asset-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-contract-'));
@@ -311,12 +312,17 @@ try {
 	const fixture: any = await import(pathToFileURL(fixtureJs).href);
 	const { buildDeployFiles, functionChecks, FRONTEND_ONLY } = fixture;
 	const vectors = readVectors();
-	const { files } = buildDeployFiles([], vectors);
+	const { files, assets } = buildDeployFiles([], vectors);
 	const { checks } = functionChecks(vectors);
 	for (const [path, content] of Object.entries(files as Record<string, string>)) {
 		mkdirSync(dirname(join(outDir, path)), { recursive: true });
 		writeFileSync(join(outDir, path), content);
 	}
+	for (const [path, bytes] of Object.entries(assets as Record<string, Uint8Array>)) {
+		mkdirSync(dirname(join(outDir, path)), { recursive: true });
+		writeFileSync(join(outDir, path), bytes);
+	}
+	checkAssetOutput({ files, assets }, buildDeployFiles([], vectors), fixture, check, root);
 	const definition = JSON.parse(files['application.definition.json']);
 	const player = definition.tables.find((t: any) => t.name === 'player');
 	const statusValues = ['active', 'retired'];
@@ -358,8 +364,8 @@ try {
 	writeFileSync(join(shadowApi, 'Application', 'ShadowLinear.cs'), CORE_EXECUTOR_FUNCTION_CS);
 
 	// build.primitive-library-integration: no Application code implements a Core Primitive; the Library is copied.
-	check('Primitive Library: csharp Linear / Filter / Support copied to api/PrimitiveLibrary/, no api/Application/ code', ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs'].every(path => files[path] !== undefined)
-		&& !Object.keys(files).some(path => path.startsWith('api/Application/')), Object.keys(files).filter(path => path.startsWith('api/')).join(', '));
+	check('Primitive Library: csharp Linear / Filter / Support copied to api/PrimitiveLibrary/, no Application Function in api/Application/', ['api/PrimitiveLibrary/Linear.cs', 'api/PrimitiveLibrary/Filter.cs', 'api/PrimitiveLibrary/Support.cs'].every(path => files[path] !== undefined)
+		&& !Object.keys(files).some(path => path.startsWith('api/Application/') && files[path].includes('IApplicationFunction')), Object.keys(files).filter(path => path.startsWith('api/')).join(', '));
 
 	// build.generated-runtime-integration: the backend Runtime Loads its Initial State from PostgreSQL (DDL + Seed applied).
 	database = await startPostgres(join(work, 'postgres'));
@@ -386,6 +392,8 @@ try {
 		const frontendOnly = await request(base, 'POST', `/api/functions/${FRONTEND_ONLY}`, {}, { x: 1 });
 		check('Primitive Library (backend): a binding whose contexts do not include backend -> 404 ProblemDetails', frontendOnly.status === 404 && (frontendOnly.headers.get('content-type') ?? '').includes('application/problem+json'), `${frontendOnly.status} ${frontendOnly.text.slice(0, 300)}`);
 		await checkBackendRuntime(base, fixture, vectors, definition, check, 'Generated Function Runtime (backend)');
+		// build.asset-web-integration: the built API reads the Asset Resources copied to its output through IAssetResolver.
+		await checkBackendAssets(base, fixture, check, 'Asset (backend, IAssetResolver)');
 	});
 
 	await checkStartupRejected('Primitive Library (Application Function with a Core Primitive executor)', shadowApi, `uses the Core Primitive executor 'Linear'`);

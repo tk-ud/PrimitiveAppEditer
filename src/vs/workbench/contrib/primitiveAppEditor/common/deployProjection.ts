@@ -1011,8 +1011,8 @@ export function projectDeployScaffold(authoring: IBuildAuthoringData, input: unk
 	const { output, result } = projectApplicationOutput(authoring, input, new Map([[POSTGRESQL_WEB_APPLICATION_OUTPUT, deployOutputProjection]]));
 	const outputFiles = [...result.webProgram.files, ...result.postgresql.files].map(file => file.path);
 	const template = validateDeploy(registry, selection, output.build_target, outputFiles);
-	// Application code copies are Output files too: a Scaffold never adopts their path, and they never take a Scaffold name.
-	const applicationFiles = result.webProgram.application.map(file => file.path);
+	// Application code copies and Asset Resources are Output files too: a Scaffold never adopts their path, and they never take a Scaffold name.
+	const applicationFiles = [...result.webProgram.application, ...result.webProgram.assets].map(file => file.path);
 	const scaffold = createDeployScaffold(template, selection, outputFiles, [...existingFiles, ...applicationFiles]);
 	rejectApplicationCodeCollisions(result.webProgram.application, [...DEPLOY_SCAFFOLD_FILES, ...scaffold.files.map(file => file.path)]);
 	return Object.freeze({ output, result, scaffold });

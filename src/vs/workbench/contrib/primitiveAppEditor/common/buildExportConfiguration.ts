@@ -286,10 +286,25 @@ export interface IBuildExportApplicationCodeFile {
 	readonly scaffold: false;
 }
 
-export type IBuildExportPlanFile = IBuildExportGeneratedFile | IBuildExportApplicationCodeFile;
+/**
+ * An Asset Resource of the plan (App Editer.md 31. Asset Resource Integration): the exact bytes the Build read from the
+ * selected Asset's `source` and hashed into the Asset Manifest, written byte for byte (Derived, regenerated).
+ */
+export interface IBuildExportAssetFile {
+	/** Working Directory relative path, under `output_path`. */
+	readonly path: string;
+	readonly bytes: Uint8Array;
+	readonly scaffold: false;
+}
+
+export type IBuildExportPlanFile = IBuildExportGeneratedFile | IBuildExportApplicationCodeFile | IBuildExportAssetFile;
 
 export function isBuildExportApplicationCodeFile(file: IBuildExportPlanFile): file is IBuildExportApplicationCodeFile {
 	return 'source' in file;
+}
+
+export function isBuildExportAssetFile(file: IBuildExportPlanFile): file is IBuildExportAssetFile {
+	return 'bytes' in file;
 }
 
 export interface IBuildExportPreview {
@@ -647,6 +662,7 @@ export class BuildExportConfigurationModel {
 			const plan: IBuildExportPlanFile[] = [
 				...applicationFiles.map(file => ({ path: joinOutput(output.output_path, file.path), content: file.content, scaffold: false })),
 				...result.webProgram.application.map(file => ({ path: joinOutput(output.output_path, file.path), source: file.source, scaffold: false as const })),
+				...result.webProgram.assets.map(file => ({ path: joinOutput(output.output_path, file.path), bytes: file.bytes, scaffold: false as const })),
 				...scaffold.files.map(file => ({ path: joinOutput(output.output_path, file.path), content: file.content, scaffold: true })),
 			].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 			const compose = scaffold.files.find(file => file.requested === DEPLOY_COMPOSE_FILE);
