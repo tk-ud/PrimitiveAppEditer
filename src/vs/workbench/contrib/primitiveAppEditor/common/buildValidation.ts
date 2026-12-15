@@ -13,6 +13,7 @@ import { IFunctionBindingEntry, validateFunctionBindingAgainstRegistry, validate
 import { buildFunctionExecutionPlan, IFunctionDependencyEntry, validateFunctionDependencies } from './functionDependency.js';
 import { IFunctionExecutorCatalog, IFunctionRegistryEntry, validateFunctionRegistryConformance } from './functionRegistry.js';
 import { resolveFunctionExecutors } from './functionProgramScan.js';
+import { BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
 import { IRelationRegistryEntry, validateRelationReferences, validateRelationRegistry } from './relationRegistry.js';
@@ -44,6 +45,14 @@ export const POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE = 'ASP.NET Core API + Ne
 /** `build_target` -> the `runtime_storage_target`s it supports. A pair outside this table is rejected. */
 export const buildTargetRuntimeStorageTargets: ReadonlyMap<string, readonly string[]> = new Map([
 	[POSTGRESQL_WEB_APPLICATION_OUTPUT, Object.freeze([POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE])],
+]);
+
+/**
+ * `build_target` -> Execution Context -> environment / language / Persistence Host (App Editer 19. Execution Context, 31.
+ * Primitive Library Integration). A Context the target does not define is rejected (never reassigned to another Context).
+ */
+export const buildTargetExecutionContexts: ReadonlyMap<string, BuildTargetExecutionContexts> = new Map([
+	[POSTGRESQL_WEB_APPLICATION_OUTPUT, postgresqlWebApplicationExecutionContexts],
 ]);
 
 /**
@@ -273,9 +282,6 @@ export interface IBuildRawDataTable {
 	readonly rows: readonly IBuildRawDataRow[];
 }
 
-/** Resolves the Program (a Working Directory relative path) that implements a Registry `executor`; undefined when there is none. */
-export type BuildExecutorProgramResolver = (executor: string) => string | undefined;
-
 /**
  * The Authoring Data the Build reads. Everything is supplied by the caller (read from the Registry /
  * Raw Data / Binding / Working Directory) and is never modified.
@@ -301,8 +307,6 @@ export interface IBuildAuthoringData {
 	readonly applicationDependencyDeclaration?: string;
 	/** Code Primitive executors (`Registry executor -> Code Primitive`). */
 	readonly executorCatalog: IFunctionExecutorCatalog;
-	/** Executor -> Program path; the Build implementation decides where an executor's Program lives. */
-	readonly resolveExecutorProgram: BuildExecutorProgramResolver;
 }
 
 /** `Selected Authoring View`: what the Application Output Projection is given. */
@@ -481,8 +485,6 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 	wrap(BuildValidationStage.FunctionExecutor, () => {
 		// Registry executor -> Code Primitive: a missing executor rejects.
 		resolveFunctionExecutors(authoring.functions, authoring.executorCatalog);
-		const included = new Set(configuration.include.functions);
-		const required = new Set<string>();
 		validateFunctionBindings(authoring.bindings);
 		for (const binding of authoring.bindings) {
 			const definition = authoring.functions.find(candidate => candidate.uuid === binding.function.uuid);
@@ -491,18 +493,10 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 			}
 			// Registry Conformance (15): a referenced entry must conform to its Code Primitive contract.
 			validateFunctionRegistryConformance([definition], authoring.executorCatalog);
-			required.add(definition.executor);
 		}
-		for (const executor of [...required].sort()) {
-			const program = authoring.resolveExecutorProgram(executor);
-			if (program === undefined) {
-				throw new BuildValidationError(BuildValidationStage.FunctionExecutor, `executor '${executor}' has no Program`);
-			}
-			const path = normalizeWorkingDirectoryPath(program);
-			if (path === undefined || !included.has(path)) {
-				throw new BuildValidationError(BuildValidationStage.FunctionExecutor, `Program '${program}' of executor '${executor}' is not in include.functions`);
-			}
-		}
+		// 31. Primitive Library Integration: execution.contexts x Build Target -> (executor, language) in the Primitive Library
+		// Registry. A Core Primitive's implementation comes from the Library; no Program is required in include.functions.
+		resolvePrimitiveLibraryIntegration(authoring.bindings, authoring.functions, buildTargetExecutionContexts.get(configuration.build_target) ?? {});
 	});
 
 	wrap(BuildValidationStage.Dependency, () => {

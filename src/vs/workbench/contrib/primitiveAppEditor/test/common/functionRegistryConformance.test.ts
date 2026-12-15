@@ -74,7 +74,7 @@ function authoring(functions: readonly IFunctionRegistryEntry[], bound = FN): IB
 		relations: [],
 		functions,
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: bound }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: bound }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -84,7 +84,6 @@ function authoring(functions: readonly IFunctionRegistryEntry[], bound = FN): IB
 		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW, values: { [FATIGUE]: 1 } }] }],
 		workingDirectoryPaths: ['functions/linear.ts'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 	};
 }
 

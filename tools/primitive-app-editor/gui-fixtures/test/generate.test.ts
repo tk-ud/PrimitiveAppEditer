@@ -170,13 +170,11 @@ describe('gui-fixtures: fixtures', () => {
 		assert.deepEqual(inspection.buildValidation, { valid: true, diagnostics: [] });
 	});
 
-	test('seeded-project without functions/linear.ts is rejected by Build Function Executor Validate (the Program is what makes it valid)', async () => {
+	test('seeded-project without functions/linear.ts still passes Build Validation (Core Primitive Linear resolves from the Primitive Library, App Editer.md §31)', async () => {
 		const { directory } = await generate('seeded-project');
 		rmSync(join(directory, 'functions', 'linear.ts'));
 		const inspection = await generator.inspectFixture(directory);
-		assert.equal(inspection.buildValidation.valid, false);
-		assert.equal(inspection.buildValidation.stage, 'Function Executor Validate');
-		assert.match(inspection.buildValidation.diagnostics.join('\n'), /executor 'Linear' has no Program/);
+		assert.deepEqual(inspection.buildValidation, { valid: true, diagnostics: [] });
 	});
 
 	test('functions/linear.ts is a TypeScript Program of executor Linear (y = ax + b)', async () => {

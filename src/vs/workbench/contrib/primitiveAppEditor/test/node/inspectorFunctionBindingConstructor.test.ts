@@ -21,7 +21,7 @@ import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
 import { EnumRegistryIndex, readEnumRegistry } from '../../common/enumRegistry.js';
-import { FunctionBindingService, IFunctionBindingEntry, readFunctionBindings } from '../../common/functionBinding.js';
+import { FunctionBindingExecutionContext, FunctionBindingService, IFunctionBindingEntry, readFunctionBindings } from '../../common/functionBinding.js';
 import { FunctionDependencyService } from '../../common/functionDependency.js';
 import {
 	compareDefinition, compareOperators, functionPrimitiveConstructorValuesOf, implementedFunctionPrimitives, linearDefinition, toFunctionRegistryEntryInput,
@@ -292,9 +292,11 @@ suite('Primitive App Editor - Function Binding constructor editing (editor.funct
 		const build = async () => {
 			const context = await loadContext();
 			const { configuration, view } = validateBuild({
-				tables: context.tables, enums: [], relations: [], functions: context.functions, bindings: context.functionBindings, dependencies: [],
+				// The Build requires explicit execution.contexts (App Editer 31. Primitive Library Integration); this test is about constructor.
+				tables: context.tables, enums: [], relations: [], functions: context.functions, dependencies: [],
+				bindings: context.functionBindings.map(binding => ({ ...binding, execution: { ...binding.execution, contexts: [FunctionBindingExecutionContext.Backend] } })),
 				renderers: [], rendererBindings: [], assets: [], rawData: [], workingDirectoryPaths: ['functions/linear.ts', 'functions/compare.ts'],
-				executorCatalog: catalog, resolveExecutorProgram: executor => ({ Linear: 'functions/linear.ts', Compare: 'functions/compare.ts' } as Record<string, string>)[executor],
+				executorCatalog: catalog,
 			}, {
 				build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT, runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
 				seed_data: { include: false, raw_data: { tables: [], exclude_rows: [] } },

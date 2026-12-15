@@ -85,7 +85,7 @@ function authoring(paths: readonly string[] = Object.keys(SAMPLE_WORKING_DIRECTO
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -95,7 +95,6 @@ function authoring(paths: readonly string[] = Object.keys(SAMPLE_WORKING_DIRECTO
 		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 1 } }] }],
 		workingDirectoryPaths: [...paths].sort(),
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 	};
 }
 

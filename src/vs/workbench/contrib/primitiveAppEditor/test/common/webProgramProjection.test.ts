@@ -39,7 +39,7 @@ function authoring(tableName = 'player', schema = LogicalNamespace.Items): IBuil
 		relations: [],
 		functions: [createFunctionRegistryEntry({ uuid: FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
 		bindings: [createFunctionBindingEntry({
-			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick' },
+			uuid: BIND, index: 0, function: { uuid: FN }, constructor: {}, execution: { kind: 'tick', contexts: ['backend'] },
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
@@ -49,7 +49,6 @@ function authoring(tableName = 'player', schema = LogicalNamespace.Items): IBuil
 		rawData: [{ table_uuid: PLAYER, rows: [{ uuid: ROW1, values: { [FATIGUE]: 1 } }] }],
 		workingDirectoryPaths: ['functions/linear.ts'],
 		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
-		resolveExecutorProgram: executor => executor === 'Linear' ? 'functions/linear.ts' : undefined,
 	};
 }
 
@@ -119,8 +118,9 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		assert.match(api, /interface IApplicationFunction/);
 		assert.match(api, /MapPost\("\/api\/functions\/\{binding\}"/);
 		assert.ok(api.includes('${i + 1}'));
-		// Boundary: no dependency on the Node-side Editor API or a fixed transport to it.
-		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api));
+		// Boundary: no dependency on the Node-side Editor API or a fixed transport to it. The copied Primitive Library
+		// (namespace PrimitiveAppEditor.PrimitiveLibrary, .NET standard library only) is Core Library code, not an Editor module.
+		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api.replaceAll('PrimitiveAppEditor.PrimitiveLibrary', '')));
 	});
 
 	test('API validates Insert / Update bodies against the Definition and answers 400 ProblemDetails before any SQL', () => {
@@ -312,8 +312,9 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		}
 
 		test('the existing keys (tables / relations / functions / renderers / bindings) are byte-identical to the output before the change; registry is the added last key', () => {
-			// SHA-1 of application.definition.json produced by the Build before `registry` was added, for the same fixtures.
-			const before: [IBuildAuthoringData, string][] = [[authoring(), 'c50b1c37c118c2ba9a3b8a605fbd0f8d428c585c'], [rich(), '3001b3240898abe290ac13467f15bb89e5ede130']];
+			// SHA-1 of application.definition.json produced by the Build before `registry` was added, for the same fixtures
+			// (their bindings declare execution.contexts [backend] since build.primitive-library-integration).
+			const before: [IBuildAuthoringData, string][] = [[authoring(), '32a891c3083aea42570ebd29d90ecd7b8792d561'], [rich(), 'ee78138a150498777dd8fee1cf1ed3a1eb786082']];
 			for (const [data, expected] of before) {
 				const content = definitionFile(data);
 				const at = content.indexOf(',\n\t"registry": {');
@@ -324,15 +325,16 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		});
 
 		test('generated API (Request Validation / Definition loader / Runtime) is unchanged and reads only the existing keys', () => {
-			// SHA-1 of the generated C# files before the change, for the rich fixture.
+			// SHA-1 of the generated C# files before the change, for the rich fixture (Program.cs / FunctionRuntime.cs: as changed by
+			// build.primitive-library-integration, Core Primitives resolved from the Primitive Library).
 			const files = projectWebProgramApplicationOutput(rich(), configuration()).result.files;
 			const hashes = Object.fromEntries(['api/ApplicationDefinition.cs', 'api/RequestValidation.cs', 'api/TableRuntime.cs', 'api/Program.cs', 'api/FunctionRuntime.cs'].map(path => [path, sha1(files.find(f => f.path === path)!.content)]));
 			assert.deepStrictEqual(hashes, {
 				'api/ApplicationDefinition.cs': 'bfa95288e5f8ef5a0eb080434f2b623eed748808',
 				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
 				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
-				'api/Program.cs': 'd332255d3da5e7cfdf1971df27c8e6a04c68942b',
-				'api/FunctionRuntime.cs': '9a2cb32b1651bcd648e7a074aed0fd2885856c18',
+				'api/Program.cs': 'f92a74db96c5b23b0e20f4724c407be69f107ec7',
+				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
 			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));
 		});
