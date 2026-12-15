@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Primitive Library / Primitive Library Registry / Conformance (function.primitive-library-registry,
- *  function.primitive-library-csharp)
+ *  function.primitive-library-csharp, function.primitive-library-dart)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (17. Primitive Library, 17. Primitive Library Registry,
  *  17. Primitive Library Conformance, 18. Executor Dispatch)
  *--------------------------------------------------------------------------------------------*/
@@ -48,24 +48,27 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('the Registry holds the 32 Catalog executors, each with its typescript and csharp implementation, and passes Registry Validate', () => {
+	test('the Registry holds the 32 Catalog executors, each with its typescript, csharp and dart implementation, and passes Registry Validate', () => {
 		assert.strictEqual(primitiveLibraryRegistry.length, 32);
 		assert.deepStrictEqual(primitiveLibraryRegistry.map(entry => entry.executor).sort(), [...catalogExecutors].sort());
 		assert.deepStrictEqual(primitiveContracts.map(contract => contract.executor).sort(), [...catalogExecutors].sort());
 		for (const entry of primitiveLibraryRegistry) {
-			assert.deepStrictEqual(entry.implementations.map(implementation => implementation.language), ['typescript', 'csharp'], entry.executor);
+			assert.deepStrictEqual(entry.implementations.map(implementation => implementation.language), ['typescript', 'csharp', 'dart'], entry.executor);
 			assert.deepStrictEqual(entry.implementations[0].environments, ['editor', 'browser']);
 			assert.deepStrictEqual(entry.implementations[1], { language: 'csharp', path: `csharp/${entry.executor}.cs`, symbol: entry.executor, environments: ['dotnet'] });
+			const typescriptFile = entry.implementations[0].path.slice('typescript/'.length).replace(/\.ts$/, '');
+			assert.deepStrictEqual(entry.implementations[2], { language: 'dart', path: `dart/${typescriptFile}.dart`, symbol: entry.implementations[0].symbol, environments: ['dart'] });
 		}
 		assert.deepStrictEqual(messages(primitiveLibraryRegistry), []);
 	});
 
-	test('Registry example: Linear -> typescript/linear.ts (editor | browser) and csharp/Linear.cs (dotnet), symbol Linear', () => {
+	test('Registry example: Linear -> typescript/linear.ts (editor | browser), csharp/Linear.cs (dotnet) and dart/linear.dart (dart), symbol Linear', () => {
 		const linear = primitiveLibraryRegistry.find(entry => entry.executor === 'Linear')!;
 		assert.deepStrictEqual(linear, {
 			executor: 'Linear', category: 'math', implementations: [
 				{ language: 'typescript', path: 'typescript/linear.ts', symbol: 'Linear', environments: ['editor', 'browser'] },
 				{ language: 'csharp', path: 'csharp/Linear.cs', symbol: 'Linear', environments: ['dotnet'] },
+				{ language: 'dart', path: 'dart/linear.dart', symbol: 'Linear', environments: ['dart'] },
 			]
 		});
 	});
@@ -79,7 +82,12 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 		const csharp = resolvePrimitiveLibraryImplementation('Noise', 'csharp');
 		assert.ok(csharp.ok);
 		assert.deepStrictEqual(csharp.implementation, { language: 'csharp', path: 'csharp/Noise.cs', symbol: 'Noise', environments: ['dotnet'] });
-		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Noise', 'dart'), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
+		const dart = resolvePrimitiveLibraryImplementation('Noise', 'dart');
+		assert.ok(dart.ok);
+		assert.deepStrictEqual(dart.implementation, { language: 'dart', path: 'dart/noise.dart', symbol: 'Noise', environments: ['dart'] });
+		const withoutDart = withEntry('Noise', entry => ({ ...entry, implementations: entry.implementations.filter(implementation => implementation.language !== 'dart') }));
+		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Noise', 'dart', withoutDart), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
+		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Noise', 'flutter'), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
 	});
 
 	test('Registry Validate rejects duplicate executor, duplicate (executor, language) and duplicate path', () => {
@@ -96,7 +104,7 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 			.includes('Exp: language \'python\' is not one of typescript | csharp | dart'));
 		assert.ok(messages(withEntry('Exp', entry => ({ ...entry, implementations: [{ ...entry.implementations[0], environments: ['editor', 'node'] }] })))
 			.includes('Exp: environment \'node\' is not allowed for typescript (editor | browser)'));
-		assert.ok(messages(withEntry('Exp', entry => ({ ...entry, implementations: [...entry.implementations, { language: 'dart', path: 'dart/exp.dart', symbol: 'Exp', environments: ['flutter'] }] })))
+		assert.ok(messages(withEntry('Exp', entry => ({ ...entry, implementations: entry.implementations.map(implementation => implementation.language === 'dart' ? { ...implementation, environments: ['dart', 'flutter'] } : implementation) })))
 			.includes('Exp: environment \'flutter\' is not allowed for dart (dart)'));
 		assert.ok(messages(withEntry('Exp', entry => ({ ...entry, implementations: [{ ...entry.implementations[0], environments: [] }] })))
 			.includes('Exp: typescript implementation declares no environment'));
@@ -127,6 +135,14 @@ suite('Primitive App Editor - Primitive Library Registry (17. Primitive Library 
 		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Aggregate', 'csharp', withoutCSharp), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
 		assert.ok(messages(withEntry('Aggregate', entry => ({ ...entry, implementations: entry.implementations.map(implementation => implementation.language === 'csharp' ? { ...implementation, environments: ['dotnet', 'browser'] } : implementation) })))
 			.includes('Aggregate: environment \'browser\' is not allowed for csharp (dotnet)'));
+	});
+
+	test('Registry Validate rejects a Catalog executor without a dart implementation', () => {
+		const withoutDart = withEntry('Aggregate', entry => ({ ...entry, implementations: entry.implementations.filter(implementation => implementation.language !== 'dart') }));
+		assert.deepStrictEqual(messages(withoutDart), ['Aggregate: executor has no dart implementation']);
+		assert.deepStrictEqual(resolvePrimitiveLibraryImplementation('Aggregate', 'dart', withoutDart), { ok: false, reason: PrimitiveLibraryResolveFailure.MissingImplementation });
+		assert.ok(messages(primitiveLibraryRegistry, { resources: primitiveLibraryResources.filter(resource => resource.path !== 'dart/aggregate.dart') })
+			.includes('Aggregate: path \'dart/aggregate.dart\' does not exist in the Library Resource'));
 	});
 
 	test('Registry Validate requires the module to export the symbol and implement the executor', () => {
@@ -190,7 +206,7 @@ suite('Primitive App Editor - Primitive Library layout and Library Resource (17.
 			}
 		}
 		expected.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-		assert.strictEqual(expected.length, 66, 'support.ts + 32 executor files, Support.cs + 32 executor files');
+		assert.strictEqual(expected.length, 99, 'support.ts + 32 executor files, Support.cs + 32 executor files, support.dart + 32 executor files');
 		assert.deepStrictEqual(primitiveLibraryResources.map(resource => ({ ...resource })), expected,
 			'Library Resource drift: run node --experimental-strip-types tools/primitive-app-editor/primitive-library-resources/generate.ts');
 		assert.ok(primitiveLibraryResources.every(resource => !resource.path.startsWith('vectors/')));
@@ -229,6 +245,25 @@ suite('Primitive App Editor - Primitive Library layout and Library Resource (17.
 			for (const using of readFileSync(file, 'utf8').split('\n').filter(line => line.startsWith('using '))) {
 				assert.match(using, /^using System(\.Collections\.Generic|\.Text\.Json|\.Text\.Json\.Nodes)?;$/, file);
 			}
+		}
+	});
+
+	test('dart/ declares every Registry symbol and depends on the Dart standard library only (no Flutter SDK)', () => {
+		const files = listSources(join(libraryDir, 'dart'), '.dart');
+		assert.strictEqual(files.length, 33, 'support.dart + 32 executor files');
+		for (const entry of primitiveLibraryRegistry) {
+			const implementation = entry.implementations.find(candidate => candidate.language === 'dart')!;
+			const resource = primitiveLibraryResources.find(candidate => candidate.path === implementation.path)!;
+			assert.ok(resource, implementation.path);
+			assert.match(resource.content, new RegExp(`^final class ${implementation.symbol} \\{$`, 'm'), implementation.path);
+			assert.match(resource.content, /static Object\? evaluateArguments\(PrimitiveArguments args, PrimitiveKindBindings kinds\)/, implementation.path);
+		}
+		for (const file of files) {
+			const source = readFileSync(file, 'utf8');
+			for (const directive of source.split('\n').filter(line => /^\s*(import|export|part)\b/.test(line))) {
+				assert.match(directive, /^import ('dart:(math|convert)'( as [a-z]+)?|'[a-z_]+\.dart');$/, file);
+			}
+			assert.doesNotMatch(source, /['"](package|dart:ui|dart:io|dart:html):?/, `${file}: no package / Flutter (dart:ui) / platform import`);
 		}
 	});
 

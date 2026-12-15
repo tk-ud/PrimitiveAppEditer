@@ -1,0 +1,13 @@
+# Primitive App Editor - Primitive Library Conformance, dart runner (function.primitive-library-dart)
+# Specification SSOT: docs/primitive-app-editor/App Editer.md (17. Primitive Library Conformance)
+# Imports the Library sources (src/.../primitiveLibrary/dart/*.dart) by relative path and runs every vectors/<executor>.json
+# case with dart test. The runner lives under tools/ (never src/) and is not part of the Library Resource.
+name: primitive_library_conformance
+description: Runs the Primitive Library conformance vectors against the Dart Primitive Library.
+publish_to: none
+
+environment:
+  sdk: ^3.3.0
+
+dev_dependencies:
+  test: ^1.25.0

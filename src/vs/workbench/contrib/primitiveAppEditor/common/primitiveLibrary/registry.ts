@@ -48,8 +48,11 @@ export interface IPrimitiveLibraryRegistryEntry {
 }
 
 /**
- * One Registry entry: the TypeScript implementation (`typescript/<file>.ts`, environments editor | browser) and the C#
- * implementation (`csharp/<Executor>.cs`, class `PrimitiveAppEditor.PrimitiveLibrary.<Executor>`, environment dotnet).
+ * One Registry entry: the TypeScript implementation (`typescript/<file>.ts`, environments editor | browser), the C#
+ * implementation (`csharp/<Executor>.cs`, class `PrimitiveAppEditor.PrimitiveLibrary.<Executor>`, environment dotnet) and
+ * the Dart implementation (`dart/<file>.dart`, class `<symbol>`, environment dart = Dart VM standalone; no Build Target
+ * integrates it and flutter is never registered). The Dart symbol is the TypeScript symbol (`SetPrimitive` does not shadow
+ * dart:core `Set` either).
  */
 function libraryEntry(executor: string, category: string, file: string, symbol: string = executor): IPrimitiveLibraryRegistryEntry {
 	return Object.freeze({
@@ -58,14 +61,14 @@ function libraryEntry(executor: string, category: string, file: string, symbol: 
 		implementations: Object.freeze([
 			Object.freeze({ language: PrimitiveLibraryLanguage.TypeScript, path: `typescript/${file}.ts`, symbol, environments: Object.freeze(['editor', 'browser']) }),
 			Object.freeze({ language: PrimitiveLibraryLanguage.CSharp, path: `csharp/${executor}.cs`, symbol: executor, environments: Object.freeze(['dotnet']) }),
+			Object.freeze({ language: PrimitiveLibraryLanguage.Dart, path: `dart/${file}.dart`, symbol, environments: Object.freeze(['dart']) }),
 		]),
 	});
 }
 
 /**
  * The Registry of the 32 Catalog executors. Every executor has its TypeScript implementation (the Editor Preview Code
- * Primitive) and its C# implementation (Web Backend). The dart implementations are registered by their own bundle
- * together with their sources.
+ * Primitive), its C# implementation (Web Backend) and its Dart implementation (standalone execution / verification only).
  */
 export const primitiveLibraryRegistry: readonly IPrimitiveLibraryRegistryEntry[] = Object.freeze([
 	libraryEntry('Linear', 'math', 'linear'),
@@ -184,10 +187,9 @@ function contractFields(value: unknown): unknown {
 /**
  * Registry Validate (17. Primitive Library Registry): uniqueness of executor / (executor, language) / path, language and
  * environment values, path existence in the Library Resource, executor set = the Catalog executors, a TypeScript
- * implementation for every executor whose module exports the symbol, a csharp implementation for every executor
- * (17. Catalog: csharp is supplied for all 32 executors) and contract.ts = the TypeScript definition.
+ * implementation for every executor whose module exports the symbol, a csharp and a dart implementation for every
+ * executor (17. Catalog: csharp / dart are supplied for all 32 executors) and contract.ts = the TypeScript definition.
  * A violation rejects the Build; the Registry's own inconsistency is never compensated on the Application side.
- * Completeness of dart is validated by the bundle that adds it.
  */
 export function validatePrimitiveLibraryRegistry(registry: readonly IPrimitiveLibraryRegistryEntry[], context: IPrimitiveLibraryValidateContext): readonly IPrimitiveLibraryRegistryDiagnostic[] {
 	const diagnostics: IPrimitiveLibraryRegistryDiagnostic[] = [];
@@ -243,6 +245,9 @@ export function validatePrimitiveLibraryRegistry(registry: readonly IPrimitiveLi
 		}
 		if (!entry.implementations.some(implementation => implementation.language === PrimitiveLibraryLanguage.CSharp)) {
 			report(entry.executor, 'executor has no csharp implementation');
+		}
+		if (!entry.implementations.some(implementation => implementation.language === PrimitiveLibraryLanguage.Dart)) {
+			report(entry.executor, 'executor has no dart implementation');
 		}
 		const typescript = entry.implementations.find(implementation => implementation.language === PrimitiveLibraryLanguage.TypeScript);
 		if (!typescript) {
