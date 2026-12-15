@@ -457,6 +457,13 @@
 		],
 		"$generated": true
 	},
+	"markdown.editor.openInsertMenu.title": {
+		"message": "Insert Block",
+		"comment": [
+			"Generated from @vscode/markdown-editor/commands. Do not edit manually."
+		],
+		"$generated": true
+	},
 	"markdown.editor.insertTable.title": {
 		"message": "Insert Table",
 		"comment": [
