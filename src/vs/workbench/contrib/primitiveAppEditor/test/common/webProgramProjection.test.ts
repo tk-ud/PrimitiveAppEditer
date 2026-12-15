@@ -120,7 +120,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		assert.ok(api.includes('${i + 1}'));
 		// Boundary: no dependency on the Node-side Editor API or a fixed transport to it. The copied Primitive Library
 		// (namespace PrimitiveAppEditor.PrimitiveLibrary, .NET standard library only) is Core Library code, not an Editor module.
-		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api.replaceAll('PrimitiveAppEditor.PrimitiveLibrary', '')));
+		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api.replaceAll('PrimitiveAppEditor.PrimitiveLibrary', '').replaceAll('PrimitiveAppEditor.RuntimeLibrary', '')));
 	});
 
 	test('API validates Insert / Update bodies against the Definition and answers 400 ProblemDetails before any SQL', () => {
@@ -326,14 +326,15 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 
 		test('generated API (Request Validation / Definition loader / Runtime) is unchanged and reads only the existing keys', () => {
 			// SHA-1 of the generated C# files before the change, for the rich fixture (Program.cs / FunctionRuntime.cs: as changed by
-			// build.primitive-library-integration, Core Primitives resolved from the Primitive Library).
+			// build.primitive-library-integration, Core Primitives resolved from the Primitive Library; ApplicationDefinition.cs / Program.cs:
+			// as changed by build.generated-runtime-integration, Definition Root for the backend Runtime Load and the runtime endpoints).
 			const files = projectWebProgramApplicationOutput(rich(), configuration()).result.files;
 			const hashes = Object.fromEntries(['api/ApplicationDefinition.cs', 'api/RequestValidation.cs', 'api/TableRuntime.cs', 'api/Program.cs', 'api/FunctionRuntime.cs'].map(path => [path, sha1(files.find(f => f.path === path)!.content)]));
 			assert.deepStrictEqual(hashes, {
-				'api/ApplicationDefinition.cs': 'bfa95288e5f8ef5a0eb080434f2b623eed748808',
+				'api/ApplicationDefinition.cs': '6eeb0a37685bb3477f0358e2d69e648fa9492f25',
 				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
 				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
-				'api/Program.cs': 'f92a74db96c5b23b0e20f4724c407be69f107ec7',
+				'api/Program.cs': '02838c4133aa3794e4c9ccc428c7f77126697c22',
 				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
 			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));

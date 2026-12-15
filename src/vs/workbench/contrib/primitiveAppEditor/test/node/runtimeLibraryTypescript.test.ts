@@ -413,7 +413,7 @@ suite('Primitive App Editor - TypeScript Runtime Library: layout and Library Res
 
 	test('typescript/ is self-contained: relative imports inside typescript/ only, no Node-only global / DOM-only API', () => {
 		const files = listSources(join(libraryDir, 'typescript'), '.ts');
-		assert.deepStrictEqual(files.map(file => file.slice(file.lastIndexOf('/') + 1)), ['definition.ts', 'frame.ts', 'host.ts', 'load.ts', 'merge.ts', 'runtime.ts', 'support.ts']);
+		assert.deepStrictEqual(files.map(file => file.slice(file.lastIndexOf('/') + 1)), ['application.ts', 'definition.ts', 'frame.ts', 'host.ts', 'load.ts', 'merge.ts', 'runtime.ts', 'support.ts']);
 		for (const file of files) {
 			const source = readFileSync(file, 'utf8');
 			const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, '\'\'');

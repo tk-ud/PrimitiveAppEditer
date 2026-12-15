@@ -906,8 +906,10 @@ function composeYaml(template: IDeployTemplate, apiDockerfilePath: string, uiDoc
 		'    volumes:',
 		`      - ${database.data_volume}:/var/lib/postgresql/data`,
 		...sqlFiles.map(file => `      - ./${file}:/docker-entrypoint-initdb.d/${file}:ro`),
+		// Healthy only once the server accepts TCP connections: the image's init phase (DDL / Seed in docker-entrypoint-initdb.d) runs a
+		// socket-only temporary server, so the API (which Loads its backend Runtime from PostgreSQL at startup) never starts before the Seed.
 		'    healthcheck:',
-		'      test: ["CMD-SHELL", "pg_isready -U application -d application"]',
+		'      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U application -d application"]',
 		'      interval: 5s',
 		'      timeout: 5s',
 		'      retries: 12',

@@ -5210,8 +5210,17 @@ section:
           - "build.application-code-integration"
           - "build.application-auth-extension-contract"
           - "build.deploy"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Implementation commit 84fcf09d (PR #332): src/vs/workbench/contrib/primitiveAppEditor/common/generatedFunctionRuntime.ts emits ui/lib/runtime/ (typescript Runtime Library), ui/application.definition.json, ui/lib/function-runtime.ts only for frontend-context Bindings and api/RuntimeCore/ + api/BackendRuntime.cs only for backend-context Bindings; webProgramProjection.ts Program.cs Loads the default Instance before serving endpoints (Load reject -> exit 1), maps POST /api/runtime/frame (200/422/400) and GET /api/runtime/state under the Application policy; Runtime paths join the generated file collision check; /api/functions/{binding} unchanged"
+          - "Integration fix: runtimeLibrary/typescript/application.ts and csharp/RuntimeApplication.cs adapt application.definition.json shape to the Library Load input so Build and Load share the same validation; deployProjection.ts compose healthcheck uses pg_isready -h 127.0.0.1"
+          - "tools/primitive-app-editor/e2e/contract.ts (.NET 8, local PostgreSQL 16 via initdb/pg_ctl): Contract OK, 121 checks - every POST /api/runtime/frame result (incl. rejected frame) equals the Editor Runtime Frame Result / Next State (editorRuntimeFrames over runtime.execution-plan + runtime.loop); 400 for invalid bodies, 422 for frame reject; /api/functions/{binding} leaves Runtime State unchanged; no write-back to PostgreSQL; 401 under test auth Module; startup rejected before listening when the Initial State row is deleted"
+          - "Local frontend run (generated UI next build + next start, generated API, PostgreSQL, Chromium): /runtime-check passes every checkFrontendRuntime check - 5 step frames (one rejected) and 3 start loop frames equal the Editor Runtime, only API requests are the 2 Initial State row reads; deleted row reports load reject"
+          - "dotnet test tools/primitive-app-editor/runtime-conformance/csharp: Passed 28, Failed 0 (includes application.definition.json Plan test)"
+          - "Unit tests (transpile-client + mocha, primitiveAppEditor test/{common,node}): 627 passing incl. generatedFunctionRuntime.test.ts, webProgramProjection, primitiveLibraryIntegration, runtimeLibrary* suites; the 195 failures are the pre-existing main set caused by missing native vscode-sqlite3.node, none added"
+          - "tsc -p src/tsconfig.json --noEmit 0 errors; eslint --max-warnings 0, build/hygiene.ts and generate.ts --check pass"
+          - "CI on head 84fcf09d: Deploy E2E (Deploy Configuration.md 7.2 steps 1-9) success with docker compose, plus Compile & Hygiene, Linux Electron/Unit/Browser/Remote/Smoke, Playwright Fixture Tests, CodeQL all success"
+          - "Fixture Application code (/runtime-check page) uses only the Frontend Runtime Host contract and contains no hand-written Execution Plan / Source Resolve / Target Merge"
         remaining: []
 
   - name: "Asset Resource (Issue #288)"

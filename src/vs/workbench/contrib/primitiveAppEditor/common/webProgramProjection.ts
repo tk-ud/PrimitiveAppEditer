@@ -11,6 +11,7 @@ import { projectApplicationDefinitionRegistry } from './applicationDefinitionReg
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
+import { generatedRuntimeContexts, projectGeneratedRuntimeFiles } from './generatedFunctionRuntime.js';
 import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, postgresqlWebApplicationExecutionContexts, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 
 /**
@@ -296,10 +297,13 @@ public sealed class ApplicationDefinition
 \tpublic JsonElement Functions { get; }
 \tpublic JsonElement Renderers { get; }
 \tpublic JsonElement Bindings { get; }
+\t/// <summary>The whole <c>application.definition.json</c> (the generated Function Runtime builds its Plan from it at Load).</summary>
+\tpublic JsonElement Root { get; }
 
 \tprivate ApplicationDefinition(JsonDocument document)
 \t{
 \t\tvar root = document.RootElement;
+\t\tRoot = root.Clone();
 \t\tTables = JsonSerializer.Deserialize<List<TableDefinition>>(root.GetProperty("tables"), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 \t\tFunctions = root.GetProperty("functions").Clone();
 \t\tRenderers = root.GetProperty("renderers").Clone();
@@ -800,11 +804,63 @@ public static class ApplicationModules
 }
 `;
 
-const PROGRAM_CS = `using System.Reflection;
-using System.Text.Json;
-using ${API_NAMESPACE};
-using Npgsql;
+const BACKEND_RUNTIME_LOAD = `// Generated Function Runtime (backend): Load the default Runtime Instance (backend Plan + PostgreSQL Initial State) before any
+// endpoint is served. A Load reject stops the startup and logs the binding uuids and the reason.
+try
+{
+\tawait app.Services.GetRequiredService<BackendRuntimeHost>().LoadAsync(CancellationToken.None);
+}
+catch (Exception e)
+{
+\tvar bindings = e is RuntimeLibraryException reject ? string.Join(", ", reject.Bindings) : string.Empty;
+\tConsole.Error.WriteLine($"Generated Function Runtime (backend): Load rejected [bindings: {bindings}]: {e.Message}");
+\tEnvironment.ExitCode = 1;
+\treturn;
+}
+`;
 
+const BACKEND_RUNTIME_ENDPOINTS = `// Generated Function Runtime (backend): one frame of the default Runtime Instance per request (time is given by the Host).
+app.MapPost("/api/runtime/frame", async (HttpRequest request, BackendRuntimeHost runtime, CancellationToken cancellation) =>
+{
+\tJsonNode? body;
+\ttry
+\t{
+\t\tbody = await JsonNode.ParseAsync(request.Body, cancellationToken: cancellation);
+\t}
+\tcatch (JsonException e)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid frame request body.", detail: e.Message);
+\t}
+\tif (BackendRuntimeHost.ValidateFrameRequest(body) is { } invalid)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid frame request body.", detail: invalid);
+\t}
+\ttry
+\t{
+\t\treturn Results.Text(runtime.ExecuteFrame(body!.AsObject()).ToJson().ToJsonString(), "application/json");
+\t}
+\tcatch (RuntimeLibraryException e) when (e.Kind == RuntimeRejectKind.Frame)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Frame rejected.", detail: e.Message,
+\t\t\textensions: new Dictionary<string, object?> { ["bindings"] = e.Bindings });
+\t}
+});
+
+// Generated Function Runtime (backend): the Runtime State of the default Instance (never written back to PostgreSQL).
+app.MapGet("/api/runtime/state", (BackendRuntimeHost runtime) => Results.Text(runtime.Instance.State.ToJsonString(), "application/json"));
+
+`;
+
+/**
+ * `api/Program.cs`. With a backend generated Function Runtime (31. Generated Function Runtime: Backend Runtime Host) the default
+ * Runtime Instance is Loaded before any endpoint is served (a Load reject stops the startup) and the frame / state endpoints are
+ * mapped; they carry no authorization metadata of their own, so the Application policy applies to them.
+ */
+const programCs = (backendRuntime: boolean) => `using System.Reflection;
+using System.Text.Json;
+${backendRuntime ? 'using System.Text.Json.Nodes;\n' : ''}using ${API_NAMESPACE};
+using Npgsql;
+${backendRuntime ? 'using PrimitiveAppEditor.RuntimeLibrary;\n' : ''}
 var builder = WebApplication.CreateBuilder(args);
 // Application Code Integration: Application Modules / Functions are discovered in this assembly (api/Application/).
 var applicationAssembly = Assembly.GetExecutingAssembly();
@@ -813,7 +869,7 @@ builder.Services.AddSingleton(ApplicationDefinition.Load(Path.Combine(AppContext
 builder.Services.AddSingleton(NpgsqlDataSource.Create(builder.Configuration.GetConnectionString("Application")!));
 builder.Services.AddSingleton<TableRuntime>();
 builder.Services.AddSingleton<FunctionRuntime>();
-ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
+${backendRuntime ? 'builder.Services.AddSingleton<BackendRuntimeHost>();\n' : ''}ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
 // Authentication / Authorization Extension: only the framework services the pipeline below needs. No scheme, default
 // or policy is chosen here; with no Application registration every endpoint stays anonymous.
 builder.Services.AddAuthentication();
@@ -831,7 +887,7 @@ var app = builder.Build();
 // Primitive Library Integration: create the Function Runtime before any endpoint is served, so an Application Function
 // whose Executor is a Core Primitive executor stops the startup (no implicit override or precedence).
 app.Services.GetRequiredService<FunctionRuntime>();
-// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
+${backendRuntime ? BACKEND_RUNTIME_LOAD : ''}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
 // CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
 // Application policy applies to them and to Application endpoints alike.
 app.UseCors();
@@ -906,7 +962,7 @@ app.MapPost("/api/functions/{binding}", async (string binding, JsonElement input
 \t};
 });
 
-foreach (var module in applicationModules)
+${backendRuntime ? BACKEND_RUNTIME_ENDPOINTS : ''}foreach (var module in applicationModules)
 {
 \tmodule.MapEndpoints(app);
 }
@@ -931,7 +987,7 @@ const uiPackageJson = (dependencies: IApplicationDependencies) => `${JSON.string
 
 const UI_TSCONFIG = `${JSON.stringify({
 	compilerOptions: {
-		target: 'es2022', lib: ['dom', 'esnext'], jsx: 'preserve', module: 'esnext', moduleResolution: 'bundler',
+		target: 'es2022', lib: ['dom', 'esnext'], jsx: 'preserve', module: 'esnext', moduleResolution: 'bundler', resolveJsonModule: true,
 		strict: true, noEmit: true, esModuleInterop: true, skipLibCheck: true, isolatedModules: true, incremental: true,
 		plugins: [{ name: 'next' }],
 	},
@@ -1172,8 +1228,11 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		...projectPrimitiveLibraryFiles(resolved, 'backend', PRIMITIVE_LIBRARY_API_DIRECTORY),
 		...projectPrimitiveLibraryFiles(resolved, 'frontend', PRIMITIVE_LIBRARY_UI_DIRECTORY),
 	];
+	// 31. Generated Function Runtime: the Runtime Library and the generated Runtime Host of each Context with a Binding in the Build.
+	const definition = serializeDefinition(output, schema);
+	const runtime = projectGeneratedRuntimeFiles(resolved, definition);
 	const files: IWebProgramFile[] = [
-		{ path: WEB_PROGRAM_DEFINITION_FILE, content: serializeDefinition(output, schema) },
+		{ path: WEB_PROGRAM_DEFINITION_FILE, content: definition },
 		{ path: 'api/PrimitiveApplication.Api.csproj', content: csproj(output.program.dependencies) },
 		{ path: 'api/appsettings.json', content: APPSETTINGS },
 		{ path: 'api/ApplicationDefinition.cs', content: DEFINITION_CS },
@@ -1181,7 +1240,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/RequestValidation.cs', content: REQUEST_VALIDATION_CS },
 		{ path: 'api/FunctionRuntime.cs', content: functionRuntimeCs(resolved) },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
-		{ path: 'api/Program.cs', content: PROGRAM_CS },
+		{ path: 'api/Program.cs', content: programCs(generatedRuntimeContexts(resolved).backend) },
 		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },
 		{ path: 'ui/next.config.mjs', content: UI_NEXT_CONFIG },
@@ -1192,6 +1251,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'ui/app/page.tsx', content: UI_PAGE_TSX },
 		{ path: 'ui/lib/functions.ts', content: serializeUiFunctions(resolved) },
 		...library.map(file => ({ path: file.path, content: file.content })),
+		...runtime,
 	];
 	files.sort(byPath);
 	rejectApplicationCodeCollisions(application, files.map(file => file.path));
