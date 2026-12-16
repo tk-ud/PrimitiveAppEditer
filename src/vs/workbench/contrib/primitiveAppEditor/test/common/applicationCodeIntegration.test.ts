@@ -66,7 +66,7 @@ public sealed class InventoryModule : IApplicationModule
 	'functions/ui/application/renderers.tsx': `import type { RendererComponent } from '../lib/renderers';
 
 export const rendererComponents: Record<string, RendererComponent> = {
-	Gauge: ({ values }) => <meter value={Number(values['value'] ?? 0)} />,
+	Badge: ({ values }) => <strong>{String(values['value'] ?? '')}</strong>,
 };
 `,
 	'functions/function.json': '{}\n',
@@ -229,15 +229,20 @@ suite('Primitive App Editor - Application Code Integration', () => {
 		}
 	});
 
-	test('the generated Next.js UI routes Application pages and takes Application rendererComponents first', () => {
+	test('the generated Next.js UI routes Application pages; Application rendererComponents are Application Renderers and a Core executor registration is rejected (no precedence)', () => {
 		const { result } = projectWebProgramApplicationOutput(authoring(), configuration());
 		const application = file(result.files, 'ui/lib/application.ts');
 		assert.match(application, /import \{ rendererComponents as registered \} from '\.\.\/application\/renderers';/);
 		assert.match(application, /export const applicationRendererComponents: Readonly<Record<string, RendererComponent>> = registered;/);
 		assert.match(application, /export const applicationRoutes: readonly string\[\] = \["\/inventory"\];/);
 		const page = file(result.files, 'ui/app/page.tsx');
-		assert.match(page, /applicationRendererComponents\[renderer\.executor\] \?\? rendererComponents\[renderer\.executor\] \?\? GenericRenderer/);
 		assert.match(page, /applicationRoutes\.map/);
+		assert.match(page, /<RendererCanvas host=\{host\} \/>/);
+		// 31. Renderer Library Integration: no Application precedence over Core, no GenericRenderer fallback.
+		const renderers = file(result.files, 'ui/lib/renderers.tsx');
+		assert.ok(renderers.includes('const conflicts = registered.filter(executor => coreRendererExecutors.includes(executor));'));
+		assert.ok(renderers.includes('throw new RendererRegistrationError(conflicts);'));
+		assert.ok(!/GenericRenderer|JSON\.stringify\(values/.test(renderers + page));
 	});
 
 	test('an Application path colliding with a generated file is rejected by Build Validation; nothing is overwritten', () => {

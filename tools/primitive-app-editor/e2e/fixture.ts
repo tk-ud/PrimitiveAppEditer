@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AssetKind, createAsset, IAsset } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/assetRegistry.js';
-import { BuildAssetFileState, IBuildAssetFile, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
+import { BuildAssetFileState, BuildValidationError, IBuildAssetFile, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/buildValidation.js';
+import { debugCanvasViewport, layoutDebugCanvas } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/debugViewer.js';
 import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, projectDeployScaffold } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { createEnumRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/enumRegistry.js';
 import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
@@ -12,7 +13,11 @@ import { createFunctionDependencyEntry } from '../../../src/vs/workbench/contrib
 import { createFunctionPrimitiveExecutorCatalog, filterDefinition, linearDefinition, loadDefinition, saveDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
 import { IProjectSqliteDatabase, LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
+import { rendererCanvas } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererLibrary/contract.js';
+import { rendererBuildLogNotes } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererLibraryIntegration.js';
+import { createPrimitiveRendererExecutorCatalog } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererPrimitive.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
+import { RendererRuntime } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRuntime.js';
 import { buildRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
 import { IRuntimeFrameInput, RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
 import { RuntimePersistenceHost } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimePersistenceHost.js';
@@ -369,7 +374,8 @@ function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): I
 		dependencies: [createFunctionDependencyEntry({ uuid: RUNTIME_DEPENDENCY, source_binding: { uuid: RUNTIME_CHAIN }, target_binding: { uuid: RUNTIME_ACCUM_BINDING }, target_input: { name: 'x' } }, undefined, now)],
 		renderers: [
 			createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: [{ name: 'value', kind: 'double' }] }, undefined, now),
-			createRendererRegistryEntry({ uuid: SPRITE_RENDERER, index: 1, name: 'hero_sprite', executor: 'Sprite', inputs: [{ name: 'asset', kind: 'asset' }] }, undefined, now),
+			// The Renderer Contract inputs of the Core executor Sprite (31. Renderer Library Integration: Renderer Validate).
+			createRendererRegistryEntry({ uuid: SPRITE_RENDERER, index: 1, name: 'hero_sprite', executor: 'Sprite', inputs: [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }] }, undefined, now),
 		],
 		rendererBindings: [
 			createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { value: { address } } }, undefined, now),
@@ -709,7 +715,8 @@ function editorSnapshot(state: IRuntimeState): { entities: unknown[]; functions:
 /**
  * The Editor Runtime (runtime.execution-plan + runtime.loop, the Editor Preview semantics) over the Bindings of `context` and the
  * dependencies between them, with the Initial State built from `rows` (table uuid -> rows as the generated Table read API returns
- * them, keyed by column name) for the rows those Bindings address, then the Frame Input sequence `frames`.
+ * them, keyed by column name) for the rows those Bindings address (frontend: and the rows the Renderer Bindings address), then the
+ * Frame Input sequence `frames`.
  */
 export function editorRuntimeFrames(vectors: Readonly<Record<string, readonly IVectorCase[]>>, context: 'frontend' | 'backend', rows: Readonly<Record<string, readonly Record<string, unknown>[]>>, frames: readonly unknown[]): { readonly plan: readonly string[]; readonly initial: IComparedFrame['state']; readonly frames: readonly IComparedFrame[] } {
 	const data = authoring(vectors);
@@ -724,6 +731,17 @@ export function editorRuntimeFrames(vectors: Readonly<Record<string, readonly IV
 			}
 		}
 		addressed.add(`${binding.target.address.table_uuid}/${binding.target.address.row_uuid}`);
+	}
+	// 31. Renderer Library Integration: the frontend Initial State also holds the rows the Renderer Bindings address.
+	if (context === 'frontend') {
+		for (const binding of data.rendererBindings) {
+			for (const value of Object.values(binding.bindings)) {
+				const address = (value as { readonly address?: { readonly table_uuid: string; readonly row_uuid: string } }).address;
+				if (address) {
+					addressed.add(`${address.table_uuid}/${address.row_uuid}`);
+				}
+			}
+		}
 	}
 	const state = createRuntimeState();
 	for (const key of [...addressed].sort()) {
@@ -756,6 +774,276 @@ export function editorRuntimeFrames(vectors: Readonly<Record<string, readonly IV
 		}
 	});
 	return { plan: plan.map(step => step.binding.uuid), initial, frames: results };
+}
+
+// #endregion
+
+// #region Renderer fixture (build.renderer-library-integration, Deploy Configuration.md 7.2 step 14)
+
+/** Renderer fixture (App Editer.md 31. Renderer Library Integration): one row feeding Gauge / Text / Sprite and an Application Renderer. */
+export const RENDER_TABLE = '00000000-0000-4000-8000-0000000007a1';
+export const RENDER_ROW = '00000000-0000-4000-8000-0000000007b1';
+const RENDER_GAUGE_VALUE = '00000000-0000-4000-8000-0000000007c1';
+const RENDER_CAPTION = '00000000-0000-4000-8000-0000000007c2';
+const RENDER_POS_X = '00000000-0000-4000-8000-0000000007c3';
+const RENDER_POS_Y = '00000000-0000-4000-8000-0000000007c4';
+const RENDER_SCALE = '00000000-0000-4000-8000-0000000007c5';
+const RENDER_VISIBLE = '00000000-0000-4000-8000-0000000007c6';
+const RENDER_HIDDEN = '00000000-0000-4000-8000-0000000007c7';
+const RENDER_FN = '00000000-0000-4000-8000-0000000007f1';
+const RENDER_BOOST = '00000000-0000-4000-8000-0000000007d1';
+const RENDER_MOVE = '00000000-0000-4000-8000-0000000007d2';
+const RENDER_ZOOM = '00000000-0000-4000-8000-0000000007d3';
+const GAUGE_RENDERER = '00000000-0000-4000-8000-0000000007e1';
+const TEXT_RENDERER = '00000000-0000-4000-8000-0000000007e2';
+const HERO_RENDERER = '00000000-0000-4000-8000-0000000007e3';
+const BADGE_RENDERER = '00000000-0000-4000-8000-0000000007e4';
+export const RENDER_GAUGE_BINDING = '00000000-0000-4000-8000-0000000007e5';
+export const RENDER_TEXT_BINDING = '00000000-0000-4000-8000-0000000007e6';
+export const RENDER_HERO_BINDING = '00000000-0000-4000-8000-0000000007e7';
+export const RENDER_GHOST_BINDING = '00000000-0000-4000-8000-0000000007e8';
+export const RENDER_BADGE_BINDING = '00000000-0000-4000-8000-0000000007e9';
+/** The Core Renderer Bindings (drawn by the Editor Preview and by the generated Renderer Canvas), in Definition order. */
+export const RENDER_CORE_BINDINGS: readonly string[] = [RENDER_GAUGE_BINDING, RENDER_TEXT_BINDING, RENDER_HERO_BINDING, RENDER_GHOST_BINDING];
+export const RENDER_SEED = { gauge_value: 0.4, caption: 'hello renderer', pos_x: 40, pos_y: -20, scale: 1.5, visible: true, hidden: false };
+/** The Application Renderer executor (not a Core executor): drawn by ui/application/renderers.tsx. */
+export const APPLICATION_RENDERER_EXECUTOR = 'Badge';
+
+/** The explicit frame of /renderer-check (Runtime State change through the input-triggered Bindings). */
+export const RENDER_STEP_FRAME = { time: 1, progress: 0, input: { boost: 0.75, move: -60, zoom: 0.5 }, events: [] as unknown[] };
+/** setInput('boost', 1.5) then a Frame Loop (start / stop): the frames carry the input snapshot below. */
+export const RENDER_LOOP_INPUT = { boost: 1.5, move: -60, zoom: 0.5 };
+
+const SPRITE_CONTRACT_INPUTS = [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }];
+
+/** The Application Renderer variants of ui/application/renderers.tsx: the normal one, a Core-name registration, none for Badge. */
+export type RendererApplicationVariant = 'normal' | 'core-registration' | 'missing-executor';
+
+function rendererApplicationRenderers(variant: RendererApplicationVariant): string {
+	const badge = `\t${APPLICATION_RENDERER_EXECUTOR}: ({ renderer, values }) => <strong data-badge={renderer.name}>{\`badge:\${String(values['value'])}\`}</strong>,`;
+	const gauge = `\tGauge: ({ values }) => <meter value={Number(values['value'] ?? 0)} />,`;
+	return [
+		`import type { RendererComponent, RendererErrorListener } from '../lib/renderers';`,
+		'',
+		'// E2E Application code: the Application Renderers of the fixture (Core executors come from the generated Renderer Library).',
+		'export const rendererComponents: Record<string, RendererComponent> = {',
+		...(variant === 'missing-executor' ? [] : [badge]),
+		...(variant === 'core-registration' ? [gauge] : []),
+		'};',
+		'',
+		'// Renderer errors notified to the Application (31. Application Contract: onRendererError(binding uuid, executor, reason)).',
+		'export const onRendererError: RendererErrorListener = (binding_uuid, executor, reason) => {',
+		'\tconst errors = ((globalThis as unknown as { __paeRendererErrors?: unknown[] }).__paeRendererErrors ??= []);',
+		'\terrors.push({ binding_uuid, executor, reason });',
+		'};',
+		'',
+	].join('\n');
+}
+
+function rendererWorkingDirectory(variant: RendererApplicationVariant): Record<string, string> {
+	return {
+		'functions/ui/application/renderers.tsx': rendererApplicationRenderers(variant),
+		// The Application page drives only the generated Frontend Runtime Host and draws the generated RendererCanvas.
+		'functions/ui/app/renderer-check/page.tsx': [
+			`'use client';`,
+			'',
+			`import { useEffect, useState } from 'react';`,
+			`import { loadFrontendRuntime, type FrontendRuntimeHost } from '../../lib/function-runtime';`,
+			`import { RendererCanvas } from '../../lib/renderers';`,
+			'',
+			'// The harness drives frames through window.__paeRuntime (the Host contract: step / setInput / start / stop).',
+			'export default function RendererCheck() {',
+			'\tconst [host, setHost] = useState<FrontendRuntimeHost>();',
+			'\tconst [error, setError] = useState<string>();',
+			'\tuseEffect(() => {',
+			'\t\tloadFrontendRuntime().then(loaded => {',
+			'\t\t\t(window as unknown as { __paeRuntime?: FrontendRuntimeHost }).__paeRuntime = loaded;',
+			'\t\t\tsetHost(loaded);',
+			'\t\t}, reason => setError(String(reason)));',
+			'\t}, []);',
+			'\tif (error !== undefined) {',
+			'\t\treturn <p id="renderer-load-error">{error}</p>;',
+			'\t}',
+			'\treturn host ? <section id="renderer-check"><RendererCanvas host={host} /></section> : <p id="renderer-loading">loading</p>;',
+			'}',
+			'',
+		].join('\n'),
+	};
+}
+
+export interface IRendererAuthoringOptions {
+	/** Overrides of the renderer_registry inputs per executor (Build reject: incompatible renderer contract). */
+	readonly inputs?: Readonly<Record<string, readonly { name: string; kind: string }[]>>;
+	/** The Asset bound to the hero Sprite (Build reject: missing Asset / incompatible kind). */
+	readonly heroAsset?: string;
+}
+
+function rendererAuthoring(options: IRendererAuthoringOptions = {}, workingDirectoryPaths: readonly string[] = []): IBuildAuthoringData {
+	const now = () => new Date(NOW);
+	const column = (uuid: string, index: number, name: string, kind: TableColumnKind) => ({ uuid, index, name, kind, not_null: false, writable: true, searchable: false });
+	const table = createTableRegistryEntry({
+		uuid: RENDER_TABLE, index: 0, schema: LogicalNamespace.Items, name: 'render_check', created_at: NOW, columns: [
+			column(RENDER_GAUGE_VALUE, 0, 'gauge_value', TableColumnKind.Double), column(RENDER_CAPTION, 1, 'caption', TableColumnKind.Text),
+			column(RENDER_POS_X, 2, 'pos_x', TableColumnKind.Double), column(RENDER_POS_Y, 3, 'pos_y', TableColumnKind.Double),
+			column(RENDER_SCALE, 4, 'scale', TableColumnKind.Double), column(RENDER_VISIBLE, 5, 'visible', TableColumnKind.Bool),
+			column(RENDER_HIDDEN, 6, 'hidden', TableColumnKind.Bool),
+		],
+	});
+	const at = (column_uuid: string) => ({ address: { table_uuid: RENDER_TABLE, row_uuid: RENDER_ROW, column_uuid } });
+	// Input-triggered Linear (a = 1, b = 0) Bindings in the frontend Context: input -> render_check column (overwrite).
+	const inputBinding = (uuid: string, index: number, key: string, column_uuid: string) => createFunctionBindingEntry({
+		uuid, index, function: { uuid: RENDER_FN }, constructor: {}, execution: { kind: 'input', contexts: ['frontend'] },
+		inputs: { x: { source: 'input', key } }, target: { address: at(column_uuid).address, merge: { kind: 'overwrite' } },
+	}, undefined, now);
+	const inputs = (executor: string, fallback: readonly { name: string; kind: string }[]) => [...(options.inputs?.[executor] ?? fallback)];
+	return {
+		tables: [table],
+		enums: [],
+		relations: [],
+		functions: [createFunctionRegistryEntry({ uuid: RENDER_FN, ...toFunctionRegistryEntryInput(linearDefinition, 0) }, undefined, now)],
+		bindings: [inputBinding(RENDER_BOOST, 0, 'boost', RENDER_GAUGE_VALUE), inputBinding(RENDER_MOVE, 1, 'move', RENDER_POS_X), inputBinding(RENDER_ZOOM, 2, 'zoom', RENDER_SCALE)],
+		dependencies: [],
+		renderers: [
+			createRendererRegistryEntry({ uuid: GAUGE_RENDERER, index: 0, name: 'gauge', executor: 'Gauge', inputs: inputs('Gauge', [{ name: 'value', kind: 'double' }]) }, undefined, now),
+			createRendererRegistryEntry({ uuid: TEXT_RENDERER, index: 1, name: 'caption', executor: 'Text', inputs: inputs('Text', [{ name: 'value', kind: 'text' }]) }, undefined, now),
+			createRendererRegistryEntry({ uuid: HERO_RENDERER, index: 2, name: 'hero', executor: 'Sprite', inputs: inputs('Sprite', SPRITE_CONTRACT_INPUTS) }, undefined, now),
+			createRendererRegistryEntry({ uuid: BADGE_RENDERER, index: 3, name: 'badge', executor: APPLICATION_RENDERER_EXECUTOR, inputs: [{ name: 'value', kind: 'text' }] }, undefined, now),
+		],
+		rendererBindings: [
+			createRendererBindingEntry({ uuid: RENDER_GAUGE_BINDING, renderer: { uuid: GAUGE_RENDERER }, bindings: { value: at(RENDER_GAUGE_VALUE) } }, undefined, now),
+			createRendererBindingEntry({ uuid: RENDER_TEXT_BINDING, renderer: { uuid: TEXT_RENDERER }, bindings: { value: at(RENDER_CAPTION) } }, undefined, now),
+			createRendererBindingEntry({
+				uuid: RENDER_HERO_BINDING, renderer: { uuid: HERO_RENDERER },
+				bindings: { position_x: at(RENDER_POS_X), position_y: at(RENDER_POS_Y), scale: at(RENDER_SCALE), visible: at(RENDER_VISIBLE), asset: { asset_uuid: options.heroAsset ?? ASSET_HERO } },
+			}, undefined, now),
+			createRendererBindingEntry({ uuid: RENDER_GHOST_BINDING, renderer: { uuid: HERO_RENDERER }, bindings: { visible: at(RENDER_HIDDEN), asset: { asset_uuid: ASSET_HERO_UI } } }, undefined, now),
+			createRendererBindingEntry({ uuid: RENDER_BADGE_BINDING, renderer: { uuid: BADGE_RENDERER }, bindings: { value: at(RENDER_CAPTION) } }, undefined, now),
+		],
+		assets: fixtureAssets(),
+		assetFiles: new Map<string, IBuildAssetFile>(Object.entries(ASSET_SOURCES).map(([path, bytes]) => [path, { state: BuildAssetFileState.File, bytes }])),
+		rawData: [{
+			table_uuid: RENDER_TABLE, rows: [{
+				uuid: RENDER_ROW, values: {
+					[RENDER_GAUGE_VALUE]: RENDER_SEED.gauge_value, [RENDER_CAPTION]: RENDER_SEED.caption, [RENDER_POS_X]: RENDER_SEED.pos_x, [RENDER_POS_Y]: RENDER_SEED.pos_y,
+					[RENDER_SCALE]: RENDER_SEED.scale, [RENDER_VISIBLE]: RENDER_SEED.visible, [RENDER_HIDDEN]: RENDER_SEED.hidden,
+				},
+			}],
+		}],
+		workingDirectoryPaths: [...workingDirectoryPaths],
+		executorCatalog: createFunctionPrimitiveExecutorCatalog(),
+	};
+}
+
+function rendererConfiguration(paths: readonly string[], assets: readonly string[] = SELECTED_ASSETS): Record<string, unknown> {
+	return {
+		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
+		runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
+		seed_data: { include: true, raw_data: { tables: [RENDER_TABLE], exclude_rows: [] } },
+		include: { assets: [...assets], functions: [...paths].sort(), scripts: [], config: [] },
+		output_path: 'build/out',
+		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
+	};
+}
+
+function rendererBuild(options: IRendererAuthoringOptions, variant: RendererApplicationVariant, assets?: readonly string[]) {
+	const sources = rendererWorkingDirectory(variant);
+	const paths = Object.keys(sources).sort();
+	const data = rendererAuthoring(options, paths);
+	const baseline = prepareSchemaRelease(undefined, createSchemaSnapshot(data.tables, data.enums), { mode: SchemaReleaseRecordMode.Build }, { uuid: '00000000-0000-4000-8000-0000000007ff', createdAt: '2026-12-16T00:00:00.000Z' }).release;
+	return { sources, ...projectDeployScaffold({ ...data, schemaReleases: [baseline], latestSchemaRelease: baseline }, rendererConfiguration(paths, assets), createDeployTemplateRegistry(), []) };
+}
+
+/**
+ * The Application Output (+ Deploy Scaffold + Application code) of the Renderer fixture: path -> content, the Asset Resources
+ * (path -> bytes) and the Build Log notes of the Renderer Library Integration.
+ */
+export function buildRendererFiles(variant: RendererApplicationVariant = 'normal'): { files: Record<string, string>; assets: Record<string, Uint8Array>; buildLog: readonly string[] } {
+	const { sources, result, scaffold } = rendererBuild({}, variant);
+	const files: Record<string, string> = {};
+	for (const file of [...result.webProgram.files, ...result.postgresql.files, ...scaffold.files]) {
+		files[file.path] = file.content;
+	}
+	for (const file of result.webProgram.application) {
+		files[file.path] = (sources as Record<string, string>)[file.source];
+	}
+	const assets: Record<string, Uint8Array> = {};
+	for (const file of result.webProgram.assets) {
+		assets[file.path] = file.bytes;
+	}
+	const data = rendererAuthoring({}, Object.keys(sources));
+	return { files, assets, buildLog: rendererBuildLogNotes(data.renderers, data.rendererBindings) };
+}
+
+/**
+ * Build rejects of the Renderer Library Integration (Renderer Validate / Asset Validate): each case -> the BuildValidationError stage
+ * and message, or 'accepted' when the Build did not reject.
+ */
+export function rendererBuildRejects(): Readonly<Record<string, { readonly stage?: string; readonly message: string }>> {
+	const cases: Record<string, () => unknown> = {
+		'missing Asset (not in the Asset Registry)': () => rendererBuild({ heroAsset: ASSET_UNKNOWN }, 'normal'),
+		'missing Asset (not in include.assets)': () => rendererBuild({}, 'normal', [ASSET_HERO_UI]),
+		'incompatible Asset kind (Sprite bound to kind other)': () => rendererBuild({ heroAsset: ASSET_UNSELECTED }, 'normal', [...SELECTED_ASSETS, ASSET_UNSELECTED]),
+		'incompatible executor (Gauge renderer_registry inputs differ from the Renderer Contract)': () => rendererBuild({ inputs: { Gauge: [{ name: 'value', kind: 'text' }] } }, 'normal'),
+		'incompatible executor (Sprite renderer_registry without the Contract inputs)': () => rendererBuild({ inputs: { Sprite: [{ name: 'asset', kind: 'asset' }, { name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'tint', kind: 'text' }] } }, 'normal'),
+	};
+	const results: Record<string, { stage?: string; message: string }> = {};
+	for (const [name, run] of Object.entries(cases)) {
+		try {
+			run();
+			results[name] = { message: 'accepted' };
+		} catch (error) {
+			results[name] = error instanceof BuildValidationError ? { stage: error.stage, message: error.message } : { message: String(error) };
+		}
+	}
+	return results;
+}
+
+/** One drawn Renderer Binding as compared (Presentation semantics; pixel exactness is not required). */
+export interface IRendererCanvasSemantics {
+	readonly binding_uuid: string;
+	readonly executor: string;
+	readonly visible: boolean;
+	readonly placement: { readonly x: number; readonly y: number; readonly scale: number };
+	readonly gauge_ratio?: number;
+	readonly text?: string;
+	/** Sprite: the Asset image (Editor: the Working Directory source; generated: the resolveAsset url). */
+	readonly image?: string;
+}
+
+/**
+ * Editor Preview reference: the Editor Runtime (runtime.execution-plan + runtime.loop) over the frontend Bindings with the Initial
+ * State built from `rows` (as the generated Table read API returns them), the Frame Input sequence `frames`, then the Debug Viewer
+ * Application Canvas (Renderer Runtime with the Primitive Renderer Catalog -> layoutDebugCanvas, identity camera). The Editor Preview
+ * Loads Core Renderers only (an Application Renderer executor is a Runtime Load reject), so the Core Renderer Bindings are drawn.
+ * The Sprite image is the Asset's Working Directory source (the Editor's Host resolved Resource).
+ */
+export function editorRendererCanvas(rows: Readonly<Record<string, readonly Record<string, unknown>[]>>, frames: readonly unknown[]): readonly IRendererCanvasSemantics[] {
+	const data = rendererAuthoring();
+	const state = createRuntimeState();
+	const table = data.tables[0];
+	const row = (rows[RENDER_TABLE] ?? []).find(candidate => candidate.uuid === RENDER_ROW);
+	if (!row) {
+		throw new Error('Editor Preview reference: the render_check row was not read');
+	}
+	setRuntimeEntity(state, RENDER_TABLE, RENDER_ROW, Object.fromEntries(table.columns.filter(column => Object.prototype.hasOwnProperty.call(row, column.name)).map(column => [column.uuid, structuredClone(row[column.name])])));
+	const plan = buildRuntimeExecutionPlan(state, { functions: data.functions, bindings: data.bindings, dependencies: [], tables: data.tables, catalog: data.executorCatalog });
+	const loop = new RuntimeLoop(state, plan);
+	const core = data.rendererBindings.filter(binding => RENDER_CORE_BINDINGS.includes(binding.uuid));
+	const rendering = RendererRuntime.build(state, { renderers: data.renderers, bindings: core, tables: data.tables, assets: data.assets, catalog: createPrimitiveRendererExecutorCatalog() })
+		.withAssetResources(new Map(data.assets.map(asset => [asset.uuid, asset.source])));
+	for (const frame of frames) {
+		loop.step(structuredClone(frame) as IRuntimeFrameInput);
+	}
+	const items = rendering.project().map(projection => ({ ...projection, entities: [] }));
+	return layoutDebugCanvas({ camera: rendererCanvas.identityCamera, items }).map(item => {
+		const placement = { x: item.left - debugCanvasViewport.width / 2, y: item.top - debugCanvasViewport.height / 2, scale: item.scale };
+		const base = { binding_uuid: item.binding_uuid, executor: item.executor, visible: item.visible, placement };
+		switch (item.kind) {
+			case 'gauge': return { ...base, gauge_ratio: item.gauge, text: item.text };
+			case 'text': return { ...base, text: item.text };
+			default: return { ...base, ...(item.image === undefined ? {} : { image: item.image }) };
+		}
+	});
 }
 
 // #endregion

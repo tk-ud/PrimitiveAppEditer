@@ -41,7 +41,7 @@ const ASSET2 = '00000000-0000-4000-8000-0000000000ab';
 const MISSING = '00000000-0000-4000-8000-0000000000ff';
 const NOW = '2026-10-18T00:00:00.000Z';
 
-function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBindings: Record<string, unknown> = { sprite: { asset_uuid: ASSET } }): IBuildAuthoringData {
+function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBindings: Record<string, unknown> = { asset: { asset_uuid: ASSET } }): IBuildAuthoringData {
 	const column = { uuid: FATIGUE, index: 0, name: 'fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: true };
 	const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns: [column], created_at: NOW });
 	const enemy = createTableRegistryEntry({ uuid: ENEMY, index: 1, schema: LogicalNamespace.Items, name: 'enemy', columns: [column], created_at: NOW });
@@ -57,7 +57,7 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}, rendererBinding
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
-		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'sprite', kind: 'asset' }] }, undefined, now)],
+		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: rendererBindings }, undefined, now)],
 		assets: [
 			createAsset({ uuid: ASSET, index: 0, name: 'hero', label: 'Hero', kind: AssetKind.Sprite, source: 'assets/image/hero.png', metadata: {} }),
@@ -222,9 +222,9 @@ suite('Primitive App Editor - Build Configuration / Target Filter / Validation',
 	test('Asset Validate: an asset a Renderer Binding references must be in include.assets', () => {
 		const stage = BuildValidationStage.Asset;
 		rejects(stage, () => validateBuild(authoring(), configuration({ include: { assets: [ASSET2], functions: ['functions/linear.ts'], scripts: [], config: [] } })), /not in include\.assets/);
-		rejects(stage, () => validateBuild(authoring({}, { sprite: { asset_uuid: MISSING } }), configuration()), /not in the Asset Registry/);
+		rejects(stage, () => validateBuild(authoring({}, { asset: { asset_uuid: MISSING } }), configuration()), /not in the Asset Registry/);
 		const address = { table_uuid: PLAYER, row_uuid: ROW1, column_uuid: FATIGUE };
-		assert.ok(validateBuild(authoring({}, { sprite: { address } }), configuration({ include: { assets: [], functions: ['functions/linear.ts'], scripts: [], config: [] } })));
+		assert.ok(validateBuild(authoring({}, { asset: { address } }), configuration({ include: { assets: [], functions: ['functions/linear.ts'], scripts: [], config: [] } })));
 	});
 
 	test('validation never writes Authoring Data', () => {

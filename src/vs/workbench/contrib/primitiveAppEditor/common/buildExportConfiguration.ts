@@ -5,6 +5,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { persistenceBuildLogNotes } from './primitiveLibraryIntegration.js';
+import { rendererBuildLogNotes } from './rendererLibraryIntegration.js';
 import { ApplicationDependencyDeclarationError, DependencyOrigin, IDependencyListing, listApplicationDependencies } from './applicationDependencies.js';
 import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, createBuildConfiguration, IBuildAuthoringData, resolveApplicationDependencies } from './buildValidation.js';
 import {
@@ -325,7 +326,7 @@ export interface IBuildExportPreview {
 	readonly plan: readonly IBuildExportPlanFile[];
 	/** The launch command the Editor shows but never executes, e.g. `docker compose -f compose-001.yml up -d`. */
 	readonly startCommand: string | undefined;
-	/** Notes the Build writes to the Build Log (31. Persistence Host: the Persistence Scope mode). Empty until valid. */
+	/** Notes the Build writes to the Build Log (31. Persistence Host: the Persistence Scope mode; 31. Renderer Library Integration: Application Renderer executors). Empty until valid. */
 	readonly buildLog: readonly string[];
 }
 
@@ -698,7 +699,7 @@ export class BuildExportConfigurationModel {
 				scaffoldFiles: scaffold.files,
 				plan: Object.freeze(plan.map(file => Object.freeze(file))),
 				startCommand: compose ? composeStartCommand(compose.path) : undefined,
-				buildLog: persistenceBuildLogNotes(this.authoring.bindings, this.authoring.functions),
+				buildLog: [...persistenceBuildLogNotes(this.authoring.bindings, this.authoring.functions), ...rendererBuildLogNotes(this.authoring.renderers, this.authoring.rendererBindings)],
 			});
 		} catch (error) {
 			if (error instanceof BuildValidationError) {

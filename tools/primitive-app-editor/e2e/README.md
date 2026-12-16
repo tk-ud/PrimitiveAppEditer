@@ -56,7 +56,8 @@ With the Editor not running, the harness
   `IAssetResolver.Resolve(uuid).OpenRead()` (hash = Manifest = source; unknown uuid -> `AssetNotFoundException`; no Asset HTTP endpoint);
 - opens `/asset-check` in Chromium: the Application page calls the generated `resolveAsset(uuid)`, fetches `url` and hashes the bytes in
   the browser (hash = Manifest = source; unknown uuid -> `AssetResolveError`); the unselected Asset is not served;
-- checks that the generated page passes the resolved descriptor (url / sha256) to the Sprite Renderer Binding, not the bare `asset_uuid`.
+- checks that the Sprite Renderer Binding on the generated page (Renderer Canvas, read from the browser DOM) draws the `resolveAsset` url
+  whose bytes hash to the Manifest sha256, not the bare `asset_uuid`.
 
 The contract test (`contract.ts`) runs the same Output and `IAssetResolver` checks against the built API, without Docker.
 
@@ -109,6 +110,33 @@ kept for the whole run. The harness checks:
 - named mode: an Application Module (BearerToken, FallbackPolicy with a claim, `IPersistenceScopeProvider` = the user name) is added and
   the api image rebuilt: unauthenticated -> 401 and no claim -> 403 with the Storage unchanged; alice's Save is stored as `alice/fslot`,
   bob's Load is `not_found`, a body / header scope is ignored.
+
+## Renderer E2E (build.renderer-library-integration, Deploy Configuration.md 7.2 step 14)
+
+```
+node --experimental-strip-types tools/primitive-app-editor/e2e/renderer.ts
+```
+
+Builds the Renderer fixture (`fixture.buildRendererFiles()`: a `render_check` row bound to Gauge / Text / Sprite Renderer Bindings, a
+hidden Sprite on the second Asset, an Application Renderer `Badge`, and input-triggered Linear Bindings in `[frontend]`) with its
+Application code (`ui/application/renderers.tsx` registering only `Badge`, `/renderer-check` driving only the generated Frontend Runtime
+Host and drawing the generated `RendererCanvas`), and deploys it with docker compose; the Editor is not running. The harness checks:
+
+- Build rejects (in process): missing Asset (not in the Asset Registry / not in `include.assets`, stage Asset), incompatible Asset kind
+  (Sprite bound to kind `other`) and incompatible executor (Gauge / Sprite `renderer_registry` inputs differ from the Renderer Contract),
+  stage Renderer; the Build Log lists `Application Renderer: Badge`;
+- the Output: `ui/lib/renderer-library/` holds the projection / react sources of the used Core executors, no Renderer in `api/`, the
+  frontend Runtime with the Renderer rows in the Initial State, no `GenericRenderer` / JSON display and no hand-written Core Renderer
+  in the Application code;
+- `/` (generated page) and `/renderer-check` in Chromium: per Core Renderer Binding the DOM markers (`data-pae-renderer` /
+  `data-pae-item` / placement / `data-pae-gauge-ratio` / `data-pae-text` / `data-pae-visible`) equal the Editor Preview Application
+  Canvas (`fixture.editorRendererCanvas`: Editor Runtime + Renderer Runtime + `layoutDebugCanvas`, identity camera) for the same
+  Renderer Binding / input values / Asset; the Sprite `img` bytes hash to the Asset Manifest sha256 and the Editor's Asset source;
+- redraw: after `step(frame)` and after `setInput` + `start` / `stop` the Canvas equals the Editor Preview after the same frames; the
+  browser requests only the Table read API at Load, nothing during frames;
+- the Application Renderer is drawn through `ui/application/renderers.tsx`; a re-Build whose Application registers the Core executor
+  `Gauge` shows the `RendererRegistrationError` (no Canvas, Application notified), one without `Badge` shows a `RendererResolveError`
+  element for that Binding (Application notified) while the Core Bindings are still drawn; nothing is shown as JSON.
 
 ## Schema Migration E2E (build.schema-migration-runtime, Deploy Configuration.md 7.2 step 12)
 

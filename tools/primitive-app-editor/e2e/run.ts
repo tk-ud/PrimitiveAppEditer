@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkAssetOutput, checkBackendAssets, checkFrontendAssets } from './asset-check.ts';
+import { type IDomRendererCanvas, readRendererCanvasInPage } from './renderer-check.ts';
 import { checkBackendRuntime, checkFrontendRuntime, readRows } from './runtime-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -92,6 +93,20 @@ async function evaluateInBrowser(url: string, id = 'function-results'): Promise<
 		await page.waitForFunction((element: string) => document.getElementById(element)?.textContent !== 'pending', id, { timeout: 60_000 });
 		const text = await page.textContent(`#${id}`);
 		return { results: JSON.parse(text ?? '[]'), requests };
+	} finally {
+		await browser.close();
+	}
+}
+
+/** Opens a page of the generated UI in Chromium and reads its Renderer Canvas from the DOM markers. */
+async function renderedCanvas(url: string): Promise<IDomRendererCanvas> {
+	const { chromium }: any = await import('playwright');
+	const browser = await chromium.launch(process.env.PAE_E2E_CHROMIUM ? { executablePath: process.env.PAE_E2E_CHROMIUM } : {});
+	try {
+		const page = await browser.newPage();
+		await page.goto(url, { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => document.querySelector('[data-pae-renderer-canvas], [data-pae-runtime-error]') !== null, undefined, { timeout: 60_000 });
+		return await page.evaluate(readRendererCanvasInPage);
 	} finally {
 		await browser.close();
 	}
@@ -206,9 +221,12 @@ try {
 	const removed = await api(`/api/tables/items/player/${uuid}`, { method: 'DELETE' });
 	step('CRUD: delete removes the row', removed.status < 300 && (await api(`/api/tables/items/player/${uuid}`)).status === 404);
 
-	// 7. Next.js UI renders API results.
-	const html = await waitFor('UI', async () => { const r = await fetch('http://localhost:3000/'); return r.status === 200 ? await r.text() : undefined; });
-	step('Next.js UI is served and renders API data', html.length > 0 && /seed-player|4242\.5/.test(html));
+	// 7. Next.js UI renders API results: the generated page Loads the Frontend Runtime Host (Initial State read through the API) and its
+	// Renderer Canvas draws the Gauge Renderer Binding of the seeded player row (31. Renderer Library Integration).
+	await waitFor('UI', async () => (await fetch('http://localhost:3000/')).status === 200 ? true : undefined);
+	const canvas = await renderedCanvas('http://localhost:3000/');
+	const seededGauge = canvas.items.find(item => item.executor === 'Gauge');
+	step('Next.js UI is served and renders API data (Renderer Canvas: Gauge of the seeded row)', canvas.canvas && seededGauge?.text === '4242.5' && seededGauge.gauge_ratio === 1 && !canvas.json, JSON.stringify(canvas).slice(0, 400));
 
 	// 31. Primitive Library Integration: the same bindings in the backend (C# API) and the frontend (browser, local evaluation).
 	const backend: unknown[] = [];
@@ -250,7 +268,7 @@ try {
 	// resolveAsset(uuid).url and the generated API's IAssetResolver.OpenRead equal the Manifest sha256 and the Working Directory source.
 	await checkBackendAssets('http://localhost:8080', fixture, step, 'Asset (backend, IAssetResolver)');
 	const assetPage = await evaluateInBrowser('http://localhost:3000/asset-check', 'asset-results');
-	await checkFrontendAssets('http://localhost:3000', assetPage, html, fixture, step, 'Asset (frontend, resolveAsset)');
+	await checkFrontendAssets('http://localhost:3000', assetPage, canvas, fixture, step, 'Asset (frontend, resolveAsset)');
 
 	// 8. Application keeps running with no Editor process: the harness holds no Editor module state after this point.
 	step('Application is standalone (compose services run without the Editor)', compose(composeFile, 'ps', '--status', 'running', '-q').stdout.trim().split('\n').length >= 3);

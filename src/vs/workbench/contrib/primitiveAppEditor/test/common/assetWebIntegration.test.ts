@@ -52,7 +52,7 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}): IBuildAuthorin
 		functions: [],
 		bindings: [],
 		dependencies: [],
-		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'hero_sprite', executor: 'Sprite', inputs: [{ name: 'asset', kind: 'asset' }] }, undefined, now)],
+		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'hero_sprite', executor: 'Sprite', inputs: [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { asset: { asset_uuid: HERO } } }, undefined, now)],
 		assets: assets(),
 		assetFiles: new Map<string, IBuildAssetFile>([
@@ -146,17 +146,18 @@ suite('Primitive App Editor - PostgreSQL Web Application Output Asset delivery (
 		assert.ok(!/assets\/image|project\.sqlite|fallback\(/.test(assetsTs));
 	});
 
-	test('ui/lib/renderers.tsx resolveValues passes the resolved descriptor for asset inputs; an unresolved Asset is a render error notified to the Application', () => {
+	test('ui/lib/renderers.tsx hands asset inputs to the Renderers through resolveAsset (resolved descriptor); an unresolved Asset is a render error notified to the Application', () => {
 		const result = project();
 		const renderers = file(result, 'ui/lib/renderers.tsx');
-		assert.ok(renderers.includes(`import { resolveAsset } from './assets';`));
-		assert.ok(renderers.includes('values[input] = resolveAsset(bound.asset_uuid);'));
-		assert.ok(!renderers.includes('{ asset_uuid: bound.asset_uuid }'), 'no asset_uuid pass-through');
-		assert.ok(renderers.includes('throw new RendererValueError(binding.uuid, input, error);'));
-		const page = file(result, 'ui/app/page.tsx');
-		assert.ok(page.includes('applicationRendererErrorHandler?.(error, renderer);') && page.includes('<RendererErrorView key={binding.uuid} renderer={renderer} error={error} />'));
+		assert.ok(renderers.includes(`import { AssetResolveError, resolveAsset } from './assets';`));
+		// Core Renderer: the Projection Host resolves the Asset (resource = url); an unknown uuid cannot be resolved (Projection failure).
+		assert.ok(renderers.includes('return Object.freeze({ uuid: asset.uuid, kind: asset.kind, resource: asset.url });'));
+		assert.ok(renderers.includes('if (error instanceof AssetResolveError) {'));
+		// Application Renderer: the resolveAsset descriptor, never the bare asset_uuid.
+		assert.ok(renderers.includes(`values[name] = hasOwn(input, 'asset_uuid') ? resolveAsset((input as { readonly asset_uuid: string }).asset_uuid)`));
+		assert.ok(renderers.includes('applicationRendererErrorHandler?.(binding_uuid, executor, reason);'));
 		// Without Application renderers no handler is registered; with them the optional onRendererError export is the handler.
-		assert.ok(file(result, 'ui/lib/application.ts').includes('export const applicationRendererErrorHandler: RendererErrorHandler | undefined = undefined;'));
+		assert.ok(file(result, 'ui/lib/application.ts').includes('export const applicationRendererErrorHandler: RendererErrorListener | undefined = undefined;'));
 		const withRenderers = projectWebProgramApplicationOutput(authoring({ workingDirectoryPaths: ['functions/ui/application/renderers.tsx'] }), { ...configuration(), include: { assets: [HERO, HERO_UI], functions: ['functions/ui/application/renderers.tsx'], scripts: [], config: [] } }).result;
 		const application = file(withRenderers, 'ui/lib/application.ts');
 		assert.ok(application.includes(`import * as applicationRendererModule from '../application/renderers';`));
