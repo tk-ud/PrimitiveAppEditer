@@ -218,7 +218,7 @@ export interface ISchemaPlanInput {
 
 function text(value: ISchemaOperation['from']): string {
 	if (value === null) {
-		return '∅';
+		return 'none';
 	}
 	return Array.isArray(value) ? `[${value.join(', ')}]` : String(value);
 }
