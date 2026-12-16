@@ -12,7 +12,7 @@ import { createAssetManifest, IAssetContextLayout, IAssetProjection, IApplicatio
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
-import { generatedRuntimeContexts, projectGeneratedRuntimeFiles } from './generatedFunctionRuntime.js';
+import { generatedPersistenceContexts, generatedRuntimeContexts, IGeneratedRuntimeContexts, projectGeneratedRuntimeFiles, RUNTIME_PERSISTENCE_ENDPOINT } from './generatedFunctionRuntime.js';
 import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, postgresqlWebApplicationExecutionContexts, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 
 /**
@@ -1135,6 +1135,40 @@ app.MapGet("/api/runtime/state", (BackendRuntimeHost runtime) => Results.Text(ru
 `;
 
 /**
+ * 31. Persistence Host: Frontend Persistence Host endpoint. The whole batch is validated before any Storage Operation (400,
+ * Storage unchanged); the Persistence Scope comes only from the Application's IPersistenceScopeProvider (named mode without a
+ * scope -> 403, Storage unchanged; a body / header scope is never read). No authorization metadata of its own: the Application
+ * authorization policy applies. The Results are returned in Request order.
+ */
+const PERSISTENCE_ENDPOINT = `// Frontend Persistence Host endpoint (31. Persistence Host): the frontend Runtime's Persistence Requests, performed in order.
+app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}", async (HttpContext context, RuntimePersistence persistence, CancellationToken cancellation) =>
+{
+\tJsonNode? body;
+\ttry
+\t{
+\t\tbody = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation);
+\t}
+\tcatch (JsonException e)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid persistence request body.", detail: e.Message);
+\t}
+\tif (persistence.ValidateFrontendRequests(body, out var requests) is { } invalid)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid persistence request body.", detail: invalid);
+\t}
+\tvar scope = persistence.ScopeOf(context);
+\tif (!scope.IsResolved)
+\t{
+\t\treturn Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Persistence Scope is not available.",
+\t\t\tdetail: "The Application's IPersistenceScopeProvider gave no valid scope for this request; no Storage Operation was performed.");
+\t}
+\tvar outcome = persistence.Host.Perform(requests, scope);
+\treturn Results.Text(new JsonObject { ["results"] = new JsonArray(outcome.Results.Select(result => (JsonNode?)result).ToArray()) }.ToJsonString(), "application/json");
+});
+
+`;
+
+/**
  * `api/SchemaMigration.cs` (31. PostgreSQL Schema Migration): the Migration Runner (`migrate --plan | --apply | --adopt <seq>` through
  * the existing ENTRYPOINT) and the Schema Version Check of the serving API. It reads the releases this Output carries
  * (`Migrations/manifest.json`, copied to the publish output) and `primitive_app.schema_history`; the serving API never runs DDL.
@@ -1667,11 +1701,13 @@ public static class SchemaMigration
 /**
  * `api/Program.cs`. With a backend generated Function Runtime (31. Generated Function Runtime: Backend Runtime Host) the default
  * Runtime Instance is Loaded before any endpoint is served (a Load reject stops the startup) and the frame / state endpoints are
- * mapped; they carry no authorization metadata of their own, so the Application policy applies to them.
+ * mapped; they carry no authorization metadata of their own, so the Application policy applies to them. With a Save / Load
+ * Binding (31. Persistence Host) RuntimePersistence is registered (Persistence Scope Mode logged at startup) and, for the frontend
+ * Context, POST /api/runtime/persistence is mapped under the same policy.
  */
-const programCs = (backendRuntime: boolean) => `using System.Reflection;
+const programCs = (backendRuntime: boolean, persistence: IGeneratedRuntimeContexts) => `using System.Reflection;
 using System.Text.Json;
-${backendRuntime ? 'using System.Text.Json.Nodes;\n' : ''}using ${API_NAMESPACE};
+${backendRuntime || persistence.frontend ? 'using System.Text.Json.Nodes;\n' : ''}using ${API_NAMESPACE};
 using Npgsql;
 ${backendRuntime ? 'using PrimitiveAppEditor.RuntimeLibrary;\n' : ''}
 // 31. PostgreSQL Schema Migration: 'migrate --plan | --apply | --adopt <seq>' runs the Migration Runner instead of the server
@@ -1692,7 +1728,7 @@ builder.Services.AddSingleton<TableRuntime>();
 builder.Services.AddSingleton<FunctionRuntime>();
 // Asset Resource Integration: Asset UUID -> the Asset Resource in the publish output (no Asset HTTP endpoint is generated).
 builder.Services.AddSingleton<IAssetResolver>(services => new AssetResolver(AppContext.BaseDirectory, services.GetRequiredService<ApplicationDefinition>()));
-${backendRuntime ? 'builder.Services.AddSingleton<BackendRuntimeHost>();\n' : ''}ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
+${persistence.frontend || persistence.backend ? '// Persistence Host (31.): PostgreSQL Save Data Storage; named Persistence Scope when an Application Module registers IPersistenceScopeProvider.\nbuilder.Services.AddSingleton<RuntimePersistence>();\n' : ''}${backendRuntime ? 'builder.Services.AddSingleton<BackendRuntimeHost>();\n' : ''}ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
 // Authentication / Authorization Extension: only the framework services the pipeline below needs. No scheme, default
 // or policy is chosen here; with no Application registration every endpoint stays anonymous.
 builder.Services.AddAuthentication();
@@ -1721,7 +1757,7 @@ if (await SchemaVersionCheck.RunAsync(app.Services.GetRequiredService<NpgsqlData
 \tEnvironment.ExitCode = 1;
 \treturn;
 }
-${backendRuntime ? BACKEND_RUNTIME_LOAD : ''}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
+${persistence.frontend || persistence.backend ? '// Persistence Host (31.): the Persistence Scope Mode of this Deploy (decided by the Application Module registrations).\nConsole.WriteLine(app.Services.GetRequiredService<RuntimePersistence>().ModeNote);\n' : ''}${backendRuntime ? BACKEND_RUNTIME_LOAD : ''}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
 // CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
 // Application policy applies to them and to Application endpoints alike.
 app.UseCors();
@@ -1796,7 +1832,7 @@ app.MapPost("/api/functions/{binding}", async (string binding, JsonElement input
 \t};
 });
 
-${backendRuntime ? BACKEND_RUNTIME_ENDPOINTS : ''}foreach (var module in applicationModules)
+${backendRuntime ? BACKEND_RUNTIME_ENDPOINTS : ''}${persistence.frontend ? PERSISTENCE_ENDPOINT : ''}foreach (var module in applicationModules)
 {
 \tmodule.MapEndpoints(app);
 }
@@ -2117,7 +2153,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/FunctionRuntime.cs', content: functionRuntimeCs(resolved) },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
 		{ path: WEB_PROGRAM_API_SCHEMA_MIGRATION_FILE, content: SCHEMA_MIGRATION_CS },
-		{ path: 'api/Program.cs', content: programCs(generatedRuntimeContexts(resolved).backend) },
+		{ path: 'api/Program.cs', content: programCs(generatedRuntimeContexts(resolved).backend, generatedPersistenceContexts(resolved)) },
 		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },
 		{ path: 'ui/next.config.mjs', content: UI_NEXT_CONFIG },

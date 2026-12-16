@@ -428,7 +428,7 @@ suite('Primitive App Editor - TypeScript Runtime Library: layout and Library Res
 
 	test('drift check: the Library Resource equals the language directory sources (sorted, vectors / runners excluded)', () => {
 		const expected: { language: string; path: string; content: string }[] = [];
-		for (const [language, extension] of [['typescript', '.ts'], ['csharp', '.cs']] as const) {
+		for (const [language, extension] of [['typescript', '.ts'], ['csharp', '.cs'], ['csharpPersistenceHost', '.cs']] as const) {
 			let files: string[];
 			try {
 				files = listSources(join(libraryDir, language), extension);

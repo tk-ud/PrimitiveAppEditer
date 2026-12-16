@@ -63,6 +63,21 @@ The contract test (`contract.ts`) runs the same Output and `IAssetResolver` chec
 The compose healthcheck uses `pg_isready -h 127.0.0.1` so the API (which Loads its backend Runtime from PostgreSQL at startup) starts
 only after the image's init phase (DDL / Seed) has finished.
 
+### Persistence Host (build.persistence-host-backend)
+
+`contract.ts` also builds the Save / Load fixture (`fixture.buildPersistenceFiles()`: Save / Load Bindings in `[backend]` and in
+`[frontend]`) and runs its generated `api/` project on a second throwaway PostgreSQL cluster (`persistence-check.ts`):
+
+- `POST /api/runtime/frame`: the Requests of frame N are performed after the commit (`persistenceResults`), reflected in frame N+1;
+  a body `persistence` is 400 and a rejected frame (422) performs nothing; a same-key re-Save keeps the `registry.current` uuid;
+- `POST /api/runtime/persistence`: every invalid batch (not JSON / not an object / no `requests` list / unknown or backend-only Binding /
+  operation or key not matching the Binding / save without data / load with data / a valid Request followed by an invalid one) is 400
+  with the Storage unchanged; a valid batch returns the Results in Request order; a body / header scope is ignored;
+- named mode (test Application Module registering `IPersistenceScopeProvider`): stored key = scope + '/' + key, another scope does not
+  see it, no / invalid scope -> 403 with the Storage unchanged, the default backend Instance has no scope (Save failed + diagnostics);
+- Application authorization policy (test Module, FallbackPolicy with a required claim): 401 unauthenticated, 403 without the claim,
+  both with the Storage unchanged; 200 when authorized.
+
 ## Schema Migration E2E (build.schema-migration-runtime, Deploy Configuration.md 7.2 step 12)
 
 ```
