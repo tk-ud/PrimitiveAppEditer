@@ -194,7 +194,7 @@ suite('Primitive App Editor - Generated Function Runtime (31. Generated Function
 		const frontend = content(FRONTEND_RUNTIME_HOST_FILE)!;
 		assert.match(frontend, /import type \{ IRuntimePersistenceTransport \} from '\.\/runtime\/persistence';/);
 		assert.match(frontend, /function persistenceTransport\(init: RequestInit \| undefined\): IRuntimePersistenceTransport/);
-		assert.ok(frontend.includes("await fetch(`${API_BASE}/api/runtime/persistence`, { cache: 'no-store', ...init, method: 'POST', headers, body: JSON.stringify({ requests }) })"), 'POST of the batch with the Application request options');
+		assert.ok(frontend.includes('await fetch(`${API_BASE}/api/runtime/persistence`, { cache: \'no-store\', ...init, method: \'POST\', headers, body: JSON.stringify({ requests }) })'), 'POST of the batch with the Application request options');
 		assert.match(frontend, /if \(!response\.ok\) \{[\s\S]*throw new Error/, '4xx / 5xx rejects (the Library marks the batch failed)');
 		assert.match(frontend, /\t\tpersistence: persistenceTransport\(options\.init\),/);
 		assert.doesNotMatch(frontend, /localStorage|sessionStorage|indexedDB|scope/i, 'no browser storage; the browser never names a scope');

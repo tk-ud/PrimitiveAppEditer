@@ -11,12 +11,11 @@ import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../../src/
 import { createFunctionDependencyEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, filterDefinition, linearDefinition, loadDefinition, saveDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
-import { LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
+import { IProjectSqliteDatabase, LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
 import { buildRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
 import { IRuntimeFrameInput, RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
 import { RuntimePersistenceHost } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimePersistenceHost.js';
-import type { IProjectSqliteDatabase } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeState.js';
 import { createSchemaSnapshot, prepareSchemaRelease, SchemaReleaseRecordMode } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/schemaRelease.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
