@@ -18,6 +18,7 @@ import { IEnumRegistryEntry } from './enumRegistry.js';
 import { IFunctionBindingEntry } from './functionBinding.js';
 import { IFunctionDependencyEntry } from './functionDependency.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
+import { IPostgresqlSchemaRelease } from './postgresqlProjection.js';
 import { IRelationRegistryEntry } from './relationRegistry.js';
 import { IRendererBindingEntry, IRendererRegistryEntry } from './rendererRegistry.js';
 import { ITableRegistryEntry } from './tableRegistry.js';
@@ -46,6 +47,11 @@ export interface IApplicationDefinition {
 		readonly relations: readonly IRelationRegistryEntry[];
 		readonly functions: readonly IFunctionRegistryEntry[];
 		readonly renderers: readonly IRendererRegistryEntry[];
+		/**
+		 * The recorded Schema Releases in seq order (31. PostgreSQL Schema Migration): Schema History baseline and Migration
+		 * files of the PostgreSQL Output. Read from project.sqlite only; empty before the Build command records the baseline.
+		 */
+		readonly releases?: readonly IPostgresqlSchemaRelease[];
 	};
 	/** Seed Raw Data selected by the Build Target Filter. */
 	readonly data: {
@@ -95,7 +101,7 @@ export function createApplicationOutput(view: ISelectedAuthoringView, configurat
 		runtime_storage_target: configuration.runtime_storage_target,
 		output_path: configuration.output_path,
 		definition: Object.freeze({
-			schema: Object.freeze({ tables: view.tables, enums: view.enums, relations: view.relations, functions: view.functions, renderers: view.renderers }),
+			schema: Object.freeze({ tables: view.tables, enums: view.enums, relations: view.relations, functions: view.functions, renderers: view.renderers, releases: view.schemaReleases }),
 			data: Object.freeze({ seed: view.rawData }),
 			binding: Object.freeze({ functions: view.bindings, dependencies: view.dependencies, renderers: view.rendererBindings }),
 		}),

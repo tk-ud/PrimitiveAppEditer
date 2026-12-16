@@ -31,6 +31,8 @@ export const enum PostgresqlProjectionStage {
 	TableColumnResolve = 'Table / Column Resolve',
 	KindDispatch = 'Kind Dispatch',
 	ValueRelationResolve = 'Value / Relation Resolve',
+	/** 31. PostgreSQL Schema Migration: the recorded Schema Releases the Output carries. */
+	SchemaHistory = 'Schema History',
 }
 
 export class PostgresqlProjectionError extends Error {
@@ -396,19 +398,128 @@ export interface IPostgresqlProjectionFile {
 /** The PostgreSQL Projection of an Application Output. */
 export interface IPostgresqlProjection {
 	readonly schema: IPostgresqlSchema;
-	/** `001_init_postgresql.sql` (DDL) then `002_seed_data.sql` (DML). The seed file is omitted when no Raw Data is selected. */
+	/**
+	 * `001_init_postgresql.sql` (DDL + Schema History baseline), `002_seed_data.sql` (DML; omitted when no Raw Data is selected)
+	 * and the Schema Migration files `api/Migrations/` (31. PostgreSQL Schema Migration), sorted by path.
+	 */
 	readonly files: readonly IPostgresqlProjectionFile[];
+}
+
+// #endregion
+
+// #region Schema History / Migration files (31. PostgreSQL Schema Migration)
+
+/**
+ * One recorded Schema Release as the Output carries it (frozen in project.sqlite `schema_release`; the Build only reads it).
+ * `snapshot` is the canonical Snapshot JSON whose UTF-8 bytes `snapshot_sha256` hashes; `migration_sql` is empty for seq 1.
+ */
+export interface IPostgresqlSchemaRelease {
+	readonly seq: number;
+	readonly uuid: string;
+	readonly snapshot: string;
+	readonly snapshot_sha256: string;
+	readonly migration_sql: string;
+	readonly migration_sha256: string;
+}
+
+/** The Core fixed schema of the Schema History (Logical Namespaces are `items` / `logs` only, so it never collides). */
+export const SCHEMA_HISTORY_SCHEMA = 'primitive_app';
+export const SCHEMA_HISTORY_TABLE = 'schema_history';
+
+/**
+ * `primitive_app.schema_history` (Required Runtime Schema, Core owned): one row per applied release. The same DDL is used by
+ * `001_init_postgresql.sql` and by the generated Migration Runner's `--adopt`.
+ */
+export const SCHEMA_HISTORY_DDL = [
+	`CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(SCHEMA_HISTORY_SCHEMA)};`,
+	'',
+	`CREATE TABLE IF NOT EXISTS ${quoteIdentifier(SCHEMA_HISTORY_SCHEMA)}.${quoteIdentifier(SCHEMA_HISTORY_TABLE)} (`,
+	'\t"seq" INTEGER PRIMARY KEY,',
+	'\t"uuid" UUID NOT NULL,',
+	'\t"snapshot_sha256" TEXT NOT NULL,',
+	'\t"migration_sha256" TEXT NOT NULL,',
+	`\t"mode" TEXT NOT NULL CHECK ("mode" IN ('init', 'migrate', 'adopt')),`,
+	'\t"applied_at" TIMESTAMPTZ NOT NULL DEFAULT now()',
+	');',
+].join('\n');
+
+/** Output directory of the Migration files (copied to the API publish output). */
+export const SCHEMA_MIGRATIONS_DIRECTORY = 'api/Migrations/';
+export const SCHEMA_MIGRATIONS_MANIFEST_FILE = `${SCHEMA_MIGRATIONS_DIRECTORY}manifest.json`;
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+function checkSchemaReleases(releases: readonly IPostgresqlSchemaRelease[]): void {
+	releases.forEach((release, index) => {
+		const where = `Schema Release ${release.seq}`;
+		if (release.seq !== index + 1) {
+			throw new PostgresqlProjectionError(PostgresqlProjectionStage.SchemaHistory, `the Schema Releases are not contiguous at seq ${release.seq} (expected ${index + 1})`);
+		}
+		if (!isRegistryUuid(release.uuid) || !SHA256_HEX.test(release.snapshot_sha256) || !SHA256_HEX.test(release.migration_sha256)) {
+			throw new PostgresqlProjectionError(PostgresqlProjectionStage.SchemaHistory, `${where} has a malformed uuid or sha256`);
+		}
+		if ((release.seq === 1) !== (release.migration_sql.length === 0)) {
+			throw new PostgresqlProjectionError(PostgresqlProjectionStage.SchemaHistory, `${where}: only the baseline (seq 1) has an empty Migration SQL`);
+		}
+	});
+}
+
+/**
+ * The Schema History part of `001_init_postgresql.sql`: the table and the baseline row of the latest release (mode `init`).
+ * Without a recorded release only the table is created (the Build command records the baseline before it writes).
+ */
+export function generateSchemaHistoryInit(releases: readonly IPostgresqlSchemaRelease[]): string {
+	checkSchemaReleases(releases);
+	const latest = releases.at(-1);
+	const lines = ['-- Schema History (App Editer.md 31. PostgreSQL Schema Migration): the release this database was created from.', SCHEMA_HISTORY_DDL];
+	if (latest) {
+		lines.push('', `INSERT INTO ${quoteIdentifier(SCHEMA_HISTORY_SCHEMA)}.${quoteIdentifier(SCHEMA_HISTORY_TABLE)} ("seq", "uuid", "snapshot_sha256", "migration_sha256", "mode") VALUES (${latest.seq}, ${textLiteral(normalizeRegistryUuid(latest.uuid))}, ${textLiteral(latest.snapshot_sha256)}, ${textLiteral(latest.migration_sha256)}, 'init');`);
+	}
+	return `${lines.join('\n')}\n`;
+}
+
+/**
+ * `api/Migrations/manifest.json` (every release `{ seq, uuid, snapshot_sha256, snapshot_file, migration_file, migration_sha256 }`
+ * in seq order), `api/Migrations/<seq>.sql` (seq >= 2, the frozen SQL byte for byte) and `api/Migrations/<seq>.snapshot.json`
+ * (the canonical Snapshot the Runner checks the database catalog against). Deterministic: depends only on the releases.
+ */
+export function projectSchemaMigrationFiles(releases: readonly IPostgresqlSchemaRelease[]): readonly IPostgresqlProjectionFile[] {
+	checkSchemaReleases(releases);
+	const files: IPostgresqlProjectionFile[] = [];
+	const manifest = releases.map(release => {
+		const snapshotFile = `${release.seq}.snapshot.json`;
+		const migrationFile = release.seq === 1 ? null : `${release.seq}.sql`;
+		files.push({ path: `${SCHEMA_MIGRATIONS_DIRECTORY}${snapshotFile}`, content: release.snapshot });
+		if (migrationFile) {
+			files.push({ path: `${SCHEMA_MIGRATIONS_DIRECTORY}${migrationFile}`, content: release.migration_sql });
+		}
+		return {
+			seq: release.seq,
+			uuid: normalizeRegistryUuid(release.uuid),
+			snapshot_sha256: release.snapshot_sha256,
+			snapshot_file: snapshotFile,
+			migration_file: migrationFile,
+			migration_sha256: release.migration_sha256,
+		};
+	});
+	files.push({ path: SCHEMA_MIGRATIONS_MANIFEST_FILE, content: `${JSON.stringify(manifest, null, '\t')}\n` });
+	return files.map(file => Object.freeze(file));
 }
 
 /** `build_target` 'PostgreSQL Web Application Output': the Application Output -> PostgreSQL Projection. */
 export const postgresqlApplicationOutputProjection: ApplicationOutputProjection<IPostgresqlProjection> = (output: IApplicationOutput) => {
 	const entries = output.definition.schema.tables;
 	const schema = projectPostgresqlSchema(entries);
-	const files: IPostgresqlProjectionFile[] = [Object.freeze({ path: POSTGRESQL_INIT_FILE, content: generatePostgresqlDdl(schema) })];
+	const releases = output.definition.schema.releases ?? [];
+	// 001 = the latest release's whole schema (the Registry equals it once the Build command recorded) + the Schema History baseline.
+	const init = `${generatePostgresqlDdl(schema)}\n${generateSchemaHistoryInit(releases)}`;
+	const files: IPostgresqlProjectionFile[] = [Object.freeze({ path: POSTGRESQL_INIT_FILE, content: init })];
 	const seed = generatePostgresqlSeedDml(schema, entries, output.definition.data.seed, output.definition.schema.enums);
 	if (seed.length > 0) {
 		files.push(Object.freeze({ path: POSTGRESQL_SEED_FILE, content: seed }));
 	}
+	files.push(...projectSchemaMigrationFiles(releases));
+	files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 	return Object.freeze({ schema, files: Object.freeze(files) });
 };
 

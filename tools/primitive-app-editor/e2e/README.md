@@ -63,6 +63,32 @@ The contract test (`contract.ts`) runs the same Output and `IAssetResolver` chec
 The compose healthcheck uses `pg_isready -h 127.0.0.1` so the API (which Loads its backend Runtime from PostgreSQL at startup) starts
 only after the image's init phase (DDL / Seed) has finished.
 
+## Schema Migration E2E (build.schema-migration-runtime, Deploy Configuration.md 7.2 step 12)
+
+```
+node --experimental-strip-types tools/primitive-app-editor/e2e/migration.ts
+```
+
+`migration-fixture.ts` keeps a Project's Registry and append-only Schema Releases (the Registry Service record,
+`prepareSchemaRelease`) and runs the Build command (`recordBuildSchemaRelease`, then Build Validation + Output + Scaffold). The Output
+carries `001_init_postgresql.sql` (latest release schema + `primitive_app.schema_history` baseline row, mode `init`) and
+`api/Migrations/` (`manifest.json`, `<seq>.snapshot.json`, frozen `<seq>.sql`). On a real docker compose, **keeping the database
+volume for the whole run**, the harness
+
+- deploys v1 (`items.member`), inserts rows through the API and creates Application owned objects (table, extra column, index);
+- v2 (table / column rename, Column Add, Conditional `accept` unique): Build without Decisions is refused, the release is recorded with
+  `accept`, rebuilt (the adopted Compose YAML is not re-scaffolded) and updated with Deploy Configuration.md 5 (`build`, `stop api ui`,
+  `run --rm api migrate --plan`, `migrate --apply`, `up -d`); rows are kept, CRUD works on the new schema, a re-run of `--apply`
+  is a no-op, Application owned objects are untouched;
+- Schema Version Check: the new API on the old schema and the old (v1) API image on the new schema refuse to start;
+- Destructive Column Remove without `drop` and a Rejected kind change are refused by the record and the Build;
+- v3 (Conditional `accept` NOT NULL) with a NULL row: `--apply` fails and rolls back (data, catalog and `schema_history` unchanged),
+  the new API still refuses to start; after the operator fixes the data `--apply` succeeds;
+- `--adopt`: a deploy whose `001` predates Schema Migration (DDL only) is refused by `--apply` / the API start, `--adopt 2` is refused
+  (catalog does not satisfy release 2), `--adopt 1` registers it and `--apply` brings it to the latest release with its rows kept.
+
+Only the `database` and `api` services are started (the UI is not part of the Migration).
+
 ## Generated C# contract test (build.web-program-value-conformance)
 
 ```

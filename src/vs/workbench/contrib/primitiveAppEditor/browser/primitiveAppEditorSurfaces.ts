@@ -438,7 +438,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			}
 			button.addEventListener('click', () => {
 				button.disabled = true;
-				appEditor.exportBuild(preview.plan, model.configuration()).then(() => render(), error => {
+				appEditor.exportBuild(preview.plan, model.configuration(), schemaReleases => model.planWithSchemaReleases(schemaReleases, existing)).then(() => render(), error => {
 					appEditor.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
 					button.disabled = false;
 				});

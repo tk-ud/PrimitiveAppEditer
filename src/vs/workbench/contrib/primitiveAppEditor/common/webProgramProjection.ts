@@ -6,7 +6,7 @@
 import { IApplicationDependencies, NpmDependencySection, projectNpmSection, projectNuGetPackageReferences } from './applicationDependencies.js';
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
 import { BuildValidationError, BuildValidationStage, IBuildAuthoringData, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
-import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema } from './postgresqlProjection.js';
+import { getPostgresqlUniqueConstraintName, IPostgresqlSchema, projectPostgresqlSchema, SCHEMA_HISTORY_DDL } from './postgresqlProjection.js';
 import { projectApplicationDefinitionRegistry } from './applicationDefinitionRegistry.js';
 import { createAssetManifest, IAssetContextLayout, IAssetProjection, IApplicationDefinitionAsset, projectApplicationDefinitionAssets, rejectAssetOutputCollisions, serializeAssetManifest } from './assetManifest.js';
 import { EnumRegistryIndex } from './enumRegistry.js';
@@ -221,6 +221,9 @@ function rejectWebProgramAssetOutputCollisions(projection: IAssetProjection, gen
 
 /** The generated frontend Asset resolver module (imports `ui/lib/asset-manifest.json`). */
 export const WEB_PROGRAM_UI_ASSETS_FILE = 'ui/lib/assets.ts';
+/** The generated Migration Runner / Schema Version Check (31. PostgreSQL Schema Migration). */
+export const WEB_PROGRAM_API_SCHEMA_MIGRATION_FILE = 'api/SchemaMigration.cs';
+
 /** The generated backend Asset resolver (`IAssetResolver`, DI registered by Program.cs). */
 export const WEB_PROGRAM_API_ASSET_RESOLVER_FILE = 'api/AssetResolver.cs';
 
@@ -527,6 +530,12 @@ ${projectNuGetPackageReferences(dependencies, '\t\t')}
 \t</ItemGroup>
 \t<ItemGroup>
 \t\t<Content Include="../${WEB_PROGRAM_DEFINITION_FILE}" Link="${WEB_PROGRAM_DEFINITION_FILE}" CopyToOutputDirectory="PreserveNewest" />
+\t</ItemGroup>
+\t<!-- Schema Migration: the Schema Releases (Migrations/manifest.json, <seq>.snapshot.json, <seq>.sql) are copied to the build / publish output; the Migration Runner and the Schema Version Check read them from the base directory. -->
+\t<ItemGroup>
+\t\t<Content Remove="Migrations/**" />
+\t\t<None Remove="Migrations/**" />
+\t\t<Content Include="Migrations/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 \t</ItemGroup>
 \t<!-- Asset Resource Integration: the Asset Resources and the Asset Manifest (Assets/) are copied to the build / publish output; IAssetResolver reads them from the base directory. -->
 \t<ItemGroup>
@@ -1126,6 +1135,536 @@ app.MapGet("/api/runtime/state", (BackendRuntimeHost runtime) => Results.Text(ru
 `;
 
 /**
+ * `api/SchemaMigration.cs` (31. PostgreSQL Schema Migration): the Migration Runner (`migrate --plan | --apply | --adopt <seq>` through
+ * the existing ENTRYPOINT) and the Schema Version Check of the serving API. It reads the releases this Output carries
+ * (`Migrations/manifest.json`, copied to the publish output) and `primitive_app.schema_history`; the serving API never runs DDL.
+ */
+const SCHEMA_MIGRATION_CS = `using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Npgsql;
+
+namespace ${API_NAMESPACE};
+
+/// <summary>
+/// One Schema Release of this Output (App Editer.md 31. PostgreSQL Schema Migration): <c>Migrations/manifest.json</c> entry with its
+/// canonical Snapshot and frozen Migration SQL, both checked against their sha256 when loaded.
+/// </summary>
+public sealed record SchemaRelease(int Seq, Guid Uuid, string SnapshotSha256, string MigrationSha256, string? MigrationFile, JsonElement Snapshot, string MigrationSql);
+
+/// <summary>One <c>primitive_app.schema_history</c> row.</summary>
+public sealed record SchemaHistoryRow(int Seq, Guid Uuid, string SnapshotSha256, string MigrationSha256, string Mode);
+
+public sealed class SchemaMigrationException(string message) : Exception(message);
+
+/// <summary>The Schema Releases carried by this Output (<c>Migrations/</c> in the publish output), in seq order.</summary>
+public sealed class SchemaReleaseManifest
+{
+\tpublic const string Directory = "Migrations";
+
+\tpublic IReadOnlyList<SchemaRelease> Releases { get; }
+
+\tpublic SchemaRelease? Latest => Releases.Count == 0 ? null : Releases[^1];
+
+\tprivate SchemaReleaseManifest(IReadOnlyList<SchemaRelease> releases) => Releases = releases;
+
+\tstatic string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+\t/// <summary>Reads and verifies the manifest: contiguous seq, Snapshot / Migration SQL bytes matching their sha256.</summary>
+\tpublic static SchemaReleaseManifest Load(string baseDirectory)
+\t{
+\t\tvar directory = Path.Combine(baseDirectory, Directory);
+\t\tvar manifestPath = Path.Combine(directory, "manifest.json");
+\t\tif (!File.Exists(manifestPath))
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"the Output has no {Directory}/manifest.json");
+\t\t}
+\t\tusing var manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));
+\t\tvar releases = new List<SchemaRelease>();
+\t\tforeach (var entry in manifest.RootElement.EnumerateArray())
+\t\t{
+\t\t\tvar seq = entry.GetProperty("seq").GetInt32();
+\t\t\tif (seq != releases.Count + 1)
+\t\t\t{
+\t\t\t\tthrow new SchemaMigrationException($"{Directory}/manifest.json is not contiguous at seq {seq}");
+\t\t\t}
+\t\t\tvar snapshotSha256 = entry.GetProperty("snapshot_sha256").GetString()!;
+\t\t\tvar snapshotBytes = File.ReadAllBytes(Path.Combine(directory, entry.GetProperty("snapshot_file").GetString()!));
+\t\t\tif (Sha256(snapshotBytes) != snapshotSha256)
+\t\t\t{
+\t\t\t\tthrow new SchemaMigrationException($"release {seq}: the snapshot does not match its snapshot_sha256 (the Output was modified)");
+\t\t\t}
+\t\t\tvar migrationSha256 = entry.GetProperty("migration_sha256").GetString()!;
+\t\t\tvar migrationFile = entry.GetProperty("migration_file").ValueKind == JsonValueKind.Null ? null : entry.GetProperty("migration_file").GetString();
+\t\t\tvar migrationBytes = migrationFile is null ? Array.Empty<byte>() : File.ReadAllBytes(Path.Combine(directory, migrationFile));
+\t\t\tif (Sha256(migrationBytes) != migrationSha256)
+\t\t\t{
+\t\t\t\tthrow new SchemaMigrationException($"release {seq}: the Migration SQL does not match its migration_sha256 (the Output was modified)");
+\t\t\t}
+\t\t\tusing var snapshot = JsonDocument.Parse(snapshotBytes);
+\t\t\treleases.Add(new SchemaRelease(seq, Guid.Parse(entry.GetProperty("uuid").GetString()!), snapshotSha256, migrationSha256, migrationFile, snapshot.RootElement.Clone(), Encoding.UTF8.GetString(migrationBytes)));
+\t\t}
+\t\tif (releases.Count == 0)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"{Directory}/manifest.json lists no Schema Release (Build records the baseline before it writes the Output)");
+\t\t}
+\t\treturn new SchemaReleaseManifest(releases);
+\t}
+
+\tpublic SchemaRelease? Find(int seq) => seq >= 1 && seq <= Releases.Count ? Releases[seq - 1] : null;
+}
+
+public enum SchemaHistoryState
+{
+\t/// <summary>No <c>primitive_app.schema_history</c> or no row.</summary>
+\tMissing,
+\t/// <summary>The latest row is the latest release of this Output.</summary>
+\tCurrent,
+\t/// <summary>The database is at an older release of this Output.</summary>
+\tOlder,
+\t/// <summary>The database has a release this Output does not know (newer Application).</summary>
+\tNewer,
+\t/// <summary>A row's uuid / sha256 differs from this Output's release of the same seq.</summary>
+\tDiverged,
+}
+
+/// <summary>
+/// Schema History and Catalog checks shared by the Migration Runner and the Schema Version Check. The catalog is only compared with
+/// a release Snapshot (never read back into a Schema); objects outside the Snapshot are ignored.
+/// </summary>
+public static class SchemaHistory
+{
+\tpublic const string Table = "\\"primitive_app\\".\\"schema_history\\"";
+
+\t/// <summary>Same DDL as <c>001_init_postgresql.sql</c>.</summary>
+\tpublic const string Ddl = ${csharpVerbatim(SCHEMA_HISTORY_DDL)};
+
+\tpublic static async Task<IReadOnlyList<SchemaHistoryRow>?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellation)
+\t{
+\t\tawait using (var exists = new NpgsqlCommand("SELECT to_regclass('primitive_app.schema_history') IS NOT NULL", connection, transaction))
+\t\t{
+\t\t\tif (!(bool)(await exists.ExecuteScalarAsync(cancellation))!)
+\t\t\t{
+\t\t\t\treturn null;
+\t\t\t}
+\t\t}
+\t\tvar rows = new List<SchemaHistoryRow>();
+\t\tawait using var command = new NpgsqlCommand($"SELECT \\"seq\\", \\"uuid\\", \\"snapshot_sha256\\", \\"migration_sha256\\", \\"mode\\" FROM {Table} ORDER BY \\"seq\\"", connection, transaction);
+\t\tawait using var reader = await command.ExecuteReaderAsync(cancellation);
+\t\twhile (await reader.ReadAsync(cancellation))
+\t\t{
+\t\t\trows.Add(new SchemaHistoryRow(reader.GetInt32(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
+\t\t}
+\t\treturn rows;
+\t}
+
+\t/// <summary>Compares every history row with this Output's release of the same seq.</summary>
+\tpublic static (SchemaHistoryState State, string Detail) Compare(SchemaReleaseManifest manifest, IReadOnlyList<SchemaHistoryRow>? rows)
+\t{
+\t\tif (rows is null || rows.Count == 0)
+\t\t{
+\t\t\treturn (SchemaHistoryState.Missing, "the database has no primitive_app.schema_history row");
+\t\t}
+\t\tvar latest = manifest.Latest!;
+\t\tforeach (var row in rows)
+\t\t{
+\t\t\tif (manifest.Find(row.Seq) is not { } release)
+\t\t\t{
+\t\t\t\treturn (SchemaHistoryState.Newer, $"the database is at release {rows[^1].Seq} ({rows[^1].Uuid}); this Application knows releases 1..{latest.Seq}");
+\t\t\t}
+\t\t\tif (release.Uuid != row.Uuid || release.SnapshotSha256 != row.SnapshotSha256 || release.MigrationSha256 != row.MigrationSha256)
+\t\t\t{
+\t\t\t\treturn (SchemaHistoryState.Diverged, $"release {row.Seq} of the database ({row.Uuid}) differs from release {release.Seq} of this Application ({release.Uuid}): the release history diverged or was modified");
+\t\t\t}
+\t\t}
+\t\tvar applied = rows[^1].Seq;
+\t\treturn applied == latest.Seq
+\t\t\t? (SchemaHistoryState.Current, $"the database is at the latest release {applied}")
+\t\t\t: (SchemaHistoryState.Older, $"the database is at release {applied}; this Application needs release {latest.Seq}");
+\t}
+
+\tstatic string PostgresType(string type)
+\t{
+\t\tvar array = type.EndsWith("[]", StringComparison.Ordinal);
+\t\tvar element = array ? type[..^2] : type;
+\t\tvar name = element switch
+\t\t{
+\t\t\t"UUID" => "uuid",
+\t\t\t"TEXT" => "text",
+\t\t\t"BIGINT" => "bigint",
+\t\t\t"DOUBLE PRECISION" => "double precision",
+\t\t\t"BOOLEAN" => "boolean",
+\t\t\t"DATE" => "date",
+\t\t\t"TIMESTAMPTZ" => "timestamp with time zone",
+\t\t\t"JSONB" => "jsonb",
+\t\t\t_ => element.ToLowerInvariant(),
+\t\t};
+\t\treturn array ? $"{name}[]" : name;
+\t}
+
+\t/// <summary>
+\t/// Checks that the database catalog satisfies a release Snapshot: each table (row identity <c>uuid</c> primary key), each column
+\t/// with its type and NOT NULL, the UNIQUE constraint of <c>unique</c> columns and an index of <c>searchable</c> columns.
+\t/// Returns the problems (table / column names only, never values).
+\t/// </summary>
+\tpublic static async Task<IReadOnlyList<string>> VerifyCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, JsonElement snapshot, CancellationToken cancellation)
+\t{
+\t\tvar tables = snapshot.GetProperty("tables").EnumerateArray().ToList();
+\t\tvar schemas = tables.Select(table => table.GetProperty("schema").GetString()!).Distinct().ToArray();
+\t\tvar columns = new Dictionary<(string, string, string), (string Type, bool NotNull)>();
+\t\tvar keys = new HashSet<(string, string, string, char)>();
+\t\tvar indexed = new HashSet<(string, string, string)>();
+\t\tasync Task Read(string sql, Action<NpgsqlDataReader> row)
+\t\t{
+\t\t\tawait using var command = new NpgsqlCommand(sql, connection, transaction);
+\t\t\tcommand.Parameters.AddWithValue("schemas", schemas);
+\t\t\tawait using var reader = await command.ExecuteReaderAsync(cancellation);
+\t\t\twhile (await reader.ReadAsync(cancellation))
+\t\t\t{
+\t\t\t\trow(reader);
+\t\t\t}
+\t\t}
+\t\tawait Read("""
+\t\t\tSELECT n.nspname, c.relname, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull
+\t\t\tFROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+\t\t\tWHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped AND n.nspname = ANY(@schemas)
+\t\t\t""", reader => columns[(reader.GetString(0), reader.GetString(1), reader.GetString(2))] = (reader.GetString(3), reader.GetBoolean(4)));
+\t\tawait Read("""
+\t\t\tSELECT n.nspname, c.relname, a.attname, con.contype::text
+\t\t\tFROM pg_catalog.pg_constraint con JOIN pg_catalog.pg_class c ON c.oid = con.conrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+\t\t\tJOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = con.conkey[1]
+\t\t\tWHERE con.contype IN ('p', 'u') AND cardinality(con.conkey) = 1 AND n.nspname = ANY(@schemas)
+\t\t\t""", reader => keys.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)[0])));
+\t\tawait Read("""
+\t\t\tSELECT n.nspname, c.relname, a.attname
+\t\t\tFROM pg_catalog.pg_index i JOIN pg_catalog.pg_class c ON c.oid = i.indrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+\t\t\tJOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = i.indkey[0]
+\t\t\tWHERE i.indnatts = 1 AND n.nspname = ANY(@schemas)
+\t\t\t""", reader => indexed.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2))));
+
+\t\tvar problems = new List<string>();
+\t\tforeach (var table in tables)
+\t\t{
+\t\t\tvar schema = table.GetProperty("schema").GetString()!;
+\t\t\tvar name = table.GetProperty("name").GetString()!;
+\t\t\tvar qualified = $"{schema}.{name}";
+\t\t\tif (!columns.TryGetValue((schema, name, "uuid"), out var identity))
+\t\t\t{
+\t\t\t\tproblems.Add($"table {qualified} is missing");
+\t\t\t\tcontinue;
+\t\t\t}
+\t\t\tif (identity.Type != "uuid" || !keys.Contains((schema, name, "uuid", 'p')))
+\t\t\t{
+\t\t\t\tproblems.Add($"table {qualified}: the row identity column uuid is not a uuid primary key");
+\t\t\t}
+\t\t\tforeach (var column in table.GetProperty("columns").EnumerateArray())
+\t\t\t{
+\t\t\t\tvar columnName = column.GetProperty("name").GetString()!;
+\t\t\t\tvar where = $"{qualified}.{columnName}";
+\t\t\t\tif (!columns.TryGetValue((schema, name, columnName), out var actual))
+\t\t\t\t{
+\t\t\t\t\tproblems.Add($"column {where} is missing");
+\t\t\t\t\tcontinue;
+\t\t\t\t}
+\t\t\t\tvar expected = PostgresType(column.GetProperty("type").GetString()!);
+\t\t\t\tif (actual.Type != expected)
+\t\t\t\t{
+\t\t\t\t\tproblems.Add($"column {where} is {actual.Type}, the release needs {expected}");
+\t\t\t\t}
+\t\t\t\tvar notNull = column.GetProperty("not_null").GetBoolean();
+\t\t\t\tif (actual.NotNull != notNull)
+\t\t\t\t{
+\t\t\t\t\tproblems.Add($"column {where} is {(actual.NotNull ? "NOT NULL" : "nullable")}, the release needs {(notNull ? "NOT NULL" : "nullable")}");
+\t\t\t\t}
+\t\t\t\tif (column.GetProperty("unique").GetBoolean() && !keys.Contains((schema, name, columnName, 'u')))
+\t\t\t\t{
+\t\t\t\t\tproblems.Add($"column {where} has no UNIQUE constraint");
+\t\t\t\t}
+\t\t\t\tif (column.GetProperty("searchable").GetBoolean() && !indexed.Contains((schema, name, columnName)))
+\t\t\t\t{
+\t\t\t\t\tproblems.Add($"column {where} has no index (searchable)");
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\treturn problems;
+\t}
+
+\tstatic bool IsTransient(Exception error) => error switch
+\t{
+\t\tPostgresException postgres => postgres.SqlState is PostgresErrorCodes.CannotConnectNow or PostgresErrorCodes.InvalidCatalogName or PostgresErrorCodes.AdminShutdown,
+\t\tNpgsqlException => true,
+\t\tSystem.Net.Sockets.SocketException => true,
+\t\tTimeoutException => true,
+\t\t_ => false,
+\t};
+
+\t/// <summary>Opens a connection, retrying for a bounded time while the database is not ready (initial deploy).</summary>
+\tpublic static async Task<NpgsqlConnection> OpenAsync(NpgsqlDataSource dataSource, TimeSpan limit, CancellationToken cancellation)
+\t{
+\t\tvar deadline = DateTime.UtcNow + limit;
+\t\twhile (true)
+\t\t{
+\t\t\ttry
+\t\t\t{
+\t\t\t\treturn await dataSource.OpenConnectionAsync(cancellation);
+\t\t\t}
+\t\t\tcatch (Exception error) when (IsTransient(error) && DateTime.UtcNow < deadline)
+\t\t\t{
+\t\t\t\tawait Task.Delay(TimeSpan.FromSeconds(2), cancellation);
+\t\t\t}
+\t\t}
+\t}
+}
+
+/// <summary>
+/// Schema Version Check (31. PostgreSQL Schema Migration): the serving API compares the latest release it carries with
+/// <c>primitive_app.schema_history</c> and never runs DDL. Returns null when they match, otherwise the reason to refuse the start.
+/// </summary>
+public static class SchemaVersionCheck
+{
+\tpublic static async Task<string?> RunAsync(NpgsqlDataSource dataSource, IConfiguration configuration, CancellationToken cancellation)
+\t{
+\t\tSchemaReleaseManifest manifest;
+\t\ttry
+\t\t{
+\t\t\tmanifest = SchemaReleaseManifest.Load(AppContext.BaseDirectory);
+\t\t}
+\t\tcatch (Exception error) when (error is SchemaMigrationException or IOException or JsonException)
+\t\t{
+\t\t\treturn $"Schema Version Check: {error.Message}";
+\t\t}
+\t\tvar limit = TimeSpan.FromSeconds(configuration.GetValue("SchemaVersionCheck:TimeoutSeconds", 60));
+\t\tvar deadline = DateTime.UtcNow + limit;
+\t\twhile (true)
+\t\t{
+\t\t\ttry
+\t\t\t{
+\t\t\t\tawait using var connection = await SchemaHistory.OpenAsync(dataSource, deadline - DateTime.UtcNow, cancellation);
+\t\t\t\tvar (state, detail) = SchemaHistory.Compare(manifest, await SchemaHistory.ReadAsync(connection, null, cancellation));
+\t\t\t\treturn state switch
+\t\t\t\t{
+\t\t\t\t\tSchemaHistoryState.Current => null,
+\t\t\t\t\tSchemaHistoryState.Missing or SchemaHistoryState.Older =>
+\t\t\t\t\t\t$"Schema Version Check: {detail}. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.",
+\t\t\t\t\t_ => $"Schema Version Check: {detail}. This Application does not match the database schema; deploy the Application that created the database's release.",
+\t\t\t\t};
+\t\t\t}
+\t\t\tcatch (PostgresException error) when (error.SqlState is PostgresErrorCodes.CannotConnectNow && DateTime.UtcNow < deadline)
+\t\t\t{
+\t\t\t\tawait Task.Delay(TimeSpan.FromSeconds(2), cancellation);
+\t\t\t}
+\t\t\tcatch (Exception error) when (error is NpgsqlException or System.Net.Sockets.SocketException or TimeoutException)
+\t\t\t{
+\t\t\t\treturn $"Schema Version Check: the Schema History could not be read within {limit.TotalSeconds:0}s: {(error is PostgresException postgres ? postgres.MessageText : error.Message)}";
+\t\t\t}
+\t\t}
+\t}
+}
+
+/// <summary>
+/// Migration Runner (31. PostgreSQL Schema Migration): <c>migrate --plan | --apply | --adopt &lt;seq&gt;</c> through the API ENTRYPOINT.
+/// Connects with ConnectionStrings:Migration (falls back to ConnectionStrings:Application). Run explicitly by the user only.
+/// </summary>
+public static class SchemaMigration
+{
+\t/// <summary>The advisory lock key serializing Migration Runners on one database.</summary>
+\tconst long LockKey = 0x5041455F4D494752;
+
+\tconst string Usage = "usage: migrate --plan | --apply | --adopt <seq>";
+
+\tpublic static IConfiguration LoadConfiguration() => new ConfigurationBuilder()
+\t\t.SetBasePath(AppContext.BaseDirectory)
+\t\t.AddJsonFile("appsettings.json", optional: true)
+\t\t.AddEnvironmentVariables()
+\t\t.Build();
+
+\tpublic static async Task<int> RunAsync(string[] args, IConfiguration configuration)
+\t{
+\t\tvar command = args.Length > 0 ? args[0] : string.Empty;
+\t\tint? adoptSeq = null;
+\t\tif (command == "--adopt")
+\t\t{
+\t\t\tif (args.Length != 2 || !int.TryParse(args[1], out var seq))
+\t\t\t{
+\t\t\t\tConsole.Error.WriteLine(Usage);
+\t\t\t\treturn 2;
+\t\t\t}
+\t\t\tadoptSeq = seq;
+\t\t}
+\t\telse if (args.Length != 1 || (command != "--plan" && command != "--apply"))
+\t\t{
+\t\t\tConsole.Error.WriteLine(Usage);
+\t\t\treturn 2;
+\t\t}
+\t\tvar connectionString = configuration.GetConnectionString("Migration");
+\t\tif (string.IsNullOrEmpty(connectionString))
+\t\t{
+\t\t\tconnectionString = configuration.GetConnectionString("Application");
+\t\t}
+\t\tif (string.IsNullOrEmpty(connectionString))
+\t\t{
+\t\t\tConsole.Error.WriteLine("migrate: set ConnectionStrings__Migration (or ConnectionStrings__Application)");
+\t\t\treturn 2;
+\t\t}
+\t\ttry
+\t\t{
+\t\t\tvar manifest = SchemaReleaseManifest.Load(AppContext.BaseDirectory);
+\t\t\tawait using var dataSource = NpgsqlDataSource.Create(connectionString);
+\t\t\tawait using var connection = await SchemaHistory.OpenAsync(dataSource, TimeSpan.FromSeconds(60), CancellationToken.None);
+\t\t\treturn command switch
+\t\t\t{
+\t\t\t\t"--plan" => await PlanAsync(connection, manifest),
+\t\t\t\t"--apply" => await ApplyAsync(connection, manifest),
+\t\t\t\t_ => await AdoptAsync(connection, manifest, adoptSeq!.Value),
+\t\t\t};
+\t\t}
+\t\tcatch (PostgresException error)
+\t\t{
+\t\t\t// MessageText only: Detail can carry row values.
+\t\t\tConsole.Error.WriteLine($"migrate: failed: {error.MessageText} (SQLSTATE {error.SqlState})");
+\t\t\treturn 1;
+\t\t}
+\t\tcatch (Exception error) when (error is SchemaMigrationException or NpgsqlException or IOException or JsonException)
+\t\t{
+\t\t\tConsole.Error.WriteLine($"migrate: failed: {error.Message}");
+\t\t\treturn 1;
+\t\t}
+\t}
+
+\tstatic async Task Execute(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)
+\t{
+\t\tawait using var command = new NpgsqlCommand(sql, connection, transaction);
+\t\tawait command.ExecuteNonQueryAsync();
+\t}
+
+\t/// <summary>pg_advisory_xact_lock: one Migration Runner at a time; released with the transaction.</summary>
+\tstatic async Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+\t{
+\t\tawait using var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@key)", connection, transaction);
+\t\tcommand.Parameters.AddWithValue("key", LockKey);
+\t\tawait command.ExecuteNonQueryAsync();
+\t}
+
+\tstatic async Task<int> PlanAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest)
+\t{
+\t\tawait using var transaction = await connection.BeginTransactionAsync();
+\t\tawait Execute(connection, transaction, "SET TRANSACTION READ ONLY");
+\t\tvar rows = await SchemaHistory.ReadAsync(connection, transaction, CancellationToken.None);
+\t\tvar (state, detail) = SchemaHistory.Compare(manifest, rows);
+\t\tConsole.WriteLine($"migrate --plan: {detail}.");
+\t\tswitch (state)
+\t\t{
+\t\t\tcase SchemaHistoryState.Current:
+\t\t\t\tConsole.WriteLine("Nothing to apply.");
+\t\t\t\treturn 0;
+\t\t\tcase SchemaHistoryState.Missing:
+\t\t\t\tConsole.WriteLine("This database has no Schema History: a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.");
+\t\t\t\treturn 1;
+\t\t\tcase SchemaHistoryState.Older:
+\t\t\t\tbreak;
+\t\t\tdefault:
+\t\t\t\treturn 1;
+\t\t}
+\t\tvar applied = rows![^1].Seq;
+\t\tvar problems = await SchemaHistory.VerifyCatalogAsync(connection, transaction, manifest.Find(applied)!.Snapshot, CancellationToken.None);
+\t\tforeach (var problem in problems)
+\t\t{
+\t\t\tConsole.WriteLine($"catalog: {problem}");
+\t\t}
+\t\tif (problems.Count > 0)
+\t\t{
+\t\t\tConsole.WriteLine($"The database does not match release {applied}; --apply will refuse.");
+\t\t\treturn 1;
+\t\t}
+\t\tforeach (var release in manifest.Releases.Where(release => release.Seq > applied))
+\t\t{
+\t\t\tConsole.WriteLine($"--- release {release.Seq} ({release.Uuid}) {release.MigrationFile} sha256 {release.MigrationSha256}");
+\t\t\tConsole.WriteLine(release.MigrationSql.TrimEnd());
+\t\t}
+\t\tConsole.WriteLine("The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.");
+\t\treturn 0;
+\t}
+
+\tstatic async Task<int> ApplyAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest)
+\t{
+\t\tawait using var transaction = await connection.BeginTransactionAsync();
+\t\tawait LockAsync(connection, transaction);
+\t\tvar rows = await SchemaHistory.ReadAsync(connection, transaction, CancellationToken.None);
+\t\tvar (state, detail) = SchemaHistory.Compare(manifest, rows);
+\t\tswitch (state)
+\t\t{
+\t\t\tcase SchemaHistoryState.Current:
+\t\t\t\tConsole.WriteLine($"migrate --apply: {detail}; nothing to apply.");
+\t\t\t\tawait transaction.RollbackAsync();
+\t\t\t\treturn 0;
+\t\t\tcase SchemaHistoryState.Missing:
+\t\t\t\tthrow new SchemaMigrationException($"{detail}; a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'");
+\t\t\tcase SchemaHistoryState.Older:
+\t\t\t\tbreak;
+\t\t\tdefault:
+\t\t\t\tthrow new SchemaMigrationException(detail);
+\t\t}
+\t\tvar applied = rows![^1].Seq;
+\t\tvar before = await SchemaHistory.VerifyCatalogAsync(connection, transaction, manifest.Find(applied)!.Snapshot, CancellationToken.None);
+\t\tif (before.Count > 0)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"the database does not match release {applied}; nothing was changed:\\n  {string.Join("\\n  ", before)}");
+\t\t}
+\t\tvar latest = manifest.Latest!;
+\t\tforeach (var release in manifest.Releases.Where(release => release.Seq > applied))
+\t\t{
+\t\t\tConsole.WriteLine($"migrate --apply: release {release.Seq} ({release.Uuid}) {release.MigrationFile}");
+\t\t\tawait Execute(connection, transaction, release.MigrationSql);
+\t\t\tawait InsertHistory(connection, transaction, release, "migrate");
+\t\t}
+\t\tvar after = await SchemaHistory.VerifyCatalogAsync(connection, transaction, latest.Snapshot, CancellationToken.None);
+\t\tif (after.Count > 0)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"after the Migration the database does not match release {latest.Seq}; rolled back:\\n  {string.Join("\\n  ", after)}");
+\t\t}
+\t\tawait transaction.CommitAsync();
+\t\tConsole.WriteLine($"migrate --apply: the database is at release {latest.Seq}.");
+\t\treturn 0;
+\t}
+
+\tstatic async Task<int> AdoptAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest, int seq)
+\t{
+\t\tif (manifest.Find(seq) is not { } release)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"this Application has no release {seq} (releases 1..{manifest.Latest!.Seq})");
+\t\t}
+\t\tawait using var transaction = await connection.BeginTransactionAsync();
+\t\tawait LockAsync(connection, transaction);
+\t\tif (await SchemaHistory.ReadAsync(connection, transaction, CancellationToken.None) is { Count: > 0 } rows)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"the database already has a Schema History (release {rows[^1].Seq}); use 'migrate --apply'");
+\t\t}
+\t\tvar problems = await SchemaHistory.VerifyCatalogAsync(connection, transaction, release.Snapshot, CancellationToken.None);
+\t\tif (problems.Count > 0)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"the database does not satisfy release {seq}; nothing was registered:\\n  {string.Join("\\n  ", problems)}");
+\t\t}
+\t\tawait Execute(connection, transaction, SchemaHistory.Ddl);
+\t\tawait InsertHistory(connection, transaction, release, "adopt");
+\t\tawait transaction.CommitAsync();
+\t\tConsole.WriteLine($"migrate --adopt: the database is registered as release {seq}; run 'migrate --apply' for later releases.");
+\t\treturn 0;
+\t}
+
+\tstatic async Task InsertHistory(NpgsqlConnection connection, NpgsqlTransaction transaction, SchemaRelease release, string mode)
+\t{
+\t\tawait using var command = new NpgsqlCommand($"INSERT INTO {SchemaHistory.Table} (\\"seq\\", \\"uuid\\", \\"snapshot_sha256\\", \\"migration_sha256\\", \\"mode\\") VALUES (@seq, @uuid, @snapshot, @migration, @mode)", connection, transaction);
+\t\tcommand.Parameters.AddWithValue("seq", release.Seq);
+\t\tcommand.Parameters.AddWithValue("uuid", release.Uuid);
+\t\tcommand.Parameters.AddWithValue("snapshot", release.SnapshotSha256);
+\t\tcommand.Parameters.AddWithValue("migration", release.MigrationSha256);
+\t\tcommand.Parameters.AddWithValue("mode", mode);
+\t\tawait command.ExecuteNonQueryAsync();
+\t}
+}
+`;
+
+/**
  * `api/Program.cs`. With a backend generated Function Runtime (31. Generated Function Runtime: Backend Runtime Host) the default
  * Runtime Instance is Loaded before any endpoint is served (a Load reject stops the startup) and the frame / state endpoints are
  * mapped; they carry no authorization metadata of their own, so the Application policy applies to them.
@@ -1135,6 +1674,14 @@ using System.Text.Json;
 ${backendRuntime ? 'using System.Text.Json.Nodes;\n' : ''}using ${API_NAMESPACE};
 using Npgsql;
 ${backendRuntime ? 'using PrimitiveAppEditor.RuntimeLibrary;\n' : ''}
+// 31. PostgreSQL Schema Migration: 'migrate --plan | --apply | --adopt <seq>' runs the Migration Runner instead of the server
+// (docker compose -f <compose file> run --rm api migrate ...). Nothing runs it automatically.
+if (args.Length > 0 && args[0] == "migrate")
+{
+\tEnvironment.ExitCode = await SchemaMigration.RunAsync(args[1..], SchemaMigration.LoadConfiguration());
+\treturn;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 // Application Code Integration: Application Modules / Functions are discovered in this assembly (api/Application/).
 var applicationAssembly = Assembly.GetExecutingAssembly();
@@ -1165,6 +1712,15 @@ var app = builder.Build();
 app.Services.GetRequiredService<FunctionRuntime>();
 // Asset Resource Integration: the Asset Manifest is read before any endpoint is served (a broken Output stops the startup).
 app.Services.GetRequiredService<IAssetResolver>();
+// Schema Version Check (31. PostgreSQL Schema Migration): the latest release this Output carries must be the database's latest
+// schema_history row (bounded retry while the database initializes); otherwise the start is refused before anything is served.
+// It follows the Output checks that need no database and precedes everything that reads PostgreSQL (backend Runtime Load).
+if (await SchemaVersionCheck.RunAsync(app.Services.GetRequiredService<NpgsqlDataSource>(), app.Configuration, CancellationToken.None) is { } refused)
+{
+\tConsole.Error.WriteLine(refused);
+\tEnvironment.ExitCode = 1;
+\treturn;
+}
 ${backendRuntime ? BACKEND_RUNTIME_LOAD : ''}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
 // CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
 // Application policy applies to them and to Application endpoints alike.
@@ -1560,6 +2116,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/RequestValidation.cs', content: REQUEST_VALIDATION_CS },
 		{ path: 'api/FunctionRuntime.cs', content: functionRuntimeCs(resolved) },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
+		{ path: WEB_PROGRAM_API_SCHEMA_MIGRATION_FILE, content: SCHEMA_MIGRATION_CS },
 		{ path: 'api/Program.cs', content: programCs(generatedRuntimeContexts(resolved).backend) },
 		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },

@@ -32,6 +32,8 @@ jobs:
         run: node --experimental-strip-types tools/primitive-app-editor/e2e/contract.ts
       - name: Run Deploy E2E harness
         run: node --experimental-strip-types tools/primitive-app-editor/e2e/run.ts
+      - name: Run Schema Migration E2E (Deploy Configuration.md 7.2 step 12)
+        run: node --experimental-strip-types tools/primitive-app-editor/e2e/migration.ts
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -338,7 +338,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 				'api/ApplicationDefinition.cs': '6eeb0a37685bb3477f0358e2d69e648fa9492f25',
 				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
 				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
-				'api/Program.cs': '5aaa12b541d2f0fd9dd526c273aa5835ae39c1f6',
+				'api/Program.cs': 'ea13bfdd752b88a823ad10fa53bd5bd3941ea360', // build.schema-migration-runtime: migrate dispatch + Schema Version Check
 				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
 			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));

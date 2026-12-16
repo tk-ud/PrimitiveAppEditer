@@ -14,6 +14,7 @@ import {
 } from './deployProjection.js';
 import { localize } from '../../../../nls.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
+import { ISchemaRelease } from './schemaRelease.js';
 
 /**
  * The Build / Export Configuration Surface is Derived UI state: a draft of the Build Configuration
@@ -636,6 +637,20 @@ export class BuildExportConfigurationModel {
 	dependencyReport(): IBuildDependencyReport {
 		const dependencies = resolveApplicationDependencies(this.authoring, createBuildConfiguration(this.configuration()));
 		return Object.freeze({ entries: listApplicationDependencies(dependencies), declarationNotSelected: dependencies.declarationNotSelected });
+	}
+
+	/**
+	 * The plan of the current Selection with the Schema Releases as recorded by the Build command (31. PostgreSQL Schema
+	 * Migration): the Output's Schema History baseline and `api/Migrations/` include a release appended by this Build.
+	 * Throws when the Selection no longer validates (nothing is written).
+	 */
+	planWithSchemaReleases(schemaReleases: readonly ISchemaRelease[], existingFiles: readonly string[] = []): readonly IBuildExportPlanFile[] {
+		const replanned = new BuildExportConfigurationModel({ ...this.authoring, schemaReleases, latestSchemaRelease: schemaReleases.at(-1) }, this.registry, this.targets, undefined, this.source);
+		const preview = replanned.preview(existingFiles);
+		if (!preview.valid) {
+			throw new BuildValidationError(BuildValidationStage.SchemaRelease, preview.report.diagnostics.join('\n'));
+		}
+		return preview.plan;
 	}
 
 	/**
