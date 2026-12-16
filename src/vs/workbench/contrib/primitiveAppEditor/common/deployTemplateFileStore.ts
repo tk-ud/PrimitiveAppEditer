@@ -18,7 +18,11 @@ import { IDeployTemplateStore } from './deployTemplateService.js';
  */
 export class DeployTemplateFileStore implements IDeployTemplateStore {
 
-	constructor(private readonly fileService: IFileService, private readonly directory: URI) { }
+	/**
+	 * @param kind the Registry the store serves, used in diagnostics (the GitHub Actions Template Registry reuses this
+	 * mechanism over its own `github-actions-templates/` directory)
+	 */
+	constructor(private readonly fileService: IFileService, private readonly directory: URI, private readonly kind = 'deploy') { }
 
 	async list(): Promise<readonly IUserDeployTemplateDocument[]> {
 		let stat;
@@ -59,7 +63,7 @@ export class DeployTemplateFileStore implements IDeployTemplateStore {
 
 	private checkSource(source: string): void {
 		if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(source) || source.includes('..')) {
-			throw new Error(`Primitive App Editor deploy: '${source}' is not a valid Template storage name`);
+			throw new Error(`Primitive App Editor ${this.kind}: '${source}' is not a valid Template storage name`);
 		}
 	}
 }
