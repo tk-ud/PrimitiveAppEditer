@@ -13,6 +13,7 @@ import {
 	IPostgresqlTable,
 	projectPostgresqlSchema,
 	PostgresqlProjectionError,
+	postgresqlSaveDataStorage,
 } from './postgresqlProjection.js';
 import { assertProjectSqliteAccess, corePhysicalTableNameResolver, IProjectSqliteStatements, ProjectSqliteAccessor, ProjectSqliteRow, quoteIdentifier, REGISTRY_SCHEMA } from './projectSqlite.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
@@ -80,11 +81,11 @@ export interface IRequiredRuntimeTable {
 }
 
 /**
- * The Required Runtime Schema the PostgreSQL DDL Generate currently outputs. The Save Data Storage tables
- * (`core.savedata.event` / `core.savedata.current`) join it with the Persistence Host; a release without them then
- * migrates them as Table Add. Core owned tables are never removed or changed by a Migration.
+ * The Required Runtime Schema the PostgreSQL DDL Generate outputs: the Save Data Storage tables (`core.savedata.event` /
+ * `core.savedata.current`, 31. Persistence Host). A release without them migrates them as Table Add (Safe). Core owned tables
+ * are never removed or changed by a Migration.
  */
-export const postgresqlRequiredRuntimeSchema: readonly IRequiredRuntimeTable[] = Object.freeze([]);
+export const postgresqlRequiredRuntimeSchema: readonly IRequiredRuntimeTable[] = Object.freeze(postgresqlSaveDataStorage.map(table => Object.freeze({ id: table.id, ddl: table.ddl })));
 
 export interface ISchemaSnapshotColumn {
 	readonly uuid: string;

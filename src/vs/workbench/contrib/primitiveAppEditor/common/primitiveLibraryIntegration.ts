@@ -242,3 +242,20 @@ export function projectPrimitiveLibraryFiles(
 export function corePrimitiveExecutors(): readonly string[] {
 	return primitiveLibraryRegistry.map(entry => entry.executor);
 }
+
+/** The Build Log note of the application Persistence Scope mode (31. Persistence Host: Persistence Scope). */
+export const PERSISTENCE_SCOPE_APPLICATION_NOTE = 'Persistence Scope: application (shared) - every user and Runtime Instance shares the same Save Data keys (registry.current.key = the Binding key). Register an IPersistenceScopeProvider in the Application Module for the named mode (scope + "/" + key).';
+
+/**
+ * The Build Log notes of the Persistence Host (31. Persistence Host: Persistence Scope): when the Build includes a Save / Load
+ * Binding, the generated Application runs in the application mode unless the Application Module registers a scope provider,
+ * so the Build Log reports the shared Save Data space. No Save / Load Binding -> no note.
+ */
+export function persistenceBuildLogNotes(bindings: readonly IFunctionBindingEntry[], functions: readonly IFunctionRegistryEntry[]): readonly string[] {
+	const executors = new Map(functions.map(entry => [entry.uuid, entry.executor]));
+	const persists = bindings.some(binding => {
+		const executor = executors.get(binding.function.uuid);
+		return executor !== undefined && persistenceOperationOf(executor) !== undefined;
+	});
+	return Object.freeze(persists ? [PERSISTENCE_SCOPE_APPLICATION_NOTE] : []);
+}
