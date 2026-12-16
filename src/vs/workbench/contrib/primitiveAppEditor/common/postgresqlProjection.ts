@@ -411,7 +411,7 @@ const saveDataStorageTable = (id: string, schema: string, name: string, columns:
 });
 
 /**
- * `logs.savedata` (Save Event) and `registry.current` (Save Data current, UPSERT ON CONFLICT (key)): the §32 Runtime Save Data
+ * `logs.savedata` (Save Event) and `registry.current` (Save Data current, UPSERT ON CONFLICT (key)): the 32. Runtime Save Data
  * model projected as is (same columns / UNIQUE key / conflict target as the Editor Built-in DDL 001_savedata.sql). `saveId` is a
  * Logical reference to `logs.savedata.uuid` (no physical foreign key) and no mutation history table is created.
  */
