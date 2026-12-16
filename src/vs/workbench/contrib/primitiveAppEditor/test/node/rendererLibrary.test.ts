@@ -8,6 +8,7 @@ import assert from 'assert';
 import { readdirSync, readFileSync } from 'fs';
 import { join, resolve } from '../../../../../base/common/path.js';
 import { FileAccess } from '../../../../../base/common/network.js';
+import { hasKey } from '../../../../../base/common/types.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { AssetKind, createAsset } from '../../common/assetRegistry.js';
 import { debugCanvasViewport, IDebugCanvas, layoutDebugCanvas } from '../../common/debugViewer.js';
@@ -285,7 +286,7 @@ suite('Primitive App Editor - Renderer Conformance Vectors, editor runner (27. R
 				const inputs: Record<string, IRendererProjectionInput> = {};
 				for (const [name, input] of Object.entries(item.inputs)) {
 					const kind = rendererContracts.find(contract => contract.executor === vector.executor)!.inputs.find(candidate => candidate.name === name)!.kind;
-					if ('asset_uuid' in input) {
+					if (hasKey(input, { asset_uuid: true })) {
 						const asset = assets.get(input.asset_uuid);
 						// The Editor Renderer Runtime rejects an Asset missing from the Asset Registry at Load; the Projection
 						// then sees an Asset without a Host resource and rejects it as unresolved.
