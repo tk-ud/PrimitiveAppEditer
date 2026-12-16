@@ -91,7 +91,7 @@ function authoring(overrides: Partial<IBuildAuthoringData> = {}): IBuildAuthorin
 		functions: [],
 		bindings: [],
 		dependencies: [],
-		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'asset', kind: 'asset' }] }, undefined, now)],
+		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }] }, undefined, now)],
 		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { asset: { asset_uuid: HERO } } }, undefined, now)],
 		assets: assets(),
 		missingAssets: [asset(GONE, 4, 'gone', AssetKind.Image, 'assets/image/gone.png')],

@@ -6,6 +6,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createHash } from 'node:crypto';
+import type { IDomRendererCanvas } from './renderer-check.ts';
 
 type Check = (name: string, ok: boolean, detail?: string) => void;
 
@@ -52,9 +53,12 @@ export function checkAssetOutput(first: { files: Record<string, string>; assets:
 		&& ['ui/lib/asset-manifest.json', 'api/Assets/asset-manifest.json', 'ui/lib/assets.ts', 'api/AssetResolver.cs', 'application.definition.json'].every(path => first.files[path] === rebuilt.files[path]));
 	const leaks = Object.entries(first.files).filter(([, content]) => content.includes('project.sqlite') || content.includes(workingDirectory) || sources.some(s => content.includes(s.source)));
 	check('No Output file refers to the Working Directory (absolute path / Asset source path) or project.sqlite', leaks.length === 0, leaks.map(([path]) => path).join(', '));
-	check('Generated UI resolves asset inputs to descriptors (no asset_uuid pass-through) and reports unresolved Assets as a render error',
-		first.files['ui/lib/renderers.tsx'].includes('resolveAsset(bound.asset_uuid)') && !first.files['ui/lib/renderers.tsx'].includes('{ asset_uuid: bound.asset_uuid }')
-		&& first.files['ui/app/page.tsx'].includes('RendererErrorView') && first.files['ui/app/page.tsx'].includes('applicationRendererErrorHandler'));
+	// 31. Renderer Library Integration: Core Renderers resolve the Asset through the Projection Host (resolveAsset -> resource = url;
+	// an unknown uuid is a Projection failure of that Binding), Application Renderers receive the resolveAsset descriptor.
+	const renderers = first.files['ui/lib/renderers.tsx'];
+	check('Generated UI resolves asset inputs to descriptors (resolveAsset url, never the bare asset_uuid) and reports unresolved Assets as a render error',
+		renderers.includes('const asset = resolveAsset(uuid);') && renderers.includes('resource: asset.url') && renderers.includes('if (error instanceof AssetResolveError) {')
+		&& renderers.includes(`resolveAsset((input as { readonly asset_uuid: string }).asset_uuid)`) && renderers.includes('applicationRendererErrorHandler?.(binding_uuid, executor, reason);'));
 	check('Generated API registers IAssetResolver and serves no Asset HTTP endpoint', first.files['api/Program.cs'].includes('AddSingleton<IAssetResolver>') && !/Map(Get|Post)\("\/(api\/)?assets/i.test(first.files['api/Program.cs'])
 		&& first.files['api/PrimitiveApplication.Api.csproj'].includes('<Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />'));
 }
@@ -82,7 +86,7 @@ export async function checkBackendAssets(base: string, fixture: any, check: Chec
  * Frontend: the browser result of /asset-check (resolveAsset(uuid).url fetched and hashed in the browser), the unselected Asset
  * is not served, and the Sprite Renderer Binding on the generated page receives the resolved descriptor.
  */
-export async function checkFrontendAssets(ui: string, page: { results: any; requests: string[] }, html: string, fixture: any, check: Check, label: string): Promise<void> {
+export async function checkFrontendAssets(ui: string, page: { results: any; requests: string[] }, canvas: IDomRendererCanvas, fixture: any, check: Check, label: string): Promise<void> {
 	const sources = assetSources(fixture);
 	check(`${label}: assets lists exactly the selected Assets`, JSON.stringify(page.results.assets) === JSON.stringify(sources.map(s => s.uuid)), JSON.stringify(page.results).slice(0, 400));
 	for (const source of sources) {
@@ -103,6 +107,9 @@ export async function checkFrontendAssets(ui: string, page: { results: any; requ
 		check(`${label}: the unselected Asset is not served (/assets/${fixture.ASSET_UNSELECTED}${extension} -> 404)`, response.status === 404, String(response.status));
 	}
 	const heroSource = sources.find(s => s.uuid === fixture.ASSET_HERO)!;
-	check(`${label}: the Sprite Renderer Binding on the generated page receives the resolved descriptor (url / sha256), not the bare asset_uuid`,
-		html.includes(`/assets/${fixture.ASSET_HERO}.png`) && html.includes(heroSource.sha256) && !html.includes('asset_uuid'), html.slice(0, 200));
+	const sprite = canvas.items.find(item => item.executor === 'Sprite');
+	const drawn = sprite?.image ? await fetch(`${ui}${sprite.image}`) : undefined;
+	const drawnSha = drawn?.status === 200 ? sha256(new Uint8Array(await drawn.arrayBuffer())) : undefined;
+	check(`${label}: the Sprite Renderer Binding on the generated page draws the resolved Asset (resolveAsset url; bytes = Manifest sha256), not the bare asset_uuid`,
+		sprite?.error === undefined && sprite?.image === `/assets/${fixture.ASSET_HERO}.png` && drawnSha === heroSource.sha256 && !canvas.json, JSON.stringify(sprite));
 }

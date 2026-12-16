@@ -54,8 +54,8 @@ function authoring(): IBuildAuthoringData {
 			inputs: { x: { source: 'state', address } }, target: { address, merge: { kind: 'overwrite' } },
 		}, undefined, now)],
 		dependencies: [],
-		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'sprite', kind: 'asset' }] }, undefined, now)],
-		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { sprite: { asset_uuid: ASSET } } }, undefined, now)],
+		renderers: [createRendererRegistryEntry({ uuid: RENDERER, index: 0, name: 'sprite_renderer', executor: 'Sprite', inputs: [{ name: 'position_x', kind: 'double' }, { name: 'position_y', kind: 'double' }, { name: 'scale', kind: 'double' }, { name: 'visible', kind: 'bool' }, { name: 'asset', kind: 'asset' }] }, undefined, now)],
+		rendererBindings: [createRendererBindingEntry({ uuid: RBIND, renderer: { uuid: RENDERER }, bindings: { asset: { asset_uuid: ASSET } } }, undefined, now)],
 		assets: [
 			createAsset({ uuid: ASSET, index: 0, name: 'hero', label: 'Hero', kind: AssetKind.Sprite, source: 'assets/image/hero.png', metadata: {} }),
 			createAsset({ uuid: ASSET2, index: 1, name: 'villain', label: 'Villain', kind: AssetKind.Sprite, source: 'assets/image/villain.png', metadata: {} }),

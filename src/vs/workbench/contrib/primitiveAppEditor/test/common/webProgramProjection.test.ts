@@ -144,12 +144,16 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		assert.ok(!/Guid\.TryParse/.test(validation));
 	});
 
-	test('UI resolves Renderer Binding values through the C# API', () => {
+	test('UI draws the Renderer Bindings from the Frontend Runtime Host state (Initial State read once through the C# API)', () => {
 		const files = projectWebProgramApplicationOutput(authoring(), configuration()).result.files;
 		const page = files.find(file => file.path === 'ui/app/page.tsx')!.content;
 		const api = files.find(file => file.path === 'ui/lib/api.ts')!.content;
-		assert.match(page, /selectRows/);
-		assert.match(page, /rendererComponents\[renderer\.executor\]/);
+		const host = files.find(file => file.path === 'ui/lib/function-runtime.ts')!.content;
+		assert.match(page, /^'use client';/);
+		assert.match(page, /loadFrontendRuntime\(\)/);
+		assert.match(page, /<RendererCanvas host=\{host\} \/>/);
+		assert.ok(!/selectRows|getDefinition/.test(page), 'no Table read per render');
+		assert.ok(host.includes('for (const row of initialStateRows(definition)) {'));
 		assert.match(api, /\/api\/tables\//);
 		assert.ok(api.includes('`${API_BASE}${path}`'));
 	});
@@ -341,7 +345,9 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 				'api/Program.cs': 'ea13bfdd752b88a823ad10fa53bd5bd3941ea360', // build.schema-migration-runtime: migrate dispatch + Schema Version Check
 				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
-			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE).every(f => !/"registry"/.test(f.content)));
+			// The UI copy of the Definition (ui/application.definition.json, 31. Generated Function Runtime) is the same file.
+			assert.ok(files.filter(f => f.path !== WEB_PROGRAM_DEFINITION_FILE && f.path !== 'ui/application.definition.json').every(f => !/"registry"/.test(f.content)));
+			assert.strictEqual(files.find(f => f.path === 'ui/application.definition.json')?.content, files.find(f => f.path === WEB_PROGRAM_DEFINITION_FILE)?.content);
 		});
 
 		test('round trip: the Registry rebuilt from definition.registry equals the source Registry field by field (every kind / flag / enum / relation form)', () => {

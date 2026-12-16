@@ -28,6 +28,8 @@ import {
 	validateRendererRegistry,
 } from './rendererRegistry.js';
 import { ITableRegistryEntry, validateTableRegistry } from './tableRegistry.js';
+import { buildTargetRendererTargets, validateRendererLibraryIntegration } from './rendererLibraryIntegration.js';
+import { validateCoreRendererLibrary } from './rendererPrimitive.js';
 
 /**
  * `Authoring Data + Build Configuration -> Build Target Filter -> Selected Authoring View ->
@@ -671,6 +673,15 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 		for (const binding of authoring.rendererBindings) {
 			validateRendererBindingAgainstRegistry(binding, authoring.renderers, authoring.tables);
 		}
+		// 31. Renderer Library Integration: Renderer Library Registry Validate, then per Core Renderer Binding the Build Target
+		// Resolve (environment / framework), the Renderer Contract inputs and the Asset kind. Application Renderers go to the Build Log.
+		validateRendererLibraryIntegration({
+			renderers: authoring.renderers,
+			rendererBindings: authoring.rendererBindings,
+			assets: authoring.assets,
+			target: buildTargetRendererTargets.get(configuration.build_target),
+			libraryDiagnostics: validateCoreRendererLibrary(),
+		});
 	});
 
 	wrap(BuildValidationStage.Asset, () => {

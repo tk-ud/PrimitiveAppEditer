@@ -30,7 +30,8 @@ import { IRuntimeLibraryResource, runtimeLibraryResources } from './runtimeLibra
  * ```
  *
  * The Library sources are copied verbatim from the Runtime Library Resource; the generated Hosts only read the Definition /
- * Initial State, hand them to the Library Load and drive frames. No Execution Plan, Source Resolve or Target Merge is generated
+ * Initial State, hand them to the Library Load and drive frames. With Renderer Bindings (31. Renderer Library Integration) the
+ * frontend Runtime is emitted even without a frontend Function Binding (empty Plan) and its Initial State includes the Renderer rows. No Execution Plan, Source Resolve or Target Merge is generated
  * as code: the Plan is built by the Library at Load from `application.definition.json`.
  */
 
@@ -170,14 +171,49 @@ function frontendRuntimeHost(resolved: readonly IResolvedBindingExecution[], per
 		'\treturn runtimeDefinitionOf(applicationDefinition, \'frontend\');',
 		'}',
 		'',
+		'/** A row the Initial State reads: its table / row and the Bindings (Function or Renderer) that address it. */',
+		'interface InitialStateRow {',
+		'\treadonly table_uuid: string;',
+		'\treadonly row_uuid: string;',
+		'\treadonly bindings: readonly string[];',
+		'}',
+		'',
 		'/**',
-		' * Initial State: every row the frontend Plan addresses, read once through GET /api/tables/{schema}/{table}/{uuid}. A row that',
-		' * does not exist or a failed read is a Load reject (the Runtime does not start).',
+		' * The rows of the Initial State (31. Renderer Library Integration): the rows the frontend Plan addresses and the rows the Renderer',
+		' * Bindings address (the Renderers are consumers of the Runtime State), each once, sorted by table / row.',
+		' */',
+		'function initialStateRows(definition: IRuntimeDefinition): readonly InitialStateRow[] {',
+		'\tconst rows = new Map<string, { table_uuid: string; row_uuid: string; bindings: Set<string> }>();',
+		'\tconst add = (table_uuid: string, row_uuid: string, bindings: readonly string[]) => {',
+		'\t\tconst key = `${table_uuid.toLowerCase()}/${row_uuid.toLowerCase()}`;',
+		'\t\tconst row = rows.get(key) ?? { table_uuid: table_uuid.toLowerCase(), row_uuid: row_uuid.toLowerCase(), bindings: new Set<string>() };',
+		'\t\tbindings.forEach(binding => row.bindings.add(binding.toLowerCase()));',
+		'\t\trows.set(key, row);',
+		'\t};',
+		'\tfor (const row of initialStateRowsOf(definition, \'frontend\')) {',
+		'\t\tadd(row.table_uuid, row.row_uuid, row.bindings);',
+		'\t}',
+		'\tconst renderers = (applicationDefinition as unknown as { readonly bindings: { readonly renderers?: readonly { readonly uuid: string; readonly bindings: Readonly<Record<string, { readonly address?: { readonly table_uuid: string; readonly row_uuid: string } }>> }[] } }).bindings.renderers ?? [];',
+		'\tfor (const binding of renderers) {',
+		'\t\tfor (const bound of Object.values(binding.bindings)) {',
+		'\t\t\tif (bound.address) {',
+		'\t\t\t\tadd(bound.address.table_uuid, bound.address.row_uuid, [binding.uuid]);',
+		'\t\t\t}',
+		'\t\t}',
+		'\t}',
+		'\treturn [...rows.values()]',
+		'\t\t.sort((a, b) => a.table_uuid < b.table_uuid ? -1 : a.table_uuid > b.table_uuid ? 1 : a.row_uuid < b.row_uuid ? -1 : a.row_uuid > b.row_uuid ? 1 : 0)',
+		'\t\t.map(row => ({ table_uuid: row.table_uuid, row_uuid: row.row_uuid, bindings: [...row.bindings].sort() }));',
+		'}',
+		'',
+		'/**',
+		' * Initial State: every row the frontend Plan or a Renderer Binding addresses, read once through GET /api/tables/{schema}/{table}/{uuid}.',
+		' * A row that does not exist or a failed read is a Load reject (the Runtime does not start).',
 		' */',
 		'async function readInitialState(definition: IRuntimeDefinition, init: RequestInit | undefined): Promise<IRuntimeInitialState> {',
 		'\tconst tables = (applicationDefinition as unknown as { readonly tables: readonly IApplicationDefinitionTable[] }).tables;',
 		'\tconst entities: ReturnType<typeof initialStateEntityOf>[] = [];',
-		'\tfor (const row of initialStateRowsOf(definition, \'frontend\')) {',
+		'\tfor (const row of initialStateRows(definition)) {',
 		'\t\tconst table = tables.find(candidate => candidate.uuid.toLowerCase() === row.table_uuid);',
 		'\t\tif (!table) {',
 		'\t\t\tthrow loadReject(`table \'${row.table_uuid}\' of row \'${row.row_uuid}\' is not in the Application Definition`, row.bindings);',
@@ -601,13 +637,16 @@ public sealed class RuntimePersistence
 
 /**
  * The Runtime integration files of the Output: per Context with a Binding in the Build, the Runtime Library copy and the generated
- * Host. `definition` is the content of the Output's `application.definition.json` (copied for the UI).
+ * Host. `definition` is the content of the Output's `application.definition.json` (copied for the UI). `rendererBindings`: the Build
+ * has a Renderer Binding, so the frontend Runtime is emitted (31. Renderer Library Integration).
  */
-export function projectGeneratedRuntimeFiles(resolved: readonly IResolvedBindingExecution[], definition: string): readonly IGeneratedRuntimeFile[] {
+export function projectGeneratedRuntimeFiles(resolved: readonly IResolvedBindingExecution[], definition: string, rendererBindings = false): readonly IGeneratedRuntimeFile[] {
 	const contexts = generatedRuntimeContexts(resolved);
 	const persistence = generatedPersistenceContexts(resolved);
 	const files: IGeneratedRuntimeFile[] = [];
-	if (contexts.frontend) {
+	// 31. Renderer Library Integration: a Renderer Binding reads the Frontend Runtime Host state, so the UI carries the Runtime even
+	// when no Function Binding runs in the frontend (empty Plan: Runtime State = Initial State).
+	if (contexts.frontend || rendererBindings) {
 		files.push(
 			...projectRuntimeLibraryFiles('typescript', RUNTIME_LIBRARY_UI_DIRECTORY),
 			{ path: RUNTIME_UI_DEFINITION_FILE, content: definition },
