@@ -131,8 +131,13 @@ suite('Primitive App Editor - Generated Migration Runner and Schema Version Chec
 		assert.strictEqual(stage(() => generateSchemaHistoryInit([recorded[0], { ...recorded[1], migration_sql: '' }])), PostgresqlProjectionStage.SchemaHistory);
 		assert.strictEqual(stage(() => projectSchemaMigrationFiles([{ ...recorded[0], snapshot_sha256: 'x' }])), PostgresqlProjectionStage.SchemaHistory);
 		const full = releases(2);
-		assert.throws(() => projectPostgresqlApplicationOutput({ ...authoring(true, full), latestSchemaRelease: full[0] }, configuration()),
-			(error: unknown) => error instanceof BuildValidationError && error.stage === BuildValidationStage.SchemaRelease);
+		let thrown: unknown;
+		try {
+			projectPostgresqlApplicationOutput({ ...authoring(true, full), latestSchemaRelease: full[0] }, configuration());
+		} catch (error) {
+			thrown = error;
+		}
+		assert.ok(thrown instanceof BuildValidationError && thrown.stage === BuildValidationStage.SchemaRelease, String(thrown));
 	});
 
 	test('api/SchemaMigration.cs: migrate --plan / --apply / --adopt, advisory lock, release chain, catalog checks, Migration connection fallback', () => {
