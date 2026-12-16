@@ -1,0 +1,570 @@
+{
+	"version": 1,
+	"group": "storage",
+	"cases": [
+		{
+			"name": "Save of a new key creates one current row and one Save Event; Load returns its data",
+			"covers": [
+				"save.new-key",
+				"load.ok",
+				"scope.application"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [],
+				"current": []
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": {
+								"hp": 80,
+								"name": "Alice"
+							}
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": {
+								"hp": 80,
+								"name": "Alice"
+							}
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": {
+							"new": "slot1"
+						},
+						"saveId": {
+							"new": "save1"
+						},
+						"key": "slot1",
+						"data": {
+							"hp": 80,
+							"name": "Alice"
+						}
+					}
+				]
+			}
+		},
+		{
+			"name": "Save of an existing key keeps the current uuid and updates saveId / data",
+			"covers": [
+				"save.same-key-update",
+				"load.ok"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.hp",
+							"data": 80
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.hp",
+							"status": "ok"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player.hp"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player.hp",
+							"status": "ok",
+							"value": 80
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": {
+							"new": "save2"
+						},
+						"key": "player.hp",
+						"data": 80
+					}
+				]
+			}
+		},
+		{
+			"name": "Saves of different keys keep separate current rows with separate Save Events",
+			"covers": [
+				"save.different-keys",
+				"save.new-key"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.position",
+							"data": [
+								1,
+								2,
+								3
+							]
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot2.player.hp",
+							"data": 50
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.position",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot2.player.hp",
+							"status": "ok"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 3,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					},
+					{
+						"uuid": {
+							"new": "position"
+						},
+						"saveId": {
+							"new": "save-position"
+						},
+						"key": "player.position",
+						"data": [
+							1,
+							2,
+							3
+						]
+					},
+					{
+						"uuid": {
+							"new": "slot2"
+						},
+						"saveId": {
+							"new": "save-slot2"
+						},
+						"key": "slot2.player.hp",
+						"data": 50
+					}
+				]
+			}
+		},
+		{
+			"name": "Load of a key without a current row is not_found and changes nothing",
+			"covers": [
+				"load.not_found"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot9"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot9",
+							"status": "not_found"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "player.hp"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player",
+							"status": "not_found"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "player.hp",
+							"status": "ok",
+							"value": 100
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			}
+		},
+		{
+			"name": "A failed Save is rolled back: no Save Event and no current change, for an existing and a new key",
+			"covers": [
+				"save.failed-rollback"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.hp"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "player.hp",
+							"status": "failed"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1",
+							"status": "failed"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player.hp"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "player.hp",
+							"status": "ok",
+							"value": 100
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "slot1",
+							"status": "not_found"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			}
+		},
+		{
+			"name": "Request Order: Requests run one by one; the later Save of one key is the final value and each Save has its own Save Event",
+			"covers": [
+				"order.request-order",
+				"order.repeated-save",
+				"load.not_found",
+				"load.ok"
+			],
+			"scope": {
+				"mode": "application"
+			},
+			"initial": {
+				"savedata": [],
+				"current": []
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": 1
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "slot1"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1",
+							"data": 2
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "not_found"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000012",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": 1
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": 2
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": 3
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1",
+							"data": 4
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000002",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 4,
+				"current": [
+					{
+						"uuid": {
+							"new": "slot1"
+						},
+						"saveId": {
+							"new": "last"
+						},
+						"key": "slot1",
+						"data": 4
+					}
+				]
+			}
+		}
+	]
+}
