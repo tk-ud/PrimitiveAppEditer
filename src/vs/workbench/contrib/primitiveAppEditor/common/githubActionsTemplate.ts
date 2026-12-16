@@ -224,14 +224,22 @@ function nodeToValue(node: YamlNode): unknown {
 }
 
 /**
- * Rejects multiple documents, anchors / aliases / merge keys and explicit tags in the Template document. The content
- * of block scalars (`workflow` / `readme_example`) is text, not document structure, and is skipped here; the
- * Workflow body gets its own check (3.2). Comments are allowed (they are not preserved on write).
+ * Rejects multiple documents, anchors / aliases / merge keys and explicit tags in the Template document (3.1). An
+ * anchor (`&name`) / alias (`*name`) / explicit tag (`!tag`, `!!type`, `!<...>`) is only recognised at a node start:
+ * the line start after indentation, after `: ` of a mapping value, after `- ` of a block sequence, after `? ` of an
+ * explicit key and after `[` / `{` / `,` of a flow collection (with optional spaces). `&` / `*` / `!` inside a plain
+ * scalar (`description: R & D tools`) are part of the value (YAML 1.2, Issue #350). Quoted scalars, block scalars
+ * (`workflow` / `readme_example`: text, not document structure; the Workflow body gets its own check, 3.2) and
+ * comments are not inspected. Comments are allowed (they are not preserved on write).
  */
 function checkDocumentBoundary(text: string): void {
 	let content = false;
 	let blockIndent: number | undefined;
+	let quote: string | undefined;
+	let flowDepth = 0;
+	const isBlank = (char: string | undefined) => char === undefined || char === ' ' || char === '\t';
 	for (const [index, line] of text.split('\n').entries()) {
+		const at = `document (line ${index + 1})`;
 		const indent = line.length - line.trimStart().length;
 		if (blockIndent !== undefined) {
 			if (line.trim() === '' || indent > blockIndent) {
@@ -240,40 +248,74 @@ function checkDocumentBoundary(text: string): void {
 			blockIndent = undefined;
 		}
 		const trimmed = line.trim();
-		if (trimmed === '' || trimmed.startsWith('#')) {
-			continue;
-		}
-		if (trimmed === '---' || trimmed.startsWith('--- ') || trimmed === '...') {
-			if (content || trimmed === '...') {
-				fail(`document (line ${index + 1})`, 'multiple YAML documents are not allowed');
+		if (quote === undefined) {
+			if (trimmed === '' || trimmed.startsWith('#')) {
+				continue;
 			}
-			continue;
+			if (trimmed === '---' || trimmed.startsWith('--- ') || trimmed === '...') {
+				if (content || trimmed === '...') {
+					fail(at, 'multiple YAML documents are not allowed');
+				}
+				continue;
+			}
 		}
 		content = true;
 		if (/(^|[\s{,\-])<<\s*:/.test(trimmed)) {
-			fail(`document (line ${index + 1})`, `merge key '<<' is not allowed`);
+			fail(at, `merge key '<<' is not allowed`);
 		}
-		let quote: string | undefined;
-		let previous = ' ';
-		for (let i = 0; i < line.length; i++) {
+		let nodeStart = quote === undefined;
+		for (let i = quote === undefined ? indent : 0; i < line.length; i++) {
 			const char = line[i];
-			if (quote) {
+			if (quote !== undefined) {
 				if (char === '\\' && quote === '"') {
 					i++;
 				} else if (char === quote) {
-					quote = undefined;
+					if (quote === '\'' && line[i + 1] === '\'') {
+						i++;
+					} else {
+						quote = undefined;
+					}
 				}
-			} else if ((char === '"' || char === '\'') && /[\s:\-\[{,]/.test(previous)) {
-				quote = char;
-			} else if (char === '#' && /\s/.test(previous)) {
-				break;
-			} else if ((char === '&' || char === '*' || char === '!') && /[\s:\-\[{,]/.test(previous)) {
-				fail(`document (line ${index + 1})`, `'${char}' (anchor / alias / tag) is not allowed`);
-			} else if ((char === '|' || char === '>') && /:\s*$/.test(line.slice(0, i)) && /^[|>][1-9+-]{0,2}\s*(#.*)?$/.test(line.slice(i))) {
-				blockIndent = indent;
+				continue;
+			}
+			if (nodeStart) {
+				if (isBlank(char)) {
+					continue;
+				}
+				if (char === '#') {
+					break;
+				}
+				if (char === '&' || char === '*' || char === '!') {
+					fail(at, `'${char}' (anchor / alias / tag) is not allowed at a node start`);
+				}
+				if ((char === '-' || char === '?') && flowDepth === 0 && isBlank(line[i + 1])) {
+					continue;
+				}
+				if (char === '"' || char === '\'') {
+					quote = char;
+					nodeStart = false;
+					continue;
+				}
+				if (char === '[' || char === '{') {
+					flowDepth++;
+					continue;
+				}
+				if ((char === '|' || char === '>') && flowDepth === 0 && /^[|>][1-9+-]{0,2}\s*(#.*)?$/.test(line.slice(i))) {
+					blockIndent = indent;
+					break;
+				}
+				nodeStart = false;
+			}
+			if (char === '#' && isBlank(line[i - 1])) {
 				break;
 			}
-			previous = char;
+			if (char === ':' && (isBlank(line[i + 1]) || (flowDepth > 0 && /[,\]}]/.test(line[i + 1])))) {
+				nodeStart = true;
+			} else if (flowDepth > 0 && char === ',') {
+				nodeStart = true;
+			} else if (flowDepth > 0 && (char === ']' || char === '}')) {
+				flowDepth--;
+			}
 		}
 	}
 }
