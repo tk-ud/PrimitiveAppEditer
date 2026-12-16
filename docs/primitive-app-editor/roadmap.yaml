@@ -5738,6 +5738,46 @@ section:
           - "Real GitHub Actions execution is not claimed here; it belongs to github-actions.directory-tree-verification."
         remaining: []
 
+      # Issue #350 (PR #348 audit, non-blocking separate point). Added by design_change (GitHub Actions Template.md §3.1 / §11 #12).
+      - id: "github-actions.template-document-boundary-fix"
+        title: "Template document boundary check limited to node-start tokens (GitHub Actions Template.md §3.1 未知Key / 文書形式の境界, §11 #12, Issue #350): checkDocumentBoundary in common/githubActionsTemplate.ts rejects an anchor (&name) / alias (*name) / explicit tag (!tag, !!type, !<...>) only at a node start (line start after indentation, after ': ' of a mapping value, after '- ' of a block sequence, after '? ' of an explicit key, after '[' / '{' / ',' of a flow collection with optional spaces); & / * / ! inside a plain scalar outside quotes (description: R & D tools, description: Update *.md files, label: Hello !) are part of the value and the document is Valid with the value preserved; quoted scalars, literal / folded block scalars and comments are not inspected; multiple documents and merge keys stay rejected. Tests in test/common/githubActionsTemplate.test.ts: plain scalars with & / * / ! accepted and round-tripped, node-start &a / *a / !tag / !!str rejected (mapping value, sequence item, flow item, line-start key) with the line in the diagnostic, quoted / block scalar / comment contents ignored; existing Schema / writer / Registry tests pass unchanged. No change to the Schema keys, the writer, the Registry, the Scaffold or the built-in workflow."
+        reference:
+          - source: "./GitHub Actions Template.md"
+            role: "implementation"
+            sections:
+              - "§3 Definition Schema"
+              - "§9 Validation"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§10 Bundle / Verification"
+              - "§11 Decisions"
+        depends_on:
+          - "github-actions.template-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      # Issue #349 (PR #348 audit, non-blocking separate point). Added by design_change (GitHub Actions Template.md §7.1 / §7.3 / §10 / §11 #13).
+      - id: "github-actions.directory-tree-concurrency-fix"
+        title: "Built-in Directory Tree Projection concurrency group limited to default-branch runs (GitHub Actions Template.md §7.1 concurrency group, §7.3, §11 #13, Issue #349): the built-in directory-tree-projection workflow in common/githubActionsTemplate.ts uses concurrency.group ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]' && 'directory-tree-projection' || format('directory-tree-projection-{0}', github.run_id) }} with cancel-in-progress false, so only runs meeting the job if condition enter the fixed group and a run whose job is skipped (push to a non-default branch, workflow_dispatch on a non-default ref) can no longer cancel a pending default-branch run; the job if, permissions, paths-ignore, pinned actions/checkout SHA and the generation step script stay unchanged. Tests: the built-in workflow static contract in test/common/githubActionsTemplate.test.ts asserts the §7.1 group expression (fixed name under the same condition as the job if, otherwise unique through github.run_id) and cancel-in-progress false; the built-in Template stays Valid (§3.2 Workflow body) and its serialization deterministic; the test/node generation script conformance passes unchanged with the byte-identical extracted script. Real GitHub behavior is verified by github-actions.directory-tree-verification."
+        reference:
+          - source: "./GitHub Actions Template.md"
+            role: "implementation"
+            sections:
+              - "§7 Directory Tree Projection"
+          - source: "./GitHub Actions Template.md"
+            role: "boundary"
+            sections:
+              - "§3 Definition Schema"
+              - "§10 Bundle / Verification"
+              - "§11 Decisions"
+        depends_on:
+          - "github-actions.template-registry"
+        status: "not started"
+        evidence: []
+        remaining: []
+
       - id: "github-actions.template-ui"
         title: "GitHub Actions Template Registrar and Scaffold UI (GitHub Actions Template.md §5.1 / §5.2 / §6 / §8): Primary Side Bar / Build gains the GitHub Actions Templates group (builtin / user / Invalid, New / Duplicate (Quick Input id) / Delete (confirm dialog), open in Editor Area, Scaffold Workflow disabled without an open Project); Editor Area GitHub Actions Template Editor (Controls derived from the Schema only, builtin read-only, Save enabled only for a Valid draft, Validation with Key Path and reason) and GitHub Actions Scaffold Surface (Valid builtin + user Template select, file name defaulting to workflow_file, target .github/workflows/<file> and read-only content display, Scaffold Validation, explicit Scaffold action, open the generated file in the Code Editor, readme_example display with a Copy action to the clipboard; no git / GitHub operation, no README write); Inspector shows origin / id / label / workflow_file and Valid / Invalid with reasons; Bottom Panel shows Template Validation, Scaffold Log and Diagnostics; Project switch / Close drops the Scaffold Selection; Registry changes refresh the Side Bar, Inspector and open Surfaces; UI Markers (Editor UI.md §19) github-actions-template.readonly / github-actions-template.invalid / github-actions-template.field (+item Schema path) / github-actions-template.save / github-actions-scaffold.template (+item origin:id) / github-actions-scaffold.file-name / github-actions-scaffold.target / github-actions-scaffold.validation (data-pae-state valid | invalid) / github-actions-scaffold.diagnostic / github-actions-scaffold.action / github-actions-scaffold.open / github-actions-scaffold.readme-example / github-actions-scaffold.copy, registered through the existing Primitive App Editor view / editor / command contributions without Code OSS core changes; tools/primitive-app-editor/gui-fixtures gains the profile kind invalid-github-actions-template (GUI Debug Tool.md §17 Verification Fixture: a Schema-violating user Template written only to the GitHub Actions Template Registry store). Tests: Surface Model / Service integration (builtin read-only, invalid draft Save disabled, Duplicate, Delete confirmation, Invalid display, Scaffold Validation messages, Scaffold success Log and the collision on re-Validation, disabled without Project, Selection dropped on Project switch). GUI observation belongs to cp.build.github-actions-template-registrar / cp.build.github-actions-scaffold (GUI Debug Tool.md §17) and is not a completion condition."
         reference:
@@ -5774,7 +5814,7 @@ section:
         remaining: []
 
       - id: "github-actions.directory-tree-verification"
-        title: "Real GitHub Actions verification of the built-in Directory Tree Projection (GitHub Actions Template.md §10 検証契約 実GitHub検証): on an Owner-provided verification Application Repository other than this repository, the workflow generated by the Editor Scaffold Service is committed and pushed and GitHub Actions runs confirm initial / workflow_dispatch generation, the whole directory.json after directory add / delete / move pushes, no commit for a push that changes file contents only (Directory Tree unchanged), no run triggered by the bot commit (one run per push in the run list), the final directory.json equal to the latest tree after several rapid pushes without an older snapshot overwriting it, no force push, and the §8 jq examples working on the updated JSON; a verification script under tools/primitive-app-editor/ drives the pushes and comparisons through git and the GitHub REST API without changing the built-in workflow. Evidence records run ids / URLs, commit SHAs and the JSON versus git ls-tree comparison. Without the verification repository or permission the verification is recorded as not executed and the bundle stays partial; an unexecuted run is never counted as success."
+        title: "Real GitHub Actions verification of the built-in Directory Tree Projection (GitHub Actions Template.md §10 検証契約 実GitHub検証): on an Owner-provided verification Application Repository other than this repository, the workflow generated by the Editor Scaffold Service is committed and pushed and GitHub Actions runs confirm initial / workflow_dispatch generation, the whole directory.json after directory add / delete / move pushes, no commit for a push that changes file contents only (Directory Tree unchanged), no run triggered by the bot commit (one run per push in the run list), the final directory.json equal to the latest tree after several rapid pushes without an older snapshot overwriting it, a pending default-branch run not cancelled by a later push to a non-default branch (the final directory.json equals the latest tree, Issue #349), no force push, and the §8 jq examples working on the updated JSON; a verification script under tools/primitive-app-editor/ drives the pushes and comparisons through git and the GitHub REST API without changing the built-in workflow. Evidence records run ids / URLs, commit SHAs and the JSON versus git ls-tree comparison. Without the verification repository or permission the verification is recorded as not executed and the bundle stays partial; an unexecuted run is never counted as success."
         reference:
           - source: "./GitHub Actions Template.md"
             role: "implementation"
@@ -5788,6 +5828,7 @@ section:
               - "§2 Authority / Boundary"
         depends_on:
           - "github-actions.template-registry"
+          - "github-actions.directory-tree-concurrency-fix"
           - "github-actions.template-ui"
         status: "not started"
         evidence: []
