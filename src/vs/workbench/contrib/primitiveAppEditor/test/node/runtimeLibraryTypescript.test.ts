@@ -23,8 +23,9 @@ import {
 	uncoveredRuntimeConformanceCases,
 } from '../../common/runtimeLibrary/runtimeConformance.js';
 import { IRuntimeBindingInput, IRuntimeDefinition } from '../../common/runtimeLibrary/typescript/definition.js';
-import { IRuntimeFrameInput, IRuntimeFrameResult } from '../../common/runtimeLibrary/typescript/frame.js';
-import { FrontendRuntimeHost, IRuntimeFrameErrorEvent, IRuntimeFrameEvent } from '../../common/runtimeLibrary/typescript/host.js';
+import { IRuntimeFrameInput, IRuntimeFrameResult, IRuntimePersistenceRequest } from '../../common/runtimeLibrary/typescript/frame.js';
+import { FrontendRuntimeHost, IRuntimeFrameErrorEvent, IRuntimeFrameEvent, IRuntimePersistenceDiagnosticEvent } from '../../common/runtimeLibrary/typescript/host.js';
+import { IRuntimePersistenceTransport, performPersistenceBatch } from '../../common/runtimeLibrary/typescript/persistence.js';
 import { RuntimePrimitiveTable } from '../../common/runtimeLibrary/typescript/load.js';
 import { Runtime } from '../../common/runtimeLibrary/typescript/runtime.js';
 import { RuntimeLibraryError } from '../../common/runtimeLibrary/typescript/support.js';
@@ -331,13 +332,13 @@ suite('Primitive App Editor - TypeScript Runtime Library: Frontend Runtime Host'
 		assert.strictEqual(host.runtime.frames, 2);
 	});
 
-	test('step(frameInput) executes an explicit frame; a reject throws and notifies', () => {
+	test('step(frameInput) executes an explicit frame; a reject rejects and notifies', async () => {
 		const { host, frames, errors } = createHost();
-		const result = host.step({ time: 5, progress: 0, input: { speed: 1 } });
+		const result = await host.step({ time: 5, progress: 0, input: { speed: 1 } });
 		assert.deepStrictEqual(result.executed, [B_TIME, B_INPUT]);
 		assert.strictEqual(frames.length, 1);
 		assert.strictEqual(propertiesOf(host)[C1], 5);
-		assert.throws(() => host.step({ time: Number.POSITIVE_INFINITY, progress: 0 }), (error: unknown) => error instanceof RuntimeLibraryError && error.kind === 'frame');
+		await assert.rejects(host.step({ time: Number.POSITIVE_INFINITY, progress: 0 }), (error: unknown) => error instanceof RuntimeLibraryError && error.kind === 'frame');
 		assert.strictEqual(errors.length, 1);
 		assert.strictEqual(host.state.time, 5);
 	});
@@ -388,14 +389,221 @@ suite('Primitive App Editor - TypeScript Runtime Library: Frontend Runtime Host'
 		host.stop();
 	});
 
-	test('the state read is detached from Runtime Memory', () => {
+	test('the state read is detached from Runtime Memory', async () => {
 		const { host } = createHost();
-		host.step({ time: 1, progress: 0, input: { speed: 1 } });
+		await host.step({ time: 1, progress: 0, input: { speed: 1 } });
 		const state = host.state as { input: Record<string, unknown> };
 		state.input.speed = 99;
 		assert.deepStrictEqual(host.state.input, { speed: 1 });
 	});
 });
+
+// #region Frontend Persistence Host
+
+const F_SAVE = '00000000-0000-4000-8000-f00000000013';
+const F_LOAD = '00000000-0000-4000-8000-f00000000014';
+const B_SAVE = '00000000-0000-4000-8000-d00000000013';
+const B_LOAD = '00000000-0000-4000-8000-d00000000014';
+const C_DATA = '00000000-0000-4000-8000-c00000000013';
+const C_SAVED = '00000000-0000-4000-8000-c00000000014';
+const C_LOADED = '00000000-0000-4000-8000-c00000000015';
+
+/** Save (input 'save') of the data column under key 'slot' -> saved (bool); Load (event 'load') of 'slot' -> loaded (json). */
+function persistenceDefinition(): IRuntimeDefinition {
+	const save = { uuid: F_SAVE, name: 'save', executor: 'Save', input: [{ name: 'data', kind: 'json' }], constructor: [], parameters: [{ name: 'key', kind: 'text' }], output: { kind: 'bool' } };
+	const load = { uuid: F_LOAD, name: 'load', executor: 'Load', input: [], constructor: [], parameters: [{ name: 'key', kind: 'text' }], output: { kind: 'json' } };
+	const at = (column: string) => ({ table_uuid: T, row_uuid: R, column_uuid: column });
+	return {
+		tables: [{ uuid: T, name: 'subject', columns: [{ uuid: C_DATA, name: 'data', kind: 'json' }, { uuid: C_SAVED, name: 'saved', kind: 'bool' }, { uuid: C_LOADED, name: 'loaded', kind: 'json' }] }],
+		functions: [save, load],
+		bindings: [
+			{ uuid: B_SAVE, index: 0, function: { uuid: F_SAVE }, constructor: {}, execution: { kind: 'input', contexts: ['frontend'] }, inputs: { data: { source: 'state', address: at(C_DATA) } }, parameters: { key: { source: 'constant', value: 'slot' } }, target: { address: at(C_SAVED), merge: { kind: 'overwrite' } } },
+			{ uuid: B_LOAD, index: 1, function: { uuid: F_LOAD }, constructor: {}, execution: { kind: 'event', contexts: ['frontend'] }, inputs: {}, parameters: { key: { source: 'constant', value: 'slot' } }, target: { address: at(C_LOADED), merge: { kind: 'overwrite' } } },
+		],
+		dependencies: [],
+	};
+}
+
+const persistenceInitialState = { entities: [{ table_uuid: T, row_uuid: R, properties: { [C_DATA]: { hp: 3 }, [C_SAVED]: false, [C_LOADED]: null } }] };
+
+/** A transport whose responses the test releases one by one (`respond` / `fail`); `sent` records every batch in send order. */
+class FakeTransport implements IRuntimePersistenceTransport {
+	readonly sent: (readonly IRuntimePersistenceRequest[])[] = [];
+	private readonly waiting: { resolve(value: unknown): void; reject(error: unknown): void }[] = [];
+	readonly stored = new Map<string, unknown>();
+
+	send(requests: readonly IRuntimePersistenceRequest[]): Promise<unknown> {
+		this.sent.push(requests);
+		return new Promise((resolve, reject) => this.waiting.push({ resolve, reject }));
+	}
+
+	get inFlight(): number {
+		return this.waiting.length;
+	}
+
+	/** Answers the oldest batch like the endpoint (a Map as the Storage). */
+	async respond(): Promise<void> {
+		const requests = this.sent[this.sent.length - this.waiting.length];
+		const results = requests.map(request => {
+			if (request.operation === 'save') {
+				this.stored.set(request.key, request.data);
+				return { binding_uuid: request.binding_uuid, operation: 'save', key: request.key, status: 'ok' };
+			}
+			return this.stored.has(request.key)
+				? { binding_uuid: request.binding_uuid, operation: 'load', key: request.key, status: 'ok', value: this.stored.get(request.key) }
+				: { binding_uuid: request.binding_uuid, operation: 'load', key: request.key, status: 'not_found' };
+		});
+		this.waiting.shift()!.resolve(results);
+		await flush();
+	}
+
+	async fail(error: unknown): Promise<void> {
+		this.waiting.shift()!.reject(error);
+		await flush();
+	}
+
+	async answer(value: unknown): Promise<void> {
+		this.waiting.shift()!.resolve(value);
+		await flush();
+	}
+}
+
+/** Lets the pending promise reactions (the Host's batch completion) run. */
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+/** A transport that answers at once like the endpoint (application mode). */
+function immediateTransport(): FakeTransport & IRuntimePersistenceTransport {
+	const transport = new FakeTransport();
+	const send = transport.send.bind(transport);
+	transport.send = requests => { const promise = send(requests); void transport.respond(); return promise; };
+	return transport;
+}
+
+suite('Primitive App Editor - TypeScript Runtime Library: Frontend Persistence Host', () => {
+
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	function createPersistenceHost(transport: IRuntimePersistenceTransport, display = new FakeDisplay()) {
+		const runtime = new Runtime(persistenceDefinition(), persistenceInitialState, { primitives, context: 'frontend' });
+		const host = new FrontendRuntimeHost(runtime, { clock: display.clock, scheduler: display.scheduler, persistence: transport });
+		const frames: IRuntimeFrameEvent[] = [];
+		const diagnostics: IRuntimePersistenceDiagnosticEvent[] = [];
+		host.onFrame(event => frames.push(event));
+		host.onPersistenceDiagnostic(event => diagnostics.push(event));
+		return { display, host, frames, diagnostics };
+	}
+
+	const property = (host: FrontendRuntimeHost, column: string) => host.state.entities[0].properties[column];
+
+	test('loop: Requests are sent after the committed frame, one batch in flight, Results reach the first frame after the response', async () => {
+		const transport = new FakeTransport();
+		const { display, host, frames } = createPersistenceHost(transport);
+		host.start();
+		host.setInput('save', true);
+		display.frame(10);
+		assert.deepStrictEqual(transport.sent, [[{ binding_uuid: B_SAVE, operation: 'save', key: 'slot', data: { hp: 3 } }]], 'sent after the frame committed');
+		host.clearInput('save');
+		host.emit('load');
+		display.frame(10);
+		assert.strictEqual(transport.sent.length, 1, 'the second batch waits for the first response (one batch in flight)');
+		assert.strictEqual(property(host, C_SAVED), false, 'no Save target change before the response');
+		display.frame(10);
+		assert.strictEqual(frames[2].input.persistence, undefined);
+		await transport.respond();
+		assert.strictEqual(transport.sent.length, 2, 'the next batch is sent after the previous response');
+		assert.deepStrictEqual(transport.sent[1], [{ binding_uuid: B_LOAD, operation: 'load', key: 'slot' }]);
+		assert.strictEqual(property(host, C_SAVED), false, 'the Result waits for the next frame');
+		display.frame(10);
+		assert.deepStrictEqual(frames[3].input.persistence, [{ binding_uuid: B_SAVE, operation: 'save', key: 'slot', status: 'ok' }]);
+		assert.strictEqual(property(host, C_SAVED), true);
+		await transport.respond();
+		display.frame(10);
+		assert.deepStrictEqual(property(host, C_LOADED), { hp: 3 });
+		display.frame(10);
+		assert.strictEqual(frames[5].input.persistence, undefined, 'a Result is delivered once');
+		host.stop();
+	});
+
+	test('step(frameInput) waits for the pending batches: frame N Requests are reflected in frame N+1', async () => {
+		const transport = immediateTransport();
+		const { host } = createPersistenceHost(transport);
+		const first = await host.step({ time: 1, progress: 0, input: { save: true } });
+		assert.deepStrictEqual(first.persistence, [{ binding_uuid: B_SAVE, operation: 'save', key: 'slot', data: { hp: 3 } }]);
+		assert.strictEqual(property(host, C_SAVED), false);
+		const second = await host.step({ time: 2, progress: 0, events: ['load'] });
+		assert.ok(second.targets.some(target => target.column_uuid === C_SAVED && target.value === true));
+		assert.strictEqual(property(host, C_SAVED), true);
+		await host.step({ time: 3, progress: 0 });
+		assert.deepStrictEqual(property(host, C_LOADED), { hp: 3 });
+		await assert.rejects(host.step({ time: 4, progress: 0, persistence: [] }), /persistence is supplied by the Persistence Host/);
+	});
+
+	test('a Load not_found leaves the target unchanged with a frame diagnostic', async () => {
+		const { host } = createPersistenceHost(immediateTransport());
+		await host.step({ time: 1, progress: 0, events: ['load'] });
+		const result = await host.step({ time: 2, progress: 0 });
+		assert.deepStrictEqual(result.diagnostics, [{ binding_uuid: B_LOAD, operation: 'load', key: 'slot', status: 'not_found' }]);
+		assert.strictEqual(property(host, C_LOADED), null);
+	});
+
+	test('transport failure / 4xx / 5xx / an invalid response: every Request of the batch failed + a Diagnostic', async () => {
+		const transport = new FakeTransport();
+		const { host, diagnostics } = createPersistenceHost(transport);
+		await host.step({ time: 1, progress: 0, input: { save: true }, events: ['load'] });
+		await transport.fail(new Error('POST /api/runtime/persistence failed: 500'));
+		assert.strictEqual(diagnostics.length, 1);
+		assert.match(diagnostics[0].message, /failed: 500/);
+		assert.deepStrictEqual(diagnostics[0].results.map(result => result.status), ['failed', 'failed']);
+		const reflected = await host.step({ time: 2, progress: 0, input: { save: true } });
+		assert.deepStrictEqual(reflected.diagnostics, [{ binding_uuid: B_LOAD, operation: 'load', key: 'slot', status: 'failed' }]);
+		assert.strictEqual(property(host, C_SAVED), false, 'Save failed -> target false');
+		await transport.answer({ results: 'not a list' });
+		assert.strictEqual(diagnostics.length, 2);
+		await host.step({ time: 3, progress: 0, input: { save: true } });
+		await transport.answer([{ binding_uuid: B_LOAD, operation: 'save', key: 'slot', status: 'ok' }]);
+		assert.strictEqual(diagnostics.length, 3, 'a Result naming another Request fails the batch');
+	});
+
+	test('a rejected frame keeps the pending Results for the next frame', async () => {
+		const transport = immediateTransport();
+		const display = new FakeDisplay();
+		const definition = persistenceDefinition();
+		// An extra frontend Binding reading input 'need' on any event rejects a frame whose events lack 'need' in input.
+		const reject: IRuntimeBindingInput = { ...definition.bindings[0], uuid: '00000000-0000-4000-8000-d000000000ff', index: 2, execution: { kind: 'event', contexts: ['frontend'] }, inputs: { data: { source: 'input', key: 'need' } }, parameters: { key: { source: 'constant', value: 'other' } } };
+		const host = new FrontendRuntimeHost(new Runtime({ ...definition, bindings: [...definition.bindings, reject] }, persistenceInitialState, { primitives, context: 'frontend' }), { clock: display.clock, scheduler: display.scheduler, persistence: transport });
+		await host.step({ time: 1, progress: 0, input: { save: true } });
+		await host.settled();
+		await assert.rejects(host.step({ time: 2, progress: 0, events: ['go'] }), (error: unknown) => error instanceof RuntimeLibraryError && error.kind === 'frame');
+		assert.strictEqual(property(host, C_SAVED), false);
+		const next = await host.step({ time: 3, progress: 0 });
+		assert.ok(next.targets.some(target => target.column_uuid === C_SAVED && target.value === true), 'the Save Result reached the frame after the reject');
+	});
+
+	test('without a persistence transport nothing is sent and step keeps the given persistence', async () => {
+		const display = new FakeDisplay();
+		const host = new FrontendRuntimeHost(new Runtime(persistenceDefinition(), persistenceInitialState, { primitives, context: 'frontend' }), { clock: display.clock, scheduler: display.scheduler });
+		const first = await host.step({ time: 1, progress: 0, input: { save: true } });
+		assert.strictEqual(first.persistence.length, 1);
+		await host.step({ time: 2, progress: 0, persistence: [{ binding_uuid: B_SAVE, operation: 'save', key: 'slot', status: 'ok' }] });
+		assert.strictEqual(property(host, C_SAVED), true);
+	});
+
+	test('performPersistenceBatch: Results are validated against the Requests (order, identity, status, load value)', async () => {
+		const save = { binding_uuid: B_SAVE, operation: 'save' as const, key: 'slot', data: 1 };
+		const load = { binding_uuid: B_LOAD, operation: 'load' as const, key: 'slot' };
+		const answer = (value: unknown): IRuntimePersistenceTransport => ({ send: async () => value });
+		const ok = await performPersistenceBatch(answer([{ ...load, status: 'ok', value: 1, extra: true }, { binding_uuid: B_SAVE, operation: 'save', key: 'slot', status: 'ok', value: 2 }]), [load, save]);
+		assert.deepStrictEqual(ok, { results: [{ ...load, status: 'ok', value: 1 }, { binding_uuid: B_SAVE, operation: 'save', key: 'slot', status: 'ok' }] });
+		for (const invalid of [undefined, [], [{ ...load, status: 'ok' }], [{ ...load, status: 'unknown' }], [{ binding_uuid: B_SAVE, operation: 'save', key: 'slot', status: 'not_found' }]]) {
+			const requests = Array.isArray(invalid) && invalid[0]?.operation === 'save' ? [save] : [load];
+			const outcome = await performPersistenceBatch(answer(invalid), requests);
+			assert.ok(outcome.diagnostic, JSON.stringify(invalid));
+			assert.deepStrictEqual(outcome.results.map(result => result.status), ['failed']);
+		}
+	});
+});
+
+// #endregion
 
 // #endregion
 
@@ -413,7 +621,7 @@ suite('Primitive App Editor - TypeScript Runtime Library: layout and Library Res
 
 	test('typescript/ is self-contained: relative imports inside typescript/ only, no Node-only global / DOM-only API', () => {
 		const files = listSources(join(libraryDir, 'typescript'), '.ts');
-		assert.deepStrictEqual(files.map(file => file.slice(file.lastIndexOf('/') + 1)), ['application.ts', 'definition.ts', 'frame.ts', 'host.ts', 'load.ts', 'merge.ts', 'runtime.ts', 'support.ts']);
+		assert.deepStrictEqual(files.map(file => file.slice(file.lastIndexOf('/') + 1)), ['application.ts', 'definition.ts', 'frame.ts', 'host.ts', 'load.ts', 'merge.ts', 'persistence.ts', 'runtime.ts', 'support.ts']);
 		for (const file of files) {
 			const source = readFileSync(file, 'utf8');
 			const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, '\'\'');
