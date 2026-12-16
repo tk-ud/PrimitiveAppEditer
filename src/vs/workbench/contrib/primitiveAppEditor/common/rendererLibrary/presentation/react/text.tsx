@@ -11,8 +11,8 @@ import { type ICoreRendererPresentation, type IRendererPresentationProps, Render
 /** Text: the value (data-pae-text; null -> empty). Stacked from the origin in Renderer Binding order. */
 function TextView({ binding_uuid, projection, placement }: IRendererPresentationProps<ITextProjection>): ReactElement {
 	return (
-		<RendererElement binding_uuid={binding_uuid} executor="Text" placement={placement} visible={true}>
-			<span data-pae-text="" style={{ whiteSpace: 'pre' }}>{projection.value ?? ''}</span>
+		<RendererElement binding_uuid={binding_uuid} executor={'Text'} placement={placement} visible={true}>
+			<span data-pae-text={''} style={{ whiteSpace: 'pre' }}>{projection.value ?? ''}</span>
 		</RendererElement>
 	);
 }

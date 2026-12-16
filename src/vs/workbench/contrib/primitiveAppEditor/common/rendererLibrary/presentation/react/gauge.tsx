@@ -20,11 +20,11 @@ function fillRatio(value: number | null): number {
 function GaugeView({ binding_uuid, projection, placement }: IRendererPresentationProps<IGaugeProjection>): ReactElement {
 	const ratio = fillRatio(projection.value);
 	return (
-		<RendererElement binding_uuid={binding_uuid} executor="Gauge" placement={placement} visible={true}>
-			<div data-pae-gauge-bar="" style={{ position: 'relative', width: 120, height: 12, border: '1px solid currentColor' }}>
+		<RendererElement binding_uuid={binding_uuid} executor={'Gauge'} placement={placement} visible={true}>
+			<div data-pae-gauge-bar={''} style={{ position: 'relative', width: 120, height: 12, border: '1px solid currentColor' }}>
 				<div data-pae-gauge-ratio={String(ratio)} style={{ width: `${ratio * 100}%`, height: '100%', background: 'currentColor' }} />
 			</div>
-			<span data-pae-text="">{projection.value === null ? '' : String(projection.value)}</span>
+			<span data-pae-text={''}>{projection.value === null ? '' : String(projection.value)}</span>
 		</RendererElement>
 	);
 }

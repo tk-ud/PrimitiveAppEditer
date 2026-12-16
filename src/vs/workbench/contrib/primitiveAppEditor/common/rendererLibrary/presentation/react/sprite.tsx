@@ -14,8 +14,8 @@ import { type ICoreRendererPresentation, type IRendererPresentationProps, Render
  */
 function SpriteView({ binding_uuid, projection, placement }: IRendererPresentationProps<ISpriteProjection>): ReactElement {
 	return (
-		<RendererElement binding_uuid={binding_uuid} executor="Sprite" placement={placement} visible={projection.visible}>
-			{projection.asset ? <img data-pae-image="" src={projection.asset.resource} alt="" draggable={false} /> : null}
+		<RendererElement binding_uuid={binding_uuid} executor={'Sprite'} placement={placement} visible={projection.visible}>
+			{projection.asset ? <img data-pae-image={''} src={projection.asset.resource} alt={''} draggable={false} /> : null}
 		</RendererElement>
 	);
 }

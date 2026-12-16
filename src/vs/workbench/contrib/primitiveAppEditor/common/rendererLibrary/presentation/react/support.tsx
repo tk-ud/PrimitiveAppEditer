@@ -141,7 +141,7 @@ export function RendererElement({ binding_uuid, executor, placement, visible, ch
 /** The error element of one Renderer Binding (data-pae-renderer-error = the reason). */
 export function RendererErrorElement({ binding_uuid, executor, reason }: { readonly binding_uuid: string; readonly executor: string; readonly reason: string }): ReactElement {
 	return (
-		<div role="alert" data-pae-renderer={executor} data-pae-item={binding_uuid} data-pae-renderer-error={reason}>
+		<div role={'alert'} data-pae-renderer={executor} data-pae-item={binding_uuid} data-pae-renderer-error={reason}>
 			{`${executor}: ${reason}`}
 		</div>
 	);
@@ -171,7 +171,7 @@ export function RendererCanvas({ items, presentations, host, onRendererError }: 
 	}, [errorsKey]);
 	const { width, height } = rendererCanvasLayout;
 	return (
-		<div data-pae-renderer-canvas="" style={{ position: 'relative', width, height, overflow: 'hidden' }}>
+		<div data-pae-renderer-canvas={''} style={{ position: 'relative', width, height, overflow: 'hidden' }}>
 			{layout.map(item => {
 				if (!item.ok) {
 					return <RendererErrorElement key={item.binding_uuid} binding_uuid={item.binding_uuid} executor={item.executor} reason={item.reason} />;

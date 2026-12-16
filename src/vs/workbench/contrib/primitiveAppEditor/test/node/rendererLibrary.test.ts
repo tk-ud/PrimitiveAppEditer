@@ -208,7 +208,7 @@ suite('Primitive App Editor - Renderer Library layout and Library Resource (27. 
 			const executor = file.endsWith('support.tsx') ? undefined : rendererLibraryRegistry.find(entry => file.endsWith(`/${entry.executor.toLowerCase()}.tsx`))!;
 			if (executor) {
 				assert.match(source, new RegExp(`export const ${executor.executor}Renderer: ICoreRendererPresentation<`), `${file}: exports the Registry symbol`);
-				assert.match(source, new RegExp(`executor="${executor.executor}"`), `${file}: data-pae-renderer = executor`);
+				assert.match(source, new RegExp(`executor={'${executor.executor}'}`), `${file}: data-pae-renderer = executor`);
 			}
 		}
 		const support = readFileSync(join(libraryDir, 'presentation', 'react', 'support.tsx'), 'utf8');
