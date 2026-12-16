@@ -22,6 +22,8 @@ import { IResolverServices } from './resolver.js';
 import { RuntimeLoop } from './runtimeLoop.js';
 import { BuildStatusProjection, RuntimeStatusProjection } from './runtimeBuildStatus.js';
 import { RuntimeOutputProducer } from './runtimeOutput.js';
+import { ISchemaReleaseRecordResult } from './schemaRelease.js';
+import { ISchemaPlanView, SchemaReleaseDecisionDraft } from './schemaReleaseSurface.js';
 import { ITableRegistryEntry } from './tableRegistry.js';
 import { BottomPanelOutput, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from './workbenchViews.js';
 
@@ -174,6 +176,20 @@ export interface IPrimitiveAppEditorService {
 	 * Schema Release (baseline / Safe-only, 31. PostgreSQL Schema Migration); a refused record writes nothing.
 	 */
 	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>): Promise<void>;
+
+	/**
+	 * The Schema Migration Plan Decisions of the open Project (Editor UI 13): kept across re-renders of the Build /
+	 * Export Surface, dropped when the Plan changes and on every Project Open state change.
+	 */
+	readonly schemaReleaseDecisions: SchemaReleaseDecisionDraft;
+
+	/**
+	 * Record Schema Release (Editor UI 13): the user's explicit action records `view`'s Plan with its Decisions through
+	 * the Registry Service transaction. A failure is logged to the Build Log and keeps the Plan / Decisions. `refresh`
+	 * shows the Record state again while the Project is still open; a recorded release re-reads the Authoring Data.
+	 * After a Project switch / Close the new Project's Surface is left unchanged. Never runs a migration.
+	 */
+	recordSchemaRelease(view: ISchemaPlanView, seededTables: readonly string[], refresh: () => void): Promise<ISchemaReleaseRecordResult | undefined>;
 
 	/**
 	 * Connects the Bottom Panel Runtime State / Function Output / Event Log producers to a Runtime Loop of the open

@@ -25,7 +25,8 @@ import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurati
 import { writeBuildExport } from '../common/buildExportWriter.js';
 import { APPLICATION_DEPENDENCIES_FILE } from '../common/applicationDependencies.js';
 import { createBuildConfiguration, IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
-import { readLatestSchemaRelease, recordBuildSchemaRelease } from '../common/schemaRelease.js';
+import { ISchemaReleaseRecordResult, readLatestSchemaRelease, recordBuildSchemaRelease } from '../common/schemaRelease.js';
+import { ISchemaPlanView, recordSchemaReleaseDecisions, SchemaReleaseDecisionDraft } from '../common/schemaReleaseSurface.js';
 import { DeployHost, DeployTemplateOrigin, DeployValidationError, IDeployTemplateRegistry } from '../common/deployProjection.js';
 import { DeployTemplateService, NEW_DEPLOY_TEMPLATE_TAB, findDeployTemplateTabEntry, deployTemplateTabUuid } from '../common/deployTemplateService.js';
 import { DataEditorTarget } from '../common/dataEditor.js';
@@ -99,6 +100,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	/** Status Bar projections (workbench.status-bar-runtime-build): Runtime / Build results only, never their Authority. */
 	readonly runtimeStatus = this._register(new RuntimeStatusProjection());
 	readonly buildStatus = this._register(new BuildStatusProjection());
+	readonly schemaReleaseDecisions = new SchemaReleaseDecisionDraft();
 	private generation = 0;
 	/** Watches `functions/` of the Ready Project: a Declaration change re-runs the Function Scan (30). */
 	private readonly functionWatcher = this._register(new MutableDisposable<DisposableStore>());
@@ -160,6 +162,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.disconnectRuntimeOutputs();
 		this.runtimeStatus.reset();
 		this.buildStatus.reset();
+		this.schemaReleaseDecisions.reset();
 		this.output.clear();
 		this.functionBindings = [];
 		this.functionWatcher.clear();
@@ -787,6 +790,20 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			throw error;
 		}
 		this.reportBuildAction(root, database, status => status.reportExported());
+	}
+
+	async recordSchemaRelease(view: ISchemaPlanView, seededTables: readonly string[], refresh: () => void): Promise<ISchemaReleaseRecordResult | undefined> {
+		const services = this.getResolverServices();
+		if (!services) {
+			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
+		}
+		// The release is recorded in the Project the action ran for; only that still open Project is logged / re-rendered.
+		const database = this.session.database;
+		return recordSchemaReleaseDecisions(services.registry, this.schemaReleaseDecisions, view, seededTables, {
+			isOpen: () => this.session.database === database,
+			log: (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info),
+			changed: recorded => recorded ? this._onDidChangeAuthoringData.fire() : refresh(),
+		});
 	}
 
 	/** The Build Status records the Action result only while the Project it ran for is still the open one. */

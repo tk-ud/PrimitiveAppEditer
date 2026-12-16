@@ -76,8 +76,15 @@ export interface IBuildSurfaceNode {
 	readonly attrs?: Readonly<Record<string, string | boolean>>;
 	readonly text?: string;
 	readonly children?: readonly IBuildSurfaceNode[];
-	/** `toggle`: a checklist checkbox of `id` in `marker`'s checklist; `select-target`: a Target select of `marker`. */
-	readonly action?: { readonly kind: 'toggle'; readonly marker: string; readonly id: string } | { readonly kind: 'select-target'; readonly marker: string };
+	/**
+	 * `toggle`: a checkbox of `id` in `marker`'s list; `select-target`: a Target select of `marker`; `input`: a text
+	 * input of `id` (its value on change); `click`: a button of `marker`.
+	 */
+	readonly action?:
+	| { readonly kind: 'toggle'; readonly marker: string; readonly id: string }
+	| { readonly kind: 'select-target'; readonly marker: string }
+	| { readonly kind: 'input'; readonly marker: string; readonly id: string }
+	| { readonly kind: 'click'; readonly marker: string };
 }
 
 const EXCLUDED_HINT = localize('primitiveAppEditor.build.excludedHint', "Not exported to the Production Application. Select it to include it.");
