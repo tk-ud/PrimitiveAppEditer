@@ -764,7 +764,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		return files.sort();
 	}
 
-	async exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[]): Promise<void> {
+	async exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[], notes: readonly string[] = []): Promise<void> {
 		const root = this.session.state.root;
 		if (!root) {
 			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
@@ -792,7 +792,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				writeBytes: async (path, bytes) => { await this.fileService.writeFile(joinPath(root, path), VSBuffer.wrap(bytes)); },
 				// Application Code Integration: the Working Directory source is only read; the build/ copy is replaced.
 				copy: async (source, target) => { await this.fileService.copy(joinPath(root, source), joinPath(root, target), true); },
-			}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity));
+			}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity), notes);
 		} catch (error) {
 			this.reportBuildAction(root, database, status => status.reportFailed(error));
 			throw error;

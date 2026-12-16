@@ -18,7 +18,7 @@ import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
 import { ISchemaRelease, serializeSchemaSnapshot, validateSchemaRelease } from './schemaRelease.js';
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from './buildTarget.js';
-import { IPostgresqlSchemaRelease } from './postgresqlProjection.js';
+import { IPostgresqlSchemaRelease, validatePostgresqlReservedRelations } from './postgresqlProjection.js';
 import { IRelationRegistryEntry, validateRelationReferences, validateRelationRegistry } from './relationRegistry.js';
 import {
 	IRendererBindingEntry,
@@ -596,7 +596,13 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 		validateAssetRegistry(authoring.assets);
 	});
 
-	wrap(BuildValidationStage.PhysicalSchema, () => validateRegistryProjection(authoring.tables));
+	wrap(BuildValidationStage.PhysicalSchema, () => {
+		validateRegistryProjection(authoring.tables);
+		if (configuration.build_target === POSTGRESQL_WEB_APPLICATION_OUTPUT) {
+			// 31. Persistence Host: an Application table / constraint / index never resolves to a Core reserved Save Data Storage relation.
+			validatePostgresqlReservedRelations(authoring.tables);
+		}
+	});
 
 	if (configuration.build_target === POSTGRESQL_WEB_APPLICATION_OUTPUT) {
 		// 31. PostgreSQL Schema Migration: the Registry must equal the latest Schema Release after the Build command's

@@ -384,6 +384,88 @@ export function generatePostgresqlSeedDml(schema: IPostgresqlSchema, entries: re
 
 // #endregion
 
+// #region Save Data Storage (31. Persistence Host, Required Runtime Schema)
+
+/**
+ * A Core owned table of the Save Data Storage (31. Persistence Host: Save Data Storage (PostgreSQL)). `id` is the Core fixed
+ * Identity the Schema Snapshot `runtime` carries; `relations` are the PostgreSQL relations (table, primary key / unique index)
+ * of `schema` that Core reserves; `ddl` creates the table alone (the Migration of a release that lacks it: Table Add, Safe).
+ */
+export interface IPostgresqlSaveDataStorageTable {
+	readonly id: string;
+	readonly schema: string;
+	readonly name: string;
+	readonly relations: readonly string[];
+	readonly ddl: string;
+}
+
+const saveDataStorageTable = (id: string, schema: string, name: string, columns: readonly string[], constraints: readonly (readonly [kind: string, name: string, column: string])[]): IPostgresqlSaveDataStorageTable => Object.freeze({
+	id, schema, name,
+	relations: Object.freeze([name, ...constraints.map(([, constraint]) => constraint)]),
+	ddl: [
+		`CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(schema)};`,
+		`CREATE TABLE ${quoteIdentifier(schema)}.${quoteIdentifier(name)} (`,
+		[...columns.map(column => `\t${column}`), ...constraints.map(([kind, constraint, column]) => `\tCONSTRAINT ${quoteIdentifier(constraint)} ${kind} (${quoteIdentifier(column)})`)].join(',\n'),
+		');',
+	].join('\n'),
+});
+
+/**
+ * `logs.savedata` (Save Event) and `registry.current` (Save Data current, UPSERT ON CONFLICT (key)): the 32. Runtime Save Data
+ * model projected as is (same columns / UNIQUE key / conflict target as the Editor Built-in DDL 001_savedata.sql). `saveId` is a
+ * Logical reference to `logs.savedata.uuid` (no physical foreign key) and no mutation history table is created.
+ */
+export const postgresqlSaveDataStorage: readonly IPostgresqlSaveDataStorageTable[] = Object.freeze([
+	saveDataStorageTable('core.savedata.event', 'logs', 'savedata', ['"uuid" UUID NOT NULL', '"timestamptz" TIMESTAMPTZ NOT NULL'], [['PRIMARY KEY', 'pk_core_savedata', 'uuid']]),
+	saveDataStorageTable('core.savedata.current', 'registry', 'current', ['"uuid" UUID NOT NULL', '"saveId" UUID NOT NULL', '"key" TEXT NOT NULL', '"data" JSONB NOT NULL'],
+		[['PRIMARY KEY', 'pk_core_current', 'uuid'], ['UNIQUE', 'uq_core_current_key', 'key']]),
+]);
+
+/**
+ * The Save Data Storage part of `001_init_postgresql.sql`, output whether or not a Save / Load Binding is in the Build (adding or
+ * removing a Binding never creates or drops a Core owned table): the schemas first, then the tables.
+ */
+export function generateSaveDataStorageDdl(): string {
+	// 31. Persistence Host: `registry` then `logs`, as the specification lists them.
+	const schemas = ['registry', 'logs'].map(schema => `CREATE SCHEMA IF NOT EXISTS ${quoteIdentifier(schema)};`);
+	const tables = postgresqlSaveDataStorage.map(table => table.ddl.split('\n').filter(line => !line.startsWith('CREATE SCHEMA')).join('\n'));
+	return `-- Save Data Storage (App Editer.md 31. Persistence Host): Core owned, written by the Persistence Host.\n${[...schemas, ...tables].join('\n')}\n`;
+}
+
+/**
+ * Physical Schema Validate (31. Build Validation, PostgreSQL Web Application Output): no Application table, constraint or index
+ * resolves to a PostgreSQL relation Core reserves for the Save Data Storage (never overwritten or renamed). Throws
+ * {@link PostgresqlProjectionError} naming the Application relation and the Core relation.
+ */
+export function validatePostgresqlReservedRelations(entries: readonly ITableRegistryEntry[]): void {
+	const reserved = new Map<string, string>();
+	for (const table of postgresqlSaveDataStorage) {
+		for (const relation of table.relations) {
+			reserved.set(`${table.schema}.${relation}`, `${table.schema}.${table.name}`);
+		}
+	}
+	const check = (schema: string, relation: string, owner: string) => {
+		const core = reserved.get(`${schema}.${relation}`);
+		if (core !== undefined) {
+			throw new PostgresqlProjectionError(PostgresqlProjectionStage.TableColumnResolve, `${owner} resolves to the PostgreSQL relation '${schema}.${relation}' reserved by the Core Save Data Storage (${core})`);
+		}
+	};
+	for (const entry of entries) {
+		check(entry.schema, entry.name, `table '${entry.name}'`);
+		check(entry.schema, getPostgresqlPrimaryKeyName({ registryUuid: entry.uuid }), `primary key of table '${entry.name}'`);
+		for (const column of entry.columns) {
+			if (column.unique) {
+				check(entry.schema, getPostgresqlUniqueConstraintName({ registryUuid: entry.uuid }, { registryUuid: column.uuid }), `unique constraint of column '${entry.name}.${column.name}'`);
+			}
+			if (column.searchable) {
+				check(entry.schema, getPostgresqlIndexName({ registryUuid: entry.uuid }, { registryUuid: column.uuid }), `index of column '${entry.name}.${column.name}'`);
+			}
+		}
+	}
+}
+
+// #endregion
+
 // #region Application Output Projection
 
 export const POSTGRESQL_INIT_FILE = '001_init_postgresql.sql';
@@ -510,9 +592,11 @@ export function projectSchemaMigrationFiles(releases: readonly IPostgresqlSchema
 export const postgresqlApplicationOutputProjection: ApplicationOutputProjection<IPostgresqlProjection> = (output: IApplicationOutput) => {
 	const entries = output.definition.schema.tables;
 	const schema = projectPostgresqlSchema(entries);
+	validatePostgresqlReservedRelations(entries);
 	const releases = output.definition.schema.releases ?? [];
-	// 001 = the latest release's whole schema (the Registry equals it once the Build command recorded) + the Schema History baseline.
-	const init = `${generatePostgresqlDdl(schema)}\n${generateSchemaHistoryInit(releases)}`;
+	// 001 = the latest release's whole schema (the Registry equals it once the Build command recorded) + the Required Runtime
+	// Schema (Save Data Storage, always) + the Schema History baseline.
+	const init = `${generatePostgresqlDdl(schema)}\n${generateSaveDataStorageDdl()}\n${generateSchemaHistoryInit(releases)}`;
 	const files: IPostgresqlProjectionFile[] = [Object.freeze({ path: POSTGRESQL_INIT_FILE, content: init })];
 	const seed = generatePostgresqlSeedDml(schema, entries, output.definition.data.seed, output.definition.schema.enums);
 	if (seed.length > 0) {

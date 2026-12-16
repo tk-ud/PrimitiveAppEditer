@@ -30,7 +30,7 @@ export type BuildExportLog = (text: string, severity?: BottomPanelSeverity) => v
  * yet (an existing file is never overwritten). Both are checked for the whole plan before the first write,
  * so a rejected plan writes nothing. Derived Application Output files are regenerated.
  */
-export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fileSystem: IBuildExportFileSystem, log: BuildExportLog): Promise<void> {
+export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fileSystem: IBuildExportFileSystem, log: BuildExportLog, notes: readonly string[] = []): Promise<void> {
 	const targets = plan.map(file => ({ file, path: normalizeWorkingDirectoryPath(file.path) }));
 	for (const { file, path } of targets) {
 		if (path === undefined || !path.startsWith(`${BUILD_OUTPUT_DIRECTORY}/`)) {
@@ -58,6 +58,10 @@ export async function writeBuildExport(plan: readonly IBuildExportPlanFile[], fi
 		}
 	}
 	log(localize('primitiveAppEditor.build.start', "Build / Export: writing {0} files", plan.length));
+	// Build notes of the Selection (31. Persistence Host: the Persistence Scope mode), reported with the written Output.
+	for (const note of notes) {
+		log(note, BottomPanelSeverity.Info);
+	}
 	for (const { file, path } of targets) {
 		if (isBuildExportApplicationCodeFile(file)) {
 			await fileSystem.copy(normalizeWorkingDirectoryPath(file.source)!, path!);

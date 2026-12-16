@@ -179,7 +179,7 @@ export interface IPrimitiveAppEditorService {
 	 * Writes the Build / Export plan. With `configuration` the Build command first records the Schema Release (31. PostgreSQL
 	 * Schema Migration); `replan` then derives the plan again from every recorded release so the Output carries it.
 	 */
-	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[]): Promise<void>;
+	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[], notes?: readonly string[]): Promise<void>;
 
 	/**
 	 * The Schema Migration Plan Decisions of the open Project (Editor UI 13): kept across re-renders of the Build /

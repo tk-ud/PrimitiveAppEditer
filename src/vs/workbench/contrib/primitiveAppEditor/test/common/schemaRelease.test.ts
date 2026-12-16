@@ -117,9 +117,9 @@ suite('Primitive App Editor - Schema Release (31. PostgreSQL Schema Migration)',
 		assert.deepStrictEqual(snapshot.tables[0].columns[0], { uuid: col(1), name: 'hp', kind: 'int', element_kind: null, type: 'BIGINT', not_null: true, unique: false, searchable: false, enum_uuid: null });
 		assert.deepStrictEqual(snapshot.tables[0].columns[3], { uuid: col(4), name: 'tags', kind: 'array', element_kind: 'enum', type: 'TEXT[]', not_null: false, unique: false, searchable: false, enum_uuid: MOOD });
 		assert.ok(!snapshot.tables[0].columns.some(entry => entry.name === 'uuid'), 'the fixed row identity column is not a Registry column');
-		// Only referenced enums, value set sorted; the Required Runtime Schema of the current DDL Generate.
+		// Only referenced enums, value set sorted; the Required Runtime Schema of the current DDL Generate (Save Data Storage, 31. Persistence Host).
 		assert.deepStrictEqual(snapshot.enums, [{ uuid: MOOD, values: ['angry', 'calm'] }]);
-		assert.deepStrictEqual(snapshot.runtime, []);
+		assert.deepStrictEqual(snapshot.runtime, [{ id: 'core.savedata.current' }, { id: 'core.savedata.event' }]);
 
 		const text = serializeSchemaSnapshot(snapshot);
 		assert.ok(text.startsWith('{"enums":[{"uuid":'), 'keys are sorted, no whitespace');

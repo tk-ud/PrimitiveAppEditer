@@ -4,6 +4,7 @@
  *  docs/primitive-app-editor/Deploy Configuration.md (4. UI / Registrar Integration)
  *--------------------------------------------------------------------------------------------*/
 
+import { persistenceBuildLogNotes } from './primitiveLibraryIntegration.js';
 import { ApplicationDependencyDeclarationError, DependencyOrigin, IDependencyListing, listApplicationDependencies } from './applicationDependencies.js';
 import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, createBuildConfiguration, IBuildAuthoringData, resolveApplicationDependencies } from './buildValidation.js';
 import {
@@ -324,6 +325,8 @@ export interface IBuildExportPreview {
 	readonly plan: readonly IBuildExportPlanFile[];
 	/** The launch command the Editor shows but never executes, e.g. `docker compose -f compose-001.yml up -d`. */
 	readonly startCommand: string | undefined;
+	/** Notes the Build writes to the Build Log (31. Persistence Host: the Persistence Scope mode). Empty until valid. */
+	readonly buildLog: readonly string[];
 }
 
 function sortedUnique(values: readonly string[]): string[] {
@@ -350,6 +353,7 @@ function invalid(stage: string | undefined, diagnostics: readonly string[], depe
 		scaffoldFiles: Object.freeze([]),
 		plan: Object.freeze([]),
 		startCommand: undefined,
+		buildLog: Object.freeze([]),
 	});
 }
 
@@ -694,6 +698,7 @@ export class BuildExportConfigurationModel {
 				scaffoldFiles: scaffold.files,
 				plan: Object.freeze(plan.map(file => Object.freeze(file))),
 				startCommand: compose ? composeStartCommand(compose.path) : undefined,
+				buildLog: persistenceBuildLogNotes(this.authoring.bindings, this.authoring.functions),
 			});
 		} catch (error) {
 			if (error instanceof BuildValidationError) {
