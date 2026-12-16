@@ -9,7 +9,7 @@ import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, projectDeploy
 import { createEnumRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/enumRegistry.js';
 import { createFunctionBindingEntry, IFunctionBindingEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
 import { createFunctionDependencyEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
-import { createFunctionPrimitiveExecutorCatalog, filterDefinition, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
+import { createFunctionPrimitiveExecutorCatalog, filterDefinition, linearDefinition, loadDefinition, saveDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
 import { LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
@@ -410,6 +410,86 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 	const compose = scaffold.files.find(file => file.requested === 'compose.yml')!.path;
 	return { files, assets, compose };
 }
+
+// #region Persistence Host fixture (build.persistence-host-backend)
+
+/** Save / Load fixture (App Editer.md 31. Persistence Host): a table whose row holds the Save data and the Save / Load targets. */
+export const PERSISTENCE_TABLE = '00000000-0000-4000-8000-0000000005a1';
+export const PERSISTENCE_ROW = '00000000-0000-4000-8000-0000000005b1';
+const PERSISTENCE_DATA = '00000000-0000-4000-8000-0000000005c1';
+const PERSISTENCE_SAVED = '00000000-0000-4000-8000-0000000005c2';
+const PERSISTENCE_LOADED = '00000000-0000-4000-8000-0000000005c3';
+const PERSISTENCE_FRONTEND_SAVED = '00000000-0000-4000-8000-0000000005c4';
+const PERSISTENCE_FRONTEND_LOADED = '00000000-0000-4000-8000-0000000005c5';
+const PERSISTENCE_SAVE_FN = '00000000-0000-4000-8000-0000000005f1';
+const PERSISTENCE_LOAD_FN = '00000000-0000-4000-8000-0000000005f2';
+/** backend Save of the row's data column under key 'slot1' (input-triggered). */
+export const PERSISTENCE_BACKEND_SAVE = '00000000-0000-4000-8000-0000000005d1';
+/** backend Load of key 'slot1' (event-triggered). */
+export const PERSISTENCE_BACKEND_LOAD = '00000000-0000-4000-8000-0000000005d2';
+/** frontend Save of key 'fslot' (input-triggered): its Requests reach POST /api/runtime/persistence. */
+export const PERSISTENCE_FRONTEND_SAVE = '00000000-0000-4000-8000-0000000005d3';
+/** frontend Load of key 'fslot' (event-triggered). */
+export const PERSISTENCE_FRONTEND_LOAD = '00000000-0000-4000-8000-0000000005d4';
+export const PERSISTENCE_BACKEND_KEY = 'slot1';
+export const PERSISTENCE_FRONTEND_KEY = 'fslot';
+/** The Seed value of the row's data column (what the backend Save stores). */
+export const PERSISTENCE_SEED_DATA = { hp: 80, name: 'Alice', items: [1, 2.5, 'x'] };
+
+function persistenceAuthoring(): IBuildAuthoringData {
+	const now = () => new Date(NOW);
+	const columns = [
+		[PERSISTENCE_DATA, 'data', TableColumnKind.Json], [PERSISTENCE_SAVED, 'saved', TableColumnKind.Bool], [PERSISTENCE_LOADED, 'loaded', TableColumnKind.Json],
+		[PERSISTENCE_FRONTEND_SAVED, 'fsaved', TableColumnKind.Bool], [PERSISTENCE_FRONTEND_LOADED, 'floaded', TableColumnKind.Json],
+	].map(([uuid, columnName, kind], index) => ({ uuid, index, name: columnName, kind: kind as TableColumnKind, not_null: false, writable: true, searchable: false }));
+	const at = (column: string) => ({ table_uuid: PERSISTENCE_TABLE, row_uuid: PERSISTENCE_ROW, column_uuid: column });
+	const binding = (uuid: string, index: number, fn: string, kind: 'input' | 'event', contexts: string[], key: string, inputs: Record<string, unknown>, target: string) => createFunctionBindingEntry({
+		uuid, index, function: { uuid: fn }, constructor: {}, execution: { kind, contexts }, inputs: inputs as IFunctionBindingEntry['inputs'],
+		parameters: { key: { source: 'constant', value: key } }, target: { address: at(target), merge: { kind: 'overwrite' } },
+	}, undefined, now);
+	return {
+		tables: [createTableRegistryEntry({ uuid: PERSISTENCE_TABLE, index: 0, schema: LogicalNamespace.Items, name: 'save_check', columns, created_at: NOW })],
+		enums: [], relations: [],
+		functions: [
+			createFunctionRegistryEntry({ uuid: PERSISTENCE_SAVE_FN, ...toFunctionRegistryEntryInput(saveDefinition, 0) }, undefined, now),
+			createFunctionRegistryEntry({ uuid: PERSISTENCE_LOAD_FN, ...toFunctionRegistryEntryInput(loadDefinition, 1) }, undefined, now),
+		],
+		bindings: [
+			binding(PERSISTENCE_BACKEND_SAVE, 0, PERSISTENCE_SAVE_FN, 'input', ['backend'], PERSISTENCE_BACKEND_KEY, { data: { source: 'state', address: at(PERSISTENCE_DATA) } }, PERSISTENCE_SAVED),
+			binding(PERSISTENCE_BACKEND_LOAD, 1, PERSISTENCE_LOAD_FN, 'event', ['backend'], PERSISTENCE_BACKEND_KEY, {}, PERSISTENCE_LOADED),
+			binding(PERSISTENCE_FRONTEND_SAVE, 2, PERSISTENCE_SAVE_FN, 'input', ['frontend'], PERSISTENCE_FRONTEND_KEY, { data: { source: 'state', address: at(PERSISTENCE_DATA) } }, PERSISTENCE_FRONTEND_SAVED),
+			binding(PERSISTENCE_FRONTEND_LOAD, 3, PERSISTENCE_LOAD_FN, 'event', ['frontend'], PERSISTENCE_FRONTEND_KEY, {}, PERSISTENCE_FRONTEND_LOADED),
+		],
+		dependencies: [], renderers: [], rendererBindings: [], assets: [],
+		rawData: [{ table_uuid: PERSISTENCE_TABLE, rows: [{ uuid: PERSISTENCE_ROW, values: { [PERSISTENCE_DATA]: PERSISTENCE_SEED_DATA, [PERSISTENCE_SAVED]: false, [PERSISTENCE_FRONTEND_SAVED]: false } }] }],
+		workingDirectoryPaths: [], executorCatalog: createFunctionPrimitiveExecutorCatalog(),
+	};
+}
+
+/**
+ * The Application Output (+ Deploy Scaffold) of the Save / Load fixture: Save / Load Bindings in the backend Context (bound to the
+ * backend Runtime Instances) and in the frontend Context (served by POST /api/runtime/persistence). path -> content.
+ */
+export function buildPersistenceFiles(): Record<string, string> {
+	const configuration = {
+		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
+		runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
+		seed_data: { include: true, raw_data: { tables: [PERSISTENCE_TABLE], exclude_rows: [] } },
+		include: { assets: [], functions: [], scripts: [], config: [] },
+		output_path: 'build/out',
+		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
+	};
+	const data = persistenceAuthoring();
+	const baseline = prepareSchemaRelease(undefined, createSchemaSnapshot(data.tables, data.enums), { mode: SchemaReleaseRecordMode.Build }, { uuid: '00000000-0000-4000-8000-0000000005e1', createdAt: '2026-12-16T00:00:00.000Z' }).release;
+	const { result, scaffold } = projectDeployScaffold({ ...data, schemaReleases: [baseline], latestSchemaRelease: baseline }, configuration, createDeployTemplateRegistry(), []);
+	const files: Record<string, string> = {};
+	for (const file of [...result.webProgram.files, ...result.postgresql.files, ...scaffold.files]) {
+		files[file.path] = file.content;
+	}
+	return files;
+}
+
+// #endregion
 
 // #region Editor Runtime reference (Generated Function Runtime verification)
 

@@ -16,6 +16,11 @@
  *  runs against a throwaway PostgreSQL cluster (the host's initdb / pg_ctl; no Docker) with the generated DDL and Seed applied.
  *  POST /api/runtime/frame equals the Editor Runtime, invalid bodies are 400, a frame reject 422, the runtime endpoints follow the
  *  Application authorization policy, and a missing Initial State row stops the startup (App Editer.md 31. Generated Function Runtime).
+ *  build.persistence-host-backend: a Save / Load fixture Output (fixture.buildPersistenceFiles) runs on its own PostgreSQL cluster:
+ *  the backend Runtime Instance performs frame N Requests after the commit and reflects them in frame N+1, POST
+ *  /api/runtime/persistence refuses every invalid batch with 400 and the Storage unchanged, named mode (Application Module
+ *  IPersistenceScopeProvider) separates scopes and refuses a missing scope with 403, and the Application authorization policy
+ *  answers 401 / 403 with the Storage unchanged (App Editer.md 31. Persistence Host, persistence-check.ts).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -26,6 +31,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkBackendRuntime } from './runtime-check.ts';
 import { checkAssetOutput, checkBackendAssets } from './asset-check.ts';
+import { checkBackendPersistence, checkNamedPersistence, checkPersistenceAuthorization, checkPersistenceEndpoint, checkPersistenceOutput, NAMED_SCOPE_MODULE_CS, POLICY_MODULE_CS } from './persistence-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-contract-'));
@@ -33,6 +39,7 @@ const jsOut = join(work, 'js');
 const outDir = join(work, 'app');
 let failures = 0;
 let database: { connection: string; psql(args: string[]): string; stop(): void } | undefined;
+let persistenceDatabase: { connection: string; psql(args: string[]): string; stop(): void } | undefined;
 
 function check(name: string, ok: boolean, detail = '') {
 	console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? ` - ${detail}` : ''}`);
@@ -421,6 +428,38 @@ try {
 	database.psql(['-c', `DELETE FROM "items"."runtime_check" WHERE "uuid" = '${fixture.RUNTIME_ROW}'`]);
 	await checkStartupRejected('Generated Function Runtime (backend Initial State row missing)', plainApi, fixture.RUNTIME_CHAIN, connection);
 
+	// build.persistence-host-backend: the Save / Load fixture Output on its own PostgreSQL cluster (DDL + Seed applied).
+	const persistenceFiles: Record<string, string> = fixture.buildPersistenceFiles();
+	const persistenceOut = join(work, 'persistence');
+	for (const [path, content] of Object.entries(persistenceFiles)) {
+		mkdirSync(dirname(join(persistenceOut, path)), { recursive: true });
+		writeFileSync(join(persistenceOut, path), content);
+	}
+	checkPersistenceOutput(persistenceFiles, check);
+	persistenceDatabase = await startPostgres(join(work, 'postgres-persistence'));
+	persistenceDatabase.psql(['-f', join(persistenceOut, '001_init_postgresql.sql')]);
+	persistenceDatabase.psql(['-f', join(persistenceOut, '002_seed_data.sql')]);
+	const persistencePsql = persistenceDatabase.psql;
+	const persistenceApis = { plain: join(work, 'persistence-plain'), named: join(work, 'persistence-named'), policy: join(work, 'persistence-policy') };
+	for (const target of Object.values(persistenceApis)) {
+		cpSync(join(persistenceOut, 'api'), target, { recursive: true });
+		writeFileSync(join(target, 'PrimitiveApplication.Api.csproj'), persistenceFiles['api/PrimitiveApplication.Api.csproj'].replace('../application.definition.json', join(persistenceOut, 'application.definition.json')));
+	}
+	mkdirSync(join(persistenceApis.named, 'Application'), { recursive: true });
+	writeFileSync(join(persistenceApis.named, 'Application', 'ContractScopeModule.cs'), NAMED_SCOPE_MODULE_CS);
+	mkdirSync(join(persistenceApis.policy, 'Application'), { recursive: true });
+	writeFileSync(join(persistenceApis.policy, 'Application', 'ContractPolicyModule.cs'), POLICY_MODULE_CS);
+	await withRunningApi('Persistence Host (application mode)', persistenceApis.plain, persistenceDatabase.connection, async base => {
+		await checkBackendPersistence(base, request, persistencePsql, fixture, check, 'Backend Persistence Host');
+		await checkPersistenceEndpoint(base, request, persistencePsql, fixture, check, 'Persistence endpoint');
+	});
+	await withRunningApi('Persistence Host (named mode)', persistenceApis.named, persistenceDatabase.connection, async base => {
+		await checkNamedPersistence(base, request, persistencePsql, fixture, check, 'Persistence Scope (named)');
+	});
+	await withRunningApi('Persistence Host (Application authorization policy)', persistenceApis.policy, persistenceDatabase.connection, async base => {
+		await checkPersistenceAuthorization(base, request, persistencePsql, fixture, check, 'Persistence authorization');
+	});
+
 	console.log(failures === 0 ? '\nContract OK' : `\nContract FAILED: ${failures} check(s)`);
 	process.exitCode = failures === 0 ? 0 : 1;
 } catch (error: any) {
@@ -428,5 +467,6 @@ try {
 	process.exitCode = 1;
 } finally {
 	database?.stop();
+	persistenceDatabase?.stop();
 	rmSync(work, { recursive: true, force: true });
 }

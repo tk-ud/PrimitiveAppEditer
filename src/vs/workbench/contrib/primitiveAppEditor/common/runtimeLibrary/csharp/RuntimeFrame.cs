@@ -68,17 +68,44 @@ namespace PrimitiveAppEditor.RuntimeLibrary
 		/// <summary>The Persistence Requests of this frame in Execution Plan order (the Persistence Host processes them).</summary>
 		public IReadOnlyList<RuntimePersistenceRequest> Persistence { get; }
 
-		/// <summary>Load results that left the target unchanged (failed / not_found), as received.</summary>
+		/// <summary>
+		/// Load results that left the target unchanged (failed / not_found), as received, followed by the bound Persistence Host's
+		/// Diagnostics of Requests it refused without a Storage Operation.
+		/// </summary>
 		public IReadOnlyList<JsonObject> Diagnostics { get; }
 
-		/// <summary><c>{ executed, targets, persistence, diagnostics }</c> (detached).</summary>
-		public JsonObject ToJson() => new JsonObject
+		/// <summary>
+		/// The Results the bound Persistence Host produced for <see cref="Persistence"/> (Request Order), handed to the next frame.
+		/// Null when the Instance has no Persistence Host.
+		/// </summary>
+		public IReadOnlyList<JsonObject>? PersistenceResults { get; private set; }
+
+		/// <summary>This Frame Result with the Persistence Host's Results and refusal Diagnostics.</summary>
+		public RuntimeFrameResult WithPersistenceResults(IReadOnlyList<JsonObject> results, IReadOnlyList<JsonObject> diagnostics)
 		{
-			["executed"] = new JsonArray(Executed.Select(uuid => (JsonNode?)JsonValue.Create(uuid)).ToArray()),
-			["targets"] = new JsonArray(Targets.Select(target => (JsonNode?)target.ToJson()).ToArray()),
-			["persistence"] = new JsonArray(Persistence.Select(request => (JsonNode?)request.ToJson()).ToArray()),
-			["diagnostics"] = new JsonArray(Diagnostics.Select(diagnostic => diagnostic.DeepClone()).ToArray()),
-		};
+			if (results is null || diagnostics is null)
+			{
+				throw new ArgumentNullException(results is null ? nameof(results) : nameof(diagnostics));
+			}
+			return new RuntimeFrameResult(Executed, Targets, Persistence, Diagnostics.Concat(diagnostics).ToArray()) { PersistenceResults = results };
+		}
+
+		/// <summary><c>{ executed, targets, persistence, persistenceResults?, diagnostics }</c> (detached).</summary>
+		public JsonObject ToJson()
+		{
+			var result = new JsonObject
+			{
+				["executed"] = new JsonArray(Executed.Select(uuid => (JsonNode?)JsonValue.Create(uuid)).ToArray()),
+				["targets"] = new JsonArray(Targets.Select(target => (JsonNode?)target.ToJson()).ToArray()),
+				["persistence"] = new JsonArray(Persistence.Select(request => (JsonNode?)request.ToJson()).ToArray()),
+			};
+			if (PersistenceResults is not null)
+			{
+				result["persistenceResults"] = new JsonArray(PersistenceResults.Select(item => item.DeepClone()).ToArray());
+			}
+			result["diagnostics"] = new JsonArray(Diagnostics.Select(diagnostic => diagnostic.DeepClone()).ToArray());
+			return result;
+		}
 	}
 
 	/// <summary>

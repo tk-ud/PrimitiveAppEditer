@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Persistence Host Conformance, C# Host runner (build.persistence-host-backend)
+		Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Persistence Host: Storage Operation, Persistence Scope,
+		Backend Persistence Host, Verification: Persistence Host Conformance Vectors)
+		Compiles the PostgreSQL Persistence Host (runtimeLibrary/csharpPersistenceHost/*.cs), the C# Runtime Library
+		(runtimeLibrary/csharp/*.cs) and the Primitive Library csharp implementations by relative path, and runs every
+		runtimeLibrary/persistence-vectors/*.json case against a real PostgreSQL with dotnet test.
+		The runner lives under tools/ (never src/) and is not part of the Library Resource.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<ContribDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common</ContribDirectory>
+		<RuntimeLibraryDirectory>$(ContribDirectory)/runtimeLibrary</RuntimeLibraryDirectory>
+		<PrimitiveLibraryDirectory>$(ContribDirectory)/primitiveLibrary</PrimitiveLibraryDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(PrimitiveLibraryDirectory)/csharp/**/*.cs" Link="PrimitiveLibrary/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(RuntimeLibraryDirectory)/csharp/**/*.cs" Link="RuntimeLibrary/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(RuntimeLibraryDirectory)/csharpPersistenceHost/**/*.cs" Link="PersistenceHost/%(RecursiveDir)%(Filename)%(Extension)" />
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>RuntimeLibraryDirectory</_Parameter1>
+			<_Parameter2>$(RuntimeLibraryDirectory)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Npgsql" Version="8.0.3" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+		<PackageReference Include="xunit" Version="2.4.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+	</ItemGroup>
+
+</Project>

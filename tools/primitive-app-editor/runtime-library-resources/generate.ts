@@ -12,7 +12,7 @@
  *    node --experimental-strip-types tools/primitive-app-editor/runtime-library-resources/generate.ts --check  exit 1 on drift
  *
  *  Writes src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/runtimeLibraryResources.ts from the language
- *  directories (typescript/ csharp/) deterministically: sorted by path, content as ASCII-only single-quoted literals.
+ *  directories (typescript/ csharp/ csharpPersistenceHost/) deterministically: sorted by path, content as ASCII-only single-quoted literals.
  *  vectors/ and the conformance runners are never part of the Resource. The drift check test fails on any mismatch.
  *--------------------------------------------------------------------------------------------*/
 
@@ -76,8 +76,11 @@ async function loadContracts(): Promise<readonly IContract[]> {
 	return module.primitiveContracts;
 }
 
-/** Language directory -> source extension. */
-const languages: readonly (readonly [string, string])[] = [['typescript', '.ts'], ['csharp', '.cs']];
+/**
+ * Language directory -> source extension. csharpPersistenceHost/ (build.persistence-host-backend) is the PostgreSQL Persistence
+ * Host the generated C# API carries next to the Runtime Library (it depends on Npgsql, so it is not part of csharp/).
+ */
+const languages: readonly (readonly [string, string])[] = [['typescript', '.ts'], ['csharp', '.cs'], ['csharpPersistenceHost', '.cs']];
 
 function sources(): { language: string; path: string; content: string }[] {
 	const result: { language: string; path: string; content: string }[] = [];
@@ -131,7 +134,7 @@ export function render(): string {
 		'\treadonly content: string;',
 		'}',
 		'',
-		'/** The language sources (typescript/ csharp/) sorted by path; vectors/ and conformance runners are not included. */',
+		'/** The language sources (typescript/ csharp/ csharpPersistenceHost/) sorted by path; vectors/ and conformance runners are not included. */',
 		'export const runtimeLibraryResources: readonly IRuntimeLibraryResource[] = Object.freeze([',
 	];
 	for (const source of sources()) {
