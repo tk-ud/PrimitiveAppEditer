@@ -21,6 +21,9 @@
  *  /api/runtime/persistence refuses every invalid batch with 400 and the Storage unchanged, named mode (Application Module
  *  IPersistenceScopeProvider) separates scopes and refuses a missing scope with 403, and the Application authorization policy
  *  answers 401 / 403 with the Storage unchanged (App Editer.md 31. Persistence Host, persistence-check.ts).
+ *  build.persistence-host-frontend: the typescript runner executes every Persistence Host Conformance Vector case through
+ *  POST /api/runtime/persistence of the same generated api/ project (application / named mode) with the Frontend Persistence
+ *  Host batch of the typescript Runtime Library (persistence-vectors-check.ts).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -31,6 +34,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkBackendRuntime } from './runtime-check.ts';
 import { checkAssetOutput, checkBackendAssets } from './asset-check.ts';
+import { checkPersistenceVectorsThroughEndpoint } from './persistence-vectors-check.ts';
 import { checkBackendPersistence, checkNamedPersistence, checkPersistenceAuthorization, checkPersistenceEndpoint, checkPersistenceOutput, NAMED_SCOPE_MODULE_CS, POLICY_MODULE_CS } from './persistence-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -173,10 +177,26 @@ async function startPostgres(dir: string) {
 
 /** Builds the generated api/ project in `apiDir`, runs it with `connection` and hands its base URL to `probe`. */
 async function withRunningApi(name: string, apiDir: string, connection: string, probe: (base: string) => Promise<void>) {
+	const bin = buildApi(name, apiDir);
+	if (!bin) { return; }
+	const server = await startApi(name, bin, connection);
+	try {
+		await probe(server.base);
+	} finally {
+		server.stop();
+	}
+}
+
+/** Builds the generated api/ project in `apiDir`; returns its output directory (undefined when it does not compile). */
+function buildApi(name: string, apiDir: string): string | undefined {
 	const bin = join(apiDir, 'bin-contract');
 	const build = spawnSync('dotnet', ['build', '-c', 'Release', '-nologo', '-v', 'q', '-o', bin], { cwd: apiDir, encoding: 'utf8' });
 	check(`${name}: generated api/ project compiles`, build.status === 0, `${build.stdout}${build.stderr}`.slice(-2000));
-	if (build.status !== 0) { return; }
+	return build.status === 0 ? bin : undefined;
+}
+
+/** Starts a built api/ project and waits until it listens. */
+async function startApi(name: string, bin: string, connection: string): Promise<{ readonly base: string; stop(): void }> {
 	const port = await freePort();
 	const base = `http://127.0.0.1:${port}`;
 	let log = '';
@@ -187,16 +207,12 @@ async function withRunningApi(name: string, apiDir: string, connection: string, 
 	});
 	server.stdout.on('data', chunk => { log += chunk; });
 	server.stderr.on('data', chunk => { log += chunk; });
-	try {
-		const deadline = Date.now() + 60_000;
-		while (!log.includes('Now listening')) {
-			if (server.exitCode !== null || Date.now() > deadline) { throw new Error(`${name}: API did not start\n${log.slice(-2000)}`); }
-			await new Promise(r => setTimeout(r, 200));
-		}
-		await probe(base);
-	} finally {
-		server.kill();
+	const deadline = Date.now() + 60_000;
+	while (!log.includes('Now listening')) {
+		if (server.exitCode !== null || Date.now() > deadline) { server.kill(); throw new Error(`${name}: API did not start\n${log.slice(-2000)}`); }
+		await new Promise(r => setTimeout(r, 200));
 	}
+	return { base, stop: () => { server.kill(); } };
 }
 
 /** An Application Function that claims a Core Primitive executor: the generated API must refuse to start. */
@@ -459,6 +475,17 @@ try {
 	await withRunningApi('Persistence Host (Application authorization policy)', persistenceApis.policy, persistenceDatabase.connection, async base => {
 		await checkPersistenceAuthorization(base, request, persistencePsql, fixture, check, 'Persistence authorization');
 	});
+
+	// build.persistence-host-frontend: every Persistence Host Conformance Vector through the endpoint (typescript runner). Each case
+	// starts the built API with the Build's Definition of the case (its frontend Save / Load Bindings) on a fresh Storage.
+	const vectorBins = { application: join(persistenceApis.plain, 'bin-contract'), named: join(persistenceApis.named, 'bin-contract') };
+	const vectorConnection = persistenceDatabase.connection;
+	await checkPersistenceVectorsThroughEndpoint(root, fixture, persistencePsql, {
+		async start(mode, definition) {
+			writeFileSync(join(vectorBins[mode], 'application.definition.json'), definition);
+			return startApi(`Persistence Host Conformance Vectors (${mode})`, vectorBins[mode], vectorConnection);
+		},
+	}, check, 'Persistence Host Conformance Vectors (typescript Frontend Persistence Host through POST /api/runtime/persistence)');
 
 	console.log(failures === 0 ? '\nContract OK' : `\nContract FAILED: ${failures} check(s)`);
 	process.exitCode = failures === 0 ? 0 : 1;

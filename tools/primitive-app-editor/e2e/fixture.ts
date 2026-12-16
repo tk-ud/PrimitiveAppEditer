@@ -15,9 +15,17 @@ import { LogicalNamespace } from '../../../src/vs/workbench/contrib/primitiveApp
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
 import { buildRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
 import { IRuntimeFrameInput, RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
+import { RuntimePersistenceHost } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimePersistenceHost.js';
+import type { IProjectSqliteDatabase } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectSqlite.js';
 import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeState.js';
 import { createSchemaSnapshot, prepareSchemaRelease, SchemaReleaseRecordMode } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/schemaRelease.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
+
+// Persistence Host Conformance Vectors through the generated endpoint (persistence-vectors-check.ts): the typescript Runtime Library
+// batch (the Frontend Persistence Host of ui/lib/runtime/) and the Host-independent comparison of the vectors.
+export { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
+export { performPersistenceBatch } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/typescript/persistence.js';
+export { checkPersistenceHostConformanceVectorFile, comparePersistenceHostConformanceResults, comparePersistenceHostConformanceStorage, uncoveredPersistenceHostConformanceCases } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/persistenceHostConformance.js';
 
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';
 export const FATIGUE = '00000000-0000-4000-8000-0000000000c1';
@@ -265,13 +273,14 @@ function workingDirectory(checks: readonly IFunctionCheck[]): Record<string, str
 			`\t\t\tconst host = await loadFrontendRuntime();`,
 			`\t\t\tconst initial = host.state;`,
 			`\t\t\tconst requestsAfterLoad = apiRequests();`,
-			`\t\t\tconst stepped = runtimeFrames.map(input => {`,
+			`\t\t\tconst stepped: unknown[] = [];`,
+			`\t\t\tfor (const input of runtimeFrames) {`,
 			`\t\t\t\ttry {`,
-			`\t\t\t\t\treturn { ok: true, input, result: host.step(input), state: host.state };`,
+			`\t\t\t\t\tstepped.push({ ok: true, input, result: await host.step(input), state: host.state });`,
 			`\t\t\t\t} catch (error) {`,
-			`\t\t\t\t\treturn { ok: false, input, error: String(error), state: host.state };`,
+			`\t\t\t\t\tstepped.push({ ok: false, input, error: String(error), state: host.state });`,
 			`\t\t\t\t}`,
-			`\t\t\t});`,
+			`\t\t\t}`,
 			`\t\t\tconst looped = await new Promise<unknown[]>(resolve => {`,
 			`\t\t\t\tconst frames: unknown[] = [];`,
 			`\t\t\t\tconst off = host.onFrame((event: IRuntimeFrameEvent) => {`,
@@ -417,10 +426,10 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 export const PERSISTENCE_TABLE = '00000000-0000-4000-8000-0000000005a1';
 export const PERSISTENCE_ROW = '00000000-0000-4000-8000-0000000005b1';
 const PERSISTENCE_DATA = '00000000-0000-4000-8000-0000000005c1';
-const PERSISTENCE_SAVED = '00000000-0000-4000-8000-0000000005c2';
-const PERSISTENCE_LOADED = '00000000-0000-4000-8000-0000000005c3';
-const PERSISTENCE_FRONTEND_SAVED = '00000000-0000-4000-8000-0000000005c4';
-const PERSISTENCE_FRONTEND_LOADED = '00000000-0000-4000-8000-0000000005c5';
+export const PERSISTENCE_SAVED = '00000000-0000-4000-8000-0000000005c2';
+export const PERSISTENCE_LOADED = '00000000-0000-4000-8000-0000000005c3';
+export const PERSISTENCE_FRONTEND_SAVED = '00000000-0000-4000-8000-0000000005c4';
+export const PERSISTENCE_FRONTEND_LOADED = '00000000-0000-4000-8000-0000000005c5';
 const PERSISTENCE_SAVE_FN = '00000000-0000-4000-8000-0000000005f1';
 const PERSISTENCE_LOAD_FN = '00000000-0000-4000-8000-0000000005f2';
 /** backend Save of the row's data column under key 'slot1' (input-triggered). */
@@ -436,7 +445,130 @@ export const PERSISTENCE_FRONTEND_KEY = 'fslot';
 /** The Seed value of the row's data column (what the backend Save stores). */
 export const PERSISTENCE_SEED_DATA = { hp: 80, name: 'Alice', items: [1, 2.5, 'x'] };
 
-function persistenceAuthoring(): IBuildAuthoringData {
+/** A Save / Load Binding a Persistence Host Conformance Vector case names (its Requests' binding_uuid / operation / key). */
+export interface IPersistenceVectorBinding {
+	readonly binding_uuid: string;
+	readonly operation: 'save' | 'load';
+	readonly key: string;
+}
+
+/** Save / Load E2E (Deploy Configuration.md 7.2 step 13): the Frame Input sequences of /persistence-check and of the backend frames. */
+export const PERSISTENCE_LOAD_FRAMES: readonly IRuntimeFrameInput[] = [
+	{ time: 1, progress: 0, input: {}, events: [{ key: 'load' }] },
+	{ time: 2, progress: 0, input: {}, events: [] },
+];
+export const PERSISTENCE_SAVE_FRAMES: readonly IRuntimeFrameInput[] = [
+	{ time: 1, progress: 0, input: { save: true }, events: [] },
+	{ time: 2, progress: 0, input: {}, events: [{ key: 'load' }] },
+	{ time: 3, progress: 0, input: {}, events: [] },
+	{ time: 4, progress: 0, input: { save: true }, events: [] },
+	{ time: 5, progress: 0, input: {}, events: [] },
+];
+
+/**
+ * Application code of the Save / Load E2E: /persistence-check drives the generated Frontend Runtime Host only (loadFrontendRuntime,
+ * step, start / stop); Save / Load go through the generated Frontend Persistence Host. `?mode=load` runs the Load frames, else the
+ * Save frames then a Frame Loop (start) until the Load Result arrives. `?user=<name>[&claim=1]` signs in through the Application's
+ * own token endpoint (named mode deploy) and passes the token as the request options; the page never names a Persistence Scope.
+ */
+function persistenceWorkingDirectory(): Record<string, string> {
+	return {
+		'functions/ui/application/persistence-frames.ts': `// E2E Application code: the explicit Frame Input sequences of /persistence-check.\nexport const loadFrames = ${JSON.stringify(PERSISTENCE_LOAD_FRAMES)};\nexport const saveFrames = ${JSON.stringify(PERSISTENCE_SAVE_FRAMES)};\n`,
+		'functions/ui/app/persistence-check/page.tsx': [
+			`'use client';`,
+			``,
+			`import { useEffect, useState } from 'react';`,
+			`import { API_BASE } from '../../lib/api';`,
+			`import { loadFrontendRuntime } from '../../lib/function-runtime';`,
+			`import type { IRuntimeFrameEvent, IRuntimePersistenceDiagnosticEvent } from '../../lib/function-runtime';`,
+			`import { loadFrames, saveFrames } from '../../application/persistence-frames';`,
+			``,
+			`// Load, explicit frames (step), then the Frame Loop (start / stop): Save / Load reach PostgreSQL through the generated API only.`,
+			`export default function PersistenceCheck() {`,
+			`\tconst [results, setResults] = useState<string>('pending');`,
+			`\tuseEffect(() => {`,
+			`\t\t(async () => {`,
+			`\t\t\tconst params = new URLSearchParams(window.location.search);`,
+			`\t\t\tconst user = params.get('user');`,
+			`\t\t\tlet init: RequestInit | undefined;`,
+			`\t\t\tif (user) {`,
+			`\t\t\t\tconst token = await fetch(\`\${API_BASE}/api/application/token?user=\${encodeURIComponent(user)}\${params.get('claim') ? '&claim=1' : ''}\`, { method: 'POST' });`,
+			`\t\t\t\tinit = { headers: { Authorization: \`Bearer \${(await token.json()).accessToken}\` } };`,
+			`\t\t\t}`,
+			`\t\t\tconst host = await loadFrontendRuntime({ init });`,
+			`\t\t\tconst diagnostics: IRuntimePersistenceDiagnosticEvent[] = [];`,
+			`\t\t\thost.onPersistenceDiagnostic(event => diagnostics.push(event));`,
+			`\t\t\tconst initial = host.state;`,
+			`\t\t\tconst stepped: unknown[] = [];`,
+			`\t\t\tfor (const input of params.get('mode') === 'load' ? loadFrames : saveFrames) {`,
+			`\t\t\t\ttry {`,
+			`\t\t\t\t\tstepped.push({ ok: true, input, result: await host.step(input), state: host.state });`,
+			`\t\t\t\t} catch (error) {`,
+			`\t\t\t\t\tstepped.push({ ok: false, input, error: String(error), state: host.state });`,
+			`\t\t\t\t}`,
+			`\t\t\t}`,
+			`\t\t\tawait host.settled();`,
+			`\t\t\tconst looped: unknown[] = [];`,
+			`\t\t\tif (params.get('mode') !== 'load') {`,
+			`\t\t\t\tawait new Promise<void>((resolve, reject) => {`,
+			`\t\t\t\t\tconst timer = setTimeout(() => { host.stop(); reject(new Error('the Load Result did not arrive')); }, 20000);`,
+			`\t\t\t\t\tconst off = host.onFrame((event: IRuntimeFrameEvent) => {`,
+			`\t\t\t\t\t\tlooped.push({ ok: true, input: event.input, result: event.result, state: host.state });`,
+			`\t\t\t\t\t\tif (event.input.persistence) { clearTimeout(timer); host.stop(); off(); resolve(); }`,
+			`\t\t\t\t\t});`,
+			`\t\t\t\t\thost.emit('load');`,
+			`\t\t\t\t\thost.start();`,
+			`\t\t\t\t});`,
+			`\t\t\t}`,
+			`\t\t\tsetResults(JSON.stringify({ initial, stepped, looped, diagnostics, browserStorage: { local: localStorage.length, session: sessionStorage.length } }));`,
+			`\t\t})().catch(error => setResults(JSON.stringify({ error: String(error) })));`,
+			`\t}, []);`,
+			`\treturn <pre id="persistence-results">{results}</pre>;`,
+			`}`,
+			``,
+		].join('\n'),
+	};
+}
+
+/**
+ * Application Module (C#) of the named mode deploy: framework BearerToken authentication, an Authorization FallbackPolicy requiring
+ * the claim 'persistence' = 'write', the Application's own anonymous token endpoint, and an IPersistenceScopeProvider deciding the
+ * Persistence Scope from the authenticated user's name (Core never infers it).
+ */
+export const PERSISTENCE_NAMED_MODULE_CS = `using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+
+namespace PrimitiveApplication.Api.Application;
+
+public sealed class E2EUserModule : IApplicationModule
+{
+	public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+	{
+		services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+		services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim("persistence", "write").Build());
+		services.AddSingleton<IPersistenceScopeProvider, UserScope>();
+	}
+
+	public void MapEndpoints(IEndpointRouteBuilder endpoints)
+	{
+		endpoints.MapPost("/api/application/token", (HttpRequest request) =>
+		{
+			var claims = new List<Claim> { new(ClaimTypes.Name, request.Query["user"].ToString()) };
+			if (request.Query.ContainsKey("claim")) { claims.Add(new Claim("persistence", "write")); }
+			return Results.SignIn(new ClaimsPrincipal(new ClaimsIdentity(claims, BearerTokenDefaults.AuthenticationScheme)), authenticationScheme: BearerTokenDefaults.AuthenticationScheme);
+		}).AllowAnonymous();
+	}
+}
+
+/// <summary>The Application decides the scope: the authenticated user's name (none when anonymous).</summary>
+public sealed class UserScope : IPersistenceScopeProvider
+{
+	public string? GetScope(HttpContext context) => context.User.Identity?.IsAuthenticated == true ? context.User.Identity.Name : null;
+}
+`;
+
+function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding[] = [], workingDirectoryPaths: readonly string[] = []): IBuildAuthoringData {
 	const now = () => new Date(NOW);
 	const columns = [
 		[PERSISTENCE_DATA, 'data', TableColumnKind.Json], [PERSISTENCE_SAVED, 'saved', TableColumnKind.Bool], [PERSISTENCE_LOADED, 'loaded', TableColumnKind.Json],
@@ -459,10 +591,14 @@ function persistenceAuthoring(): IBuildAuthoringData {
 			binding(PERSISTENCE_BACKEND_LOAD, 1, PERSISTENCE_LOAD_FN, 'event', ['backend'], PERSISTENCE_BACKEND_KEY, {}, PERSISTENCE_LOADED),
 			binding(PERSISTENCE_FRONTEND_SAVE, 2, PERSISTENCE_SAVE_FN, 'input', ['frontend'], PERSISTENCE_FRONTEND_KEY, { data: { source: 'state', address: at(PERSISTENCE_DATA) } }, PERSISTENCE_FRONTEND_SAVED),
 			binding(PERSISTENCE_FRONTEND_LOAD, 3, PERSISTENCE_LOAD_FN, 'event', ['frontend'], PERSISTENCE_FRONTEND_KEY, {}, PERSISTENCE_FRONTEND_LOADED),
+			// Persistence Host Conformance Vectors through the endpoint: the frontend Save / Load Bindings the case's Requests name.
+			...vectorBindings.map((vector, i) => vector.operation === 'save'
+				? binding(vector.binding_uuid, 4 + i, PERSISTENCE_SAVE_FN, 'input', ['frontend'], vector.key, { data: { source: 'state', address: at(PERSISTENCE_DATA) } }, PERSISTENCE_FRONTEND_SAVED)
+				: binding(vector.binding_uuid, 4 + i, PERSISTENCE_LOAD_FN, 'event', ['frontend'], vector.key, {}, PERSISTENCE_FRONTEND_LOADED)),
 		],
 		dependencies: [], renderers: [], rendererBindings: [], assets: [],
 		rawData: [{ table_uuid: PERSISTENCE_TABLE, rows: [{ uuid: PERSISTENCE_ROW, values: { [PERSISTENCE_DATA]: PERSISTENCE_SEED_DATA, [PERSISTENCE_SAVED]: false, [PERSISTENCE_FRONTEND_SAVED]: false } }] }],
-		workingDirectoryPaths: [], executorCatalog: createFunctionPrimitiveExecutorCatalog(),
+		workingDirectoryPaths: [...workingDirectoryPaths], executorCatalog: createFunctionPrimitiveExecutorCatalog(),
 	};
 }
 
@@ -470,23 +606,72 @@ function persistenceAuthoring(): IBuildAuthoringData {
  * The Application Output (+ Deploy Scaffold) of the Save / Load fixture: Save / Load Bindings in the backend Context (bound to the
  * backend Runtime Instances) and in the frontend Context (served by POST /api/runtime/persistence). path -> content.
  */
-export function buildPersistenceFiles(): Record<string, string> {
+export function buildPersistenceFiles(vectorBindings: readonly IPersistenceVectorBinding[] = [], applicationCode = false): Record<string, string> {
+	const sources = applicationCode ? persistenceWorkingDirectory() : {};
 	const configuration = {
 		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
 		runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
 		seed_data: { include: true, raw_data: { tables: [PERSISTENCE_TABLE], exclude_rows: [] } },
-		include: { assets: [], functions: [], scripts: [], config: [] },
+		include: { assets: [], functions: Object.keys(sources).sort(), scripts: [], config: [] },
 		output_path: 'build/out',
 		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
 	};
-	const data = persistenceAuthoring();
+	const data = persistenceAuthoring(vectorBindings, Object.keys(sources).sort());
 	const baseline = prepareSchemaRelease(undefined, createSchemaSnapshot(data.tables, data.enums), { mode: SchemaReleaseRecordMode.Build }, { uuid: '00000000-0000-4000-8000-0000000005e1', createdAt: '2026-12-16T00:00:00.000Z' }).release;
 	const { result, scaffold } = projectDeployScaffold({ ...data, schemaReleases: [baseline], latestSchemaRelease: baseline }, configuration, createDeployTemplateRegistry(), []);
 	const files: Record<string, string> = {};
 	for (const file of [...result.webProgram.files, ...result.postgresql.files, ...scaffold.files]) {
 		files[file.path] = file.content;
 	}
+	for (const file of result.webProgram.application) {
+		files[file.path] = (sources as Record<string, string>)[file.source];
+	}
 	return files;
+}
+
+/** The adopted Compose YAML of a Build's files (the Scaffold's compose.yml). */
+export function persistenceComposeFile(files: Record<string, string>): string {
+	return Object.keys(files).find(path => /^compose(-\d+)?\.yml$/.test(path))!;
+}
+
+/**
+ * Editor Preview reference of the Save / Load E2E: the Editor Runtime (runtime.execution-plan + runtime.loop) driven by the Editor
+ * Preview Persistence Host (runtimePersistenceHost.ts, application mode) on `database` (an Editor project.sqlite Save Data schema,
+ * 001_savedata.sql). Each run is a new Runtime (Initial State from `rows`) over the same Storage, as each page load / API start of
+ * the generated Application is. Returns per run the Initial State and the compared frames.
+ */
+export async function editorPersistenceRuns(context: 'frontend' | 'backend', rows: Readonly<Record<string, readonly Record<string, unknown>[]>>, runs: readonly (readonly unknown[])[], database: Pick<IProjectSqliteDatabase, 'transaction'>): Promise<{ readonly initial: IComparedFrame['state']; readonly frames: IComparedFrame[] }[]> {
+	const data = persistenceAuthoring();
+	const bindings = data.bindings.filter(binding => (binding.execution.contexts as readonly string[] | undefined)?.includes(context));
+	const results: { initial: IComparedFrame['state']; frames: IComparedFrame[] }[] = [];
+	for (const frames of runs) {
+		const state = createRuntimeState();
+		const table = data.tables[0];
+		const row = (rows[PERSISTENCE_TABLE] ?? []).find(candidate => candidate.uuid === PERSISTENCE_ROW);
+		if (!row) {
+			throw new Error('Editor Runtime reference: the save_check row was not read');
+		}
+		setRuntimeEntity(state, PERSISTENCE_TABLE, PERSISTENCE_ROW, Object.fromEntries(table.columns.filter(column => Object.prototype.hasOwnProperty.call(row, column.name)).map(column => [column.uuid, structuredClone(row[column.name])])));
+		const plan = buildRuntimeExecutionPlan(state, { functions: data.functions, bindings, dependencies: [], tables: data.tables, catalog: data.executorCatalog });
+		const host = new RuntimePersistenceHost(new RuntimeLoop(state, plan), database);
+		const initial = comparableFrame(false, undefined, editorSnapshot(host.loop.state)).state;
+		const compared: IComparedFrame[] = [];
+		for (const input of frames) {
+			try {
+				const result = await host.step(structuredClone(input) as IRuntimeFrameInput);
+				compared.push(comparableFrame(true, structuredClone({
+					executed: [...result.executed],
+					targets: [...result.targets].map(([key, value]) => { const [table_uuid, row_uuid, column_uuid] = key.split('/'); return { table_uuid, row_uuid, column_uuid, value }; }),
+					persistence: result.persistence.map(request => ({ ...request })),
+					diagnostics: result.diagnostics.map(diagnostic => ({ ...diagnostic })),
+				}), editorSnapshot(host.loop.state)));
+			} catch {
+				compared.push(comparableFrame(false, undefined, editorSnapshot(host.loop.state)));
+			}
+		}
+		results.push({ initial, frames: compared });
+	}
+	return results;
 }
 
 // #endregion

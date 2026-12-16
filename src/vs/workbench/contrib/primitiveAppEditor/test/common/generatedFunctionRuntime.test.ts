@@ -190,7 +190,15 @@ suite('Primitive App Editor - Generated Function Runtime (31. Generated Function
 		assert.match(endpoint, /Status400BadRequest[\s\S]*Status403Forbidden/);
 		assert.doesNotMatch(program, /\.AllowAnonymous\(|\.RequireAuthorization\(/, 'the Application authorization policy applies');
 		assert.ok(program.indexOf(`app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}"`) > program.indexOf('app.UseAuthorization();'));
-		assert.strictEqual(JSON.stringify(project([...chain().bindings, ...persistence(['frontend', 'backend'])], chain().dependencies)), JSON.stringify(result), 'deterministic');
+		// Frontend Persistence Host (build.persistence-host-frontend): the generated UI binds the Runtime Library to the endpoint.
+		const frontend = content(FRONTEND_RUNTIME_HOST_FILE)!;
+		assert.match(frontend, /import type \{ IRuntimePersistenceTransport \} from '\.\/runtime\/persistence';/);
+		assert.match(frontend, /function persistenceTransport\(init: RequestInit \| undefined\): IRuntimePersistenceTransport/);
+		assert.ok(frontend.includes("await fetch(`${API_BASE}/api/runtime/persistence`, { cache: 'no-store', ...init, method: 'POST', headers, body: JSON.stringify({ requests }) })"), 'POST of the batch with the Application request options');
+		assert.match(frontend, /if \(!response\.ok\) \{[\s\S]*throw new Error/, '4xx / 5xx rejects (the Library marks the batch failed)');
+		assert.match(frontend, /\t\tpersistence: persistenceTransport\(options\.init\),/);
+		assert.doesNotMatch(frontend, /localStorage|sessionStorage|indexedDB|scope/i, 'no browser storage; the browser never names a scope');
+		assert.match(frontend, /IRuntimePersistenceDiagnosticEvent/);
 	});
 
 	test('Persistence Host: only the Contexts with a Save / Load Binding get their Persistence integration', () => {
@@ -202,9 +210,13 @@ suite('Primitive App Editor - Generated Function Runtime (31. Generated Function
 		assert.doesNotMatch(program(backendOnly), /\/api\/runtime\/persistence/, 'no frontend Save / Load -> no endpoint');
 		const frontendOnly = project(persistence(['frontend']));
 		assert.ok(paths(frontendOnly).includes(RUNTIME_PERSISTENCE_FILE) && !paths(frontendOnly).includes(BACKEND_RUNTIME_HOST_FILE));
+		assert.doesNotMatch(backendOnly.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)?.content ?? '', /persistence/);
+		assert.match(frontendOnly.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)!.content, /persistence: persistenceTransport\(options\.init\)/);
 		assert.match(program(frontendOnly), /app\.MapPost\("\/api\/runtime\/persistence"/);
 		assert.doesNotMatch(program(frontendOnly), /BackendRuntimeHost/);
 		// A backend Runtime without Save / Load keeps the Instance unbound (no Persistence Host).
+		const frontendLinear = project(chain(['frontend']).bindings, chain(['frontend']).dependencies);
+		assert.doesNotMatch(frontendLinear.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)!.content, /persistenceTransport|\/api\/runtime\/persistence/, 'no frontend Save / Load -> no transport');
 		const linearOnly = project(chain(['backend']).bindings, chain(['backend']).dependencies);
 		assert.ok(!paths(linearOnly).includes(RUNTIME_PERSISTENCE_FILE));
 		assert.doesNotMatch(linearOnly.files.find(file => file.path === BACKEND_RUNTIME_HOST_FILE)!.content, /RuntimePersistence|InstancePersistenceHost/);

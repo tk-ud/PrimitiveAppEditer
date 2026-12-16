@@ -78,6 +78,38 @@ only after the image's init phase (DDL / Seed) has finished.
 - Application authorization policy (test Module, FallbackPolicy with a required claim): 401 unauthenticated, 403 without the claim,
   both with the Storage unchanged; 200 when authorized.
 
+Persistence Host Conformance Vectors through the endpoint (build.persistence-host-frontend, `persistence-vectors-check.ts`): every case
+of `runtimeLibrary/persistence-vectors/*.json` runs through `POST /api/runtime/persistence` with the Frontend Persistence Host batch of the
+typescript Runtime Library (`performPersistenceBatch`, what the generated `ui/lib/runtime/` sends), on a fresh Storage per case, with the
+Build's Definition holding the frontend Save / Load Bindings the case's Requests name (the API restarts with the next Definition when a
+batch names a binding with another key; the Storage is kept). Named cases use the named-mode API (the scope is the Application's own `user`
+query parameter; a null scope sends none -> 403 -> failed). Results per batch and the Storage after the last batch are compared with
+`persistenceHostConformance.ts`; no case is rewritten or skipped.
+
+## Save / Load E2E (build.persistence-host-frontend, Deploy Configuration.md 7.2 step 13)
+
+```
+node --experimental-strip-types tools/primitive-app-editor/e2e/persistence.ts
+```
+
+Builds the Save / Load fixture with its Application code (`/persistence-check`, which drives only the generated Frontend Runtime Host:
+`loadFrontendRuntime`, `step`, `start` / `stop`) and deploys it with docker compose; the Editor is not running and the database volume is
+kept for the whole run. The harness checks:
+
+- no hand-written Core Storage / Persistence Host in the Application code, no Save Data in the Seed, an empty Save Data Storage after
+  `up -d` (nothing copied from `project.sqlite`);
+- frontend (browser): an unsaved key is `not_found`; Save -> Load reflected frame N -> N+1 (step) and, in the Frame Loop (start), the Load
+  Result reaches the first frame after the response with no target change before it; a same-key re-Save keeps the `registry.current`
+  uuid; only the Table read API and `POST /api/runtime/persistence` are requested; no browser storage is used;
+- backend (`POST /api/runtime/frame`): unsaved key `not_found`, Save -> Load, re-Save keeps the uuid;
+- every frontend / backend frame equals the Editor Preview (Editor Runtime + Editor Preview Persistence Host on an Editor `001_savedata.sql`
+  schema in `node:sqlite`) for the same Definition / Frame Input sequence (the Editor DB is only the expectation, never the success);
+- `POST /api/runtime/persistence` refuses an undeclared key / Binding (400) with the Storage unchanged;
+- `docker compose -f <YAML> restart api database`: the rows are kept and the frontend / backend Load return the saved values;
+- named mode: an Application Module (BearerToken, FallbackPolicy with a claim, `IPersistenceScopeProvider` = the user name) is added and
+  the api image rebuilt: unauthenticated -> 401 and no claim -> 403 with the Storage unchanged; alice's Save is stored as `alice/fslot`,
+  bob's Load is `not_found`, a body / header scope is ignored.
+
 ## Schema Migration E2E (build.schema-migration-runtime, Deploy Configuration.md 7.2 step 12)
 
 ```

@@ -1,11 +1,13 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Runtime Library, TypeScript: Frontend Runtime Host (runtime.library-typescript)
- *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Generated Function Runtime: Frontend Runtime Host)
+ *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Generated Function Runtime: Frontend Runtime Host,
+ *  31. Persistence Host: Frontend Persistence Host (build.persistence-host-frontend))
  *  Boundary: App Editer.md (22. Runtime Contract, 24. Runtime State)
  *  Self-contained: relative imports inside typescript/ only (no Editor module, Node built-in, npm package or DOM API).
  *--------------------------------------------------------------------------------------------*/
 
-import { IRuntimeFrameInput, IRuntimeFrameResult, IRuntimePersistenceResult } from './frame.js';
+import { IRuntimeFrameInput, IRuntimeFrameResult, IRuntimePersistenceRequest, IRuntimePersistenceResult } from './frame.js';
+import { IRuntimePersistenceTransport, performPersistenceBatch } from './persistence.js';
 import { IRuntimeStateSnapshot, Runtime } from './runtime.js';
 import { detach, isFiniteNumber } from './support.js';
 
@@ -19,13 +21,24 @@ import { detach, isFiniteNumber } from './support.js';
  *   events      = the events emitted since the previous frame, in arrival order; consumed by the frame
  *   persistence = the Persistence Results handed over by the Persistence Host since the previous frame
  *   frame reject -> Runtime State unchanged, the loop stops and the Application is notified
- *                   (the rejected frame's events are not redelivered; the Application resumes with start)
+ *                   (the rejected frame's events are not redelivered; its Persistence Results stay pending for the next frame;
+ *                    the Application resumes with start)
+ * Frontend Persistence Host (a persistence transport is bound: a Save / Load Binding with the frontend Context is in the Build)
+ *   after a committed frame -> its Persistence Requests are sent as one batch, in Request Order, after the batches before it
+ *                              (one batch in flight; the next is sent after the previous response)
+ *   response                -> the Results are passed to the first frame after its arrival (frames before it: no Save / Load
+ *                              target change, 22. Persistence Result Reflection)
+ *   transport failure / 4xx / 5xx -> every Request of the batch failed + onPersistenceDiagnostic
+ *   step(frameInput)        -> waits for the pending batches first, so frame N Requests are reflected by frame N+1
+ *                              (a frameInput carrying persistence is refused: the Persistence Host supplies it)
  * Application Contract
- *   start / stop / step(frameInput) / setInput / clearInput / emit / setProgress / state / onFrame / onError
+ *   start / stop / step(frameInput) / setInput / clearInput / emit / setProgress / state / onFrame / onError /
+ *   onPersistenceDiagnostic
  * ```
  *
- * The Host holds no Storage and sends no request during a frame. The clock and the frame scheduler are injected, so the
- * Library depends on no DOM API: the generated UI passes `performance.now` / `requestAnimationFrame`, tests a fake.
+ * The Host holds no Storage (no browser storage either) and sends no request during a frame: a batch is sent only after the frame
+ * committed. The clock, the frame scheduler and the persistence transport are injected, so the Library depends on no DOM API: the
+ * generated UI passes `performance.now` / `requestAnimationFrame` / `fetch`, tests a fake.
  */
 
 /** A monotonic clock in milliseconds (the generated UI: `performance.now()`). */
@@ -42,8 +55,20 @@ export interface IRuntimeFrameScheduler {
 export interface IFrontendRuntimeHostOptions {
 	readonly clock: IRuntimeClock;
 	readonly scheduler: IRuntimeFrameScheduler;
-	/** Receives a failure of an onFrame / onError listener; a listener never changes the outcome of a frame. */
+	/**
+	 * The Frontend Persistence Host transport (31. Persistence Host): POST /api/runtime/persistence of the generated API. Without it the
+	 * Host performs no Persistence Request (an Application hands Results over with deliverPersistence or frameInput.persistence).
+	 */
+	readonly persistence?: IRuntimePersistenceTransport;
+	/** Receives a failure of an onFrame / onError / onPersistenceDiagnostic listener; a listener never changes the outcome of a frame. */
 	readonly onListenerError?: (error: unknown) => void;
+}
+
+/** A batch the Persistence endpoint did not answer with its Results: every Request of it was handed to a frame as failed. */
+export interface IRuntimePersistenceDiagnosticEvent {
+	readonly requests: readonly IRuntimePersistenceRequest[];
+	readonly results: readonly IRuntimePersistenceResult[];
+	readonly message: string;
 }
 
 /** A committed frame as its observers see it. `frame` numbers the committed frames from 1. */
@@ -70,8 +95,12 @@ export class FrontendRuntimeHost {
 	private readonly input = new Map<string, unknown>();
 	private events: unknown[] = [];
 	private persistence: IRuntimePersistenceResult[] = [];
+	/** Batches waiting to be sent (Request Order across frames) and the batch in flight. */
+	private readonly batches: IRuntimePersistenceRequest[][] = [];
+	private inFlight: Promise<void> | undefined;
 	private readonly frameListeners = new Set<(event: IRuntimeFrameEvent) => void>();
 	private readonly errorListeners = new Set<(event: IRuntimeFrameErrorEvent) => void>();
+	private readonly persistenceListeners = new Set<(event: IRuntimePersistenceDiagnosticEvent) => void>();
 
 	constructor(
 		readonly runtime: Runtime,
@@ -105,11 +134,28 @@ export class FrontendRuntimeHost {
 	}
 
 	/**
-	 * Executes one explicit frame with the given Frame Input (tests, deterministic replay). Returns the Frame Result, or
-	 * throws the frame reject (which, like any frame reject, stops the Frame Loop); observers are notified either way.
+	 * Executes one explicit frame with the given Frame Input (tests, deterministic replay). Resolves with the Frame Result, or
+	 * rejects with the frame reject (which, like any frame reject, stops the Frame Loop); observers are notified either way.
+	 * With a Persistence Host the frame waits for the pending batches and receives their Results (frame N Requests -> frame N+1),
+	 * and a frameInput carrying persistence is refused (the Persistence Host supplies it).
 	 */
-	step(frameInput: IRuntimeFrameInput): IRuntimeFrameResult {
-		return this.execute(frameInput);
+	async step(frameInput: IRuntimeFrameInput): Promise<IRuntimeFrameResult> {
+		if (!this.options.persistence) {
+			return this.execute(frameInput);
+		}
+		if (frameInput.persistence !== undefined) {
+			throw new Error('Primitive App Editor runtime library: persistence is supplied by the Persistence Host; a frameInput does not carry it');
+		}
+		await this.settled();
+		const persistence = this.takePersistence();
+		return this.execute(persistence ? { ...frameInput, persistence } : frameInput, persistence);
+	}
+
+	/** Resolves when no Persistence batch is waiting or in flight (their Results are then pending for the next frame). */
+	async settled(): Promise<void> {
+		while (this.inFlight) {
+			await this.inFlight;
+		}
 	}
 
 	/** Sets the Application input `key` (read by the next frame's Input Capture). */
@@ -155,6 +201,12 @@ export class FrontendRuntimeHost {
 		return () => { this.errorListeners.delete(listener); };
 	}
 
+	/** Observes every Persistence batch that failed as a whole (transport failure / 4xx / 5xx / invalid response). */
+	onPersistenceDiagnostic(listener: (event: IRuntimePersistenceDiagnosticEvent) => void): () => void {
+		this.persistenceListeners.add(listener);
+		return () => { this.persistenceListeners.delete(listener); };
+	}
+
 	private schedule(): void {
 		this.scheduled = true;
 		this.handle = this.options.scheduler.request(() => this.tick());
@@ -166,18 +218,18 @@ export class FrontendRuntimeHost {
 		if (!this.active) {
 			return;
 		}
+		const persistence = this.takePersistence();
 		const frameInput: IRuntimeFrameInput = {
 			time: (this.options.clock.now() - this.origin!) / 1000,
 			progress: this.progress,
 			input: Object.fromEntries([...this.input].map(([key, value]) => [key, detach(value)])),
 			events: this.events,
-			...(this.persistence.length > 0 ? { persistence: this.persistence } : {}),
+			...(persistence ? { persistence } : {}),
 		};
-		// The frame consumes the events and Persistence Results; a rejected frame does not redeliver them.
+		// The frame consumes the events; a rejected frame does not redeliver them (its Persistence Results stay pending).
 		this.events = [];
-		this.persistence = [];
 		try {
-			this.execute(frameInput);
+			this.execute(frameInput, persistence);
 		} catch {
 			// Rejected: the loop is stopped and the observers notified; the Application resumes with start.
 			return;
@@ -187,19 +239,56 @@ export class FrontendRuntimeHost {
 		}
 	}
 
-	private execute(frameInput: IRuntimeFrameInput): IRuntimeFrameResult {
+	/** The pending Persistence Results for the next frame (consumed; restored when that frame is rejected). */
+	private takePersistence(): IRuntimePersistenceResult[] | undefined {
+		if (this.persistence.length === 0) {
+			return undefined;
+		}
+		const persistence = this.persistence;
+		this.persistence = [];
+		return persistence;
+	}
+
+	/** `pending` = the Persistence Results the Host handed to this frame (they stay pending when the frame is rejected). */
+	private execute(frameInput: IRuntimeFrameInput, pending?: readonly IRuntimePersistenceResult[]): IRuntimeFrameResult {
 		const frame = this.runtime.frames + 1;
 		let result: IRuntimeFrameResult;
 		try {
 			result = this.runtime.step(frameInput);
 		} catch (error) {
+			if (pending) {
+				// A rejected frame consumed no Result: they reach the next frame (22. Persistence Result Reflection).
+				this.persistence.unshift(...pending);
+			}
 			// A frame reject stops the Frame Loop before observers run, so they see a stopped Host.
 			this.stop();
 			this.notify(this.errorListeners, { frame, input: frameInput, error });
 			throw error;
 		}
+		// The frame committed: its Requests are sent after it, never during a frame.
+		if (this.options.persistence && result.persistence.length > 0) {
+			this.batches.push(result.persistence.map(request => detach(request)));
+			this.sendNext();
+		}
 		this.notify(this.frameListeners, { frame, input: frameInput, result });
 		return result;
+	}
+
+	/** Sends the next waiting batch when none is in flight; its Results go to the first frame after the response. */
+	private sendNext(): void {
+		if (this.inFlight || this.batches.length === 0) {
+			return;
+		}
+		const requests = this.batches.shift()!;
+		this.inFlight = performPersistenceBatch(this.options.persistence!, requests).then(outcome => {
+			this.deliverPersistence(outcome.results);
+			if (outcome.diagnostic !== undefined) {
+				this.notify(this.persistenceListeners, { requests, results: outcome.results, message: outcome.diagnostic });
+			}
+		}).finally(() => {
+			this.inFlight = undefined;
+			this.sendNext();
+		});
 	}
 
 	private notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T): void {
