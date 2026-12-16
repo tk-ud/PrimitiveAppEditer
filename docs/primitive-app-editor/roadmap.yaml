@@ -5496,8 +5496,18 @@ section:
           - "build.validation"
           - "build.schema-release"
           - "build.primitive-library-integration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Commit 0a11e80b. common/postgresqlProjection.ts: postgresqlSaveDataStorage (core.savedata.event = logs.savedata uuid UUID PK pk_core_savedata, timestamptz TIMESTAMPTZ NOT NULL; core.savedata.current = registry.current uuid UUID PK pk_core_current, saveId UUID NOT NULL, key TEXT NOT NULL UNIQUE uq_core_current_key, data JSONB NOT NULL; no FK, no mutation history table); generateSaveDataStorageDdl() emits CREATE SCHEMA registry / logs and both tables; postgresqlApplicationOutputProjection puts it in 001_init_postgresql.sql after the Application DDL and before the Schema History, whether or not a Save / Load Binding is included."
+          - "Physical Schema Validate: validatePostgresqlReservedRelations rejects an Application table / primary key / unique constraint / index resolving to a Core reserved relation (logs.savedata, logs.pk_core_savedata, registry.current, registry.pk_core_current, registry.uq_core_current_key); buildValidation.ts runs it in the PhysicalSchema stage for the PostgreSQL Web Application Output and the projection re-checks it (never overwrites / renames)."
+          - "common/schemaRelease.ts: postgresqlRequiredRuntimeSchema = the Save Data Storage ids + standalone DDL, so the Schema Snapshot runtime carries core.savedata.current / core.savedata.event; a release recorded without them plans two Safe runtime.add operations whose Migration SQL is the table DDL; a runtime id that is gone produces no Remove / change."
+          - "Seed / Definition: Raw Data is read only from table_registry tables, so 002_seed_data.sql and application.definition.json tables carry no Save Data; test/node/persistenceStorageExport.test.ts saves a marker into project.sqlite registry.current / logs.savedata through performPersistenceRequests and checks no generated file (001, 002, api/, ui/, Definition) contains it."
+          - "Function Executor Validate: validateBuild with Save / Load Bindings in [frontend], [backend], [frontend, backend] passes on the PostgreSQL Web Application Output (postgresqlWebApplicationExecutionContexts supplies a Persistence Host to both Contexts)."
+          - "Build Log: primitiveLibraryIntegration.persistenceBuildLogNotes returns 'Persistence Scope: application (shared) ...' when a Save / Load Binding is built; IBuildExportPreview.buildLog -> exportBuild(notes) -> writeBuildExport logs it to the Bottom Panel Build Log."
+          - "Tests: test/common/persistenceStorage.test.ts (6: exact DDL text vs the specification + determinism + same 001 with / without Bindings, reserved-name collision rejected at Physical Schema Validate, snapshot runtime entries and Safe Add diff, Seed / Definition without Save Data, Save / Load host capability in both contexts, Build Log note) and test/node/persistenceStorageExport.test.ts (1, real project.sqlite); schemaRelease.test.ts expectation updated for the runtime entries."
+          - "Regression: esbuild-transpiled out/ + mocha --ui tdd, all primitiveAppEditor test/common and test/node suites: 955 passing / 0 failing."
+          - "Real PostgreSQL 16: the generated 001_init_postgresql.sql applied to an empty database creates logs.savedata / registry.current with the specified constraints; a database at a release without the runtime entries migrated with the generated SQL in one transaction gains both tables; two Saves of one key via INSERT logs.savedata + UPSERT ON CONFLICT (key) keep the current uuid with the newer saveId and two Save Events."
+          - "No earlier producer bundle needed an integration fix (build.primitive-library-integration already declared persistenceHost: true for both Contexts; build.schema-release already planned runtime.add as Safe)."
         remaining: []
 
       - id: "build.persistence-host-backend"
