@@ -16,6 +16,8 @@ import { resolveFunctionExecutors } from './functionProgramScan.js';
 import { BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
+import { ISchemaRelease, validateSchemaRelease } from './schemaRelease.js';
+import { POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from './buildTarget.js';
 import { IRelationRegistryEntry, validateRelationReferences, validateRelationRegistry } from './relationRegistry.js';
 import {
 	IRendererBindingEntry,
@@ -39,8 +41,7 @@ import { ITableRegistryEntry, validateTableRegistry } from './tableRegistry.js';
 // #region Build Configuration
 
 /** `build_target`s the current SSOT defines, each with the `runtime_storage_target`s it supports. */
-export const POSTGRESQL_WEB_APPLICATION_OUTPUT = 'PostgreSQL Web Application Output';
-export const POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE = 'ASP.NET Core API + Next.js UI / PostgreSQL';
+export { POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE };
 
 /** `build_target` -> the `runtime_storage_target`s it supports. A pair outside this table is rejected. */
 export const buildTargetRuntimeStorageTargets: ReadonlyMap<string, readonly string[]> = new Map([
@@ -103,6 +104,7 @@ export const enum BuildValidationStage {
 	BuildConfiguration = 'Build Configuration Validate',
 	Registry = 'Registry Validate',
 	PhysicalSchema = 'Physical Schema Validate',
+	SchemaRelease = 'Schema Release Validate',
 	Relation = 'Relation Validate',
 	FunctionExecutor = 'Function Executor Validate',
 	Dependency = 'Dependency Validate',
@@ -115,6 +117,7 @@ export const buildValidationStages: readonly BuildValidationStage[] = Object.fre
 	BuildValidationStage.BuildConfiguration,
 	BuildValidationStage.Registry,
 	BuildValidationStage.PhysicalSchema,
+	BuildValidationStage.SchemaRelease,
 	BuildValidationStage.Relation,
 	BuildValidationStage.FunctionExecutor,
 	BuildValidationStage.Dependency,
@@ -318,6 +321,11 @@ export interface IBuildAuthoringData {
 	 * Manifest hashes and the Build outputs. A selected Asset whose `source` has no entry was not read and is rejected.
 	 */
 	readonly assetFiles?: ReadonlyMap<string, IBuildAssetFile>;
+	/**
+	 * The latest Schema Release of project.sqlite (31. PostgreSQL Schema Migration), `undefined` when none is recorded
+	 * (the Build command records the baseline). Read by Schema Release Validate; the Build never writes it.
+	 */
+	readonly latestSchemaRelease?: Pick<ISchemaRelease, 'seq' | 'uuid' | 'snapshot' | 'snapshot_sha256'>;
 }
 
 /** What reading an Asset `source` found (31. Asset Resource Integration, Asset Resource Validate). */
@@ -552,7 +560,7 @@ function validateAssetResources(authoring: IBuildAuthoringData, configuration: I
 }
 
 /**
- * `Build Configuration Validate -> Registry Validate -> Physical Schema Validate -> Relation Validate
+ * `Build Configuration Validate -> Registry Validate -> Physical Schema Validate -> Schema Release Validate -> Relation Validate
  * -> Function Executor Validate -> Dependency Validate -> Runtime Address Validate -> Renderer
  * Validate -> Asset Validate -> Build`. The first failing stage rejects with a
  * {@link BuildValidationError} naming it; nothing is written. A passing run returns the normalized
@@ -573,6 +581,12 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 	});
 
 	wrap(BuildValidationStage.PhysicalSchema, () => validateRegistryProjection(authoring.tables));
+
+	if (configuration.build_target === POSTGRESQL_WEB_APPLICATION_OUTPUT) {
+		// 31. PostgreSQL Schema Migration: the Registry must equal the latest Schema Release after the Build command's
+		// automatic record (baseline / Safe-only); Conditional / Destructive without Decisions and Rejected reject.
+		wrap(BuildValidationStage.SchemaRelease, () => validateSchemaRelease(authoring.tables, authoring.enums, authoring.latestSchemaRelease));
+	}
 
 	wrap(BuildValidationStage.Relation, () => validateRelationReferences(authoring.relations, authoring.tables));
 

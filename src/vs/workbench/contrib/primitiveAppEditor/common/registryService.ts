@@ -5,6 +5,8 @@
 
 import { generateUuid as generateRandomUuid } from '../../../../base/common/uuid.js';
 import { assertBoundaryFlow, BoundaryNode } from './authority.js';
+import { createSchemaSnapshot, insertSchemaRelease, ISchemaReleaseRecordRequest, ISchemaReleaseRecordResult, prepareSchemaRelease, readLatestSchemaRelease, SchemaReleaseError } from './schemaRelease.js';
+import { PostgresqlProjectionError } from './postgresqlProjection.js';
 import { applyAssetChange, AssetRegistryError, getAssetRegistryUpsert, IAsset, IAssetChange, IAssetRegistrationPlan, normalizeAssetUuid, planAssetRegistration, readAssetRegistry } from './assetRegistry.js';
 import {
 	createEnumRegistryEntry,
@@ -1185,6 +1187,37 @@ export class RegistryService {
 			const write = getAssetRegistryUpsert(entry);
 			await statements.run(write.sql, write.params);
 			return Object.freeze({ entry, before });
+		});
+	}
+
+	/**
+	 * Schema Release Record (31. PostgreSQL Schema Migration) in one transaction:
+	 *
+	 * ```text
+	 * BEGIN -> schema_release latest read -> table_registry / enum_registry read -> Schema Snapshot
+	 *       -> Schema Diff / Migration Plan (+ Decisions) -> Migration SQL (frozen) -> INSERT (append-only) -> COMMIT
+	 * Rejected / missing Decision / invalid Registry -> ROLLBACK (nothing recorded)
+	 * ```
+	 *
+	 * The Snapshot is the Registry Projection, never read from a physical DB. A Snapshot equal to the latest release
+	 * appends nothing (`current`). The Build command uses {@link SchemaReleaseRecordMode.Build} (baseline or Safe-only).
+	 */
+	recordSchemaRelease(request: ISchemaReleaseRecordRequest): Promise<ISchemaReleaseRecordResult> {
+		assertProjectSqliteAccess(ProjectSqliteAccessor.Authoring);
+		assertBoundaryFlow(BoundaryNode.RegistryMutation, BoundaryNode.AppEditorRegistryService);
+		return this.database.transaction(async statements => {
+			const latest = await readLatestSchemaRelease(statements);
+			const tables = await readTableRegistry(statements);
+			const enums = await readEnumRegistry(statements);
+			try {
+				const result = prepareSchemaRelease(latest, createSchemaSnapshot(tables, enums), request, { uuid: this.generateUuid(), createdAt: this.now().toISOString() });
+				if (result.status === 'recorded') {
+					await insertSchemaRelease(statements, result.release);
+				}
+				return result;
+			} catch (error) {
+				throw error instanceof PostgresqlProjectionError ? new SchemaReleaseError(error.message) : error;
+			}
 		});
 	}
 

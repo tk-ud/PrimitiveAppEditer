@@ -170,8 +170,10 @@ export interface IPrimitiveAppEditorService {
 	/**
 	 * Writes the Build / Export plan under the Working Directory and logs to the Bottom Panel Build Log.
 	 * Scaffold files are never overwritten (an existing file rejects); the Editor never executes a generated file.
+	 * With the Build `configuration` of a PostgreSQL Web Application Output, the Build command first records the
+	 * Schema Release (baseline / Safe-only, 31. PostgreSQL Schema Migration); a refused record writes nothing.
 	 */
-	exportBuild(plan: readonly IBuildExportPlanFile[]): Promise<void>;
+	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>): Promise<void>;
 
 	/**
 	 * Connects the Bottom Panel Runtime State / Function Output / Event Log producers to a Runtime Loop of the open
