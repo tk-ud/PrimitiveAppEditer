@@ -5,7 +5,7 @@
 
 import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
-import { BuildExportConfigurationModel, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
 import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
@@ -22,6 +22,7 @@ import { loadRendererRuntime, RendererRuntime } from '../common/rendererRuntime.
 import { loadRuntimeExecutionPlan } from '../common/runtimeExecutionPlan.js';
 import { RuntimeLoop } from '../common/runtimeLoop.js';
 import { RuntimeOutputProducer } from '../common/runtimeOutput.js';
+import { adoptedComposeFile, resolveSchemaPlanView, schemaPlanSurfaceNodes, SchemaPlanStatus, updateDeploySurfaceNodes } from '../common/schemaReleaseSurface.js';
 import { IRuntimeState, loadRuntimeState } from '../common/runtimeState.js';
 import { BottomPanelSeverity, BottomPanelView } from '../common/workbenchViews.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
@@ -277,6 +278,10 @@ function mountSurfaceNodes(parent: HTMLElement, nodes: readonly IBuildSurfaceNod
 			element.addEventListener('change', () => onAction(node, (element as HTMLInputElement).checked));
 		} else if (node.action?.kind === 'select-target') {
 			element.addEventListener('change', () => onAction(node, (element as HTMLSelectElement).value));
+		} else if (node.action?.kind === 'input') {
+			element.addEventListener('change', () => onAction(node, (element as HTMLInputElement).value));
+		} else if (node.action?.kind === 'click') {
+			element.addEventListener('click', () => onAction(node, true));
 		}
 		mountSurfaceNodes(element, node.children ?? [], onAction);
 	}
@@ -362,6 +367,37 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			]);
 		}
 
+		// Schema Migration Plan (Editor UI 13): the latest Schema Release versus the current Registry with the Decisions
+		// the Service holds for this Project. A Decision change shows the section again; Record is the explicit action.
+		const seededTables = seed.include ? seed.tables.filter(table => table.state === BuildItemState.Included).map(table => table.id) : [];
+		const planInput = { buildTarget: model.buildTarget, tables: authoring.tables, enums: authoring.enums, latest: authoring.latestSchemaRelease, seededTables };
+		const draft = appEditor.schemaReleaseDecisions;
+		const planRoot = append(root, $('div'));
+		let planView = resolveSchemaPlanView(planInput, draft);
+		const renderPlan = () => {
+			planView = resolveSchemaPlanView(planInput, draft);
+			clearContents(planRoot);
+			mountSurfaceNodes(planRoot, schemaPlanSurfaceNodes(planView, disabled), (node, value) => {
+				const action = node.action!;
+				if (action.kind === 'toggle' && action.marker === 'build.export.schema-accept') {
+					draft.setAccept(action.id, value === true);
+				} else if (action.kind === 'toggle' && action.marker === 'build.export.schema-drop') {
+					draft.setDrop(action.id, value === true);
+				} else if (action.kind === 'input') {
+					draft.setConfirmation(action.id, String(value));
+				} else if (action.kind === 'click') {
+					void appEditor.recordSchemaRelease(planView, seededTables, () => {
+						if (appEditor.session.database === project) {
+							renderPlan();
+						}
+					}).catch(error => appEditor.output.append(BottomPanelView.BuildLog, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error));
+					return;
+				}
+				renderPlan();
+			});
+		};
+		renderPlan();
+
 		void appEditor.listOutputFiles(model.outputPath).then(existing => {
 			if (current !== generation) {
 				return;
@@ -389,8 +425,17 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			if (preview.report.dependencies) {
 				mountSurfaceNodes(status, dependencySurfaceNodes(preview.report.dependencies), () => { });
 			}
+			// Update Deploy (Deploy Configuration 5) with the adopted Compose YAML name: shown, never run.
+			const composeFile = planView.status !== SchemaPlanStatus.NotApplicable && model.selectedTemplate() ? adoptedComposeFile(preview.scaffoldFiles, existing) : undefined;
+			if (composeFile) {
+				mountSurfaceNodes(status, updateDeploySurfaceNodes(composeFile), () => { });
+			}
 			const button = append(root, $('button', { 'data-pae-marker': 'build.export.action' }, localize('primitiveAppEditor.build.action', "Build / Export / Scaffold"))) as HTMLButtonElement;
-			button.disabled = !preview.valid || model.readOnly;
+			// Decisions missing / Rejected operations keep Build disabled with the reason shown by the Migration Plan.
+			button.disabled = !preview.valid || model.readOnly || planView.buildBlocked !== undefined;
+			if (planView.buildBlocked) {
+				button.title = planView.buildBlocked;
+			}
 			button.addEventListener('click', () => {
 				button.disabled = true;
 				appEditor.exportBuild(preview.plan, model.configuration()).then(() => render(), error => {
