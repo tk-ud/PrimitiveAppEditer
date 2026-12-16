@@ -142,9 +142,10 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 
 	test('013 Built-in DDL creates asset_registry (uuid PK / source UNIQUE / kind / metadata json object) after the applied resources, which are unchanged', async () => {
 		const names = editorDdlResources.map(resource => resource.name);
-		assert.strictEqual(names[names.length - 1], '013_asset_registry.sql');
-		assert.strictEqual(names.indexOf('012_function_binding_execution_contexts.sql'), names.length - 2);
-		const migration = editorDdlResources[editorDdlResources.length - 1];
+		const at = names.indexOf('013_asset_registry.sql');
+		assert.strictEqual(at, 12);
+		assert.strictEqual(names.indexOf('012_function_binding_execution_contexts.sql'), at - 1);
+		const migration = editorDdlResources[at];
 		assert.ok(/^CREATE TABLE "registry__asset_registry" \(/.test(migration.sql) && !/ALTER|UPDATE|DROP|INSERT/.test(migration.sql), migration.sql);
 
 		const { session } = await open();
@@ -263,15 +264,15 @@ suite('Primitive App Editor - Asset Registry persistence (29. Asset Registry Per
 		await writeAsset('assets/image/hero.png');
 		// A project.sqlite of an Editor before 013: the Asset UUID of that Open lived only in memory and a
 		// renderer_binding referenced it. (Built with the current Editor, then 013 is removed: no asset_registry
-		// table, schema version 12.)
+		// table, schema version 12; 014 schema_release is removed with it to keep the versions contiguous.)
 		const old = await open();
 		const oldUuid = bySource(old.state.assets)['assets/image/hero.png'];
 		await bindSprite(old.session, oldUuid);
-		await old.session.database!.exec('DROP TABLE "registry__asset_registry"; DELETE FROM "editor__schema_version" WHERE "version" = 13;');
+		await old.session.database!.exec('DROP TABLE "registry__asset_registry"; DROP TABLE "registry__schema_release"; DELETE FROM "editor__schema_version" WHERE "version" IN (13, 14);');
 		await old.session.close();
 
 		const first = await open();
-		assert.deepStrictEqual((await readAppliedEditorDdlMigrations(first.session.database!)).map(migration => migration.version).slice(-2), [12, 13], 'only 013 is applied on the first Open');
+		assert.deepStrictEqual((await readAppliedEditorDdlMigrations(first.session.database!)).map(migration => migration.version).slice(-3), [12, 13, 14], 'only 013 (and 014) are applied on the first Open');
 		const migrated = bySource(first.state.assets)['assets/image/hero.png'];
 		assert.ok(migrated && migrated !== oldUuid, 'the first Open generates a UUID (the old one was never stored)');
 		assert.deepStrictEqual(bySource(await readAssetRegistry(first.session.database!)), { 'assets/image/hero.png': migrated });

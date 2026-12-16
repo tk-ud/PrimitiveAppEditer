@@ -207,4 +207,27 @@ export const editorDdlResources: readonly IEditorDdlResource[] = Object.freeze([
 			');',
 		].join('\n'),
 	}),
+	Object.freeze({
+		name: '014_schema_release.sql',
+		// 31. PostgreSQL Schema Migration (Issue #289): Schema Releases = frozen Registry Projections of the PostgreSQL
+		// Physical Schema. `seq` 1 = baseline (plan `{}`, empty migration_sql); later rows carry the Migration Plan with its
+		// Decisions and the Migration SQL frozen when recorded. Append-only: the triggers reject UPDATE / DELETE. Applied
+		// resources are unchanged; existing Projects start without a release (the next Build records the baseline).
+		sql: [
+			'CREATE TABLE "registry__schema_release" (',
+			'\t"seq" INTEGER NOT NULL PRIMARY KEY CHECK ("seq" >= 1),',
+			'\t"uuid" TEXT NOT NULL UNIQUE,',
+			'\t"created_at" TEXT NOT NULL,',
+			'\t"snapshot" TEXT NOT NULL CHECK (json_valid("snapshot") AND json_type("snapshot") = \'object\'),',
+			'\t"snapshot_sha256" TEXT NOT NULL,',
+			'\t"plan" TEXT NOT NULL CHECK (json_valid("plan") AND json_type("plan") = \'object\'),',
+			'\t"migration_sql" TEXT NOT NULL,',
+			'\t"migration_sha256" TEXT NOT NULL',
+			');',
+			'CREATE TRIGGER "registry__schema_release_no_update" BEFORE UPDATE ON "registry__schema_release"',
+			'BEGIN SELECT RAISE(ABORT, \'schema_release is append-only: a recorded release is never updated\'); END;',
+			'CREATE TRIGGER "registry__schema_release_no_delete" BEFORE DELETE ON "registry__schema_release"',
+			'BEGIN SELECT RAISE(ABORT, \'schema_release is append-only: a recorded release is never deleted\'); END;',
+		].join('\n'),
+	}),
 ]);

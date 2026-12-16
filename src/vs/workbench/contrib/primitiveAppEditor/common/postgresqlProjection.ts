@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
-import { IBuildAuthoringData, IBuildRawDataTable, POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildValidation.js';
+import { IBuildAuthoringData, IBuildRawDataTable } from './buildValidation.js';
+import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildTarget.js';
 import { expandRegistryPhysicalSchema, RegistryServiceError } from './registryPhysicalExpansion.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { quoteIdentifier } from './projectSqlite.js';
@@ -172,7 +173,8 @@ function qualifiedName(table: Pick<IPostgresqlTable, 'schema' | 'name'>): string
  */
 const hexOf = (uuid: string) => normalizeRegistryUuid(uuid).replace(/-/g, '');
 
-function primaryKeyName(table: Pick<IPostgresqlTable, 'registryUuid'>): string {
+/** Name of the row identity PRIMARY KEY constraint of a table (Machine Identity derived). */
+export function getPostgresqlPrimaryKeyName(table: Pick<IPostgresqlTable, 'registryUuid'>): string {
 	return `pk_${hexOf(table.registryUuid)}`;
 }
 
@@ -195,7 +197,8 @@ function base32OfHex(hex: string): string {
 	return bits > 0 ? out + BASE32_ALPHABET[(value << (5 - bits)) & 31] : out;
 }
 
-function indexName(table: Pick<IPostgresqlTable, 'registryUuid'>, column: Pick<IPostgresqlColumn, 'registryUuid'>): string {
+/** Name of the index of a `searchable: true` column (Machine Identity derived). */
+export function getPostgresqlIndexName(table: Pick<IPostgresqlTable, 'registryUuid'>, column: Pick<IPostgresqlColumn, 'registryUuid'>): string {
 	return `idx_${base32OfHex(hexOf(table.registryUuid) + hexOf(column.registryUuid!))}`;
 }
 
@@ -234,7 +237,7 @@ export function generatePostgresqlDdl(schema: IPostgresqlSchema): string {
 		claim(table, table.name, `table '${table.name}'`);
 	}
 	for (const table of schema.tables) {
-		const constraint = primaryKeyName(table);
+		const constraint = getPostgresqlPrimaryKeyName(table);
 		claim(table, constraint, `primary key of table '${table.name}'`);
 		statements.push(`ALTER TABLE ${qualifiedName(table)} ADD CONSTRAINT ${quoteIdentifier(constraint)} PRIMARY KEY (${quoteIdentifier(ROW_IDENTITY)});`);
 	}
@@ -247,7 +250,7 @@ export function generatePostgresqlDdl(schema: IPostgresqlSchema): string {
 	}
 	for (const table of schema.tables) {
 		for (const column of table.columns.filter(column => column.searchable)) {
-			const index = indexName(table, column);
+			const index = getPostgresqlIndexName(table, column);
 			claim(table, index, `index of column '${table.name}.${column.name}'`);
 			statements.push(`CREATE INDEX ${quoteIdentifier(index)} ON ${qualifiedName(table)} (${quoteIdentifier(column.name)});`);
 		}
