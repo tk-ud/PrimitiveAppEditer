@@ -120,8 +120,19 @@ function file(result: IWebProgramProjection, path: string): string {
 	return found.content;
 }
 
+/** The error `run` throws (explicit try / catch: the browser test assert treats a validation function as a class). */
+function thrown(run: () => unknown): unknown {
+	try {
+		run();
+	} catch (error) {
+		return error;
+	}
+	assert.fail('expected an error');
+}
+
 function rejects(run: () => unknown, stage: BuildValidationStage, pattern: RegExp): void {
-	assert.throws(run, (error: unknown) => error instanceof BuildValidationError && error.stage === stage && pattern.test(error.message));
+	const error = thrown(run);
+	assert.ok(error instanceof BuildValidationError && error.stage === stage && pattern.test(error.message), String(error));
 }
 
 suite('Primitive App Editor - Renderer Library Integration (31. Renderer Library Integration)', () => {
@@ -232,8 +243,9 @@ suite('Primitive App Editor - Renderer Library Integration (31. Renderer Library
 	test('Renderer Validate: missing implementation (Build Target Resolve) and Renderer Library Registry Validate reject; no fallback', () => {
 		const withoutReact: IRendererLibraryRegistryEntry[] = rendererLibraryRegistry.map(entry => entry.executor === 'Text' ? { ...entry, presentations: entry.presentations.filter(presentation => presentation.framework !== 'react') } : entry);
 		const input = { renderers: renderers(), rendererBindings: bindings(), assets: assets(), target: BROWSER_REACT, libraryDiagnostics: [] };
-		assert.throws(() => validateRendererLibraryIntegration({ ...input, registry: withoutReact }),
-			(error: unknown) => error instanceof RendererLibraryIntegrationError && error.message === `renderer binding '${TEXT_BINDING}' executor 'Text': missing implementation (no react presentation for browser in the Renderer Library Registry)`);
+		const missing = thrown(() => validateRendererLibraryIntegration({ ...input, registry: withoutReact }));
+		assert.ok(missing instanceof RendererLibraryIntegrationError, String(missing));
+		assert.strictEqual(missing.message, `renderer binding '${TEXT_BINDING}' executor 'Text': missing implementation (no react presentation for browser in the Renderer Library Registry)`);
 		assert.throws(() => validateRendererLibraryIntegration({ ...input, libraryDiagnostics: [{ executor: 'Gauge', message: 'executor has no react presentation' }] }),
 			/Renderer Library Registry Validate: Gauge: executor has no react presentation/);
 		assert.throws(() => projectRendererLibraryFiles(['Text'], BROWSER_REACT, rendererLibraryResources, withoutReact), /missing implementation/);
