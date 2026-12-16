@@ -1,0 +1,254 @@
+{
+	"executor": "Gauge",
+	"cases": [
+		{
+			"name": "normal: value inside 0..1",
+			"inputs": {
+				"value": {
+					"value": 0.25
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": 0.25
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0.25,
+					"text": "0.25",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "normal: half fill",
+			"inputs": {
+				"value": {
+					"value": 0.5
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": 0.5
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0.5,
+					"text": "0.5",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: unbound value -> null, no fill and no text",
+			"inputs": {},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": null
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0,
+					"text": "",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: null state value -> null",
+			"inputs": {
+				"value": {
+					"value": null
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": null
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0,
+					"text": "",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: value 0 -> empty bar",
+			"inputs": {
+				"value": {
+					"value": 0
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": 0
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0,
+					"text": "0",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: value 1 -> full bar",
+			"inputs": {
+				"value": {
+					"value": 1
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": 1
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 1,
+					"text": "1",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: below 0 clamps the fill to 0, value kept",
+			"inputs": {
+				"value": {
+					"value": -0.5
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": -0.5
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 0,
+					"text": "-0.5",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: above 1 clamps the fill to 1, value kept",
+			"inputs": {
+				"value": {
+					"value": 1.5
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "gauge",
+					"value": 1.5
+				},
+				"presentation": {
+					"visible": true,
+					"gauge_ratio": 1,
+					"text": "1.5",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "error: text for double",
+			"inputs": {
+				"value": {
+					"value": "1"
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: bool for double",
+			"inputs": {
+				"value": {
+					"value": true
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-finite (+infinity) for double",
+			"inputs": {
+				"value": {
+					"value": 1e999
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-finite (-infinity) for double",
+			"inputs": {
+				"value": {
+					"value": -1e999
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: Asset bound to the state input value",
+			"inputs": {
+				"value": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "image"
+				}
+			],
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

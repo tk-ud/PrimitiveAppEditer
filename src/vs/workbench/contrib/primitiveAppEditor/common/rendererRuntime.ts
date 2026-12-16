@@ -44,10 +44,14 @@ export class RendererRuntimeError extends Error {
 
 // #region Renderer implementation (Code)
 
-/** One bound Renderer input as handed to the Renderer: its `kind` and either the current state value or the resolved Asset. */
+/**
+ * One bound Renderer input as handed to the Renderer: its `kind` and either the current state value or the resolved Asset.
+ * An Asset carries the Host resolved display `resource` when the Host supplied one (renderer.library-contract: Editor =
+ * the Asset Editor image preview URI); a Core Renderer that draws the Asset rejects an Asset without it (Asset unresolved).
+ */
 export type IRendererProjectionInput =
 	| { readonly kind: string; readonly value: unknown }
-	| { readonly kind: string; readonly asset: IAsset };
+	| { readonly kind: string; readonly asset: IAsset; readonly resource?: string };
 
 /** A Renderer implemented in Code. `project` must be a pure read of its inputs. */
 export interface IRendererImplementation {
@@ -144,7 +148,31 @@ export class RendererRuntime {
 		return new RendererRuntime(Object.freeze(bindings));
 	}
 
-	private constructor(readonly bindings: readonly IRendererRuntimeBinding[]) { }
+	private constructor(
+		readonly bindings: readonly IRendererRuntimeBinding[],
+		private readonly assetResources: ReadonlyMap<string, string> = new Map(),
+	) { }
+
+	/** The Assets the Renderer Bindings resolved (Asset Registry entries bound by `asset_uuid`), each once, in Binding order. */
+	boundAssets(): readonly IAsset[] {
+		const seen = new Map<string, IAsset>();
+		for (const item of this.bindings) {
+			for (const asset of Object.values(item.assets)) {
+				if (!seen.has(asset.uuid)) {
+					seen.set(asset.uuid, asset);
+				}
+			}
+		}
+		return Object.freeze([...seen.values()]);
+	}
+
+	/**
+	 * The same resolved Renderer Bindings with the Host resolved display Resources of their Assets (Asset UUID -> resource;
+	 * renderer.library-contract). An Asset without an entry is handed to the Renderer without a resource.
+	 */
+	withAssetResources(resources: ReadonlyMap<string, string>): RendererRuntime {
+		return new RendererRuntime(this.bindings, new Map(resources));
+	}
 
 	/** Runtime State (Next State) -> Renderer -> Projection, for every Renderer Binding in Registry order. Read-only. */
 	project(): readonly IRendererProjection[] {
@@ -156,7 +184,8 @@ export class RendererRuntime {
 				setOwn(inputs, name, Object.freeze({ kind: kindOf(name), value: handle.get() }));
 			}
 			for (const [name, asset] of Object.entries(item.assets)) {
-				setOwn(inputs, name, Object.freeze({ kind: kindOf(name), asset }));
+				const resource = this.assetResources.get(asset.uuid);
+				setOwn(inputs, name, Object.freeze(resource === undefined ? { kind: kindOf(name), asset } : { kind: kindOf(name), asset, resource }));
 			}
 			return Object.freeze({
 				binding_uuid: item.binding.uuid,

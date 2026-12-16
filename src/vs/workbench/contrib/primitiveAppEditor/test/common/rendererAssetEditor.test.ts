@@ -6,7 +6,7 @@
 import assert from 'assert';
 import { decodeBase64, VSBuffer } from '../../../../../base/common/buffer.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { ASSET_PREVIEW_IMAGE_LIMIT, ASSET_PREVIEW_TEXT_LIMIT, AssetPreviewKind, assetPreviewPath, createAssetEditorView, IAssetFileReader, loadAssetPreview } from '../../common/assetEditor.js';
+import { ASSET_PREVIEW_IMAGE_LIMIT, ASSET_PREVIEW_TEXT_LIMIT, AssetPreviewKind, assetPreviewPath, createAssetEditorView, IAssetFileReader, loadAssetPreview, loadRendererAssetResources } from '../../common/assetEditor.js';
 import { AssetKind, createAsset } from '../../common/assetRegistry.js';
 import { createRendererEditorView, RendererEditorModel, RendererInputState } from '../../common/rendererEditor.js';
 import { createRendererBindingEntry, createRendererRegistryEntry, IRendererBindingEntry, IRendererRegistryEntry } from '../../common/rendererRegistry.js';
@@ -132,5 +132,21 @@ suite('PrimitiveAppEditor Renderer Editor / Asset Editor models', () => {
 		huge.size = async () => ASSET_PREVIEW_IMAGE_LIMIT + 1;
 		assert.deepStrictEqual(await loadAssetPreview({ kind: AssetKind.Image, source: 'assets/image/huge.png' }, huge), { kind: AssetPreviewKind.None, size: ASSET_PREVIEW_IMAGE_LIMIT + 1, reason: 'the image is too large for an inline Preview' });
 		assert.deepStrictEqual(huge.reads, []);
+	});
+
+	test('Renderer Asset Resources: image / sprite Assets get the image preview URI; a missing / non-image file is unresolved (renderer.library-contract)', async () => {
+		const png = VSBuffer.wrap(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+		const reader = new MemoryReader({ 'assets/sprite/hero.png': png, 'assets/image/bg.tga': png, 'assets/audio/a.ogg': png });
+		const hero = createAsset({ uuid: '00000000-0000-4000-8000-0000000000d1', index: 0, name: 'hero', kind: AssetKind.Sprite, source: 'assets/sprite/hero.png' });
+		const bg = createAsset({ uuid: '00000000-0000-4000-8000-0000000000d2', index: 1, name: 'bg', kind: AssetKind.Image, source: 'assets/image/bg.tga' });
+		const gone = createAsset({ uuid: '00000000-0000-4000-8000-0000000000d3', index: 2, name: 'gone', kind: AssetKind.Image, source: 'assets/image/gone.png' });
+		const bgm = createAsset({ uuid: '00000000-0000-4000-8000-0000000000d4', index: 3, name: 'bgm', kind: AssetKind.Audio, source: 'assets/audio/a.ogg' });
+		const previewed: string[] = [];
+		const result = await loadRendererAssetResources([hero, bg, gone, bgm], asset => { previewed.push(asset.source); return loadAssetPreview(asset, reader); });
+		const heroPreview = await loadAssetPreview(hero, reader);
+		assert.ok(heroPreview.kind === AssetPreviewKind.Image);
+		assert.deepStrictEqual([...result.resources], [[hero.uuid, heroPreview.uri]], 'the same Resource URI derivation as the Asset Editor image preview');
+		assert.deepStrictEqual(result.unresolved.map(item => [item.asset.name, item.reason]), [['bg', `no inline Preview for the 'tga' image format`], ['gone', `file 'assets/image/gone.png' is missing`]]);
+		assert.deepStrictEqual(previewed, ['assets/sprite/hero.png', 'assets/image/bg.tga', 'assets/image/gone.png'], 'non-image Assets are not read');
 	});
 });

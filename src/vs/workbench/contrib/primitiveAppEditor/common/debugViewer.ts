@@ -10,6 +10,7 @@ import { EnumRegistryIndex } from './enumRegistry.js';
 import { validateEditorValue } from './editorControls.js';
 import { IFunctionBindingAddress } from './functionBinding.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
+import { gaugeFillRatio, rendererCanvas } from './rendererLibrary/contract.js';
 import { IRendererProjection, RendererRuntime } from './rendererRuntime.js';
 import { IRuntimeFrameInput, IRuntimeFrameResult, RuntimeLoop } from './runtimeLoop.js';
 import { IRuntimeState, resolveRuntimeHandle } from './runtimeState.js';
@@ -378,8 +379,11 @@ export const DEBUG_VIEWER_MARKERS = Object.freeze({
 	frame: 'editor.debug.frame',
 });
 
-/** Fixed viewport of the Application Canvas (CSS pixels); the Camera centre is its centre. */
-export const debugCanvasViewport: ICameraViewport = Object.freeze({ width: 640, height: 360 });
+/**
+ * Fixed viewport of the Application Canvas (CSS pixels); the Camera centre is its centre. Equal to the Renderer Contract
+ * canvas constants (27. Renderer Library: Renderer Contract, renderer.library-contract).
+ */
+export const debugCanvasViewport: ICameraViewport = Object.freeze({ width: rendererCanvas.width, height: rendererCanvas.height });
 
 /** Camera pan distance of one pan Control (screen pixels) and zoom factor of one zoom Control. */
 export const debugCameraPanStep = 40;
@@ -391,8 +395,8 @@ export function cameraStateText(state: ICameraState): string {
 	return `x=${round(state.x)} y=${round(state.y)} zoom=${round(state.zoom)}`;
 }
 
-/** World spacing of Canvas items without a placement input (Gauge / Text), stacked from the world origin. */
-const unplacedSpacing = 32;
+/** World spacing of Canvas items without a placement input (Gauge / Text), stacked from the world origin (Renderer Contract). */
+const unplacedSpacing = rendererCanvas.unplacedSpacing;
 
 export interface IDebugCanvasLayoutItem {
 	readonly binding_uuid: string;
@@ -407,8 +411,13 @@ export interface IDebugCanvasLayoutItem {
 	readonly visible: boolean;
 	/** Gauge ratio in 0..1 (value clamped), else undefined. */
 	readonly gauge?: number;
-	/** Display text from the projection (Text value, Gauge value, Sprite Asset source); never a UUID. */
+	/** Display text from the projection (Text value, Gauge value); never a UUID. A Sprite has no text (it shows its image). */
 	readonly text: string;
+	/**
+	 * Sprite: the image Resource of its Asset (the Host resolved `resource`, i.e. the Asset Editor image preview URI); absent
+	 * when the Sprite has no Asset. The Asset source text is never shown in its place.
+	 */
+	readonly image?: string;
 }
 
 function projectionShape(output: unknown): { readonly kind: string; readonly record: Readonly<Record<string, unknown>> } {
@@ -437,15 +446,16 @@ export function layoutDebugCanvas(canvas: IDebugCanvas, viewport: ICameraViewpor
 		const scale = (sprite ? Number(record.scale ?? 1) : 1) * zoom;
 		let text = '';
 		let gauge: number | undefined;
+		let image: string | undefined;
 		if (kind === 'gauge') {
 			const value = record.value;
-			gauge = typeof value === 'number' ? Math.min(1, Math.max(0, value)) : 0;
+			gauge = gaugeFillRatio(typeof value === 'number' ? value : null);
 			text = typeof value === 'number' ? String(value) : '';
 		} else if (kind === 'text') {
 			text = typeof record.value === 'string' ? record.value : '';
 		} else if (sprite) {
-			const asset = record.asset as { readonly source?: unknown } | null | undefined;
-			text = asset && typeof asset.source === 'string' ? asset.source : '';
+			const asset = record.asset as { readonly resource?: unknown } | null | undefined;
+			image = asset && typeof asset.resource === 'string' ? asset.resource : undefined;
 		}
 		return Object.freeze({
 			binding_uuid: item.binding_uuid,
@@ -457,6 +467,7 @@ export function layoutDebugCanvas(canvas: IDebugCanvas, viewport: ICameraViewpor
 			visible: sprite ? record.visible !== false : true,
 			...(gauge === undefined ? {} : { gauge }),
 			text,
+			...(image === undefined ? {} : { image }),
 		});
 	}));
 }

@@ -1,0 +1,444 @@
+{
+	"executor": "Sprite",
+	"cases": [
+		{
+			"name": "normal: sprite Asset placed at position / scale",
+			"inputs": {
+				"position_x": {
+					"value": 3
+				},
+				"position_y": {
+					"value": -2
+				},
+				"scale": {
+					"value": 2
+				},
+				"visible": {
+					"value": true
+				},
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 3,
+					"position_y": -2,
+					"scale": 2,
+					"visible": true,
+					"asset": {
+						"uuid": "00000000-0000-4000-8000-0000000000a1",
+						"kind": "sprite"
+					}
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": 3,
+						"y": -2,
+						"scale": 2
+					}
+				}
+			}
+		},
+		{
+			"name": "normal: image Asset",
+			"inputs": {
+				"position_x": {
+					"value": -40.5
+				},
+				"position_y": {
+					"value": 12
+				},
+				"scale": {
+					"value": 0.5
+				},
+				"visible": {
+					"value": true
+				},
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a2"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": -40.5,
+					"position_y": 12,
+					"scale": 0.5,
+					"visible": true,
+					"asset": {
+						"uuid": "00000000-0000-4000-8000-0000000000a2",
+						"kind": "image"
+					}
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": -40.5,
+						"y": 12,
+						"scale": 0.5
+					}
+				}
+			}
+		},
+		{
+			"name": "default: unbound inputs (all) -> position 0 / scale 1 / visible true / no Asset",
+			"inputs": {},
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 0,
+					"position_y": 0,
+					"scale": 1,
+					"visible": true,
+					"asset": null
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: null state values -> neutral values",
+			"inputs": {
+				"position_x": {
+					"value": null
+				},
+				"position_y": {
+					"value": null
+				},
+				"scale": {
+					"value": null
+				},
+				"visible": {
+					"value": null
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 0,
+					"position_y": 0,
+					"scale": 1,
+					"visible": true,
+					"asset": null
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: only the Asset bound",
+			"inputs": {
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 0,
+					"position_y": 0,
+					"scale": 1,
+					"visible": true,
+					"asset": {
+						"uuid": "00000000-0000-4000-8000-0000000000a1",
+						"kind": "sprite"
+					}
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: scale 0",
+			"inputs": {
+				"position_x": {
+					"value": 1
+				},
+				"position_y": {
+					"value": 1
+				},
+				"scale": {
+					"value": 0
+				},
+				"visible": {
+					"value": true
+				},
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 1,
+					"position_y": 1,
+					"scale": 0,
+					"visible": true,
+					"asset": {
+						"uuid": "00000000-0000-4000-8000-0000000000a1",
+						"kind": "sprite"
+					}
+				},
+				"presentation": {
+					"visible": true,
+					"placement": {
+						"x": 1,
+						"y": 1,
+						"scale": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: visible false hides the Sprite",
+			"inputs": {
+				"position_x": {
+					"value": 1
+				},
+				"position_y": {
+					"value": 2
+				},
+				"scale": {
+					"value": 1
+				},
+				"visible": {
+					"value": false
+				},
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"projection": {
+					"kind": "sprite",
+					"position_x": 1,
+					"position_y": 2,
+					"scale": 1,
+					"visible": false,
+					"asset": {
+						"uuid": "00000000-0000-4000-8000-0000000000a1",
+						"kind": "sprite"
+					}
+				},
+				"presentation": {
+					"visible": false,
+					"placement": {
+						"x": 1,
+						"y": 2,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "error: bool input holds a number",
+			"inputs": {
+				"visible": {
+					"value": 1
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: double input holds text",
+			"inputs": {
+				"scale": {
+					"value": "big"
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: non-finite position",
+			"inputs": {
+				"position_x": {
+					"value": 1e999
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: incompatible Asset kind (audio)",
+			"inputs": {
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a3"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: unresolved Asset",
+			"inputs": {
+				"asset": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000af"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: Asset bound to a state input (position_x)",
+			"inputs": {
+				"position_x": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a2",
+					"kind": "image"
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a3",
+					"kind": "audio"
+				}
+			],
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: address (state value) bound to the asset input",
+			"inputs": {
+				"asset": {
+					"value": "assets/sprite/hero.png"
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

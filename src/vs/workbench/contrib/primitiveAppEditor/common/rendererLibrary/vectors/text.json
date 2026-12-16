@@ -1,0 +1,155 @@
+{
+	"executor": "Text",
+	"cases": [
+		{
+			"name": "normal: value text",
+			"inputs": {
+				"value": {
+					"value": "Hello"
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "text",
+					"value": "Hello"
+				},
+				"presentation": {
+					"visible": true,
+					"text": "Hello",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "normal: non-ASCII text",
+			"inputs": {
+				"value": {
+					"value": "\u3053\u3093\u306b\u3061\u306f"
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "text",
+					"value": "\u3053\u3093\u306b\u3061\u306f"
+				},
+				"presentation": {
+					"visible": true,
+					"text": "\u3053\u3093\u306b\u3061\u306f",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "boundary: empty text",
+			"inputs": {
+				"value": {
+					"value": ""
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "text",
+					"value": ""
+				},
+				"presentation": {
+					"visible": true,
+					"text": "",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: unbound value -> null, empty display",
+			"inputs": {},
+			"expect": {
+				"projection": {
+					"kind": "text",
+					"value": null
+				},
+				"presentation": {
+					"visible": true,
+					"text": "",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "default: null state value -> null",
+			"inputs": {
+				"value": {
+					"value": null
+				}
+			},
+			"expect": {
+				"projection": {
+					"kind": "text",
+					"value": null
+				},
+				"presentation": {
+					"visible": true,
+					"text": "",
+					"placement": {
+						"x": 0,
+						"y": 0,
+						"scale": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "error: number for text",
+			"inputs": {
+				"value": {
+					"value": 1
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: bool for text",
+			"inputs": {
+				"value": {
+					"value": false
+				}
+			},
+			"expect": {
+				"error": true
+			}
+		},
+		{
+			"name": "error: Asset bound to the state input value",
+			"inputs": {
+				"value": {
+					"asset_uuid": "00000000-0000-4000-8000-0000000000a1"
+				}
+			},
+			"assets": [
+				{
+					"uuid": "00000000-0000-4000-8000-0000000000a1",
+					"kind": "sprite"
+				}
+			],
+			"expect": {
+				"error": true
+			}
+		}
+	]
+}

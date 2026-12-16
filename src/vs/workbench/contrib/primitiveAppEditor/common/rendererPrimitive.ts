@@ -5,8 +5,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { hasKey } from '../../../../base/common/types.js';
-import { IAsset } from './assetRegistry.js';
 import { IRendererRegistryEntryInput, IRendererRegistryInput } from './rendererRegistry.js';
+import { rendererContracts } from './rendererLibrary/contract.js';
+import {
+	IRendererLibraryRegistryDiagnostic, rendererLibraryRegistry, rendererLibraryTypescriptModules, resolveRendererProjectionImplementation,
+	validateRendererLibraryRegistry,
+} from './rendererLibrary/registry.js';
+import { rendererLibraryResources } from './rendererLibrary/rendererLibraryResources.js';
+import { IRendererAssetDescriptor, RendererInput, RendererProjectionError } from './rendererLibrary/projection/typescript/support.js';
 import {
 	createRendererExecutorCatalog,
 	IRendererExecutorCatalog,
@@ -29,6 +35,10 @@ import {
  *
  * A Projection is a plain, frozen description of what to draw (`Renderer -> Projection`). Drawing it as
  * Workbench DOM on the Application Canvas belongs to the Debug Viewer surface, not to this Catalog.
+ *
+ * renderer.library-contract: the Projection implementations live in the Renderer Library
+ * (`rendererLibrary/projection/typescript/`, 27. Renderer Library); this module keeps the Catalog definitions, the public
+ * exports and the Editor Load / Projection results, and resolves each executor through the Renderer Library Registry.
  */
 
 // #region Contract
@@ -57,66 +67,50 @@ function freezeInputs(inputs: readonly IRendererRegistryInput[]): readonly IRend
 
 // #endregion
 
-// #region Input reading
+// #region Library adapter
 
-function ownInput(inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string): IRendererProjectionInput | undefined {
-	return Object.prototype.hasOwnProperty.call(inputs, name) ? inputs[name] : undefined;
+function setOwn<T>(target: Record<string, T>, name: string, value: T): void {
+	// defineProperty keeps any accepted input name (e.g. `__proto__`) as an own data property.
+	Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
-/** A bound state value; `undefined` when the input is unbound or the state value is null. */
-function stateValue(executor: string, inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string): unknown {
-	const input = ownInput(inputs, name);
-	if (input === undefined) {
-		return undefined;
+/**
+ * The Editor Catalog implementation of a Core executor: the Renderer Library TypeScript Projection (27. Renderer Library)
+ * resolved through the Renderer Library Registry for the editor environment. The Renderer Runtime inputs are handed over
+ * as Library inputs (state value -> `{ value }`, resolved Asset -> `{ asset_uuid }` with the Asset descriptor and its
+ * Host resolved `resource`); a Library Projection failure is a {@link RendererRuntimeError}.
+ */
+function libraryRenderer(executor: string): IRendererImplementation {
+	const projection = resolveRendererProjectionImplementation(executor, 'editor');
+	if (!projection) {
+		throw new RendererRuntimeError(`Renderer Library has no editor projection for '${executor}'`);
 	}
-	if (!hasKey(input, { value: true })) {
-		throw new RendererRuntimeError(`${executor}: input '${name}' must be bound to a Runtime State address, not an Asset`);
-	}
-	return input.value === null ? undefined : input.value;
-}
-
-function readDouble(executor: string, inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string, fallback: number | null): number | null {
-	const value = stateValue(executor, inputs, name);
-	if (value === undefined) {
-		return fallback;
-	}
-	if (typeof value !== 'number' || !Number.isFinite(value)) {
-		throw new RendererRuntimeError(`${executor}: input '${name}' must be a finite double`);
-	}
-	return value;
-}
-
-function readBool(executor: string, inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string, fallback: boolean): boolean {
-	const value = stateValue(executor, inputs, name);
-	if (value === undefined) {
-		return fallback;
-	}
-	if (typeof value !== 'boolean') {
-		throw new RendererRuntimeError(`${executor}: input '${name}' must be a bool`);
-	}
-	return value;
-}
-
-function readText(executor: string, inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string): string | null {
-	const value = stateValue(executor, inputs, name);
-	if (value === undefined) {
-		return null;
-	}
-	if (typeof value !== 'string') {
-		throw new RendererRuntimeError(`${executor}: input '${name}' must be text`);
-	}
-	return value;
-}
-
-function readAsset(executor: string, inputs: Readonly<Record<string, IRendererProjectionInput>>, name: string): IAsset | null {
-	const input = ownInput(inputs, name);
-	if (input === undefined) {
-		return null;
-	}
-	if (!hasKey(input, { asset: true })) {
-		throw new RendererRuntimeError(`${executor}: input '${name}' must be bound to an Asset (asset_uuid)`);
-	}
-	return input.asset;
+	return Object.freeze({
+		executor,
+		project: (inputs: Readonly<Record<string, IRendererProjectionInput>>): unknown => {
+			const libraryInputs: Record<string, RendererInput> = {};
+			const assets = new Map<string, IRendererAssetDescriptor>();
+			for (const name of Object.keys(inputs)) {
+				const input = inputs[name];
+				if (hasKey(input, { asset: true })) {
+					setOwn(libraryInputs, name, Object.freeze({ asset_uuid: input.asset.uuid }));
+					if (typeof input.resource === 'string') {
+						assets.set(input.asset.uuid, Object.freeze({ uuid: input.asset.uuid, kind: input.asset.kind, source: input.asset.source, resource: input.resource }));
+					}
+				} else {
+					setOwn(libraryInputs, name, Object.freeze({ value: input.value }));
+				}
+			}
+			try {
+				return projection.project(Object.freeze(libraryInputs), { resolveAsset: uuid => assets.get(uuid) });
+			} catch (error) {
+				if (error instanceof RendererProjectionError) {
+					throw new RendererRuntimeError(error.message);
+				}
+				throw error;
+			}
+		},
+	});
 }
 
 // #endregion
@@ -141,23 +135,21 @@ export const gaugeRendererDefinition: IRendererPrimitiveDefinition = Object.free
 	inputs: freezeInputs([{ name: 'value', kind: 'double' }]),
 });
 
-export const gaugeRenderer: IRendererImplementation = Object.freeze({
-	executor: gaugeRendererDefinition.executor,
-	project: (inputs: Readonly<Record<string, IRendererProjectionInput>>): IGaugeProjection => Object.freeze({
-		kind: RendererProjectionKind.Gauge,
-		value: readDouble('Gauge', inputs, 'value', null),
-	}),
-});
+export const gaugeRenderer: IRendererImplementation = libraryRenderer(gaugeRendererDefinition.executor);
 
 // #endregion
 
 // #region Sprite
 
-/** The Asset reference of a Sprite projection (Asset identity and source; never display text derived from the UUID). */
+/**
+ * The Asset reference of a Sprite projection: Asset identity, kind (image | sprite), the Working Directory relative source
+ * and the Host resolved display `resource` (the Asset Editor image preview URI); never display text derived from the UUID.
+ */
 export interface ISpriteProjectionAsset {
 	readonly uuid: string;
 	readonly kind: string;
 	readonly source: string;
+	readonly resource: string;
 }
 
 /**
@@ -185,20 +177,7 @@ export const spriteRendererDefinition: IRendererPrimitiveDefinition = Object.fre
 	]),
 });
 
-export const spriteRenderer: IRendererImplementation = Object.freeze({
-	executor: spriteRendererDefinition.executor,
-	project: (inputs: Readonly<Record<string, IRendererProjectionInput>>): ISpriteProjection => {
-		const asset = readAsset('Sprite', inputs, 'asset');
-		return Object.freeze({
-			kind: RendererProjectionKind.Sprite,
-			position_x: readDouble('Sprite', inputs, 'position_x', 0)!,
-			position_y: readDouble('Sprite', inputs, 'position_y', 0)!,
-			scale: readDouble('Sprite', inputs, 'scale', 1)!,
-			visible: readBool('Sprite', inputs, 'visible', true),
-			asset: asset ? Object.freeze({ uuid: asset.uuid, kind: asset.kind, source: asset.source }) : null,
-		});
-	},
-});
+export const spriteRenderer: IRendererImplementation = libraryRenderer(spriteRendererDefinition.executor);
 
 // #endregion
 
@@ -216,13 +195,7 @@ export const textRendererDefinition: IRendererPrimitiveDefinition = Object.freez
 	inputs: freezeInputs([{ name: 'value', kind: 'text' }]),
 });
 
-export const textRenderer: IRendererImplementation = Object.freeze({
-	executor: textRendererDefinition.executor,
-	project: (inputs: Readonly<Record<string, IRendererProjectionInput>>): ITextProjection => Object.freeze({
-		kind: RendererProjectionKind.Text,
-		value: readText('Text', inputs, 'value'),
-	}),
-});
+export const textRenderer: IRendererImplementation = libraryRenderer(textRendererDefinition.executor);
 
 // #endregion
 
@@ -249,6 +222,24 @@ export const primitiveRenderers: readonly IRendererImplementation[] = Object.fre
  */
 export function createPrimitiveRendererExecutorCatalog(): IRendererExecutorCatalog {
 	return createRendererExecutorCatalog(primitiveRenderers);
+}
+
+// #endregion
+
+// #region Renderer Library Registry Validate (renderer.library-contract)
+
+/**
+ * Registry Validate of the Core Renderer Library (27. Renderer Library Registry) on the real Registry, Library Resource,
+ * contract.ts and this Catalog's definitions. A non-empty result rejects the Build (Renderer Validate precondition).
+ */
+export function validateCoreRendererLibrary(): readonly IRendererLibraryRegistryDiagnostic[] {
+	return validateRendererLibraryRegistry(rendererLibraryRegistry, {
+		resources: rendererLibraryResources,
+		catalogExecutors: primitiveRendererDefinitions.map(definition => definition.executor),
+		contracts: rendererContracts,
+		definitions: primitiveRendererDefinitions,
+		typescriptModules: rendererLibraryTypescriptModules,
+	});
 }
 
 // #endregion

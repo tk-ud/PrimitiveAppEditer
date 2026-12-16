@@ -141,3 +141,47 @@ export async function loadAssetPreview(asset: Pick<IAsset, 'kind' | 'source'>, r
 }
 
 // #endregion
+
+// #region Renderer Asset Resource (renderer.library-contract)
+
+/** An image Asset whose display Resource could not be derived, with the reason (a diagnostic; never a UUID-only text). */
+export interface IUnresolvedAssetResource {
+	readonly asset: Pick<IAsset, 'uuid' | 'name' | 'source'>;
+	readonly reason: string;
+}
+
+/**
+ * Display Resources of the Assets a Renderer draws (27. Application Canvas Projection): the same Resource URI derivation
+ * as the Asset Editor image preview ({@link loadAssetPreview}) for each image / sprite Asset. An Asset whose preview is not
+ * an inline image (missing file, unsupported format, too large, outside assets/) gets no Resource and is reported in
+ * `unresolved`; the Sprite Projection then rejects it as an unresolved Asset instead of showing the source text.
+ */
+export async function loadRendererAssetResources(
+	assets: readonly Pick<IAsset, 'uuid' | 'name' | 'kind' | 'source'>[],
+	preview: (asset: Pick<IAsset, 'kind' | 'source'>) => Promise<IAssetPreview>,
+): Promise<{ readonly resources: ReadonlyMap<string, string>; readonly unresolved: readonly IUnresolvedAssetResource[] }> {
+	const resources = new Map<string, string>();
+	const unresolved: IUnresolvedAssetResource[] = [];
+	for (const asset of assets) {
+		if (asset.kind !== AssetKind.Image && asset.kind !== AssetKind.Sprite) {
+			continue;
+		}
+		const result = await preview(asset);
+		switch (result.kind) {
+			case AssetPreviewKind.Image:
+				resources.set(asset.uuid, result.uri);
+				break;
+			case AssetPreviewKind.Missing:
+				unresolved.push(Object.freeze({ asset, reason: `file '${result.path}' is missing` }));
+				break;
+			case AssetPreviewKind.Text:
+				unresolved.push(Object.freeze({ asset, reason: 'the file has no image preview' }));
+				break;
+			default:
+				unresolved.push(Object.freeze({ asset, reason: result.reason }));
+		}
+	}
+	return Object.freeze({ resources, unresolved: Object.freeze(unresolved) });
+}
+
+// #endregion

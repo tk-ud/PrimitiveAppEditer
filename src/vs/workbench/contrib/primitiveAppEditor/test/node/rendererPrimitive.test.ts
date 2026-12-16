@@ -15,7 +15,7 @@ import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskF
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { AssetKind, createAsset } from '../../common/assetRegistry.js';
 import { DataEditorSelection } from '../../common/dataEditor.js';
-import { DebugViewer } from '../../common/debugViewer.js';
+import { DebugViewer, layoutDebugCanvas } from '../../common/debugViewer.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
@@ -59,6 +59,7 @@ const ASSET = '00000000-0000-4000-8000-0000000000a5';
 const now = () => new Date('2026-11-28T00:00:00Z');
 const at = (column: string) => ({ address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: column } });
 const functionCatalog = createFunctionPrimitiveExecutorCatalog();
+const HERO_URI = 'data:image/png;base64,iVBORw0KGgo=';
 const asset = createAsset({ uuid: ASSET, index: 0, name: 'hero', kind: AssetKind.Sprite, source: 'assets/sprite/hero.png' });
 
 suite('Primitive App Editor - Primitive Renderer Catalog on project.sqlite', () => {
@@ -138,8 +139,12 @@ suite('Primitive App Editor - Primitive Renderer Catalog on project.sqlite', () 
 		const { storage } = await open();
 		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, functionCatalog);
 		const loop = new RuntimeLoop(state, plan);
-		const rendering = await loadRendererRuntime(storage.database, state, [asset], createPrimitiveRendererExecutorCatalog());
-		const spriteAsset = { uuid: ASSET, kind: 'sprite', source: 'assets/sprite/hero.png' };
+		const resolved = await loadRendererRuntime(storage.database, state, [asset], createPrimitiveRendererExecutorCatalog());
+		assert.deepStrictEqual(resolved.boundAssets().map(bound => bound.uuid), [ASSET]);
+		// Without the Host resolved image Resource the Sprite Asset is unresolved (no source-text substitute).
+		assert.throws(() => resolved.project(), /Asset '.*' cannot be resolved/);
+		const rendering = resolved.withAssetResources(new Map([[ASSET, HERO_URI]]));
+		const spriteAsset = { uuid: ASSET, kind: 'sprite', source: 'assets/sprite/hero.png', resource: HERO_URI };
 
 		assert.deepStrictEqual(rendering.project().map(p => [p.executor, p.output]), [
 			['Gauge', { kind: 'gauge', value: 1 }],
@@ -162,11 +167,15 @@ suite('Primitive App Editor - Primitive Renderer Catalog on project.sqlite', () 
 	test('Debug Viewer Application Canvas consumes the Catalog projections', async () => {
 		const { storage } = await open();
 		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, functionCatalog);
-		const rendering = await loadRendererRuntime(storage.database, state, [asset], createPrimitiveRendererExecutorCatalog());
+		const rendering = (await loadRendererRuntime(storage.database, state, [asset], createPrimitiveRendererExecutorCatalog())).withAssetResources(new Map([[ASSET, HERO_URI]]));
 		const tables = await storage.database.transaction(statements => readTableRegistry(statements));
 		const viewer = new DebugViewer({ state, tables, enums: new EnumRegistryIndex([]), loop: new RuntimeLoop(state, plan), rendering }, new DataEditorSelection());
 		const canvas = viewer.canvas();
 		assert.deepStrictEqual(canvas.items.map(item => (item.output as { kind: string }).kind), ['gauge', 'sprite', 'text']);
+		// The Sprite is drawn with its Asset image (the image preview Resource URI), never the Asset source text.
+		const sprite = layoutDebugCanvas(canvas)[1];
+		assert.strictEqual(sprite.image, HERO_URI);
+		assert.strictEqual(sprite.text, '');
 	});
 
 	test('Missing executor -> Runtime Load reject; the Catalog is not completed from the Registry', async () => {
