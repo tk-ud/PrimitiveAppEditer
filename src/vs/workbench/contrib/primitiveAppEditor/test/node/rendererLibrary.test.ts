@@ -1,5 +1,6 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Renderer Contract / Renderer Library Registry / Renderer Conformance editor runner (renderer.library-contract)
+ *  Primitive App Editor - Renderer Contract / Renderer Library Registry / Renderer Conformance editor runner (renderer.library-contract,
+ *  renderer.library-react: react Presentation registration, Library Resource and dependency rule)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (27. Renderer Library, 27. Renderer Library Registry,
  *  27. Renderer Conformance, 27. Application Canvas Projection)
  *--------------------------------------------------------------------------------------------*/
@@ -104,12 +105,15 @@ suite('Primitive App Editor - Renderer Contract and Renderer Library Registry (2
 		assert.deepStrictEqual(rendererCanvas.identityCamera, { x: 0, y: 0, zoom: 1 });
 	});
 
-	test('the Registry holds Gauge / Sprite / Text with a typescript Projection and the workbench-dom Presentation, and passes Registry Validate', () => {
+	test('the Registry holds Gauge / Sprite / Text with a typescript Projection and the workbench-dom / react Presentations, and passes Registry Validate', () => {
 		assert.deepStrictEqual(rendererLibraryRegistry.map(entry => entry.executor), catalogExecutors);
 		for (const entry of rendererLibraryRegistry) {
 			const file = entry.executor.toLowerCase();
 			assert.deepStrictEqual(entry.projections, [{ language: 'typescript', path: `projection/typescript/${file}.ts`, symbol: `${file}Renderer`, environments: ['editor', 'browser'] }]);
-			assert.deepStrictEqual(entry.presentations, [{ framework: 'workbench-dom', environments: ['editor'] }]);
+			assert.deepStrictEqual(entry.presentations, [
+				{ framework: 'workbench-dom', environments: ['editor'] },
+				{ framework: 'react', path: `presentation/react/${file}.tsx`, symbol: `${entry.executor}Renderer`, environments: ['browser'] },
+			]);
 		}
 		assert.deepStrictEqual(validateCoreRendererLibrary(), []);
 		assert.deepStrictEqual(messages(rendererLibraryRegistry), []);
@@ -129,9 +133,13 @@ suite('Primitive App Editor - Renderer Contract and Renderer Library Registry (2
 		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, projections: [{ ...entry.projections[0], path: 'projection/typescript/text.ts', symbol: 'textRenderer' }] }))).some(message => message.includes(`projects executor 'Text'`)));
 		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, projections: [] }))).some(message => message.includes('no typescript projection')));
 		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: [] }))).some(message => message.includes('no workbench-dom presentation')));
+		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: entry.presentations.filter(presentation => presentation.framework !== 'react') }))).includes('Gauge: executor has no react presentation'));
+		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: entry.presentations.map(presentation => presentation.framework === 'react' ? { ...presentation, environments: ['editor'] } : presentation) }))).some(message => message.includes(`environment 'editor' is not allowed for react`)));
+		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: entry.presentations.map(presentation => presentation.framework === 'react' ? { framework: 'react', environments: ['browser'] } : presentation) }))).includes('Gauge: react presentation has no path / symbol'));
+		assert.ok(messages(withEntry('Text', entry => ({ ...entry, presentations: entry.presentations.map(presentation => presentation.framework === 'react' ? { ...presentation, path: 'presentation/react/gauge.tsx' } : presentation) }))).some(message => message.includes(`path 'presentation/react/gauge.tsx' is not unique`)));
 		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: [{ framework: 'workbench-dom', path: 'presentation/react/gauge.tsx', symbol: 'GaugeRenderer', environments: ['editor'] }] }))).some(message => message.includes('has no Library path / symbol')));
-		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: [...entry.presentations, { framework: 'react', path: 'presentation/react/gauge.tsx', symbol: 'GaugeRenderer', environments: ['browser'] }] }))).some(message => message.includes(`path 'presentation/react/gauge.tsx' does not exist`)));
-		assert.ok(messages(rendererLibraryRegistry, { requiredFrameworks: ['workbench-dom', 'react'] }).some(message => message.includes('no react presentation')));
+		assert.ok(messages(withEntry('Gauge', entry => ({ ...entry, presentations: entry.presentations.map(presentation => presentation.framework === 'react' ? { ...presentation, path: 'presentation/react/missing.tsx' } : presentation) }))).some(message => message.includes(`path 'presentation/react/missing.tsx' does not exist`)));
+		assert.ok(messages(rendererLibraryRegistry, { resources: rendererLibraryResources.filter(resource => resource.path !== 'presentation/react/sprite.tsx') }).includes(`Sprite: path 'presentation/react/sprite.tsx' does not exist in the Library Resource`));
 		assert.ok(messages(rendererLibraryRegistry.slice(1)).includes('Gauge: Catalog executor is missing from the Registry'));
 		assert.ok(messages([...rendererLibraryRegistry, { ...gauge, executor: 'Particle' }]).includes('Particle: executor is not a Primitive Renderer Catalog executor'));
 		const changedContract = rendererContracts.map(contract => contract.executor === 'Text' ? { ...contract, inputs: [{ name: 'value', kind: 'double' }] } : contract);
@@ -149,7 +157,12 @@ suite('Primitive App Editor - Renderer Contract and Renderer Library Registry (2
 		const dom = resolveRendererPresentation('Gauge', 'editor', 'workbench-dom');
 		assert.ok(dom.ok && dom.implementation.path === undefined);
 		assert.deepStrictEqual(resolveRendererPresentation('Gauge', 'browser', 'workbench-dom'), { ok: false, reason: RendererLibraryResolveFailure.MissingImplementation });
-		assert.deepStrictEqual(resolveRendererPresentation('Gauge', 'browser', 'react'), { ok: false, reason: RendererLibraryResolveFailure.MissingImplementation }, 'react is supplied by renderer.library-react');
+		for (const executor of catalogExecutors) {
+			const react = resolveRendererPresentation(executor, 'browser', 'react');
+			assert.ok(react.ok && react.implementation.path === `presentation/react/${executor.toLowerCase()}.tsx` && react.implementation.symbol === `${executor}Renderer`, executor);
+		}
+		assert.deepStrictEqual(resolveRendererPresentation('Gauge', 'editor', 'react'), { ok: false, reason: RendererLibraryResolveFailure.MissingImplementation }, 'react declares browser only');
+		assert.deepStrictEqual(resolveRendererPresentation('Gauge', 'browser', 'vue'), { ok: false, reason: RendererLibraryResolveFailure.MissingImplementation }, 'no fallback to another framework');
 		assert.deepStrictEqual(resolveRendererPresentation('gauge', 'editor', 'workbench-dom'), { ok: false, reason: RendererLibraryResolveFailure.UnknownExecutor });
 		assert.strictEqual(resolveRendererProjectionImplementation('Text', 'editor')?.executor, 'Text');
 		assert.strictEqual(resolveRendererProjectionImplementation('Text', 'dotnet'), undefined);
@@ -160,17 +173,54 @@ suite('Primitive App Editor - Renderer Library layout and Library Resource (27. 
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('drift check: the Library Resource equals the projection/typescript sources (vectors / contract / registry excluded)', () => {
-		const expected = listSources(join(libraryDir, 'projection', 'typescript'), '.ts')
-			.map(file => ({ language: 'typescript', path: file.slice(libraryDir.length + 1).replaceAll('\\', '/'), content: readFileSync(file, 'utf8').replace(/\r\n/g, '\n') }))
-			.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-		assert.deepStrictEqual(expected.map(source => source.path), ['projection/typescript/gauge.ts', 'projection/typescript/sprite.ts', 'projection/typescript/support.ts', 'projection/typescript/text.ts']);
+	test('drift check: the Library Resource equals the projection/typescript and presentation/react sources (vectors / contract / registry excluded)', () => {
+		const source = (language: string) => (file: string) => ({ language, path: file.slice(libraryDir.length + 1).replaceAll('\\', '/'), content: readFileSync(file, 'utf8').replace(/\r\n/g, '\n') });
+		const expected = [
+			...listSources(join(libraryDir, 'projection', 'typescript'), '.ts').map(source('typescript')),
+			...listSources(join(libraryDir, 'presentation', 'react'), '.tsx').map(source('react')),
+		].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+		assert.deepStrictEqual(expected.map(source => source.path), [
+			'presentation/react/gauge.tsx', 'presentation/react/sprite.tsx', 'presentation/react/support.tsx', 'presentation/react/text.tsx',
+			'projection/typescript/gauge.ts', 'projection/typescript/sprite.ts', 'projection/typescript/support.ts', 'projection/typescript/text.ts',
+		]);
 		assert.deepStrictEqual(rendererLibraryResources.map(resource => ({ ...resource })), expected,
 			'Library Resource drift: run node --experimental-strip-types tools/primitive-app-editor/renderer-library-resources/generate.ts');
 		assert.ok(rendererLibraryResources.every(resource => resource.path.startsWith('projection/') || resource.path.startsWith('presentation/react/')));
 		const generated = readFileSync(join(libraryDir, 'rendererLibraryResources.ts'), 'utf8');
 		assert.match(generated, /GENERATED by tools\/primitive-app-editor\/renderer-library-resources\/generate\.ts/);
 		assert.doesNotMatch(generated, /[^\x00-\x7f]/, 'the Resource is ASCII-only');
+	});
+
+	test('presentation/react/ imports only react and the projection/typescript sources; .tsx stays outside the Code OSS build', () => {
+		const files = listSources(join(libraryDir, 'presentation', 'react'), '.tsx').map(file => file.replaceAll('\\', '/'));
+		assert.deepStrictEqual(files.map(file => file.slice(file.lastIndexOf('/') + 1)).sort(), ['gauge.tsx', 'sprite.tsx', 'support.tsx', 'text.tsx']);
+		assert.deepStrictEqual(listSources(join(libraryDir, 'presentation'), '.ts').filter(file => !file.endsWith('.tsx')), [], 'no *.ts in presentation/ (it would join the Code OSS build)');
+		for (const file of files) {
+			const source = readFileSync(file, 'utf8');
+			const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+			const modules = [...code.matchAll(/^(?:import|export)[^;]*?from '([^']+)';/gm)].map(match => match[1]);
+			assert.ok(modules.includes('react'), file);
+			for (const module of modules) {
+				assert.match(module, /^(react|\.\/[a-z]+\.js|\.\.\/\.\.\/projection\/typescript\/[a-z]+\.js)$/, `${file}: ${module}`);
+			}
+			assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*\(/, file);
+			assert.doesNotMatch(code, /\b(process|Buffer|__dirname|__filename|window|document|navigator|globalThis|fetch|localStorage)\b(?!\s*[:=])/, file);
+			const executor = file.endsWith('support.tsx') ? undefined : rendererLibraryRegistry.find(entry => file.endsWith(`/${entry.executor.toLowerCase()}.tsx`))!;
+			if (executor) {
+				assert.match(source, new RegExp(`export const ${executor.executor}Renderer: ICoreRendererPresentation<`), `${file}: exports the Registry symbol`);
+				assert.match(source, new RegExp(`executor={'${executor.executor}'}`), `${file}: data-pae-renderer = executor`);
+			}
+		}
+		const support = readFileSync(join(libraryDir, 'presentation', 'react', 'support.tsx'), 'utf8');
+		for (const marker of ['data-pae-renderer={executor}', 'data-pae-item={binding_uuid}', 'data-pae-renderer-error={reason}']) {
+			assert.ok(support.includes(marker), marker);
+		}
+		const constants = /rendererCanvasLayout = Object\.freeze\(\{\s*width: (\d+),\s*height: (\d+),\s*unplacedSpacing: (\d+),\s*camera: Object\.freeze\(\{ x: (\d+), y: (\d+), zoom: (\d+) \}\),/.exec(support);
+		assert.ok(constants, 'support.tsx declares the canvas constants');
+		assert.deepStrictEqual(constants.slice(1).map(Number), [rendererCanvas.width, rendererCanvas.height, rendererCanvas.unplacedSpacing, rendererCanvas.identityCamera.x, rendererCanvas.identityCamera.y, rendererCanvas.identityCamera.zoom], 'support.tsx canvas constants = contract.ts rendererCanvas');
+		const tsconfig = readFileSync(join(libraryDir, '..', '..', '..', '..', '..', '..', 'tsconfig.json'), 'utf8');
+		assert.match(tsconfig, /"\.\/vs\/\*\*\/\*\.ts"/);
+		assert.doesNotMatch(tsconfig, /\*\.tsx/, 'src/tsconfig.json compiles *.ts only');
 	});
 
 	test('projection/typescript/ is self-contained: relative imports inside projection/typescript/ only, no Node-only global / DOM-only API', () => {

@@ -1,0 +1,17 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"jsx": "react-jsx",
+		"strict": true,
+		"noUnusedLocals": true,
+		"noImplicitOverride": true,
+		"exactOptionalPropertyTypes": false,
+		"skipLibCheck": true,
+		"noEmit": true,
+		"types": ["node"],
+		"lib": ["ES2022", "DOM"]
+	},
+	"include": ["scripts/**/*.ts", "test/**/*.tsx", ".library/**/*.ts", ".library/**/*.tsx"]
+}

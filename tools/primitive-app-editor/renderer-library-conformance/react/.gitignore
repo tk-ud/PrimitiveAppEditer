@@ -1,0 +1,3 @@
+node_modules
+# Library Resource written by scripts/materialize.ts on every npm test
+.library
