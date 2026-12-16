@@ -11,7 +11,8 @@ import { DEBUG_VIEWER_MARKERS, DebugViewer } from '../../common/debugViewer.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { IFunctionBindingAddress } from '../../common/functionBinding.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
-import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, toRendererRegistryEntryInput } from '../../common/rendererPrimitive.js';
+import { AssetKind, createAsset } from '../../common/assetRegistry.js';
+import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, spriteRendererDefinition, toRendererRegistryEntryInput } from '../../common/rendererPrimitive.js';
 import { createRendererBindingEntry, createRendererRegistryEntry } from '../../common/rendererRegistry.js';
 import { RendererRuntime } from '../../common/rendererRuntime.js';
 import { RuntimeLoop } from '../../common/runtimeLoop.js';
@@ -124,5 +125,41 @@ suite('PrimitiveAppEditor Debug Viewer Workbench Surface', () => {
 		const disabled = render({ loop: false, diagnostics: ['Runtime Load rejected'] });
 		assert.strictEqual((disabled.marker(DEBUG_VIEWER_MARKERS.previewStep)[0] as HTMLButtonElement).disabled, true);
 		assert.strictEqual(disabled.parent.querySelector('.pae-error')!.textContent, 'Runtime Load rejected');
+	});
+
+	test('Sprite is drawn with its Asset image through the image preview Resource URI, never the Asset source text (renderer.library-contract)', () => {
+		const SPRITE = '00000000-0000-4000-8000-0000000000e3';
+		const RB_SPRITE = '00000000-0000-4000-8000-0000000000e4';
+		const ASSET = '00000000-0000-4000-8000-0000000000d1';
+		const URI = 'data:image/png;base64,iVBORw0KGgo=';
+		const table = createTableRegistryEntry({
+			uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player',
+			columns: [{ uuid: X, index: 0, name: 'x', label: 'X', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: true }],
+		}, undefined, now);
+		const state = createRuntimeState();
+		setRuntimeEntity(state, PLAYER, ROW, { [X]: 10 });
+		const asset = createAsset({ uuid: ASSET, index: 0, name: 'hero', kind: AssetKind.Sprite, source: 'assets/sprite/hero.png' });
+		const renderer = createRendererRegistryEntry({ uuid: SPRITE, ...toRendererRegistryEntryInput(spriteRendererDefinition, 0) }, undefined, now);
+		const binding = createRendererBindingEntry({ uuid: RB_SPRITE, renderer: { uuid: SPRITE }, bindings: { position_x: { address: { table_uuid: PLAYER, row_uuid: ROW, column_uuid: X } }, asset: { asset_uuid: ASSET } } }, undefined, now);
+		const built = RendererRuntime.build(state, { renderers: [renderer], bindings: [binding], tables: [table], assets: [asset], catalog: createPrimitiveRendererExecutorCatalog() });
+		const draw = (rendering: RendererRuntime) => {
+			const parent = document.createElement('div');
+			const viewer = new DebugViewer({ state, tables: [table], enums: new EnumRegistryIndex([]), rendering }, new DataEditorSelection());
+			appendDebugViewer(parent, viewer, { rendererLabel: () => 'Hero Sprite', diagnostics: [], report: () => { } });
+			return parent;
+		};
+
+		const parent = draw(built.withAssetResources(new Map([[ASSET, URI]])));
+		const item = parent.querySelector<HTMLElement>(`[data-pae-marker="${DEBUG_VIEWER_MARKERS.canvasItem}"]`)!;
+		const image = item.querySelector<HTMLImageElement>('img')!;
+		assert.strictEqual(image.getAttribute('src'), URI);
+		assert.strictEqual(image.alt, 'Hero Sprite');
+		assert.ok(!(item.textContent ?? '').includes('assets/sprite/hero.png'), 'the Asset source is not shown in place of the image');
+		assert.strictEqual(item.style.left, `${320 + 10}px`);
+
+		// Without the image Resource the Asset is unresolved: the Canvas shows the error, not the source text.
+		const unresolved = draw(built);
+		assert.strictEqual(unresolved.querySelector(`[data-pae-marker="${DEBUG_VIEWER_MARKERS.canvasItem}"]`), null);
+		assert.match(unresolved.querySelector(`[data-pae-marker="${DEBUG_VIEWER_MARKERS.canvas}"] .pae-error`)!.textContent ?? '', /cannot be resolved/);
 	});
 });

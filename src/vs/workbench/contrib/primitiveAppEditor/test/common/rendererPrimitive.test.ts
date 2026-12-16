@@ -65,15 +65,24 @@ suite('Primitive App Editor - Primitive Renderer Catalog', () => {
 	test('Sprite projects Asset placement with neutral defaults for unbound inputs', () => {
 		assert.deepStrictEqual(spriteRenderer.project({
 			position_x: v('double', 3), position_y: v('double', -2), scale: v('double', 2), visible: v('bool', false),
-			asset: { kind: 'asset', asset },
+			asset: { kind: 'asset', asset, resource: 'data:image/png;base64,AA==' },
 		}), {
 			kind: 'sprite', position_x: 3, position_y: -2, scale: 2, visible: false,
-			asset: { uuid: asset.uuid, kind: 'sprite', source: 'assets/sprite/hero.png' },
+			asset: { uuid: asset.uuid, kind: 'sprite', source: 'assets/sprite/hero.png', resource: 'data:image/png;base64,AA==' },
 		});
 		assert.deepStrictEqual(spriteRenderer.project({}), { kind: 'sprite', position_x: 0, position_y: 0, scale: 1, visible: true, asset: null });
 		assert.throws(() => spriteRenderer.project({ visible: v('bool', 1) }), /'visible' must be a bool/);
 		assert.throws(() => spriteRenderer.project({ scale: v('double', 'big') }), /'scale' must be a finite double/);
 		assert.throws(() => spriteRenderer.project({ asset: v('asset', 'x') }), /must be bound to an Asset/);
+	});
+
+	test('Sprite rejects an Asset without a Host resource (unresolved) and an Asset kind other than image | sprite', () => {
+		assert.throws(() => spriteRenderer.project({ asset: { kind: 'asset', asset } }), /cannot be resolved/);
+		const audio = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a6', index: 1, name: 'bgm', kind: AssetKind.Audio, source: 'assets/audio/bgm.ogg' });
+		assert.throws(() => spriteRenderer.project({ asset: { kind: 'asset', asset: audio, resource: 'data:audio/ogg;base64,AA==' } }), /Asset kind 'audio' is not image \| sprite/);
+		const image = createAsset({ uuid: '00000000-0000-4000-8000-0000000000a7', index: 2, name: 'bg', kind: AssetKind.Image, source: 'assets/image/bg.png' });
+		assert.deepStrictEqual((spriteRenderer.project({ asset: { kind: 'asset', asset: image, resource: 'data:image/png;base64,AA==' } }) as { asset: unknown }).asset,
+			{ uuid: image.uuid, kind: 'image', source: 'assets/image/bg.png', resource: 'data:image/png;base64,AA==' });
 	});
 
 	test('Text projects a string', () => {

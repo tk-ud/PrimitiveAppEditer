@@ -105,7 +105,12 @@ export function appendDebugViewer(parent: HTMLElement, viewer: DebugViewer, host
 				const bar = append(element, $('.pae-debug-gauge-bar'));
 				bar.style.width = `${item.gauge * 100}%`;
 			}
-			append(element, $('span.pae-label', undefined, item.text || label));
+			if (item.image !== undefined) {
+				// Sprite: the Asset image through the Asset Editor image preview URI (never the Asset source text).
+				append(element, $('img.pae-debug-sprite-image', { src: item.image, alt: label, draggable: 'false' }));
+			} else {
+				append(element, $('span.pae-label', undefined, item.text || label));
+			}
 			element.addEventListener('click', () => {
 				try {
 					viewer.selectRendererBinding(item.binding_uuid);

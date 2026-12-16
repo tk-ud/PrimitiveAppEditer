@@ -105,4 +105,5 @@
 .pae-editor .pae-debug-gauge { width: 120px; }
 .pae-editor .pae-debug-gauge-bar { position: absolute; inset: 0 auto 0 0; background: var(--vscode-progressBar-background); opacity: 0.4; pointer-events: none; }
 .pae-editor .pae-debug-canvas-item .pae-label { position: relative; }
+.pae-editor .pae-debug-sprite-image { display: block; pointer-events: none; }
 .pae-editor .pae-debug-properties { margin: 0 0 4px 12px; }

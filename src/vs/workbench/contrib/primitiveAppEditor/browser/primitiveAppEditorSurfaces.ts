@@ -32,7 +32,7 @@ import { appendFunctionGraph } from './primitiveAppEditorFunctionGraph.js';
 import { appendRegistryEditor } from './primitiveAppEditorRegistryEditor.js';
 import { createRegistryEditorView, RegistryEditorModel } from '../common/registryEditor.js';
 import { createRendererEditorView, RendererEditorModel } from '../common/rendererEditor.js';
-import { createAssetEditorView } from '../common/assetEditor.js';
+import { createAssetEditorView, loadRendererAssetResources } from '../common/assetEditor.js';
 import { appendAssetEditor, appendRendererEditor } from './primitiveAppEditorRendererAssetEditor.js';
 
 type Rows = readonly (readonly [string, string])[];
@@ -202,7 +202,13 @@ async function loadDebugViewer(database: DebugViewerDatabase, appEditor: IPrimit
 	}
 	let rendering: RendererRuntime | undefined;
 	try {
-		rendering = await loadRendererRuntime(database, state, context.assets, createPrimitiveRendererExecutorCatalog());
+		const resolved = await loadRendererRuntime(database, state, context.assets, createPrimitiveRendererExecutorCatalog());
+		// Sprite Asset images: the Asset Editor image preview Resource URI of every bound image / sprite Asset.
+		const assetResources = await loadRendererAssetResources(resolved.boundAssets(), asset => appEditor.loadAssetPreview(asset));
+		for (const { asset, reason } of assetResources.unresolved) {
+			diagnostics.push(localize('primitiveAppEditor.debug.assetUnresolved', "Asset '{0}' ({1}) has no image Resource: {2}", asset.name, asset.source, reason));
+		}
+		rendering = resolved.withAssetResources(assetResources.resources);
 	} catch (error) {
 		diagnostics.push(localize('primitiveAppEditor.debug.rendererRejected', "Renderer Load rejected; the Application Canvas is empty: {0}", error instanceof Error ? error.message : String(error)));
 	}
