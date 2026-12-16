@@ -1,0 +1,601 @@
+{
+	"version": 1,
+	"group": "scope",
+	"cases": [
+		{
+			"name": "named scope: stored key = scope + '/' + key, separated from other scopes and the application key",
+			"covers": [
+				"scope.named-key",
+				"save.new-key",
+				"load.ok",
+				"load.not_found"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": "alice"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "not_found"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": "alice"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": "alice"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 3,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					},
+					{
+						"uuid": {
+							"new": "alice"
+						},
+						"saveId": {
+							"new": "save-alice"
+						},
+						"key": "alice/slot1",
+						"data": "alice"
+					}
+				]
+			}
+		},
+		{
+			"name": "named scope: Save of an existing scoped key keeps its uuid",
+			"covers": [
+				"scope.named-key",
+				"save.same-key-update"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": "bob"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": "bob"
+						}
+					]
+				},
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": "bob2"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 3,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": {
+							"new": "save-bob"
+						},
+						"key": "bob/slot1",
+						"data": "bob2"
+					}
+				]
+			}
+		},
+		{
+			"name": "named mode without a scope refuses every Request without a Storage Operation (no application fallback)",
+			"covers": [
+				"scope.named-refused"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": null
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": "x"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "failed"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "failed"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			}
+		},
+		{
+			"name": "named mode with an invalid scope ('/' in the scope) refuses the Requests",
+			"covers": [
+				"scope.named-refused"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": "bob/x"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": "x"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "failed"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "failed"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			}
+		},
+		{
+			"name": "named mode with an invalid scope (65 characters) refuses the Requests",
+			"covers": [
+				"scope.named-refused"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": "x"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "failed"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "failed"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			}
+		},
+		{
+			"name": "named mode with an empty scope refuses the Requests",
+			"covers": [
+				"scope.named-refused"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": ""
+			},
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000002",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "failed"
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "shared"
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000002",
+						"saveId": "00000000-0000-4000-8000-e00000000002",
+						"key": "bob/slot1",
+						"data": "bob"
+					}
+				]
+			}
+		},
+		{
+			"name": "named scope at the 64-character limit with the allowed characters is accepted",
+			"covers": [
+				"scope.named-key",
+				"save.new-key"
+			],
+			"scope": {
+				"mode": "named",
+				"scope": "Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-A"
+			},
+			"initial": {
+				"savedata": [],
+				"current": []
+			},
+			"batches": [
+				{
+					"requests": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"data": true
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1"
+						}
+					],
+					"results": [
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000001",
+							"operation": "save",
+							"key": "slot1",
+							"status": "ok"
+						},
+						{
+							"binding_uuid": "00000000-0000-4000-8000-b00000000011",
+							"operation": "load",
+							"key": "slot1",
+							"status": "ok",
+							"value": true
+						}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": {
+							"new": "limit"
+						},
+						"saveId": {
+							"new": "save-limit"
+						},
+						"key": "Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-Az09_.-A/slot1",
+						"data": true
+					}
+				]
+			}
+		}
+	]
+}
