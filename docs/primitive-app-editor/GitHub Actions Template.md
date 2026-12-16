@@ -2,7 +2,7 @@
 
 > **状態:** 採用（Issue #293 Owner決定。roadmap section "GitHub Actions Template (Issue #293)" に登録。Bundle配分は§10、決定事項は§11）  
 > **Authority:** GitHub Actions Template仕様SSOT（GitHub Actions Template Definition / Editor共通GitHub Actions Template Registry / Workflow Scaffold / 組込みTemplate Directory Tree Projection / 検証契約）  
-> **対象:** `github-actions.template-registry` / `github-actions.template-ui` / `github-actions.directory-tree-verification` / `tooling.gui-maps-github-actions-template`  
+> **対象:** `github-actions.template-registry` / `github-actions.template-document-boundary-fix` / `github-actions.directory-tree-concurrency-fix` / `github-actions.template-ui` / `github-actions.directory-tree-verification` / `tooling.gui-maps-github-actions-template`  
 > **目的:** Application制作時に、Editor共通Template Registryに登録されたGitHub Actions Workflow Templateを選択し、Project Working Directoryの`.github/workflows/`へ明示的にScaffoldできること。初期の組込みTemplateとして、AIによるApplication Repository探索を補助するDirectory Tree Projection（単一の`directory.json`）を提供する。
 
 ## 1. Purpose / Scope
@@ -100,6 +100,7 @@ github_actions_template:
 
 - 上表に無いkeyは、root・`github_actions_template`のすべての階層でValidation reject（無視・保持しない）。型不一致・必須keyの欠落も同様にrejectし、該当Pathを診断に含める。
 - Template文書はUTF-8のYAML 1.2単一文書とする。複数文書、anchor / alias / merge key、明示tagはreject。commentは書き出し時に保持しない。
+- anchor（`&`）/ alias（`*`）/ 明示tag（`!`）の判定はnodeの開始位置のtokenのみを対象とする。nodeの開始位置は、行頭（indent後）、mapping値の`:`+空白の後、block sequenceの`-`+空白の後、explicit key `?`+空白の後、flow collectionの`[` / `{` / `,`（後続空白を含む）の後であり、そこから始まる`&name` / `*name` / `!tag`（`!!type`・`!<...>`を含む）をrejectする。quote外のplain scalarの途中に現れる`&` / `*` / `!`（例 `description: R & D tools`、`description: Update *.md files`、`label: Hello !`）は値の一部であり、YAML 1.2上も有効なのでrejectしない（Issue #350）。quoted scalar・literal / folded block scalar・comment内の文字は判定しない。
 - 書き出しは上表のkey順・2 space indent、`workflow` / `readme_example`はliteral block scalar（`|`）、省略可能keyは空でない場合のみ出力し、同じDefinitionから同じbyte列を生成する。
 - `origin`（builtin / user）はTemplate本体に保存しない導出値である（§4）。
 
@@ -222,7 +223,7 @@ on:
   workflow_dispatch:
 permissions: {}
 concurrency:
-  group: directory-tree-projection
+  group: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]' && 'directory-tree-projection' || format('directory-tree-projection-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   project:
@@ -246,6 +247,7 @@ jobs:
 
 - **対象branch:** Repositoryのdefault branchのみ（branch名を埋め込まず`github.event.repository.default_branch`で判定）。`workflow_dispatch`は初回生成・再生成用で、default branchに対してのみ実行する。
 - **権限:** workflow全体は`permissions: {}`、jobは`contents: write`のみ。追加tokenはjobの`GITHUB_TOKEN`のみを使い、PAT / GitHub App tokenを使わない。
+- **concurrency group:** 固定名`directory-tree-projection`のgroupに入るのは、jobの`if`と同じ条件（default branchへのref、かつ`github-actions[bot]`以外のactor）を満たすrunのみとする。それ以外のrun（default branch以外へのpush、default branch以外のrefへの`workflow_dispatch`。jobはskipされる）は`run_id`による一意のgroupへ入れ、固定groupに入らない。concurrencyはrun作成時に評価され、GitHubは1 groupにin-progress 1件 + pending 1件のみを保持し、新しいrunのqueueで既存pendingをcancelするため、jobがskipされるrunが固定groupに入るとdefault branchのpending runをcancelし、最新treeが投影されないまま残る（Issue #349）。固定group内でdefault branchのpending runが後続のdefault branch runに置き換わることは許容する（後続runは§7.3により起動時点の最新commitから生成するため）。
 - **再帰実行の防止（3重）:** (1) `GITHUB_TOKEN`によるpushは新しいWorkflow runを起動しない（GitHubの仕様）、(2) `directory.json`のみを変更するpushは`paths-ignore`で起動しない、(3) `github-actions[bot]`によるrunはjobの`if`で実行しない。
 - **禁止:** force push、`--no-verify`等による保護規則の迂回、branch protection / ruleset設定の変更、Git管理外fileの読取り。default branchがpushを禁止する保護規則を持つ場合はpushが拒否されてrunが失敗し、`directory.json`は更新されない（Application READMEで案内する、§8）。
 - **Action:** 外部Actionは`actions/checkout`のみ、full commit SHAで固定する。runnerは`ubuntu-24.04`に固定し、生成scriptはrunner同梱の`bash` / `git` / `python3`のみを使う（追加packageを導入しない）。
@@ -314,11 +316,11 @@ loop (最大5回):
   git push origin HEAD:refs/heads/<default branch>   # non-force
     成功 -> 成功終了
     non-fast-forward拒否 -> 次のloopで新しい最新commitから再生成
-5回とも拒否 -> 失敗終了 (logに理由)。同じconcurrency groupで待機中の後続runが最新状態を投影する
+5回とも拒否 -> 失敗終了 (logに理由)。固定concurrency group（default branchのrunのみ、§7.1）で待機中の後続runが最新状態を投影する
 ```
 
 - **不変条件:** commitされる`directory.json`は常にそのcommitの親`P`のtree（`directory.json`自身を除く）の投影であり、run起動時のevent commitではない。これにより、遅れて実行されたrunが新しい状態を古いsnapshotで上書きしない。
-- `concurrency`（`cancel-in-progress: false`）で同じRepositoryのrunを直列化し、non-force pushの拒否を再生成で扱うことで、並行pushと実行中runの競合でも古いsnapshotが勝たない。
+- `concurrency`（`cancel-in-progress: false`、§7.1の固定groupにはdefault branchのrunのみが入る）で同じRepositoryのdefault branchのrunを直列化し、non-force pushの拒否を再生成で扱うことで、並行pushと実行中runの競合でも古いsnapshotが勝たない。
 - 変更がない場合はcommit / pushしない。
 
 ## 8. Application READMEの案内
@@ -362,13 +364,21 @@ github-actions.template-registry (not started)
   -> 組込み directory-tree-projection（§7 Workflow本文・生成script、§8 readme_example）
   -> depends_on build.deploy-template-registrar（共通処理機構の再利用元）
 
+github-actions.template-document-boundary-fix (not started)
+  -> §3.1 anchor / alias / tag判定をnode開始位置のtokenに限定（plain scalar途中の`&` / `*` / `!`を許可）（Issue #350）
+  -> depends_on github-actions.template-registry
+
+github-actions.directory-tree-concurrency-fix (not started)
+  -> §7.1 組込みWorkflowのconcurrency groupをjobの`if`と同じ条件のrunのみ固定名、それ以外は`run_id`で一意にする（Issue #349）
+  -> depends_on github-actions.template-registry
+
 github-actions.template-ui (not started)
   -> §5.1 / §5.2 UI（Side Bar group、Template Editor、Scaffold Surface、Inspector、Bottom Panel）、UI Marker
   -> depends_on github-actions.template-registry, workbench.views, editor.inspector
 
 github-actions.directory-tree-verification (not started)
   -> 検証用Application Repositoryでの実GitHub Actions実行による§7契約の検証とevidence
-  -> depends_on github-actions.template-registry, github-actions.template-ui
+  -> depends_on github-actions.template-registry, github-actions.directory-tree-concurrency-fix, github-actions.template-ui
 tooling.gui-maps-github-actions-template (not started)
   -> GUI Debug Tool.md §17 designed_pending (GitHub Actions Template) の2 CheckpointのGUI Map YAML作成とdesigned blockへの移動
   -> depends_on github-actions.template-ui, tooling.gui-debugger
@@ -376,10 +386,12 @@ tooling.gui-maps-github-actions-template (not started)
 
 ### 検証契約
 
-- **単体・契約テスト（`github-actions.template-registry`）:** Schema（各Key・未知Key・文書形式・書出しの決定性）、Workflow本文の最小構造（`on` / `jobs` / `permissions`欠落のreject）、file store（原子的置換・unsafe名・Deploy Template保存先との分離）、Service（id予約・一意・builtin読取専用・id不変・保存失敗時不変・直列化）、Scaffold（path逸脱・symbolic link・`.yml` / `.yaml`と大文字小文字の衝突・Validation後に現れた同名fileを上書きしない・内容のbyte一致と決定性・`.github/workflows`の作成）、組込みWorkflowの静的契約（`permissions: {}` + job `contents: write`、`concurrency`、`paths-ignore`、`if`、`actions/checkout`のfull SHA固定、force pushを含まない）。
+- **単体・契約テスト（`github-actions.template-registry`）:** Schema（各Key・未知Key・文書形式・書出しの決定性）、Workflow本文の最小構造（`on` / `jobs` / `permissions`欠落のreject）、file store（原子的置換・unsafe名・Deploy Template保存先との分離）、Service（id予約・一意・builtin読取専用・id不変・保存失敗時不変・直列化）、Scaffold（path逸脱・symbolic link・`.yml` / `.yaml`と大文字小文字の衝突・Validation後に現れた同名fileを上書きしない・内容のbyte一致と決定性・`.github/workflows`の作成）、組込みWorkflowの静的契約（`permissions: {}` + job `contents: write`、`concurrency`（§7.1のgroup式・`cancel-in-progress: false`）、`paths-ignore`、`if`、`actions/checkout`のfull SHA固定、force pushを含まない）。
+- **修正の単体・契約テスト（`github-actions.template-document-boundary-fix`）:** plain scalarの途中の`&` / `*` / `!`（`description: R & D tools`、`description: Update *.md files`、`label: Hello !`等）を含むTemplate文書がValidで値が保持されること、node開始位置の`&a` / `*a` / `!tag` / `!!str`（mapping値・sequence要素・flow collection要素・行頭key）が該当行を含む診断でrejectされること、quoted scalar・block scalar・comment内の記号を判定しないことを検証する。既存のSchema・書出し・Registryテストは変更せず通ること。
+- **修正の静的契約テスト（`github-actions.directory-tree-concurrency-fix`）:** 組込みWorkflowの`concurrency.group`が§7.1の式と一致し、固定名`directory-tree-projection`の条件がjobの`if`と同じ条件であること、それ以外は`github.run_id`を含む一意値であること、`cancel-in-progress: false`を維持することを検証する。生成step scriptは変更せず、生成script conformanceは変更なしで通ること。
 - **生成script conformance（`github-actions.template-registry`、test/node）:** 組込みTemplateの`workflow`から生成stepのscriptを取り出し、local bare repository + cloneで実行する（scriptを書き換え・skipしない）。初回生成、`directory.json`以外のfileが無いRepositoryでのroot `"children": []`、Directory追加・削除・移動後の全体置換、変更なし時にcommitしない、`directory.json`自身・未追跡file・`.gitignore`対象・blob内容を含まない、symlink / submoduleの種別、出力の決定性、別cloneが先にpushした状態でのnon-fast-forward拒否から最新commitで再生成して成功、拒否が続く場合の失敗終了。§8の各jqコマンドを生成JSONに実行して期待出力と一致することも検証する。
 - **UI（`github-actions.template-ui`）:** Surface Model / Service連携の単体・統合テスト（builtin読取専用、不正値でSave disabled、Duplicate、Delete確認、Invalid表示、Scaffold Validation表示、Scaffold成功後のLogと再Validationでの衝突表示、Projectなし時のdisabled、Project切替でSelection破棄）。GUI上の観測は`GUI Debug Tool.md` §17の`cp.build.github-actions-template-registrar` / `cp.build.github-actions-scaffold`へ委ね、Bundle完了条件にしない（README GUI Verification Cycle）。
-- **実GitHub検証（`github-actions.directory-tree-verification`）:** Ownerが用意する検証用Application Repository（本Repository以外。Code OSSのtreeを投影しない）に、Editor Scaffold Serviceで生成したWorkflowをcommit / pushし、GitHub Actionsのrun結果で以下を確認する: 初回 / `workflow_dispatch`の生成、Directory追加・削除・移動の各push後に`directory.json`全体が正しいこと、file内容のみを変更したpush（Directory Tree不変）でcommitが作られないこと、bot commitがrunを起動しないこと（run一覧で1 push = 1 run）、短時間に連続した複数pushの後に最終的な`directory.json`が最新treeと一致し古いsnapshotで上書きされていないこと、force pushが無いこと、§8の検索例が更新後のJSONで動作すること。evidenceにrun id / URL、commit SHA、JSONと`git ls-tree`の比較結果を記録する。検証Repositoryまたは実行権限が無い場合は未実行として記録し、成功扱いしない（Bundleは`partial`のまま）。
+- **実GitHub検証（`github-actions.directory-tree-verification`）:** Ownerが用意する検証用Application Repository（本Repository以外。Code OSSのtreeを投影しない）に、Editor Scaffold Serviceで生成したWorkflowをcommit / pushし、GitHub Actionsのrun結果で以下を確認する: 初回 / `workflow_dispatch`の生成、Directory追加・削除・移動の各push後に`directory.json`全体が正しいこと、file内容のみを変更したpush（Directory Tree不変）でcommitが作られないこと、bot commitがrunを起動しないこと（run一覧で1 push = 1 run）、短時間に連続した複数pushの後に最終的な`directory.json`が最新treeと一致し古いsnapshotで上書きされていないこと、default branchのrun実行中にdefault branchへpush（pending run）した後でdefault branch以外へpushしても、そのpending runがcancelされず最終的な`directory.json`が最新treeと一致すること（Issue #349）、force pushが無いこと、§8の検索例が更新後のJSONで動作すること。evidenceにrun id / URL、commit SHA、JSONと`git ls-tree`の比較結果を記録する。検証Repositoryまたは実行権限が無い場合は未実行として記録し、成功扱いしない（Bundleは`partial`のまま）。
 
 ## 11. Decisions
 
@@ -396,3 +408,5 @@ tooling.gui-maps-github-actions-template (not started)
 | 9 | 実GitHub検証の環境 | Owner提供の検証用Repository。未提供・未実行は成功扱いしない |
 | 10 | `workflow_file`のpattern | §3.1のpatternのみで判定する。path segment `.` / `..`はpatternで排除済みのため、file名中の連続`.`（`a..b.yml`）は許可する（Issue #301） |
 | 11 | 空rootの`children` | `directory` nodeは常に`children`を持ち、子が無ければ`[]`。生成JSONの決定性のため省略しない（Issue #301） |
+| 12 | anchor / alias / tagの判定範囲 | nodeの開始位置のtokenのみ。plain scalar途中の`&` / `*` / `!`は値の一部として許可する（YAML 1.2準拠、Issue #350） |
+| 13 | concurrency groupの範囲 | jobの`if`と同じ条件のrunのみ固定group `directory-tree-projection`、それ以外は`run_id`による一意group。skipされるrunがdefault branchのpending runをcancelしない（Issue #349） |
