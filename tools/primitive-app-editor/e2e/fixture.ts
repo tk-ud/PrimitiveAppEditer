@@ -16,6 +16,7 @@ import { createRendererBindingEntry, createRendererRegistryEntry } from '../../.
 import { buildRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
 import { IRuntimeFrameInput, RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
 import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeState.js';
+import { createSchemaSnapshot, prepareSchemaRelease, SchemaReleaseRecordMode } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/schemaRelease.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
 
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';
@@ -65,6 +66,8 @@ export const ASSET_UNSELECTED = '00000000-0000-4000-8000-0000000003a3';
 export const ASSET_UNKNOWN = '00000000-0000-4000-8000-0000000003ff';
 const SPRITE_RENDERER = '00000000-0000-4000-8000-0000000003e1';
 const SPRITE_BINDING = '00000000-0000-4000-8000-0000000003e2';
+/** The Schema Release baseline the Build command records (31. PostgreSQL Schema Migration). */
+const BASELINE_RELEASE = '00000000-0000-4000-8000-0000000004a1';
 const byteRange = (from: number, count: number) => Array.from({ length: count }, (_, i) => (from + i) & 0xff);
 /** Working Directory Asset files (binary content: every byte value, so a text conversion would be visible). */
 export const ASSET_SOURCES: Readonly<Record<string, Uint8Array>> = {
@@ -387,7 +390,10 @@ export function buildDeployFiles(existingFiles: readonly string[] = [], vectors:
 		output_path: 'build/out',
 		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
 	};
-	const { result, scaffold } = projectDeployScaffold(authoring(vectors), configuration, createDeployTemplateRegistry(), existingFiles);
+	// 31. PostgreSQL Schema Migration: the Build command records the baseline before it writes (fixed identity: deterministic Output).
+	const data = authoring(vectors);
+	const baseline = prepareSchemaRelease(undefined, createSchemaSnapshot(data.tables, data.enums), { mode: SchemaReleaseRecordMode.Build }, { uuid: BASELINE_RELEASE, createdAt: '2026-12-16T00:00:00.000Z' }).release;
+	const { result, scaffold } = projectDeployScaffold({ ...data, schemaReleases: [baseline], latestSchemaRelease: baseline }, configuration, createDeployTemplateRegistry(), existingFiles);
 	const files: Record<string, string> = {};
 	for (const file of [...result.webProgram.files, ...result.postgresql.files, ...scaffold.files]) {
 		files[file.path] = file.content;

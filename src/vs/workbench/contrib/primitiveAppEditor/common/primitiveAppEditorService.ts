@@ -22,7 +22,7 @@ import { IResolverServices } from './resolver.js';
 import { RuntimeLoop } from './runtimeLoop.js';
 import { BuildStatusProjection, RuntimeStatusProjection } from './runtimeBuildStatus.js';
 import { RuntimeOutputProducer } from './runtimeOutput.js';
-import { ISchemaReleaseRecordResult } from './schemaRelease.js';
+import { ISchemaRelease, ISchemaReleaseRecordResult } from './schemaRelease.js';
 import { ISchemaPlanView, SchemaReleaseDecisionDraft } from './schemaReleaseSurface.js';
 import { ITableRegistryEntry } from './tableRegistry.js';
 import { BottomPanelOutput, ISideBarContext, ISideBarNode, SideBarOpen, WorkbenchViewsModel } from './workbenchViews.js';
@@ -175,7 +175,11 @@ export interface IPrimitiveAppEditorService {
 	 * With the Build `configuration` of a PostgreSQL Web Application Output, the Build command first records the
 	 * Schema Release (baseline / Safe-only, 31. PostgreSQL Schema Migration); a refused record writes nothing.
 	 */
-	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>): Promise<void>;
+	/**
+	 * Writes the Build / Export plan. With `configuration` the Build command first records the Schema Release (31. PostgreSQL
+	 * Schema Migration); `replan` then derives the plan again from every recorded release so the Output carries it.
+	 */
+	exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[]): Promise<void>;
 
 	/**
 	 * The Schema Migration Plan Decisions of the open Project (Editor UI 13): kept across re-renders of the Build /

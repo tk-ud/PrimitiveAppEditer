@@ -15,6 +15,7 @@ import {
 	PostgresqlProjectionError,
 	PostgresqlProjectionStage,
 	projectPostgresqlSchema,
+	SCHEMA_MIGRATIONS_MANIFEST_FILE,
 } from '../../common/postgresqlProjection.js';
 import { projectPostgresqlApplicationOutput } from '../../common/postgresqlApplicationOutput.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
@@ -169,7 +170,7 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 
 	test('Seed: only the Build Target Filter selection becomes DML; values are resolved per kind and rows ordered by identity', () => {
 		const { result } = projectPostgresqlApplicationOutput(authoring(), configuration());
-		assert.deepStrictEqual(result.files.map(f => f.path), [POSTGRESQL_INIT_FILE, POSTGRESQL_SEED_FILE]);
+		assert.deepStrictEqual(result.files.map(f => f.path), [POSTGRESQL_INIT_FILE, POSTGRESQL_SEED_FILE, SCHEMA_MIGRATIONS_MANIFEST_FILE]);
 		const seed = result.files[1].content;
 		assert.strictEqual(seed, `INSERT INTO "items"."player" ("uuid", "label", "level", "fatigue", "alive", "born", "seen", "owner", "extra") VALUES
 	('${ROW1}', 'a', NULL, 1.5, TRUE, '2026-01-02', '${NOW}', '${OWNER}', '{"k":[1,"x''y"]}'::jsonb),
@@ -181,7 +182,7 @@ suite('Primitive App Editor - PostgreSQL schema and seed projection', () => {
 
 	test('Seed: unselected Raw Data is not in the Seed; no seed file without selected rows; Registry is projected whole', () => {
 		const none = projectPostgresqlApplicationOutput(authoring(), configuration({ include: false, raw_data: { tables: [], exclude_rows: [] } }));
-		assert.deepStrictEqual(none.result.files.map(f => f.path), [POSTGRESQL_INIT_FILE]);
+		assert.deepStrictEqual(none.result.files.map(f => f.path), [POSTGRESQL_INIT_FILE, SCHEMA_MIGRATIONS_MANIFEST_FILE]);
 		assert.strictEqual(none.result.schema.tables.length, 2);
 	});
 

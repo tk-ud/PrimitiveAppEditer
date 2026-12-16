@@ -25,7 +25,7 @@ import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurati
 import { writeBuildExport } from '../common/buildExportWriter.js';
 import { APPLICATION_DEPENDENCIES_FILE } from '../common/applicationDependencies.js';
 import { createBuildConfiguration, IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
-import { ISchemaReleaseRecordResult, readLatestSchemaRelease, recordBuildSchemaRelease } from '../common/schemaRelease.js';
+import { ISchemaRelease, ISchemaReleaseRecordResult, readSchemaReleases, recordBuildSchemaRelease } from '../common/schemaRelease.js';
 import { ISchemaPlanView, recordSchemaReleaseDecisions, SchemaReleaseDecisionDraft } from '../common/schemaReleaseSurface.js';
 import { DeployHost, DeployTemplateOrigin, DeployValidationError, IDeployTemplateRegistry } from '../common/deployProjection.js';
 import { DeployTemplateService, NEW_DEPLOY_TEMPLATE_TAB, findDeployTemplateTabEntry, deployTemplateTabUuid } from '../common/deployTemplateService.js';
@@ -674,8 +674,10 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		const present = new Set(context.assets.map(asset => asset.uuid.toLowerCase()));
 		const missingAssets = (await services.database.transaction(statements => readAssetRegistry(statements))).filter(asset => !present.has(asset.uuid.toLowerCase()));
 		const assetFiles = await readBuildAssetFiles(this.fileService, root, context.assets);
-		// Schema Release Validate input (31. PostgreSQL Schema Migration): only read here; recorded by the Build command.
-		const latestSchemaRelease = await services.database.transaction(statements => readLatestSchemaRelease(statements));
+		// Schema Release Validate input and the Output's Schema History / Migration files (31. PostgreSQL Schema Migration):
+		// only read here; recorded by the Build command.
+		const schemaReleases = await services.database.transaction(statements => readSchemaReleases(statements));
+		const latestSchemaRelease = schemaReleases.at(-1);
 		return {
 			tables: context.tables,
 			enums: context.enumEntries,
@@ -693,6 +695,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			missingAssets,
 			assetFiles,
 			latestSchemaRelease,
+			schemaReleases,
 		};
 	}
 
@@ -761,7 +764,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		return files.sort();
 	}
 
-	async exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>): Promise<void> {
+	async exportBuild(plan: readonly IBuildExportPlanFile[], configuration?: Record<string, unknown>, replan?: (schemaReleases: readonly ISchemaRelease[]) => readonly IBuildExportPlanFile[]): Promise<void> {
 		const root = this.session.state.root;
 		if (!root) {
 			throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
@@ -774,8 +777,13 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				if (!services) {
 					throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
 				}
-				await recordBuildSchemaRelease(services.registry, createBuildConfiguration(configuration), (text, severity) =>
+				const recorded = await recordBuildSchemaRelease(services.registry, createBuildConfiguration(configuration), (text, severity) =>
 					this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info));
+				// The Output carries every recorded release (001 Schema History baseline, api/Migrations/): it is planned again from the
+				// releases as recorded now, so a release appended by this Build is included.
+				if (recorded && replan) {
+					plan = replan(await services.database.transaction(statements => readSchemaReleases(statements)));
+				}
 			}
 			await writeBuildExport(plan, {
 				exists: path => this.fileService.exists(joinPath(root, path)),

@@ -16,8 +16,9 @@ import { resolveFunctionExecutors } from './functionProgramScan.js';
 import { BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
-import { ISchemaRelease, validateSchemaRelease } from './schemaRelease.js';
+import { ISchemaRelease, serializeSchemaSnapshot, validateSchemaRelease } from './schemaRelease.js';
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE } from './buildTarget.js';
+import { IPostgresqlSchemaRelease } from './postgresqlProjection.js';
 import { IRelationRegistryEntry, validateRelationReferences, validateRelationRegistry } from './relationRegistry.js';
 import {
 	IRendererBindingEntry,
@@ -326,6 +327,11 @@ export interface IBuildAuthoringData {
 	 * (the Build command records the baseline). Read by Schema Release Validate; the Build never writes it.
 	 */
 	readonly latestSchemaRelease?: Pick<ISchemaRelease, 'seq' | 'uuid' | 'snapshot' | 'snapshot_sha256'>;
+	/**
+	 * Every recorded Schema Release in seq order (31. PostgreSQL Schema Migration): the Output's Schema History baseline and
+	 * `api/Migrations/`. Read from project.sqlite only; `undefined` / empty before the baseline is recorded.
+	 */
+	readonly schemaReleases?: readonly ISchemaRelease[];
 }
 
 /** What reading an Asset `source` found (31. Asset Resource Integration, Asset Resource Validate). */
@@ -379,6 +385,8 @@ export interface ISelectedAuthoringView {
 	readonly configPaths: readonly string[];
 	/** Generated dependencies + the declaration (only when `include.config` selects it). */
 	readonly applicationDependencies: IApplicationDependencies;
+	/** The recorded Schema Releases (31. PostgreSQL Schema Migration), as the Output carries them. */
+	readonly schemaReleases: readonly IPostgresqlSchemaRelease[];
 }
 
 /**
@@ -441,6 +449,14 @@ export function applyBuildTargetFilter(authoring: IBuildAuthoringData, configura
 		scriptPaths: configuration.include.scripts,
 		configPaths: configuration.include.config,
 		applicationDependencies: resolveApplicationDependencies(authoring, configuration),
+		schemaReleases: Object.freeze((authoring.schemaReleases ?? []).map(release => Object.freeze({
+			seq: release.seq,
+			uuid: release.uuid,
+			snapshot: serializeSchemaSnapshot(release.snapshot),
+			snapshot_sha256: release.snapshot_sha256,
+			migration_sql: release.migration_sql,
+			migration_sha256: release.migration_sha256,
+		}))),
 	});
 }
 
@@ -585,7 +601,16 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 	if (configuration.build_target === POSTGRESQL_WEB_APPLICATION_OUTPUT) {
 		// 31. PostgreSQL Schema Migration: the Registry must equal the latest Schema Release after the Build command's
 		// automatic record (baseline / Safe-only); Conditional / Destructive without Decisions and Rejected reject.
-		wrap(BuildValidationStage.SchemaRelease, () => validateSchemaRelease(authoring.tables, authoring.enums, authoring.latestSchemaRelease));
+		wrap(BuildValidationStage.SchemaRelease, () => {
+			const releases = authoring.schemaReleases ?? [];
+			const last = releases.at(-1);
+			const latest = authoring.latestSchemaRelease ?? last;
+			// The releases the Output carries end at the latest release Schema Release Validate compares with.
+			if (latest && releases.length > 0 && (last?.seq !== latest.seq || last.uuid !== latest.uuid)) {
+				throw new BuildValidationError(BuildValidationStage.SchemaRelease, `the Schema Release list ends at seq ${last?.seq} but the latest release is seq ${latest.seq}`);
+			}
+			validateSchemaRelease(authoring.tables, authoring.enums, latest);
+		});
 	}
 
 	wrap(BuildValidationStage.Relation, () => validateRelationReferences(authoring.relations, authoring.tables));
