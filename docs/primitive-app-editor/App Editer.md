@@ -3394,7 +3394,8 @@ vectors/<executor>.json
     異常 (型不一致・非有限・Asset 不適合 kind・未解決 Asset・state input への Asset bind) を含める
 
 Runner
-  editor = mocha test (projection/typescript と Debug Viewer の layoutDebugCanvas を通し、Projection と Presentation 意味論を比較)
+  editor = mocha test (test/node layer: vectors/*.json を disk から読むため Primitive Library / Runtime / Persistence Host の vector runner と同じ配置。
+           projection/typescript と Debug Viewer の layoutDebugCanvas (common layer) を通し、Projection と Presentation 意味論を比較)
   react  = tools/primitive-app-editor/renderer-library-conformance/react (react-dom/server で描画し、Marker 属性から Presentation 意味論を比較)
   = 全 runner が同じ vectors/ を読み、case を書き換えない・skip しない。toolchain 不在の runner は「未実行」とし成功に数えない
 ```
