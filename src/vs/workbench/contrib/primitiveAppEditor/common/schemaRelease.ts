@@ -3,7 +3,6 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. PostgreSQL Schema Migration)
  *--------------------------------------------------------------------------------------------*/
 
-import { sha256Hex } from './assetManifest.js';
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildTarget.js';
 import { IEnumRegistryEntry } from './enumRegistry.js';
 import {
@@ -17,6 +16,7 @@ import {
 } from './postgresqlProjection.js';
 import { assertProjectSqliteAccess, corePhysicalTableNameResolver, IProjectSqliteStatements, ProjectSqliteAccessor, ProjectSqliteRow, quoteIdentifier, REGISTRY_SCHEMA } from './projectSqlite.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
+import { sha256Hex } from './sha256.js';
 import { isEnumRegistryColumn, ITableRegistryEntry, TableColumnElementKind, TableColumnKind } from './tableRegistry.js';
 
 /**

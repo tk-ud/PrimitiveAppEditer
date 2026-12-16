@@ -3,8 +3,8 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. PostgreSQL Web Application Output)
  *--------------------------------------------------------------------------------------------*/
 
-import { ApplicationOutputProjection, IApplicationOutput, projectApplicationOutput } from './applicationOutput.js';
-import { IBuildAuthoringData, IBuildRawDataTable } from './buildValidation.js';
+import { ApplicationOutputProjection, IApplicationOutput } from './applicationOutput.js';
+import { IBuildRawDataTable } from './buildValidation.js';
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from './buildTarget.js';
 import { expandRegistryPhysicalSchema, RegistryServiceError } from './registryPhysicalExpansion.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
@@ -416,10 +416,5 @@ export const postgresqlApplicationOutputProjection: ApplicationOutputProjection<
 export const postgresqlApplicationOutputProjections: ReadonlyMap<string, ApplicationOutputProjection<IPostgresqlProjection>> = new Map([
 	[POSTGRESQL_WEB_APPLICATION_OUTPUT, postgresqlApplicationOutputProjection],
 ]);
-
-/** `Authoring Data + Build Configuration -> Build Validation -> Build Target Filter -> Application Output -> PostgreSQL Projection`. */
-export function projectPostgresqlApplicationOutput(authoring: IBuildAuthoringData, input: unknown): { readonly output: IApplicationOutput; readonly result: IPostgresqlProjection } {
-	return projectApplicationOutput(authoring, input, postgresqlApplicationOutputProjections);
-}
 
 // #endregion

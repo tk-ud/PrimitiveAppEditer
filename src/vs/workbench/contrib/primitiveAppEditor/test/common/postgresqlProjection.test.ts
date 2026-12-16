@@ -14,9 +14,9 @@ import {
 	POSTGRESQL_SEED_FILE,
 	PostgresqlProjectionError,
 	PostgresqlProjectionStage,
-	projectPostgresqlApplicationOutput,
 	projectPostgresqlSchema,
 } from '../../common/postgresqlProjection.js';
+import { projectPostgresqlApplicationOutput } from '../../common/postgresqlApplicationOutput.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createEnumRegistryEntry } from '../../common/enumRegistry.js';
 import { createTableRegistryEntry, ITableRegistryColumnInput, normalizeTimestampUtc, TableColumnKind } from '../../common/tableRegistry.js';

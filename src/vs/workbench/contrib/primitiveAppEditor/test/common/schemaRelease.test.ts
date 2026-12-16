@@ -95,6 +95,16 @@ function withColumn(registry: ReturnType<typeof baseRegistry>, n: number, change
 	registry.tables[0] = table(PLAYER, player.name, baseColumns.map(entry => entry.uuid === col(n) ? { ...entry, ...change } : entry), player.schema);
 }
 
+/** try / catch (not an assert.throws validator function, which the browser unit runner's assert treats as a constructor). */
+function thrownBy(run: () => unknown): unknown {
+	try {
+		run();
+	} catch (error) {
+		return error;
+	}
+	return undefined;
+}
+
 suite('Primitive App Editor - Schema Release (31. PostgreSQL Schema Migration)', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
@@ -295,7 +305,10 @@ suite('Primitive App Editor - Schema Release (31. PostgreSQL Schema Migration)',
 		const conditional = baseRegistry();
 		withColumn(conditional, 2, { not_null: true });
 		const next = createSchemaSnapshot(conditional.tables, conditional.enums);
-		assert.throws(() => prepareSchemaRelease(baseline.release, next, { mode: SchemaReleaseRecordMode.Build }, identity), (error: Error) => error instanceof SchemaReleaseError && /Decisions before Build/.test(error.message) && /column\.not_null items\.player\.note needs 'accept'/.test(error.message));
+		const buildRefused = thrownBy(() => prepareSchemaRelease(baseline.release, next, { mode: SchemaReleaseRecordMode.Build }, identity));
+		assert.ok(buildRefused instanceof SchemaReleaseError, `expected a SchemaReleaseError, got ${String(buildRefused)}`);
+		assert.match(buildRefused.message, /Decisions before Build/);
+		assert.match(buildRefused.message, /column\.not_null items\.player\.note needs 'accept'/);
 		const decided = prepareSchemaRelease(baseline.release, next, { mode: SchemaReleaseRecordMode.Decided, decisions: { [`column.not_null:${PLAYER}:${col(2)}`]: { decision: SchemaDecision.Accept } } }, identity);
 		assert.deepStrictEqual([decided.status, decided.release.seq, decided.plan?.operations[0].decision], ['recorded', 2, SchemaDecision.Accept]);
 
@@ -322,7 +335,10 @@ suite('Primitive App Editor - Schema Release (31. PostgreSQL Schema Migration)',
 		validateBuild(authoring(safe), configuration);
 		const conditional = baseRegistry();
 		withColumn(conditional, 2, { not_null: true });
-		assert.throws(() => validateBuild(authoring(conditional), configuration), (error: Error) => error instanceof BuildValidationError && error.stage === BuildValidationStage.SchemaRelease && /conditional: column\.not_null items\.player\.note/.test(error.message));
+		const validateRefused = thrownBy(() => validateBuild(authoring(conditional), configuration));
+		assert.ok(validateRefused instanceof BuildValidationError, `expected a BuildValidationError, got ${String(validateRefused)}`);
+		assert.strictEqual(validateRefused.stage, BuildValidationStage.SchemaRelease);
+		assert.match(validateRefused.message, /conditional: column\.not_null items\.player\.note/);
 		assert.throws(() => validateSchemaRelease(conditional.tables, conditional.enums, latest), SchemaReleaseError);
 		// Once the decided release is recorded, the Registry equals it.
 		validateBuild(authoring(conditional, released(createSchemaSnapshot(conditional.tables, conditional.enums), 2)), configuration);
