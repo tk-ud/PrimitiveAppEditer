@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Renderer Library Registry (renderer.library-contract)
+ *  Primitive App Editor - Renderer Library Registry (renderer.library-contract, renderer.library-react)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (27. Renderer Library, 27. Renderer Library Registry)
  *  Boundary: App Editer.md (27. Primitive Renderer Catalog, 28. renderer_registry)
  *--------------------------------------------------------------------------------------------*/
@@ -44,10 +44,10 @@ export const rendererLibraryFrameworkEnvironments: Readonly<Record<string, reado
 });
 
 /**
- * The Presentation frameworks every executor must have. workbench-dom is the existing Debug Viewer Application Canvas; the
- * react Presentation is supplied (and joins this list) with its sources in presentation/react/ (renderer.library-react).
+ * The Presentation frameworks every executor must have: workbench-dom (the existing Debug Viewer Application Canvas) and
+ * react (presentation/react/, the generated Next.js UI).
  */
-export const rendererLibraryRequiredFrameworks: readonly string[] = Object.freeze([RendererLibraryFramework.WorkbenchDom]);
+export const rendererLibraryRequiredFrameworks: readonly string[] = Object.freeze([RendererLibraryFramework.WorkbenchDom, RendererLibraryFramework.React]);
 
 /** A Projection implementation: source `path` (relative to rendererLibrary/) and its exported `symbol`. */
 export interface IRendererLibraryProjection {
@@ -73,6 +73,8 @@ export interface IRendererLibraryRegistryEntry {
 }
 
 function libraryEntry(executor: string, file: string): IRendererLibraryRegistryEntry {
+	// presentation/react/<file>.tsx is outside the Code OSS build (*.ts only): the Editor references it by path / symbol and
+	// the react runner (tools/primitive-app-editor/renderer-library-conformance/react) loads it.
 	return Object.freeze({
 		executor,
 		projections: Object.freeze([
@@ -80,6 +82,7 @@ function libraryEntry(executor: string, file: string): IRendererLibraryRegistryE
 		]),
 		presentations: Object.freeze([
 			Object.freeze({ framework: RendererLibraryFramework.WorkbenchDom, environments: Object.freeze(['editor']) }),
+			Object.freeze({ framework: RendererLibraryFramework.React, path: `presentation/react/${file}.tsx`, symbol: `${executor}Renderer`, environments: Object.freeze(['browser']) }),
 		]),
 	});
 }

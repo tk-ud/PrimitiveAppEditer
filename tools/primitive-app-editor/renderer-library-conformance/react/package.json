@@ -1,0 +1,26 @@
+{
+  "name": "primitive-app-editor-renderer-library-conformance-react",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Runs the Renderer Conformance Vectors against the React Presentation of the Renderer Library. Specification: docs/primitive-app-editor/App Editer.md §27 Renderer Conformance",
+  "scripts": {
+    "materialize": "tsx scripts/materialize.ts",
+    "typecheck": "tsc -p ./tsconfig.json",
+    "test": "npm run -s materialize && npm run -s typecheck && node --import tsx --test \"test/*.test.tsx\""
+  },
+  "dependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "21.1.7",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "jsdom": "26.1.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}
