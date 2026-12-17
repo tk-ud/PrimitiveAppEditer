@@ -95,7 +95,36 @@ export function readConfig(env: NodeJS.ProcessEnv): ConfigResult {
 
 interface ICheck { readonly name: string; readonly ok: boolean; readonly detail: string }
 
-interface IRunRecord { readonly id: number; readonly url: string; readonly event: string; readonly head_sha: string; readonly head_branch: string; readonly status: string; readonly conclusion: string | null }
+interface IRunRecord { readonly id: number; readonly url: string; readonly event: string; readonly head_sha: string; readonly head_branch: string; readonly status: string; readonly conclusion: string | null; readonly created_at?: string }
+
+/** Timestamps (GitHub REST, ISO 8601) used to establish after the fact that run B waited in the concurrency group. */
+export interface IPendingTimeline {
+	/** run A (default branch) creation and its `project` job completion */
+	readonly aCreated: string; readonly aJobCompleted: string | null;
+	/** run B (default branch) creation, its `project` job start and the run conclusion */
+	readonly bCreated: string; readonly bJobStarted: string | null; readonly bConclusion: string | null;
+	/** run C (non-default branch) creation */
+	readonly cCreated: string;
+}
+
+/**
+ * Issue #349 pending evidence (GitHub Actions Template.md §7.1 / §10): run B was created while run A's job was still running
+ * and its own job started only after A's job completed, so B waited as the pending run of the fixed concurrency group; run C
+ * (non-default branch) was created after B and before A's job completed, i.e. while B was pending. Timestamps have second
+ * resolution, so every ordering that proves the pending window is strict.
+ */
+export function pendingEvidence(t: IPendingTimeline): { pendingWhenCQueued: boolean; bSucceeded: boolean; reasons: string[] } {
+	const ms = (value: string | null) => value === null ? NaN : Date.parse(value);
+	const reasons: string[] = [];
+	const aDone = ms(t.aJobCompleted);
+	if (Number.isNaN(aDone)) { reasons.push('run A job has no completion time'); }
+	if (!(ms(t.aCreated) <= ms(t.bCreated))) { reasons.push('run B was not created after run A'); }
+	if (!(ms(t.bCreated) < aDone)) { reasons.push('run B was not created before run A job completed'); }
+	if (!(ms(t.bJobStarted) >= aDone)) { reasons.push('run B job did not wait for run A job to complete'); }
+	if (!(ms(t.bCreated) <= ms(t.cCreated))) { reasons.push('run C was not created after run B'); }
+	if (!(ms(t.cCreated) < aDone)) { reasons.push('run C was not created before run A job completed (B pending window)'); }
+	return { pendingWhenCQueued: reasons.length === 0, bSucceeded: t.bConclusion === 'success', reasons };
+}
 
 export interface IReport {
 	executed: boolean;
@@ -196,9 +225,9 @@ class Verification {
 	private async runsFor(query: string): Promise<IRunRecord[]> {
 		const runs: IRunRecord[] = [];
 		for (let page = 1; page <= 10; page++) {
-			const result = await this.api<{ workflow_runs: (IRunRecord & { html_url: string })[] }>('GET', `/repos/${this.config.repository}/actions/workflows/${WORKFLOW_FILE}/runs?${query}&per_page=100&page=${page}`, undefined, true);
+			const result = await this.api<{ workflow_runs: (IRunRecord & { html_url: string; created_at: string })[] }>('GET', `/repos/${this.config.repository}/actions/workflows/${WORKFLOW_FILE}/runs?${query}&per_page=100&page=${page}`, undefined, true);
 			const batch = result?.workflow_runs ?? [];
-			runs.push(...batch.map(run => ({ id: run.id, url: run.html_url, event: run.event, head_sha: run.head_sha, head_branch: run.head_branch, status: run.status, conclusion: run.conclusion })));
+			runs.push(...batch.map(run => ({ id: run.id, url: run.html_url, event: run.event, head_sha: run.head_sha, head_branch: run.head_branch, status: run.status, conclusion: run.conclusion, created_at: run.created_at })));
 			if (batch.length < 100) { break; }
 		}
 		return runs;
@@ -438,6 +467,22 @@ class Verification {
 		throw new Error('the workflow runs did not become idle');
 	}
 
+	private async job(runId: number): Promise<{ started_at: string | null; completed_at: string | null; status: string; conclusion: string | null } | undefined> {
+		const result = await this.api<{ jobs: { name: string; started_at: string | null; completed_at: string | null; status: string; conclusion: string | null }[] }>('GET', `/repos/${this.config.repository}/actions/runs/${runId}/jobs?per_page=100`);
+		return result?.jobs.find(job => job.name === 'project') ?? result?.jobs[0];
+	}
+
+	private async runById(runId: number): Promise<IRunRecord & { created_at: string }> {
+		const run = (await this.api<IRunRecord & { html_url: string; created_at: string }>('GET', `/repos/${this.config.repository}/actions/runs/${runId}`))!;
+		return { id: run.id, url: run.html_url, event: run.event, head_sha: run.head_sha, head_branch: run.head_branch, status: run.status, conclusion: run.conclusion, created_at: run.created_at };
+	}
+
+	/**
+	 * Issue #349: run A in progress on the default branch, push B to the default branch (B pending in the fixed group), then push C
+	 * to a non-default branch. The projection job takes only seconds, so B and C are pushed as soon as run A exists, without
+	 * waiting to observe intermediate states; whether B was pending when C was queued is then established from the GitHub run / job
+	 * timestamps (pendingEvidence). An attempt whose timing does not prove the pending window is retried (3 attempts, otherwise FAIL).
+	 */
 	private async issue349(): Promise<void> {
 		for (let attempt = 1; attempt <= 3; attempt++) {
 			await this.waitForQuietBranch();
@@ -446,35 +491,19 @@ class Verification {
 			const a = this.commitAndPush(`verification: issue 349 attempt ${attempt} (A)`);
 			let runA: IRunRecord | undefined;
 			const by = Date.now() + this.config.appearTimeout * 1000;
-			while (Date.now() < by && !(runA && runA.status === 'in_progress')) {
+			while (!runA && Date.now() < by) {
 				runA = (await this.runsFor(`head_sha=${a}`))[0];
-				if (runA?.status === 'completed') { break; }
-				await sleep(1000);
+				if (!runA) { await sleep(500); }
 			}
-			if (runA?.status !== 'in_progress') {
-				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: 'run A was not observed in progress; retrying', runA });
-				await this.waitForRuns(a);
+			if (!runA || runA.status === 'completed') {
+				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: 'run A was not observed before completion; retrying', runA });
+				if (runA) { await this.waitForRuns(a); }
 				continue;
 			}
-			// B: default-branch push while A is in progress (A has not pushed yet, so B is a fast-forward of A)
+			// B: default-branch push while A is active (A has normally not pushed yet; a bot commit that landed first is rebased onto)
 			this.write(`${this.namespace}/issue349/${attempt}/b.txt`, 'b\n');
 			const b = this.commitAndPush(`verification: issue 349 attempt ${attempt} (B)`);
-			let runB: IRunRecord | undefined;
-			const appearBy = Date.now() + this.config.appearTimeout * 1000;
-			while (!runB && Date.now() < appearBy) {
-				runB = (await this.runsFor(`head_sha=${b}`))[0];
-				if (!runB) { await sleep(1000); }
-			}
-			const stateA = (await this.runsFor(`head_sha=${a}`))[0];
-			const bPending = !!runB && runB.status !== 'in_progress' && runB.status !== 'completed' && stateA?.status === 'in_progress';
-			if (!bPending) {
-				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: 'run B was not observed pending behind run A; retrying', runA: stateA, runB });
-				await this.waitForRuns(a);
-				await this.waitForRuns(b);
-				continue;
-			}
-			// C: push to a non-default branch while B is pending
-			// The non-default commit adds a file of its own so that its push is never filtered by paths-ignore.
+			// C: non-default branch push right after B. The commit adds a file of its own so that it is never filtered by paths-ignore.
 			const index = { GIT_INDEX_FILE: join(this.work, `index-${attempt}`) };
 			const blob = this.gitRaw(['hash-object', '-w', '--stdin'], this.clone, {}, 'non-default branch\n').stdout.toString('utf8').trim();
 			for (const args of [['read-tree', b], ['update-index', '--add', '--cacheinfo', `100644,${blob},${this.namespace}/issue349/${attempt}/other-branch.txt`]]) {
@@ -485,19 +514,29 @@ class Verification {
 			const pushC = this.gitRaw(['push', '--porcelain', 'origin', `${c}:refs/heads/${this.otherBranch}`]);
 			if (pushC.status !== 0) { throw new Error(`push to ${this.otherBranch} failed: ${pushC.stderr}`); }
 			this.pushedOther.push(c);
+			const liveB = (await this.runsFor(`head_sha=${b}`))[0];
 			const runsC = await this.waitForRuns(c);
 			const runsA = await this.waitForRuns(a);
 			const runsB = await this.waitForRuns(b);
 			await this.waitForQuietBranch();
 			const tip = this.sync();
 			const comparison = this.compare(tip);
-			this.report.scenarios.push({ scenario: 'issue 349', attempt, default_a: a, default_b: b, non_default: c, branch: this.otherBranch, pending_observed: runB, runs: [...runsA, ...runsB, ...runsC], tip, comparison: comparison.record });
+			const [fullA, fullB, fullC] = await Promise.all([this.runById(runsA[0].id), this.runById(runsB[0].id), this.runById(runsC[0].id)]);
+			const [jobA, jobB] = await Promise.all([this.job(fullA.id), this.job(fullB.id)]);
+			const timeline: IPendingTimeline = { aCreated: fullA.created_at, aJobCompleted: jobA?.completed_at ?? null, bCreated: fullB.created_at, bJobStarted: jobB?.started_at ?? null, bConclusion: fullB.conclusion, cCreated: fullC.created_at };
+			const evidence = pendingEvidence(timeline);
+			this.report.scenarios.push({ scenario: 'issue 349', attempt, default_a: a, default_b: b, non_default: c, branch: this.otherBranch, live_b_after_c_push: liveB, timeline, pending_evidence: evidence, runs: [...runsA, ...runsB, ...runsC], tip, comparison: comparison.record });
+			if (!evidence.pendingWhenCQueued) {
+				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: `the pending window was not established (${evidence.reasons.join('; ')}); retrying` });
+				continue;
+			}
+			this.check('Issue #349: run B was pending behind in-progress run A when the non-default branch push C was queued (run / job timestamps)', true, JSON.stringify(timeline));
 			this.check('Issue #349: the non-default branch push ran no projection (one completed run, no commit on that branch)', runsC.length === 1 && runsC[0].status === 'completed' && this.remoteTip(this.otherBranch) === c, runsC.map(run => `${run.id} ${run.status}/${run.conclusion} ${run.url}`).join(', '));
-			this.check('Issue #349: the pending default-branch run B was not cancelled and succeeded', runsB.length === 1 && runsB[0].conclusion === 'success', runsB.map(run => `${run.id} ${run.conclusion} ${run.url}`).join(', '));
+			this.check('Issue #349: the pending default-branch run B was not cancelled and succeeded', runsB.length === 1 && evidence.bSucceeded, runsB.map(run => `${run.id} ${run.conclusion} ${run.url}`).join(', '));
 			this.check('Issue #349: the final directory.json equals the latest tree', comparison.ok && this.git('merge-base', '--is-ancestor', b, tip) === '', JSON.stringify(comparison.record));
 			return;
 		}
-		this.check('Issue #349: a pending default-branch run behind an in-progress run was reached', false, 'run B was never observed pending in 3 attempts; the scenario is not executed (not counted as success)');
+		this.check('Issue #349: a pending default-branch run behind an in-progress run was reached', false, 'the pending window of run B was not established in 3 attempts; the scenario is not executed (not counted as success)');
 	}
 
 	private async historyChecks(): Promise<void> {

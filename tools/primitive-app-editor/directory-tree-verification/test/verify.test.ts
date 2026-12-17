@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { type IScaffoldModule, loadScaffold } from '../compile.ts';
 import { DIRECTORY_TREE_FILE, expectedJqOutput, flattenDocument, flattenListing, parseListing, projectTree, readmeJqExamples, serializeProjection, withArgs } from '../projection.ts';
-import { main, readConfig, SELF_REPOSITORY } from '../verify.ts';
+import { main, pendingEvidence, readConfig, SELF_REPOSITORY } from '../verify.ts';
 
 const hasTools = process.platform !== 'win32' && ['git', 'python3', 'jq', 'bash'].every(tool => spawnSync('/bin/sh', ['-c', `command -v ${tool}`]).status === 0);
 
@@ -63,6 +63,31 @@ describe('preconditions (NOT EXECUTED is never success)', () => {
 		assert.ok(accepted.ok);
 		assert.equal(accepted.config.quietWindow, 30);
 		assert.equal(accepted.config.api, 'https://api.github.com');
+	});
+});
+
+describe('Issue #349 pending evidence (run / job timestamps)', () => {
+
+	const base = { aCreated: '2026-12-17T04:34:45Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:48Z', bJobStarted: '2026-12-17T04:34:56Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:50Z' };
+
+	test('B created while A runs, B job started after A job completed and C created inside that window is pending evidence', () => {
+		assert.deepEqual(pendingEvidence(base), { pendingWhenCQueued: true, bSucceeded: true, reasons: [] });
+		assert.equal(pendingEvidence({ ...base, bJobStarted: base.aJobCompleted }).pendingWhenCQueued, true);
+	});
+
+	test('a B created after A completed (the timing of the failed real attempt) is not pending evidence', () => {
+		const result = pendingEvidence({ aCreated: '2026-12-17T04:34:45Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:57Z', bJobStarted: '2026-12-17T04:34:59Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:58Z' });
+		assert.equal(result.pendingWhenCQueued, false);
+		assert.ok(result.reasons.includes('run B was not created before run A job completed'));
+	});
+
+	test('C queued after A completed, B started before A completed, or missing times are not pending evidence; a cancelled B is not success', () => {
+		assert.equal(pendingEvidence({ ...base, cCreated: base.aJobCompleted }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, bJobStarted: '2026-12-17T04:34:54Z' }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, cCreated: '2026-12-17T04:34:47Z' }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, aJobCompleted: null }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, bJobStarted: null }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, bConclusion: 'cancelled' }).bSucceeded, false);
 	});
 });
 
