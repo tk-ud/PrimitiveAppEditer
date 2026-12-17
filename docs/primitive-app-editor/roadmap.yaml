@@ -5778,8 +5778,13 @@ section:
               - "§11 Decisions"
         depends_on:
           - "github-actions.template-registry"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/githubActionsTemplate.ts (§7.1 concurrency group, §11 #13, Issue #349): DIRECTORY_TREE_PROJECTION_JOB_CONDITION (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]') is shared by the job if and concurrency.group = ${{ <job if> && 'directory-tree-projection' || format('directory-tree-projection-{0}', github.run_id) }}, cancel-in-progress: false. Job if text, permissions {} / contents: write, paths-ignore, pinned actions/checkout SHA and the generation step script are unchanged (commit eff5cf4f)."
+          - "Tests test/common/githubActionsTemplate.test.ts built-in static contract: concurrency keys [group, cancel-in-progress]; group equals the §7.1 literal expression; the fixed name 'directory-tree-projection' is selected by exactly the job if condition (regex-extracted condition === job if scalar); the fallback is format('directory-tree-projection-{0}', github.run_id); cancel-in-progress 'false'. Existing Valid round trip / deterministic serialization tests pass unchanged."
+          - "Verification: npm run transpile-client; mocha --ui tdd githubActionsTemplate*.test.js + test/node githubActionsScaffold / directoryTreeProjection = 36 passing (generation script conformance unchanged, byte-identical extracted script); test/common/** + those node suites = 611 passing, 0 failing. eslint --max-warnings 0 and build/hygiene.ts on the 2 changed files: clean. tsc -p src/tsconfig.json --noEmit: 0 errors."
+          - "Real GitHub behavior (skipped non-default-branch run does not cancel a pending default-branch run) is left to github-actions.directory-tree-verification per §10."
+          - "No earlier producer required an integration fix."
         remaining: []
 
       - id: "github-actions.template-ui"

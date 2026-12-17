@@ -7,7 +7,7 @@ import { parse as parseYaml, YamlMapNode, YamlNode } from '../../../../../base/c
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	BUILTIN_DIRECTORY_TREE_PROJECTION_ID, BUILTIN_DIRECTORY_TREE_PROJECTION_TEMPLATE, checkWorkflowBody, createGitHubActionsTemplate, createGitHubActionsTemplateRegistry,
-	DIRECTORY_TREE_PROJECTION_CHECKOUT_ACTION, DIRECTORY_TREE_PROJECTION_STEP, gitHubActionsTemplateBody, GitHubActionsTemplateOrigin, GitHubActionsTemplateValidationError,
+	DIRECTORY_TREE_PROJECTION_CHECKOUT_ACTION, DIRECTORY_TREE_PROJECTION_JOB_CONDITION, DIRECTORY_TREE_PROJECTION_STEP, gitHubActionsTemplateBody, GitHubActionsTemplateOrigin, GitHubActionsTemplateValidationError,
 	GITHUB_ACTIONS_WORKFLOW_FILE, parseGitHubActionsTemplate, serializeGitHubActionsTemplate
 } from '../../common/githubActionsTemplate.js';
 
@@ -268,13 +268,24 @@ suite('Primitive App Editor - GitHub Actions Template', () => {
 			assert.deepStrictEqual(on?.type === 'map' ? on.properties.map(entry => entry.key.value) : [], ['push', 'workflow_dispatch']);
 			const permissions = property(workflow, 'permissions');
 			assert.ok(permissions?.type === 'map' && permissions.properties.length === 0, 'permissions: {} at the workflow level');
-			assert.strictEqual(scalar(property(property(workflow, 'concurrency'), 'group')), 'directory-tree-projection');
+			const concurrency = property(workflow, 'concurrency');
+			assert.deepStrictEqual(concurrency?.type === 'map' ? concurrency.properties.map(entry => entry.key.value) : [], ['group', 'cancel-in-progress']);
 			assert.strictEqual(scalar(property(property(workflow, 'concurrency'), 'cancel-in-progress')), 'false');
 			const jobs = property(workflow, 'jobs');
 			assert.deepStrictEqual(jobs?.type === 'map' ? jobs.properties.map(entry => entry.key.value) : [], ['project']);
 			const job = property(jobs, 'project');
 			assert.strictEqual(scalar(property(job, 'if')), `github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]'`);
 			assert.strictEqual(scalar(property(job, 'runs-on')), 'ubuntu-24.04');
+			// 7.1 concurrency group (Issue #349): the fixed group only under the job `if` condition, otherwise unique per run.
+			const jobCondition = `github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]'`;
+			const group = scalar(property(property(workflow, 'concurrency'), 'group'));
+			assert.strictEqual(group, `\${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]' && 'directory-tree-projection' || format('directory-tree-projection-{0}', github.run_id) }}`);
+			assert.strictEqual(DIRECTORY_TREE_PROJECTION_JOB_CONDITION, jobCondition);
+			assert.strictEqual(scalar(property(job, 'if')), jobCondition);
+			const groupMatch = /^\$\{\{ (.+) && 'directory-tree-projection' \|\| (format\('directory-tree-projection-\{0\}', github\.run_id\)) \}\}$/.exec(group!);
+			assert.ok(groupMatch, 'group = <job if> && fixed name || unique run_id name');
+			assert.strictEqual(groupMatch[1], scalar(property(job, 'if')), 'the fixed group is selected by exactly the job `if` condition');
+			assert.match(groupMatch[2], /github\.run_id/);
 			assert.strictEqual(scalar(property(job, 'timeout-minutes')), '10');
 			const jobPermissions = property(job, 'permissions');
 			assert.deepStrictEqual(jobPermissions?.type === 'map' ? jobPermissions.properties.map(entry => [entry.key.value, scalar(entry.value)]) : [], [['contents', 'write']]);
