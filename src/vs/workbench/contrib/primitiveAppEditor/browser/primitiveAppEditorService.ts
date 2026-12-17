@@ -56,6 +56,11 @@ import { IResolverServices, Resolver } from '../common/resolver.js';
 import { readRendererBindings, RendererBindingService } from '../common/rendererRegistry.js';
 import { BottomPanelOutput, bottomPanelViewId, BottomPanelView, BottomPanelSeverity, editorTabOpenTitle, ISideBarContext, ISideBarNode, retitleEditorTabs, SideBarOpen, WorkbenchViewsModel } from '../common/workbenchViews.js';
 import { DeployTemplateFileStore } from '../common/deployTemplateFileStore.js';
+import { IClipboardService } from '../../../../platform/clipboard/common/clipboardService.js';
+import { GitHubActionsScaffoldService } from '../common/githubActionsScaffold.js';
+import { GitHubActionsTemplateOrigin, GitHubActionsTemplateValidationError, GITHUB_ACTIONS_TEMPLATE_ID, IGitHubActionsTemplateRegistry } from '../common/githubActionsTemplate.js';
+import { createGitHubActionsTemplateFileStore, GitHubActionsTemplateService } from '../common/githubActionsTemplateService.js';
+import { findGitHubActionsTemplateTabEntry, gitHubActionsTemplateTabUuid, GitHubActionsScaffoldSurfaceModel, listGitHubActionsTemplates, NEW_GITHUB_ACTIONS_TEMPLATE_TAB } from '../common/githubActionsTemplateUi.js';
 import { resolveDisplayTimeZone, TIMESTAMP_TIME_ZONE_SETTING } from '../common/timestampTimeZone.js';
 import { PrimitiveAppEditorInput } from './primitiveAppEditorEditorInput.js';
 
@@ -88,6 +93,13 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	readonly deployTemplates: DeployTemplateService;
 	private readonly _onDidChangeDeployTemplates = this._register(new Emitter<void>());
 	readonly onDidChangeDeployTemplates: Event<void> = this._onDidChangeDeployTemplates.event;
+	/** The Editor-wide GitHub Actions Template Registry: user Templates live in the Editor's global storage, not in the Project. */
+	readonly githubActionsTemplates: GitHubActionsTemplateService;
+	private readonly _onDidChangeGitHubActionsTemplates = this._register(new Emitter<void>());
+	readonly onDidChangeGitHubActionsTemplates: Event<void> = this._onDidChangeGitHubActionsTemplates.event;
+	/** The Scaffold Service of the open Project (Selection in memory; the Working Directory follows the Ready Project). */
+	private readonly githubActionsScaffoldService: GitHubActionsScaffoldService;
+	readonly githubActionsScaffold: GitHubActionsScaffoldSurfaceModel;
 	/**
 	 * The Build Configuration of the open Project (App Editer 31 Build Configuration Persistence), persisted to
 	 * `build.configuration.json`; its `deploy` extension is the Deploy Selection (Deploy Configuration 3.3).
@@ -118,6 +130,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		@IViewsService private readonly viewsService: IViewsService,
 		@IEditorGroupsService private readonly editorGroupsService: IEditorGroupsService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
+		@IClipboardService private readonly clipboardService: IClipboardService,
 	) {
 		super();
 		this._register(configurationService.onDidChangeConfiguration(event => {
@@ -131,6 +144,11 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.deployTemplates = new DeployTemplateService(store, id => this.buildConfiguration.isReferenced(id));
 		this._register({ dispose: this.deployTemplates.onDidChange(() => { this.retitleProjectEditors(); this._onDidChangeDeployTemplates.fire(); this._onDidChangeProject.fire(); }) });
 		this.deployTemplates.load().catch(error => this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error));
+		this.githubActionsTemplates = new GitHubActionsTemplateService(createGitHubActionsTemplateFileStore(fileService, userDataProfilesService.defaultProfile.globalStorageHome));
+		this._register({ dispose: this.githubActionsTemplates.onDidChange(() => { this.retitleProjectEditors(); this._onDidChangeGitHubActionsTemplates.fire(); this._onDidChangeProject.fire(); }) });
+		this.githubActionsTemplates.load().catch(error => this.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error));
+		this.githubActionsScaffoldService = new GitHubActionsScaffoldService(fileService, () => this.githubActionsTemplates.registry);
+		this.githubActionsScaffold = new GitHubActionsScaffoldSurfaceModel(this.githubActionsScaffoldService, () => this.githubActionsTemplates.registry, () => this.readyRoot());
 		this.session = new ProjectOpenSession(fileService, databaseFactory, editorDdlResources, this.executorCatalog);
 		this._register(this.session.onDidChangeState(state => this.onDidChangeState(state)));
 		this._register({ dispose: () => { void this.session.close(); } });
@@ -159,6 +177,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		if (this.buildConfiguration.applyProjectState(this.views, ready, state.root?.toString(), ready && state.root ? this.buildConfigurationFile(state.root) : undefined)) {
 			this.closeProjectEditors();
 		}
+		// Project switch / Close drops the Scaffold Selection (GitHub Actions Template 6.1); only a Ready Project can Scaffold.
+		this.githubActionsScaffoldService.setProject(ready ? state.root : undefined);
 		this.disconnectRuntimeOutputs();
 		this.runtimeStatus.reset();
 		this.buildStatus.reset();
@@ -453,7 +473,113 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			scripts: ready ? this.programs.value?.listing.scripts ?? [] : [],
 			rootName: state.root ? basename(state.root) : '',
 			deployTemplates: ready ? listDeployTemplates(this.deployTemplates.registry) : [],
+			githubActionsTemplates: ready ? listGitHubActionsTemplates(this.githubActionsTemplates.registry) : [],
 		};
+	}
+
+	/** The Working Directory of the Ready Project; `undefined` otherwise. */
+	private readyRoot(): URI | undefined {
+		const state = this.session.state;
+		return state.state === ProjectOpenState.Ready ? state.root : undefined;
+	}
+
+	getGitHubActionsTemplateRegistry(): IGitHubActionsTemplateRegistry {
+		return this.githubActionsTemplates.registry;
+	}
+
+	/** Template Validation / Mutation failures: Key Path and reason in the Bottom Panel Diagnostics. */
+	private reportGitHubActionsTemplateError(error: unknown): void {
+		const text = error instanceof GitHubActionsTemplateValidationError
+			? localize('primitiveAppEditor.githubActionsTemplate.validation', "GitHub Actions Template Validation: {0}: {1}", error.path, error.reason)
+			: error instanceof Error ? error.message : String(error);
+		this.output.append(BottomPanelView.Diagnostics, text, BottomPanelSeverity.Error);
+	}
+
+	async saveGitHubActionsTemplate(tabUuid: string, body: unknown): Promise<void> {
+		try {
+			if (tabUuid === NEW_GITHUB_ACTIONS_TEMPLATE_TAB) {
+				const created = await this.githubActionsTemplates.create(body);
+				this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.githubActionsTemplate.created', "GitHub Actions Template '{0}' was registered.", created.id));
+				await this.open({ kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.User, created.id) }, created.label);
+				return;
+			}
+			const target = findGitHubActionsTemplateTabEntry(this.githubActionsTemplates.registry, tabUuid);
+			if (!target) {
+				throw new GitHubActionsTemplateValidationError('github_actions_template.id', localize('primitiveAppEditor.githubActionsTemplate.unresolvedTab', "Template unresolved: it is not in the Editor GitHub Actions Template Registry."));
+			}
+			const updated = await this.githubActionsTemplates.update(target.id, body);
+			this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.githubActionsTemplate.saved', "GitHub Actions Template '{0}' was saved. Already scaffolded Workflow files are not affected.", updated.id));
+		} catch (error) {
+			this.reportGitHubActionsTemplateError(error);
+			throw error;
+		}
+	}
+
+	async duplicateGitHubActionsTemplate(templateId: string): Promise<boolean> {
+		const newId = await this.quickInputService.input({
+			title: localize('primitiveAppEditor.githubActionsTemplate.duplicateTitle', "Duplicate GitHub Actions Template"),
+			prompt: localize('primitiveAppEditor.githubActionsTemplate.duplicatePrompt', "Enter the id of the new Template (a-z, 0-9, '-')."),
+			value: `${templateId}-copy`.slice(0, 63),
+			validateInput: async value => {
+				if (!GITHUB_ACTIONS_TEMPLATE_ID.test(value)) {
+					return localize('primitiveAppEditor.githubActionsTemplate.invalidId', "The id must match {0}.", GITHUB_ACTIONS_TEMPLATE_ID.source);
+				}
+				return this.githubActionsTemplates.registry.entries.some(entry => entry.id === value) ? localize('primitiveAppEditor.githubActionsTemplate.takenId', "The id is already registered (built-in ids are reserved).") : undefined;
+			},
+		});
+		if (newId === undefined) {
+			return false;
+		}
+		try {
+			const duplicated = await this.githubActionsTemplates.duplicate(templateId, newId);
+			this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.githubActionsTemplate.duplicated', "GitHub Actions Template '{0}' was created from '{1}'.", duplicated.id, templateId));
+			await this.open({ kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.User, duplicated.id) }, duplicated.label);
+			return true;
+		} catch (error) {
+			this.reportGitHubActionsTemplateError(error);
+			throw error;
+		}
+	}
+
+	async deleteGitHubActionsTemplate(templateId: string): Promise<boolean> {
+		const result = await this.dialogService.confirm({
+			message: localize('primitiveAppEditor.githubActionsTemplate.deleteMessage', "Delete the GitHub Actions Template '{0}'?", templateId),
+			detail: localize('primitiveAppEditor.githubActionsTemplate.deleteDetail', "Already scaffolded Workflow files are not affected."),
+			primaryButton: localize('primitiveAppEditor.githubActionsTemplate.delete', "Delete"),
+			type: 'warning',
+		});
+		if (!result.confirmed) {
+			return false;
+		}
+		try {
+			await this.githubActionsTemplates.delete(templateId);
+			this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.githubActionsTemplate.deleted', "GitHub Actions Template '{0}' was deleted.", templateId));
+			return true;
+		} catch (error) {
+			this.reportGitHubActionsTemplateError(error);
+			throw error;
+		}
+	}
+
+	async scaffoldGitHubActionsWorkflow(): Promise<boolean> {
+		const { result, log } = await this.githubActionsScaffold.scaffold();
+		for (const line of log) {
+			this.output.append(BottomPanelView.BuildLog, line, result.success ? BottomPanelSeverity.Info : BottomPanelSeverity.Error);
+		}
+		if (!result.success) {
+			for (const diagnostic of result.diagnostics) {
+				this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.githubActionsScaffold.diagnostic', "GitHub Actions Scaffold: {0}: {1}", diagnostic.path, diagnostic.reason), BottomPanelSeverity.Error);
+			}
+		}
+		return result.success;
+	}
+
+	async openGeneratedWorkflow(resource: URI): Promise<void> {
+		await this.editorService.openEditor({ resource });
+	}
+
+	async copyToClipboard(text: string): Promise<void> {
+		await this.clipboardService.writeText(text);
 	}
 
 	getDeployTemplateRegistry(): IDeployTemplateRegistry {

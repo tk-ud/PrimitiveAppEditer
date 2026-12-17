@@ -13,6 +13,9 @@ import { DeployHost, IDeployTemplateRegistry } from './deployProjection.js';
 import { IAsset } from './assetRegistry.js';
 import { IAssetPreview } from './assetEditor.js';
 import { DeployTemplateService } from './deployTemplateService.js';
+import { IGitHubActionsTemplateRegistry } from './githubActionsTemplate.js';
+import { GitHubActionsTemplateService } from './githubActionsTemplateService.js';
+import { GitHubActionsScaffoldSurfaceModel } from './githubActionsTemplateUi.js';
 import { IDynamicResolveContext } from './dynamicResolve.js';
 import { IFunctionExecutorCatalog } from './functionRegistry.js';
 import { ProjectOpenSession } from './projectOpenSession.js';
@@ -131,6 +134,47 @@ export interface IPrimitiveAppEditorService {
 
 	/** Asks for confirmation and deletes the user Template. Resolves `false` when cancelled. The Selection is not rewritten. */
 	deleteDeployTemplate(templateId: string): Promise<boolean>;
+
+	/** The Editor-wide GitHub Actions Template Registry as of now (built-in + user Templates; replaced on every Mutation). */
+	getGitHubActionsTemplateRegistry(): IGitHubActionsTemplateRegistry;
+
+	/** The GitHub Actions Template Service: the only Mutation path of the Editor-wide GitHub Actions Template Registry. */
+	readonly githubActionsTemplates: GitHubActionsTemplateService;
+
+	/** Fires when the Editor-wide GitHub Actions Template Registry changed (create / edit / duplicate / delete / load). */
+	readonly onDidChangeGitHubActionsTemplates: Event<void>;
+
+	/**
+	 * The GitHub Actions Scaffold Surface model of the open Project. Its Scaffold Selection is in memory only and is
+	 * dropped on Project switch / Close.
+	 */
+	readonly githubActionsScaffold: GitHubActionsScaffoldSurfaceModel;
+
+	/**
+	 * Saves the GitHub Actions Template Editor draft through the GitHub Actions Template Service: a new Template for
+	 * the `new` tab, else the user Template of `tabUuid`. Template Validation failures go to the Bottom Panel
+	 * Diagnostics (Key Path and reason) and are rethrown; nothing is written then.
+	 */
+	saveGitHubActionsTemplate(tabUuid: string, body: unknown): Promise<void>;
+
+	/** Asks for a new id (Quick Input) and duplicates the Template (built-in or user). Resolves `false` when cancelled. */
+	duplicateGitHubActionsTemplate(templateId: string): Promise<boolean>;
+
+	/** Asks for confirmation (dialog) and deletes the user Template. Resolves `false` when cancelled. */
+	deleteGitHubActionsTemplate(templateId: string): Promise<boolean>;
+
+	/**
+	 * The explicit Scaffold action of the Scaffold Surface: writes the Workflow file through the Scaffold Service and
+	 * records the Scaffold Log (Build Log) and the failure reasons (Diagnostics). Runs no git / GitHub operation.
+	 * Resolves whether the file was created.
+	 */
+	scaffoldGitHubActionsWorkflow(): Promise<boolean>;
+
+	/** Opens a generated Workflow file in the Code Editor. */
+	openGeneratedWorkflow(resource: URI): Promise<void>;
+
+	/** Copies text (the `readme_example`) to the clipboard; nothing is written to the Application README. */
+	copyToClipboard(text: string): Promise<void>;
 
 	/**
 	 * Destructive confirmation of a Data Grid Delete Row (Editor UI 6) through the Workbench dialog; `rowLabel` is

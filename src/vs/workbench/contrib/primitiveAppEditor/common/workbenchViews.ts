@@ -18,6 +18,8 @@ import { buildExportTabUuid, IDeployTemplateListing } from './buildExportConfigu
 import { deployTemplateTabUuid, NEW_DEPLOY_TEMPLATE_TAB } from './deployTemplateService.js';
 import { debugViewerTabUuid } from './debugViewer.js';
 import { DeployTemplateOrigin } from './deployProjection.js';
+import { GitHubActionsTemplateOrigin } from './githubActionsTemplate.js';
+import { GITHUB_ACTIONS_SCAFFOLD_TAB, gitHubActionsTemplateKey, gitHubActionsTemplateTabUuid, IGitHubActionsTemplateListing, NEW_GITHUB_ACTIONS_TEMPLATE_TAB } from './githubActionsTemplateUi.js';
 import { functionGraphTabUuid } from './functionGraph.js';
 import { getRegistryDisplayText } from './registryIdentity.js';
 import { RegistryDefinitionKind } from './registryEditor.js';
@@ -114,12 +116,14 @@ export const enum EditorTabKind {
 	DebugViewer = 'debug_viewer',
 	BuildExport = 'build_export',
 	DeployTemplateEditor = 'deploy_template_editor',
+	GitHubActionsTemplateEditor = 'github_actions_template_editor',
+	GitHubActionsScaffold = 'github_actions_scaffold',
 }
 
 export const editorTabKinds: readonly EditorTabKind[] = Object.freeze([
 	EditorTabKind.CodeEditor, EditorTabKind.RegistryEditor, EditorTabKind.DataEditor, EditorTabKind.FunctionGraph,
 	EditorTabKind.RendererEditor, EditorTabKind.AssetEditor, EditorTabKind.DebugViewer, EditorTabKind.BuildExport,
-	EditorTabKind.DeployTemplateEditor,
+	EditorTabKind.DeployTemplateEditor, EditorTabKind.GitHubActionsTemplateEditor, EditorTabKind.GitHubActionsScaffold,
 ]);
 
 /**
@@ -140,6 +144,8 @@ export function editorTabKindOf(target: DataEditorTarget): EditorTabKind {
 		case DataEditorTarget.AssetEditor: return EditorTabKind.AssetEditor;
 		case DataEditorTarget.BuildExport: return EditorTabKind.BuildExport;
 		case DataEditorTarget.DeployTemplateEditor: return EditorTabKind.DeployTemplateEditor;
+		case DataEditorTarget.GitHubActionsTemplateEditor: return EditorTabKind.GitHubActionsTemplateEditor;
+		case DataEditorTarget.GitHubActionsScaffold: return EditorTabKind.GitHubActionsScaffold;
 	}
 }
 
@@ -271,6 +277,12 @@ export interface ISideBarNode {
 	readonly deployTemplateId?: string;
 	/** Row actions of a Deploy Template node (Duplicate any Valid Template; Delete a user Template). */
 	readonly deployTemplateActions?: readonly DeployTemplateAction[];
+	/** Selecting the node writes this GitHub Actions Template key (`origin:id`) to the Selection the Inspector shows. */
+	readonly githubActionsTemplateKey?: string;
+	/** The Template id of a GitHub Actions Template node (the row actions' target). */
+	readonly githubActionsTemplateId?: string;
+	/** Row actions of a GitHub Actions Template node (Duplicate any Valid Template; Delete a user Template). */
+	readonly githubActionsTemplateActions?: readonly DeployTemplateAction[];
 	/** Registry Group Context Action New (Editor UI 9): the kind of definition the group creates. Absent: no New (Function). */
 	readonly create?: RegistryDefinitionKind;
 	readonly open?: SideBarOpen;
@@ -295,6 +307,8 @@ export interface ISideBarContext {
 	readonly rootName: string;
 	/** The Editor-wide Deploy Template Registry as listed in the Build view (builtin / user / Invalid). */
 	readonly deployTemplates?: readonly IDeployTemplateListing[];
+	/** The Editor-wide GitHub Actions Template Registry as listed in the Build view (builtin / user / Invalid). */
+	readonly githubActionsTemplates?: readonly IGitHubActionsTemplateListing[];
 }
 
 function node(id: string, label: string, extra: Partial<Omit<ISideBarNode, 'id' | 'label' | 'children'>> = {}, children: readonly ISideBarNode[] = []): ISideBarNode {
@@ -465,6 +479,20 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 					]),
 					open: tab(DataEditorTarget.DeployTemplateEditor, deployTemplateTabUuid(entry.origin, entry.id)),
 				})).concat([node('build:new-template', localize('primitiveAppEditor.sideBar.newDeployTemplate', "New Deploy Template"), { open: tab(DataEditorTarget.DeployTemplateEditor, NEW_DEPLOY_TEMPLATE_TAB) })])),
+				group('build:github-actions-templates', localize('primitiveAppEditor.sideBar.githubActionsTemplates', "GitHub Actions Templates"), (context.githubActionsTemplates ?? []).map(entry => node(`build-github-actions-template:${entry.origin}:${entry.id}`, entry.label, {
+					description: entry.valid ? githubActionsTemplateOriginLabel(entry.origin) : localize('primitiveAppEditor.sideBar.githubActionsTemplateInvalid', "Invalid"),
+					githubActionsTemplateKey: gitHubActionsTemplateKey(entry.origin, entry.id),
+					githubActionsTemplateId: entry.id,
+					githubActionsTemplateActions: Object.freeze([
+						...entry.valid ? [DeployTemplateAction.Duplicate] : [],
+						...entry.origin === GitHubActionsTemplateOrigin.User ? [DeployTemplateAction.Delete] : [],
+					]),
+					open: tab(DataEditorTarget.GitHubActionsTemplateEditor, gitHubActionsTemplateTabUuid(entry.origin, entry.id)),
+				})).concat([
+					node('build:new-github-actions-template', localize('primitiveAppEditor.sideBar.newGitHubActionsTemplate', "New GitHub Actions Template"), { open: tab(DataEditorTarget.GitHubActionsTemplateEditor, NEW_GITHUB_ACTIONS_TEMPLATE_TAB) }),
+					// Listed with the Ready Project only (every tree is empty without one), so the Scaffold is never offered without a Project.
+					node('build:github-actions-scaffold', localize('primitiveAppEditor.sideBar.githubActionsScaffold', "Scaffold Workflow"), { open: tab(DataEditorTarget.GitHubActionsScaffold, GITHUB_ACTIONS_SCAFFOLD_TAB) }),
+				])),
 				node('build:log', localize('primitiveAppEditor.sideBar.buildLog', "Build Log"), { open: Object.freeze({ kind: 'panel', view: BottomPanelView.BuildLog }) }),
 			]);
 	}
@@ -473,7 +501,7 @@ export function createSideBarTree(item: ActivityBarItem, context: ISideBarContex
 /** One-per-project tabs (Function Graph / Debug Viewer / Build / Export Configuration) keep their kind title. */
 function isSingletonEditorTab(target: DataEditorTarget): boolean {
 	const kind = editorTabKindOf(target);
-	return kind === EditorTabKind.FunctionGraph || kind === EditorTabKind.DebugViewer || kind === EditorTabKind.BuildExport;
+	return kind === EditorTabKind.FunctionGraph || kind === EditorTabKind.DebugViewer || kind === EditorTabKind.BuildExport || kind === EditorTabKind.GitHubActionsScaffold;
 }
 
 /**
@@ -486,7 +514,7 @@ export function findEditorTabLabel(nodes: readonly ISideBarNode[], target: DataE
 	for (const candidate of nodes) {
 		const open = candidate.open;
 		if (open?.kind === 'tab' && open.target === target && open.uuid.toLowerCase() === wanted
-			&& (candidate.uuid?.toLowerCase() === wanted || candidate.deployTemplateId !== undefined)) {
+			&& (candidate.uuid?.toLowerCase() === wanted || candidate.deployTemplateId !== undefined || candidate.githubActionsTemplateKey !== undefined)) {
 			return candidate.label;
 		}
 		const found = findEditorTabLabel(candidate.children, target, uuid);
@@ -549,6 +577,10 @@ export function retitleEditorTabs<T extends IRetitlableEditorTab>(context: ISide
 
 function deployTemplateOriginLabel(origin: DeployTemplateOrigin): string {
 	return origin === DeployTemplateOrigin.Builtin ? localize('primitiveAppEditor.sideBar.deployTemplateBuiltin', "Built-in") : localize('primitiveAppEditor.sideBar.deployTemplateUser', "User");
+}
+
+function githubActionsTemplateOriginLabel(origin: GitHubActionsTemplateOrigin): string {
+	return origin === GitHubActionsTemplateOrigin.Builtin ? localize('primitiveAppEditor.sideBar.githubActionsTemplateBuiltin', "Built-in") : localize('primitiveAppEditor.sideBar.githubActionsTemplateUser', "User");
 }
 
 function dataEntryChildren(data: IDataEditorContext, section: DataEditorSection): ISideBarNode[] {
@@ -635,9 +667,15 @@ export function subscribeInspectorRevealTriggers(views: WorkbenchViewsModel, rev
 			reveal();
 		}
 	});
+	const offGitHubActionsTemplate = views.githubActionsTemplateSelection.onDidChange(key => {
+		if (key !== undefined) {
+			reveal();
+		}
+	});
 	return () => {
 		offSelection();
 		offTemplate();
+		offGitHubActionsTemplate();
 	};
 }
 
@@ -686,6 +724,11 @@ export class WorkbenchViewsModel {
 	 * exclusive with {@link selection}: the Inspector shows whichever was selected last.
 	 */
 	readonly deployTemplateSelection = new DeployTemplateSelection();
+	/**
+	 * The selected GitHub Actions Template (`origin:id` key of the Editor-wide GitHub Actions Template Registry). Exclusive
+	 * with {@link selection} and {@link deployTemplateSelection}: the Inspector shows whichever was selected last.
+	 */
+	readonly githubActionsTemplateSelection = new DeployTemplateSelection();
 	readonly tabs = new DataEditorTabs();
 
 	private readyProject: string | undefined;
@@ -695,6 +738,12 @@ export class WorkbenchViewsModel {
 		this.selection.onDidChange(selected => {
 			if (selected !== undefined) {
 				this.deployTemplateSelection.select(undefined);
+				this.githubActionsTemplateSelection.select(undefined);
+			}
+		});
+		this.deployTemplateSelection.onDidChange(templateId => {
+			if (templateId !== undefined) {
+				this.githubActionsTemplateSelection.select(undefined);
 			}
 		});
 	}
@@ -706,6 +755,7 @@ export class WorkbenchViewsModel {
 	resetForProject(): void {
 		this.selection.select(undefined);
 		this.deployTemplateSelection.select(undefined);
+		this.githubActionsTemplateSelection.select(undefined);
 		this.tabs.clear();
 	}
 
@@ -732,12 +782,24 @@ export class WorkbenchViewsModel {
 		this.deployTemplateSelection.select(templateId);
 	}
 
+	/** Selects a GitHub Actions Template (`origin:id`; clears the Registry and Deploy Template Selections) or clears it. */
+	selectGitHubActionsTemplate(key: string | undefined): void {
+		if (key !== undefined) {
+			this.selection.select(undefined);
+			this.deployTemplateSelection.select(undefined);
+		}
+		this.githubActionsTemplateSelection.select(key);
+	}
+
 	/** Tree / List Select -> Registry Driven Inspector Update + Optional Editor Area Open. */
 	activate(target: ISideBarNode): SideBarActivation {
-		if (target.deployTemplateId !== undefined) {
+		if (target.githubActionsTemplateKey !== undefined) {
+			this.selectGitHubActionsTemplate(target.githubActionsTemplateKey);
+		} else if (target.deployTemplateId !== undefined) {
 			this.selectDeployTemplate(target.deployTemplateId);
 		} else if (target.selection) {
 			this.deployTemplateSelection.select(undefined);
+			this.githubActionsTemplateSelection.select(undefined);
 			this.selection.select(target.selection);
 		}
 		return target.open ? this.open(target.open) : { kind: 'none' };

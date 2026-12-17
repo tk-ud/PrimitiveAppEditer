@@ -103,6 +103,10 @@ export const enum DataEditorTarget {
 	BuildExport = 'build_export',
 	/** Deploy Template Editor of one Editor-wide Template (build.deploy-template-registrar); the uuid is the Template id. */
 	DeployTemplateEditor = 'deploy_template_editor',
+	/** GitHub Actions Template Editor of one Editor-wide Template (github-actions.template-ui); the uuid is derived from origin:id. */
+	GitHubActionsTemplateEditor = 'github_actions_template_editor',
+	/** GitHub Actions Scaffold Surface of the open Project (github-actions.template-ui). */
+	GitHubActionsScaffold = 'github_actions_scaffold',
 }
 
 export interface IDataEditorEntry {

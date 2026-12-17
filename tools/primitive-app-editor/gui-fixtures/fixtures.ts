@@ -32,6 +32,8 @@ import { IBuildAuthoringData, IBuildRawDataTable } from '../../../src/vs/workben
 import { BUILTIN_DEPLOY_TEMPLATE_DOCUMENT, BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplate, parseDeployTemplate, serializeDeployTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployProjection.js';
 import { DeployTemplateFileStore } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateFileStore.js';
 import { DeployTemplateService, InMemoryDeployTemplateStore, templateBody } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/deployTemplateService.js';
+import { BUILTIN_DIRECTORY_TREE_PROJECTION_TEMPLATE, serializeGitHubActionsTemplate } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/githubActionsTemplate.js';
+import { createGitHubActionsTemplateFileStore, GitHubActionsTemplateService, IGitHubActionsTemplateStore } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/githubActionsTemplateService.js';
 import { EditorDdlMigrator } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdl.js';
 import { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
 import { FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
@@ -108,9 +110,10 @@ export const enum ProfileName {
 	Clean = 'clean',
 	InvalidTemplate = 'invalid-template',
 	TimezoneTokyo = 'timezone-tokyo',
+	InvalidGitHubActionsTemplate = 'invalid-github-actions-template',
 }
 
-export const profileNames: readonly ProfileName[] = Object.freeze([ProfileName.Clean, ProfileName.InvalidTemplate, ProfileName.TimezoneTokyo]);
+export const profileNames: readonly ProfileName[] = Object.freeze([ProfileName.Clean, ProfileName.InvalidTemplate, ProfileName.TimezoneTokyo, ProfileName.InvalidGitHubActionsTemplate]);
 
 /** The Workbench user settings file of a user-data-dir (default profile). */
 export const USER_SETTINGS_PATH = ['User', 'settings.json'] as const;
@@ -123,6 +126,12 @@ export const DEPLOY_TEMPLATE_STORE_PATH = ['User', 'globalStorage', 'primitive-a
 
 /** The id / storage name of the schema-violating user Template of profile `invalid-template`. */
 export const INVALID_TEMPLATE_ID = 'fixture-invalid-template';
+
+/** Where the Workbench keeps the Editor-wide GitHub Actions Template Registry inside a user-data-dir (GitHub Actions Template.md §4). */
+export const GITHUB_ACTIONS_TEMPLATE_STORE_PATH = ['User', 'globalStorage', 'primitive-app-editor', 'github-actions-templates'] as const;
+
+/** The id / storage name of the schema-violating user Template of profile `invalid-github-actions-template`. */
+export const INVALID_GITHUB_ACTIONS_TEMPLATE_ID = 'fixture-invalid-github-actions-template';
 
 // #endregion
 
@@ -148,6 +157,9 @@ export interface IFixtureManifest {
 		readonly name: ProfileName;
 		readonly deploy_template_store: string;
 		readonly templates: Readonly<Record<string, string>>;
+		/** The GitHub Actions Template store and its documents (profile `invalid-github-actions-template` only). */
+		readonly github_actions_template_store?: string;
+		readonly github_actions_templates?: Readonly<Record<string, string>>;
 		/** Workbench user settings written to `User/settings.json` (only profiles that set any, e.g. `timezone-tokyo`). */
 		readonly settings?: Readonly<Record<string, unknown>>;
 	};
@@ -755,12 +767,44 @@ export function invalidTemplateDocument(): string {
 	return lines.join('\n');
 }
 
+function gitHubActionsTemplateStore(fileService: FileService, userDataDir: URI): IGitHubActionsTemplateStore {
+	// The store directory is <globalStorageHome>/primitive-app-editor/github-actions-templates (GITHUB_ACTIONS_TEMPLATE_STORE_PATH).
+	return createGitHubActionsTemplateFileStore(fileService, joinPath(userDataDir, 'User', 'globalStorage'));
+}
+
+/**
+ * A schema-violating GitHub Actions Template document: the built-in Directory Tree Projection under a new id whose
+ * Workflow lacks the top-level `permissions` (GitHub Actions Template.md §3.2), so the Registry lists it Invalid at
+ * `github_actions_template.workflow.permissions`. GitHubActionsTemplateService would never save it, so it is written
+ * to the store location directly (GUI Debug Tool.md §17 negative fixture exception; only the Template Registry location).
+ */
+export function invalidGitHubActionsTemplateDocument(): string {
+	const lines = BUILTIN_DIRECTORY_TREE_PROJECTION_TEMPLATE.workflow.split('\n');
+	const permissions = lines.indexOf('permissions: {}');
+	if (permissions < 0) {
+		throw new Error('gui-fixtures: the built-in GitHub Actions Template layout changed; cannot derive the invalid Template');
+	}
+	lines.splice(permissions, 1);
+	return serializeGitHubActionsTemplate({
+		...BUILTIN_DIRECTORY_TREE_PROJECTION_TEMPLATE,
+		id: INVALID_GITHUB_ACTIONS_TEMPLATE_ID,
+		label: 'Fixture Invalid GitHub Actions Template',
+		workflow_file: `${INVALID_GITHUB_ACTIONS_TEMPLATE_ID}.yml`,
+		workflow: lines.join('\n'),
+	});
+}
+
 async function writeProfile(fileService: FileService, userDataDir: URI, profile: ProfileName): Promise<IFixtureManifest['profile']> {
 	await fileService.createFolder(userDataDir);
 	const templates: Record<string, string> = {};
 	if (profile === ProfileName.InvalidTemplate) {
 		await deployTemplateStore(fileService, userDataDir).write(INVALID_TEMPLATE_ID, invalidTemplateDocument());
 		templates[INVALID_TEMPLATE_ID] = `${INVALID_TEMPLATE_ID}.yml`;
+	}
+	const githubActionsTemplates: Record<string, string> = {};
+	if (profile === ProfileName.InvalidGitHubActionsTemplate) {
+		await gitHubActionsTemplateStore(fileService, userDataDir).write(INVALID_GITHUB_ACTIONS_TEMPLATE_ID, invalidGitHubActionsTemplateDocument());
+		githubActionsTemplates[INVALID_GITHUB_ACTIONS_TEMPLATE_ID] = `${INVALID_GITHUB_ACTIONS_TEMPLATE_ID}.yml`;
 	}
 	let settings: Record<string, unknown> | undefined;
 	if (profile === ProfileName.TimezoneTokyo) {
@@ -780,7 +824,19 @@ async function writeProfile(fileService: FileService, userDataDir: URI, profile:
 	if (JSON.stringify(user.map(entry => ({ id: entry.id, valid: entry.valid }))) !== JSON.stringify(expected)) {
 		throw new Error(`gui-fixtures: profile '${profile}' Template Registry is ${JSON.stringify(user)}`);
 	}
-	return { name: profile, deploy_template_store: DEPLOY_TEMPLATE_STORE_PATH.join('/'), templates, ...(settings ? { settings } : {}) };
+	// The GitHub Actions Template Registry: empty except for invalid-github-actions-template (exactly one Invalid user Template).
+	const githubActionsService = new GitHubActionsTemplateService(gitHubActionsTemplateStore(fileService, userDataDir));
+	await githubActionsService.load();
+	const githubActionsUser = githubActionsService.registry.entries.filter(entry => entry.origin === 'user');
+	const githubActionsExpected = profile === ProfileName.InvalidGitHubActionsTemplate ? [{ id: INVALID_GITHUB_ACTIONS_TEMPLATE_ID, valid: false, path: 'github_actions_template.workflow.permissions' }] : [];
+	if (JSON.stringify(githubActionsUser.map(entry => ({ id: entry.id, valid: entry.valid, path: entry.path }))) !== JSON.stringify(githubActionsExpected)) {
+		throw new Error(`gui-fixtures: profile '${profile}' GitHub Actions Template Registry is ${JSON.stringify(githubActionsUser)}`);
+	}
+	return {
+		name: profile, deploy_template_store: DEPLOY_TEMPLATE_STORE_PATH.join('/'), templates,
+		...(profile === ProfileName.InvalidGitHubActionsTemplate ? { github_actions_template_store: GITHUB_ACTIONS_TEMPLATE_STORE_PATH.join('/'), github_actions_templates: githubActionsTemplates } : {}),
+		...(settings ? { settings } : {}),
+	};
 }
 
 // #endregion
@@ -920,6 +976,8 @@ export interface IFixtureInspection {
 	/** Valid Function Definition Declarations found by the Function Scan (`source:name:executor`; not registered here). */
 	readonly declarations: readonly string[];
 	readonly profileTemplates?: readonly { readonly id: string; readonly origin: string; readonly valid: boolean }[];
+	/** The GitHub Actions Template Registry of the profile as GitHubActionsTemplateService lists it. */
+	readonly profileGitHubActionsTemplates?: readonly { readonly id: string; readonly origin: string; readonly valid: boolean }[];
 	/**
 	 * The existing Build Validation (Build Export Surface model, every item of the Working Directory selected as the
 	 * Workbench initializes it) with the built-in Deploy Template: `valid`, or the rejecting stage and diagnostics.
@@ -1061,10 +1119,14 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 			const buildValidation = await validateBuildWithBuiltinTemplate(authoring);
 			const buildDependencies = await buildDependenciesWithBuiltinTemplate(authoring);
 			let profileTemplates: IFixtureInspection['profileTemplates'];
+			let profileGitHubActionsTemplates: IFixtureInspection['profileGitHubActionsTemplates'];
 			if (profileDirectory) {
 				const service = new DeployTemplateService(deployTemplateStore(fileService, URI.file(resolve(profileDirectory))));
 				await service.load();
 				profileTemplates = service.registry.entries.map(entry => ({ id: entry.id, origin: entry.origin, valid: entry.valid }));
+				const githubActions = new GitHubActionsTemplateService(gitHubActionsTemplateStore(fileService, URI.file(resolve(profileDirectory))));
+				await githubActions.load();
+				profileGitHubActionsTemplates = githubActions.registry.entries.map(entry => ({ id: entry.id, origin: entry.origin, valid: entry.valid }));
 			}
 			return {
 				manifest,
@@ -1087,6 +1149,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				programs: (project.functionScan?.programs ?? []).map(program => program.path),
 				declarations: (project.functionScan?.declarations ?? []).map(declaration => `${declaration.source}:${declaration.name}:${declaration.executor}`),
 				...(profileTemplates ? { profileTemplates } : {}),
+				...(profileGitHubActionsTemplates ? { profileGitHubActionsTemplates } : {}),
 				buildValidation,
 				...(buildDependencies ? { buildDependencies } : {}),
 			};
@@ -1238,12 +1301,13 @@ export async function generateFixturePlan(plan: IFixturePlan, root: string): Pro
 // #region CLI
 
 export const USAGE = [
-	'usage: generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo]',
+	'usage: generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo|invalid-github-actions-template]',
 	'       generate.ts --plan <fixture-plan.json> <new-empty-root>',
 	`  fixtures: ${fixtureNames.join(' | ')}`,
 	'  --profile       also create a new user-data-dir profile (default kind: clean)',
 	'  --profile-kind  profile kind (clean = empty Editor-wide Template Registry, invalid-template = one schema-violating user Template,',
-	'                  timezone-tokyo = clean + display time zone Asia/Tokyo in User/settings.json)',
+	'                  timezone-tokyo = clean + display time zone Asia/Tokyo in User/settings.json,',
+	'                  invalid-github-actions-template = clean + one schema-violating user GitHub Actions Template)',
 	'  --plan          generate every Fixture / profile of a Fixture Plan (GUI Debug Tool --fixture-plan) into a new root:',
 	'                  <root>/<checkpoint id>/<fixture>[+<profile>] (manifest records the checkpoint), <root>/<fixture>+<profile>.user-data',
 	'  The output directories must not exist yet; nothing is ever overwritten.',
