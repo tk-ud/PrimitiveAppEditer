@@ -138,6 +138,8 @@ export interface IReport {
 	checks: ICheck[];
 	scenarios: Record<string, unknown>[];
 	result: 'PASS' | 'FAIL' | 'NOT EXECUTED';
+	/** Temporary branch cleanup; recorded separately and never part of `result`. */
+	cleanup?: { ok: boolean; leftover_branches: string[]; detail: string };
 }
 
 export function writeReport(path: string, report: IReport): void {
@@ -604,11 +606,19 @@ class Verification {
 		this.check('8 readme_example jq examples run on the updated directory.json with the expected output', results.length === examples.length * 3 && results.every(result => result.ok) && results.some(result => result.lines > 0), `${results.filter(result => result.ok).length}/${results.length}`);
 	}
 
-	async cleanup(): Promise<void> {
+	/**
+	 * Deletes the temporary non-default branch (a ref deletion through git, never a force push). Cleanup is housekeeping outside
+	 * the §10 verification contract: its outcome is recorded in `report.cleanup` (with any leftover branch for the Owner to delete)
+	 * and does not change the verification result.
+	 */
+	async cleanup(): Promise<NonNullable<IReport['cleanup']>> {
 		try {
-			if (this.pushedOther.length > 0) {
-				await this.api('DELETE', `/repos/${this.config.repository}/git/refs/heads/${encodeURIComponent(this.otherBranch)}`, undefined, true);
-			}
+			if (this.pushedOther.length === 0) { return { ok: true, leftover_branches: [], detail: 'no temporary branch was pushed' }; }
+			const deleted = this.gitRaw(['push', '--porcelain', 'origin', '--delete', `refs/heads/${this.otherBranch}`]);
+			const leftover = this.remoteTip(this.otherBranch) !== undefined;
+			return { ok: !leftover, leftover_branches: leftover ? [this.otherBranch] : [], detail: leftover ? `git push --delete failed: ${deleted.stderr.replaceAll(this.config.token, '***').trim()}` : `deleted ${this.otherBranch}` };
+		} catch (error) {
+			return { ok: false, leftover_branches: [this.otherBranch], detail: String(error instanceof Error ? error.message : error).replaceAll(this.config.token, '***') };
 		} finally {
 			rmSync(this.work, { recursive: true, force: true });
 		}
@@ -636,7 +646,8 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<number
 		report.checks.push({ name: 'verification aborted', ok: false, detail: String(error instanceof Error ? error.message : error).replaceAll(config.config.token, '***') });
 		console.log(`FAIL  verification aborted - ${error}`);
 	} finally {
-		await verification.cleanup().catch(error => report.checks.push({ name: 'cleanup', ok: false, detail: String(error) }));
+		report.cleanup = await verification.cleanup();
+		if (!report.cleanup.ok) { console.log(`WARN  cleanup (not part of the verification result) - leftover ${report.cleanup.leftover_branches.join(', ')}: ${report.cleanup.detail}`); }
 	}
 	report.result = report.checks.length > 0 && report.checks.every(check => check.ok) ? 'PASS' : 'FAIL';
 	report.finished_at = new Date().toISOString();
