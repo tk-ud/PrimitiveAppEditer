@@ -6,7 +6,7 @@ It is a separate CLI from the GUI Debug Tool: the GUI Debug Tool never creates o
 ```
 npm ci --ignore-scripts
 npm rebuild @vscode/sqlite3          # Node.js build of the native SQLite binding
-node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo]
+node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts <fixture> <new-empty-dir> [--profile <user-data-dir>] [--profile-kind clean|invalid-template|timezone-tokyo|invalid-github-actions-template]
 node --experimental-strip-types tools/primitive-app-editor/gui-fixtures/generate.ts --plan <fixture-plan.json> <new-empty-root>
 ```
 
@@ -31,7 +31,7 @@ The repository TypeScript compiler is started as `<node> node_modules/typescript
 
 ## Rules
 
-- Built only through the existing Services: `openProjectDirectory` (with the same Open steps as the Workbench `ProjectOpenSession`), `RegistryService` (table / enum / relation), `RawDataService`, the `function_registry` / `renderer_registry` statements of the Function / Renderer Primitive Catalog modules (`getFunctionRegistryInsert` rejects an executor not in Code), `FunctionBindingService`, `FunctionDependencyService`, `RendererBindingService`, and `DeployTemplateFileStore` + `DeployTemplateService` for a profile. No hand-written SQL touches `project.sqlite`.
+- Built only through the existing Services: `openProjectDirectory` (with the same Open steps as the Workbench `ProjectOpenSession`), `RegistryService` (table / enum / relation), `RawDataService`, the `function_registry` / `renderer_registry` statements of the Function / Renderer Primitive Catalog modules (`getFunctionRegistryInsert` rejects an executor not in Code), `FunctionBindingService`, `FunctionDependencyService`, `RendererBindingService`, and `DeployTemplateFileStore` + `DeployTemplateService` and the GitHub Actions Template file store + `GitHubActionsTemplateService` for a profile. No hand-written SQL touches `project.sqlite`.
 - UUIDs and timestamps are fixed (`00000000-0000-4000-8000-…`, `2026-11-01T00:00:00.000Z`, Editor DDL `applied_at` included); a Service that tries to generate a UUID fails the run. The same input yields the same fixture.
 - `<new-empty-dir>` and the `--profile` directory must not exist (an existing directory, even an empty one, a file or a symbolic link is refused with exit code 2 before anything is written). A failed generation removes what it created.
 - Every Function Binding a fixture creates declares `execution.contexts` explicitly through `FunctionBindingService` (App Editer.md §19 Execution Context): a Build that includes a binding without contexts is rejected ("execution context undefined"). The seeded-project bindings B1 / B2 / B3 use `[backend]` (the generated C# API), so the function_output dependency B1 -> B2 keeps B2's contexts inside B1's.
@@ -60,6 +60,8 @@ The goblin image is written to `assets/image/` because that is the image categor
 | `clean` (default) | an empty user-data-dir: the Editor-wide Template Registry has only the built-in Template |
 | `invalid-template` | one schema-violating user Template (`fixture-invalid-template`: `ui.host_port` = `api.host_port`) written directly to the DeployTemplateFileStore location `User/globalStorage/primitive-app-editor/deploy-templates/` (§17 negative fixture exception; DeployTemplateService would never save it). DeployTemplateService lists it `Invalid` |
 | `timezone-tokyo` | `clean` + `User/settings.json` with the display time zone `"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo"` (Editor UI.md §6 Date / Timestamp Input); recorded as `profile.settings` in the manifest. Add the Workbench launch settings of §17 (`files.simpleDialog.enable`, `window.dialogStyle`) to this same file when the run needs them |
+
+| `invalid-github-actions-template` | `clean` + one schema-violating user GitHub Actions Template (`fixture-invalid-github-actions-template`: the built-in Directory Tree Projection Workflow without its top-level `permissions`) written directly to the GitHub Actions Template store `User/globalStorage/primitive-app-editor/github-actions-templates/` (GitHub Actions Template.md §4; §17 negative fixture exception, GitHubActionsTemplateService would never save it). GitHubActionsTemplateService lists it `Invalid` at `github_actions_template.workflow.permissions`; recorded as `profile.github_actions_template_store` / `profile.github_actions_templates` in the manifest. The Deploy Template Registry stays empty |
 
 Start the Workbench with `--user-data-dir <user-data-dir>` to use a profile.
 

@@ -241,7 +241,7 @@ export function templateBody(template: IDeployTemplate): Record<string, unknown>
 export const NEW_DEPLOY_TEMPLATE_TAB = '00000000-0000-0000-0000-000000000003';
 
 /** 128 bit FNV-1a style digest (four lanes) of `text`, formatted as an RFC 4122 v4-shaped UUID. */
-function digestUuid(text: string): string {
+export function digestUuid(text: string): string {
 	const lanes = [0x811c9dc5, 0x01000193, 0xdeadbeef, 0x9e3779b9];
 	for (let index = 0; index < text.length; index++) {
 		const code = text.charCodeAt(index);

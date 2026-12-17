@@ -11,6 +11,8 @@ import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
 import { DeployTemplateControlKind, DeployTemplateDraft, draftForNewTemplate, draftForTemplate, findDeployTemplateTabEntry, NEW_DEPLOY_TEMPLATE_TAB } from '../common/deployTemplateService.js';
 import { DebugViewer, DebugViewerOutputOwnership } from '../common/debugViewer.js';
+import { GitHubActionsTemplateOrigin } from '../common/githubActionsTemplate.js';
+import { findGitHubActionsTemplateTabEntry, GitHubActionsTemplateControlKind, gitHubActionsDraftForNewTemplate, gitHubActionsDraftForTemplate, NEW_GITHUB_ACTIONS_TEMPLATE_TAB } from '../common/githubActionsTemplateUi.js';
 import { IDynamicResolveContext } from '../common/dynamicResolve.js';
 import { createRelationSource } from '../common/editorControls.js';
 import { FunctionGraphModel } from '../common/functionGraph.js';
@@ -580,6 +582,225 @@ function renderDeployTemplateEditor(parent: HTMLElement, input: PrimitiveAppEdit
 	validation();
 }
 
+/**
+ * GitHub Actions Template Editor (Editor Area, GitHub Actions Template 5.1 / 5.2): Controls derived from the 3.1 Schema
+ * only, a built-in Template read-only, Save enabled only for a Valid draft (Validation shows the Key Path and reason
+ * here and in the Bottom Panel Diagnostics on Save); the Mutation goes through the GitHub Actions Template Service.
+ */
+function renderGitHubActionsTemplateEditor(parent: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService): void {
+	const root = append(parent, $('div', { 'data-pae-marker': 'github-actions-template.editor' }));
+	const signature = () => {
+		const entry = findGitHubActionsTemplateTabEntry(appEditor.getGitHubActionsTemplateRegistry(), input.uuid);
+		return entry ? JSON.stringify([entry.valid, entry.template, entry.path, entry.diagnostic]) : '';
+	};
+	let shown = signature();
+	drawGitHubActionsTemplateEditor(root, input, appEditor);
+	if (input.uuid === NEW_GITHUB_ACTIONS_TEMPLATE_TAB) {
+		return;
+	}
+	// A Registry change of this tab's Template (saved / deleted / now Invalid) refreshes it; other changes keep the draft.
+	const listener = appEditor.onDidChangeGitHubActionsTemplates(() => {
+		if (!root.isConnected) {
+			listener.dispose();
+			return;
+		}
+		const next = signature();
+		if (next !== shown) {
+			shown = next;
+			clearContents(root);
+			drawGitHubActionsTemplateEditor(root, input, appEditor);
+		}
+	});
+}
+
+function drawGitHubActionsTemplateEditor(root: HTMLElement, input: PrimitiveAppEditorInput, appEditor: IPrimitiveAppEditorService): void {
+	const isNew = input.uuid === NEW_GITHUB_ACTIONS_TEMPLATE_TAB;
+	const entry = isNew ? undefined : findGitHubActionsTemplateTabEntry(appEditor.getGitHubActionsTemplateRegistry(), input.uuid);
+	if (!isNew && !entry) {
+		append(root, $('.pae-empty', undefined, localize('primitiveAppEditor.githubActionsTemplate.unresolved', "Template unresolved: it is not in the Editor GitHub Actions Template Registry.")));
+		return;
+	}
+	const origin = entry?.origin ?? GitHubActionsTemplateOrigin.User;
+	append(root, $('h2', undefined, isNew ? localize('primitiveAppEditor.githubActionsTemplate.newTitle', "New GitHub Actions Template") : entry!.template?.label ?? entry!.id));
+
+	const actions = append(root, $('div', { 'data-pae-marker': 'github-actions-template.actions' }));
+	const button = (marker: string, text: string, onClick: () => void): HTMLButtonElement => {
+		const element = append(actions, $('button', { type: 'button', 'data-pae-marker': marker }, text)) as HTMLButtonElement;
+		element.addEventListener('click', onClick);
+		return element;
+	};
+	const ignore = () => { /* reported to the Bottom Panel Diagnostics */ };
+	const deleteButton = () => {
+		if (entry && origin === GitHubActionsTemplateOrigin.User) {
+			button('github-actions-template.delete', localize('primitiveAppEditor.githubActionsTemplate.deleteAction', "Delete"), () => { appEditor.deleteGitHubActionsTemplate(entry.id).catch(ignore); });
+		}
+	};
+
+	if (entry && !entry.valid) {
+		// An Invalid document is listed with its Key Path and reason; Delete is its only operation.
+		append(root, $('.pae-error', { 'data-pae-marker': 'github-actions-template.invalid', 'data-pae-item': entry.path ?? 'document' }, `${entry.path ? `${entry.path}: ` : ''}${entry.diagnostic ?? ''}`));
+		deleteButton();
+		return;
+	}
+
+	const draft = entry?.template ? gitHubActionsDraftForTemplate(entry.template, origin) : gitHubActionsDraftForNewTemplate();
+	if (draft.readOnly) {
+		append(root, $('p', { 'data-pae-marker': 'github-actions-template.readonly' }, localize('primitiveAppEditor.githubActionsTemplate.readonly', "Built-in Template (read-only). Duplicate it to create an editable Template.")));
+	}
+	const save = draft.readOnly ? undefined : button('github-actions-template.save', localize('primitiveAppEditor.githubActionsTemplate.save', "Save"), () => {
+		appEditor.saveGitHubActionsTemplate(input.uuid, draft.toBody()).then(() => validation(), () => validation());
+	});
+	if (entry) {
+		button('github-actions-template.duplicate', localize('primitiveAppEditor.githubActionsTemplate.duplicateAction', "Duplicate"), () => { appEditor.duplicateGitHubActionsTemplate(entry.id).catch(ignore); });
+		deleteButton();
+	}
+
+	const status = append(root, $('div', { 'data-pae-marker': 'github-actions-template.validation' }));
+	const validation = () => {
+		clearContents(status);
+		const result = draft.validate();
+		status.setAttribute('data-pae-state', result.valid ? 'valid' : 'invalid');
+		if (result.valid) {
+			append(status, $('p', undefined, localize('primitiveAppEditor.githubActionsTemplate.valid', "Valid.")));
+		} else {
+			append(status, $('.pae-error', { 'data-pae-item': result.path }, `${result.path}: ${result.reason}`));
+		}
+		if (save) {
+			save.disabled = !result.valid;
+		}
+	};
+
+	const fields = append(root, $('div', { 'data-pae-marker': 'github-actions-template.fields' }));
+	for (const control of draft.controls()) {
+		const field = append(fields, $('div.pae-field', { 'data-pae-marker': 'github-actions-template.field', 'data-pae-item': control.path }));
+		append(field, $('label', undefined, control.label));
+		const editor = control.kind === GitHubActionsTemplateControlKind.MultilineText
+			? append(field, $('textarea', { rows: '12', spellcheck: 'false', style: 'font-family: var(--monaco-monospace-font); width: 100%;' })) as HTMLTextAreaElement
+			: append(field, $('input', { type: 'text' })) as HTMLInputElement;
+		editor.value = control.value;
+		editor.disabled = control.readonlyReason !== undefined;
+		editor.addEventListener('input', () => {
+			try {
+				draft.set(control.path, editor.value);
+			} catch (error) {
+				appEditor.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+			}
+			validation();
+		});
+	}
+	validation();
+}
+
+/**
+ * GitHub Actions Scaffold Surface (Editor Area, GitHub Actions Template 5.1 / 6 / 8): Template select (Valid built-in +
+ * user), file name (default workflow_file) and the target `.github/workflows/<file>`, the read-only content, the
+ * Scaffold Validation, the explicit Scaffold action, opening the generated file in the Code Editor, and the
+ * readme_example with a Copy action. The Editor runs no git / GitHub operation and never writes a README.
+ */
+function renderGitHubActionsScaffold(parent: HTMLElement, appEditor: IPrimitiveAppEditorService): void {
+	const root = append(parent, $('div', { 'data-pae-marker': 'github-actions-scaffold.surface' }));
+	const model = appEditor.githubActionsScaffold;
+	let generation = 0;
+	const report = (error: unknown) => appEditor.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+	const render = (): void => {
+		const current = ++generation;
+		model.view().then(view => {
+			if (current !== generation) {
+				return;
+			}
+			clearContents(root);
+			append(root, $('h2', undefined, localize('primitiveAppEditor.githubActionsScaffold.title', "Scaffold Workflow")));
+
+			const templateRow = append(root, $('div.pae-field'));
+			append(templateRow, $('label', undefined, localize('primitiveAppEditor.githubActionsScaffold.template', "Template")));
+			const select = append(templateRow, $('select', { 'data-pae-marker': 'github-actions-scaffold.template' })) as HTMLSelectElement;
+			append(select, $('option', { value: '' }, localize('primitiveAppEditor.githubActionsScaffold.chooseTemplate', "Select a Template")));
+			for (const candidate of view.candidates) {
+				const option = append(select, $('option', { value: candidate.key, 'data-pae-item': candidate.key }, `${candidate.label} (${candidate.id})`)) as HTMLOptionElement;
+				option.selected = candidate.key === view.selectedKey;
+			}
+			select.disabled = !view.projectOpen;
+			select.addEventListener('change', () => {
+				try {
+					if (select.value) {
+						model.select(select.value);
+					}
+				} catch (error) {
+					report(error);
+				}
+				render();
+			});
+
+			const fileRow = append(root, $('div.pae-field'));
+			append(fileRow, $('label', undefined, localize('primitiveAppEditor.githubActionsScaffold.fileName', "Workflow file name")));
+			const fileName = append(fileRow, $('input', { type: 'text', 'data-pae-marker': 'github-actions-scaffold.file-name' })) as HTMLInputElement;
+			fileName.value = view.fileName;
+			fileName.disabled = !view.projectOpen || view.selectedKey === undefined;
+			fileName.addEventListener('change', () => {
+				try {
+					model.setFileName(fileName.value);
+				} catch (error) {
+					report(error);
+				}
+				render();
+			});
+			const targetRow = append(root, $('div.pae-field'));
+			append(targetRow, $('label', undefined, localize('primitiveAppEditor.githubActionsScaffold.target', "Target")));
+			append(targetRow, $('code', { 'data-pae-marker': 'github-actions-scaffold.target' }, view.target));
+
+			const status = append(root, $('div', { 'data-pae-marker': 'github-actions-scaffold.validation', 'data-pae-state': view.valid ? 'valid' : 'invalid' }));
+			if (view.valid) {
+				append(status, $('p', undefined, localize('primitiveAppEditor.githubActionsScaffold.valid', "Valid: the Scaffold creates {0}.", view.target)));
+			}
+			for (const diagnostic of view.diagnostics) {
+				append(status, $('.pae-error', { 'data-pae-marker': 'github-actions-scaffold.diagnostic', 'data-pae-item': diagnostic.path }, `${diagnostic.path}: ${diagnostic.reason}`));
+			}
+
+			const actions = append(root, $('div'));
+			const scaffold = append(actions, $('button', { type: 'button', 'data-pae-marker': 'github-actions-scaffold.action' }, localize('primitiveAppEditor.githubActionsScaffold.action', "Scaffold"))) as HTMLButtonElement;
+			scaffold.disabled = !view.canScaffold;
+			scaffold.addEventListener('click', () => {
+				scaffold.disabled = true;
+				appEditor.scaffoldGitHubActionsWorkflow().then(() => render(), error => { report(error); render(); });
+			});
+			const open = append(actions, $('button', { type: 'button', 'data-pae-marker': 'github-actions-scaffold.open' }, localize('primitiveAppEditor.githubActionsScaffold.open', "Open Generated File"))) as HTMLButtonElement;
+			const generated = view.generated;
+			open.disabled = generated === undefined;
+			open.addEventListener('click', () => {
+				if (generated) {
+					appEditor.openGeneratedWorkflow(generated).catch(report);
+				}
+			});
+			append(root, $('p', undefined, localize('primitiveAppEditor.githubActionsScaffold.next', "After the Scaffold, review the file, then commit and push it yourself. The Editor does not run git or GitHub; Repository settings are configured on GitHub.")));
+
+			append(root, $('h3', undefined, localize('primitiveAppEditor.githubActionsScaffold.content', "Content (read-only)")));
+			append(root, $('pre', { 'data-pae-marker': 'github-actions-scaffold.content', style: 'font-family: var(--monaco-monospace-font); white-space: pre; overflow: auto;' }, view.content));
+
+			append(root, $('h3', undefined, localize('primitiveAppEditor.githubActionsScaffold.readme', "Application README")));
+			append(root, $('p', undefined, localize('primitiveAppEditor.githubActionsScaffold.readmeGuide', "Copy this example, add it to the Application README and commit it yourself. The Editor does not write the README.")));
+			append(root, $('pre', { 'data-pae-marker': 'github-actions-scaffold.readme-example', style: 'font-family: var(--monaco-monospace-font); white-space: pre-wrap;' }, view.readmeExample));
+			const copy = append(root, $('button', { type: 'button', 'data-pae-marker': 'github-actions-scaffold.copy' }, localize('primitiveAppEditor.githubActionsScaffold.copy', "Copy"))) as HTMLButtonElement;
+			copy.disabled = view.readmeExample === '';
+			const readme = view.readmeExample;
+			copy.addEventListener('click', () => { appEditor.copyToClipboard(readme).catch(report); });
+		}, error => {
+			if (current === generation) {
+				clearContents(root);
+				append(root, $('.pae-error', undefined, error instanceof Error ? error.message : String(error)));
+			}
+		});
+	};
+	render();
+	// Registry changes (create / edit / delete / load) refresh the open Surface.
+	const listener = appEditor.onDidChangeGitHubActionsTemplates(() => {
+		if (!root.isConnected) {
+			listener.dispose();
+			return;
+		}
+		render();
+	});
+}
+
 function clearContents(element: HTMLElement): void {
 	while (element.firstChild) {
 		element.removeChild(element.firstChild);
@@ -605,6 +826,8 @@ export async function renderEditorSurface(parent: HTMLElement, input: PrimitiveA
 		case DataEditorTarget.FunctionGraph: return renderFunctionGraph(parent, appEditor, context);
 		case DataEditorTarget.BuildExport: return renderBuildExport(parent, appEditor);
 		case DataEditorTarget.DeployTemplateEditor: return renderDeployTemplateEditor(parent, input, appEditor);
+		case DataEditorTarget.GitHubActionsTemplateEditor: return renderGitHubActionsTemplateEditor(parent, input, appEditor);
+		case DataEditorTarget.GitHubActionsScaffold: return renderGitHubActionsScaffold(parent, appEditor);
 		case DataEditorTarget.RegistryEditor: return renderRegistryEditor(parent, input, appEditor, context);
 		case DataEditorTarget.RendererEditor: return renderRendererEditor(parent, input, appEditor, context);
 		case DataEditorTarget.AssetEditor: return renderAssetEditor(parent, input, appEditor, context);

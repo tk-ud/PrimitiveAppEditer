@@ -13,6 +13,8 @@ import { buildExportTabUuid, createDeployTemplateInspectorView } from '../../com
 import { BUILTIN_DEPLOY_TEMPLATE_ID, createDeployTemplateRegistry, DeployTemplateOrigin } from '../../common/deployProjection.js';
 import { deployTemplateTabUuid, NEW_DEPLOY_TEMPLATE_TAB } from '../../common/deployTemplateService.js';
 import { createEnumRegistryEntry } from '../../common/enumRegistry.js';
+import { GitHubActionsTemplateOrigin } from '../../common/githubActionsTemplate.js';
+import { GITHUB_ACTIONS_SCAFFOLD_TAB, gitHubActionsTemplateTabUuid, NEW_GITHUB_ACTIONS_TEMPLATE_TAB } from '../../common/githubActionsTemplateUi.js';
 import { createFunctionBindingEntry } from '../../common/functionBinding.js';
 import { functionGraphTabUuid } from '../../common/functionGraph.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
@@ -77,7 +79,7 @@ suite('Primitive App Editor - workbench views', () => {
 
 	test('Activity Bar, Editor Tabs and Bottom Panel match the specification structure', () => {
 		assert.deepStrictEqual([...activityBarItems], ['explorer', 'registry', 'data', 'assets', 'functions', 'renderer', 'debug', 'build']);
-		assert.deepStrictEqual([...editorTabKinds], ['code_editor', 'registry_editor', 'data_editor', 'function_graph', 'renderer_editor', 'asset_editor', 'debug_viewer', 'build_export', 'deploy_template_editor']);
+		assert.deepStrictEqual([...editorTabKinds], ['code_editor', 'registry_editor', 'data_editor', 'function_graph', 'renderer_editor', 'asset_editor', 'debug_viewer', 'build_export', 'deploy_template_editor', 'github_actions_template_editor', 'github_actions_scaffold']);
 		assert.deepStrictEqual([...bottomPanelViews], ['console', 'build_log', 'runtime_state', 'event_log', 'function_output', 'diagnostics']);
 		const ids = activityBarItems.flatMap(item => [activityBarContainerId(item), activityBarViewId(item)]);
 		assert.strictEqual(new Set(ids).size, ids.length, 'container / view ids are unique and locale independent');
@@ -220,7 +222,11 @@ suite('Primitive App Editor - workbench views', () => {
 			['broken.yaml', 'Invalid', { kind: 'tab', target: DataEditorTarget.DeployTemplateEditor, uuid: deployTemplateTabUuid(DeployTemplateOrigin.User, 'broken.yaml') }, [DeployTemplateAction.Delete]],
 			['New Deploy Template', undefined, { kind: 'tab', target: DataEditorTarget.DeployTemplateEditor, uuid: NEW_DEPLOY_TEMPLATE_TAB }, undefined],
 		]);
-		assert.deepStrictEqual(build[2].open, { kind: 'panel', view: BottomPanelView.BuildLog });
+		assert.deepStrictEqual(build[2].children.map(entry => [entry.label, entry.open]), [
+			['New GitHub Actions Template', { kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: NEW_GITHUB_ACTIONS_TEMPLATE_TAB }],
+			['Scaffold Workflow', { kind: 'tab', target: DataEditorTarget.GitHubActionsScaffold, uuid: GITHUB_ACTIONS_SCAFFOLD_TAB }],
+		], 'the GitHub Actions Templates group offers New and Scaffold Workflow even when empty');
+		assert.deepStrictEqual(build[3].open, { kind: 'panel', view: BottomPanelView.BuildLog });
 		assert.strictEqual(editorTabKindOf(DataEditorTarget.BuildExport), EditorTabKind.BuildExport);
 		const model = new WorkbenchViewsModel();
 		const first = model.activate(build[0]);
@@ -228,6 +234,51 @@ suite('Primitive App Editor - workbench views', () => {
 		const editor = model.activate(build[1].children[0]);
 		assert.deepStrictEqual(model.activate(build[1].children[0]), { ...editor, reused: true }, 'the Deploy Template Editor tab of a Template is reused');
 		assert.strictEqual(editorTabKindOf(DataEditorTarget.DeployTemplateEditor), EditorTabKind.DeployTemplateEditor);
+	});
+
+	test('Build lists the GitHub Actions Templates (builtin / user / Invalid) with their actions, tabs and the Inspector Selection', () => {
+		const build = createSideBarTree(ActivityBarItem.Build, { ...context(), githubActionsTemplates: [
+			{ id: 'directory-tree-projection', origin: GitHubActionsTemplateOrigin.Builtin, valid: true, label: 'Directory Tree Projection' },
+			{ id: 'mine', origin: GitHubActionsTemplateOrigin.User, valid: true, label: 'Mine' },
+			{ id: 'broken', origin: GitHubActionsTemplateOrigin.User, valid: false, label: 'broken', diagnostic: 'bad' },
+		] });
+		const group = build[2];
+		assert.strictEqual(group.label, 'GitHub Actions Templates');
+		assert.deepStrictEqual(group.children.map(entry => [entry.label, entry.description, entry.githubActionsTemplateKey, entry.githubActionsTemplateActions, entry.open]), [
+			['Directory Tree Projection', 'Built-in', 'builtin:directory-tree-projection', [DeployTemplateAction.Duplicate], { kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.Builtin, 'directory-tree-projection') }],
+			['Mine', 'User', 'user:mine', [DeployTemplateAction.Duplicate, DeployTemplateAction.Delete], { kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.User, 'mine') }],
+			['broken', 'Invalid', 'user:broken', [DeployTemplateAction.Delete], { kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.User, 'broken') }],
+			['New GitHub Actions Template', undefined, undefined, undefined, { kind: 'tab', target: DataEditorTarget.GitHubActionsTemplateEditor, uuid: NEW_GITHUB_ACTIONS_TEMPLATE_TAB }],
+			['Scaffold Workflow', undefined, undefined, undefined, { kind: 'tab', target: DataEditorTarget.GitHubActionsScaffold, uuid: GITHUB_ACTIONS_SCAFFOLD_TAB }],
+		]);
+		assert.deepStrictEqual(createSideBarTree(ActivityBarItem.Build, { ...context(), registry: undefined, githubActionsTemplates: [] }), [], 'without a Ready Project nothing (no Scaffold Workflow) is offered');
+		assert.strictEqual(editorTabKindOf(DataEditorTarget.GitHubActionsTemplateEditor), EditorTabKind.GitHubActionsTemplateEditor);
+		assert.strictEqual(editorTabKindOf(DataEditorTarget.GitHubActionsScaffold), EditorTabKind.GitHubActionsScaffold);
+
+		const model = new WorkbenchViewsModel();
+		const revealed: number[] = [];
+		const off = subscribeInspectorRevealTriggers(model, () => revealed.push(1));
+		const editor = model.activate(group.children[1]);
+		assert.strictEqual(model.githubActionsTemplateSelection.selection, 'user:mine');
+		assert.deepStrictEqual(model.activate(group.children[1]), { ...editor, reused: true }, 'the Template Editor tab is reused');
+		const scaffold = model.activate(group.children[4]);
+		assert.deepStrictEqual(model.activate(group.children[4]), { ...scaffold, reused: true }, 'the Scaffold tab is one per Project');
+		assert.strictEqual(revealed.length, 2, 'selecting a GitHub Actions Template reveals the Inspector');
+		// Exclusive with the Registry and Deploy Template Selections.
+		model.selectDeployTemplate('docker-compose-default');
+		assert.strictEqual(model.githubActionsTemplateSelection.selection, undefined);
+		model.selectGitHubActionsTemplate('user:mine');
+		assert.strictEqual(model.deployTemplateSelection.selection, undefined);
+		model.selection.select({ uuid: ENEMY });
+		assert.strictEqual(model.githubActionsTemplateSelection.selection, undefined);
+		model.selectGitHubActionsTemplate('user:mine');
+		assert.strictEqual(model.selection.selection, undefined);
+		assert.strictEqual(model.applyProjectState(true, 'other'), true);
+		assert.strictEqual(model.githubActionsTemplateSelection.selection, undefined, 'Project switch drops the Selection');
+		off();
+		// Retitle: a Template Editor tab is named after its Template label (matched by tab identity).
+		assert.strictEqual(resolveEditorTabLabel({ ...context(), githubActionsTemplates: [{ id: 'mine', origin: GitHubActionsTemplateOrigin.User, valid: true, label: 'Renamed' }] }, DataEditorTarget.GitHubActionsTemplateEditor, gitHubActionsTemplateTabUuid(GitHubActionsTemplateOrigin.User, 'mine')), 'Renamed');
+		assert.strictEqual(resolveEditorTabLabel(context(), DataEditorTarget.GitHubActionsScaffold, GITHUB_ACTIONS_SCAFFOLD_TAB), undefined, 'the Scaffold tab keeps its kind title');
 	});
 
 	test('Tree / List Select writes the Shared Selection Context and opens (or reuses) the Editor Area tab once', () => {
@@ -264,7 +315,7 @@ suite('Primitive App Editor - workbench views', () => {
 		assert.deepStrictEqual(model.activate(registry[0]), { kind: 'none' });
 		const file = flatten(createSideBarTree(ActivityBarItem.Explorer, context())).find(entry => entry.open?.kind === 'file')!;
 		assert.deepStrictEqual(model.activate(file), { kind: 'file', path: 'functions/ai/enemy.cs' });
-		assert.deepStrictEqual(model.activate(createSideBarTree(ActivityBarItem.Build, context())[2]), { kind: 'panel', view: BottomPanelView.BuildLog });
+		assert.deepStrictEqual(model.activate(createSideBarTree(ActivityBarItem.Build, context())[3]), { kind: 'panel', view: BottomPanelView.BuildLog });
 		assert.deepStrictEqual(model.selection.selection, { uuid: ENEMY });
 		assert.strictEqual(model.tabs.openTabs.length, 0);
 	});

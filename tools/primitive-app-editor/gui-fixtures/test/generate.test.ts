@@ -386,6 +386,26 @@ describe('gui-fixtures: profiles', () => {
 		assert.equal(readFileSync(join(store, 'fixture-invalid-template.yml'), 'utf8'), generator.invalidTemplateDocument());
 	});
 
+	test('invalid-github-actions-template: one schema-violating user GitHub Actions Template, listed Invalid by GitHubActionsTemplateService', async () => {
+		const { profile, inspection } = await generate('empty-project', { profile: 'gha', profileKind: 'invalid-github-actions-template' });
+		assert.deepEqual(inspection.profileGitHubActionsTemplates, [
+			{ id: 'directory-tree-projection', origin: 'builtin', valid: true },
+			{ id: 'fixture-invalid-github-actions-template', origin: 'user', valid: false },
+		]);
+		assert.deepEqual(inspection.profileTemplates, [{ id: 'docker-compose-default', origin: 'builtin', valid: true }], 'the Deploy Template Registry is untouched');
+		const store = join(profile!, 'User', 'globalStorage', 'primitive-app-editor', 'github-actions-templates');
+		assert.deepEqual(readdirSync(join(profile!, 'User', 'globalStorage', 'primitive-app-editor')), ['github-actions-templates'], 'only the GitHub Actions Template store is written');
+		assert.deepEqual(readdirSync(store), ['fixture-invalid-github-actions-template.yml']);
+		const document = readFileSync(join(store, 'fixture-invalid-github-actions-template.yml'), 'utf8');
+		assert.equal(document, generator.invalidGitHubActionsTemplateDocument());
+		assert.doesNotMatch(document, /^ {4}permissions: \{\}$/m, 'the Workflow has no top-level permissions');
+		assert.deepEqual(inspection.manifest.profile, {
+			name: 'invalid-github-actions-template', deploy_template_store: 'User/globalStorage/primitive-app-editor/deploy-templates', templates: {},
+			github_actions_template_store: 'User/globalStorage/primitive-app-editor/github-actions-templates',
+			github_actions_templates: { 'fixture-invalid-github-actions-template': 'fixture-invalid-github-actions-template.yml' },
+		});
+	});
+
 	test('timezone-tokyo: clean + display time zone Asia/Tokyo in User/settings.json, read back by the Editor time zone resolution', async () => {
 		const { profile, inspection } = await generate('seeded-project', { profile: 'tokyo', profileKind: 'timezone-tokyo' });
 		assert.deepEqual(readdirSync(profile!), ['User']);

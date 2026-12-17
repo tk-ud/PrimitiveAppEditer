@@ -31,7 +31,7 @@ FIXTURE_NAMES = ("empty-project", "project-open", "registry-duplicate-name", "se
 				 "seeded-project-pending-dependency", "seeded-project-b",
 				 "declared-function-project", "uuid-relation-project", "dependency-declaration-project",
 				 "registry-import-project")
-PROFILE_NAMES = ("clean", "invalid-template", "timezone-tokyo")
+PROFILE_NAMES = ("clean", "invalid-template", "timezone-tokyo", "invalid-github-actions-template")
 WRITES = ("working-directory", "profile")
 
 PROJECT_STATUS_CHAIN = [{"kind": "status", "value": "status.primitiveAppEditor.project"}]

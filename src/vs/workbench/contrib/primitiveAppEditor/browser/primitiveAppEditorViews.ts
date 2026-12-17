@@ -20,6 +20,7 @@ import { IViewDescriptorService } from '../../../common/views.js';
 import { IPrimitiveAppEditorService } from '../common/primitiveAppEditorService.js';
 import { ProjectOpenState } from '../common/projectOpenSession.js';
 import { resolveDeployTemplateInspectorView } from '../common/buildExportConfiguration.js';
+import { createGitHubActionsTemplateInspectorView } from '../common/githubActionsTemplateUi.js';
 import { registryDefinitionKindLabel } from '../common/registryEditor.js';
 import { ActivityBarItem, BottomPanelView, createSideBarTree, DeployTemplateAction, GenerationGuard, ISideBarNode, subscribeInspectorDeployTemplateSync } from '../common/workbenchViews.js';
 import { appendInspectorMessage } from './primitiveAppEditorMarkers.js';
@@ -150,6 +151,18 @@ export class PrimitiveAppEditorSideBarView extends PrimitiveAppEditorViewPane {
 					});
 				}
 			}
+			if (node.githubActionsTemplateId !== undefined && node.githubActionsTemplateActions && node.githubActionsTemplateActions.length > 0) {
+				const templateId = node.githubActionsTemplateId;
+				const actions = append(row, $('span.pae-actions', { 'data-pae-marker': 'sidebar.github-actions-template.actions' }));
+				for (const action of node.githubActionsTemplateActions) {
+					const label = action === DeployTemplateAction.Duplicate ? localize('primitiveAppEditor.sideBar.duplicate', "Duplicate") : localize('primitiveAppEditor.sideBar.delete', "Delete");
+					const actionButton = append(actions, $('button.pae-action', { type: 'button', 'data-pae-marker': `sidebar.github-actions-template.${action}`, 'data-pae-item': node.githubActionsTemplateKey ?? templateId, title: label }, label));
+					actionButton.addEventListener('click', () => {
+						const done = action === DeployTemplateAction.Duplicate ? this.appEditor.duplicateGitHubActionsTemplate(templateId) : this.appEditor.deleteGitHubActionsTemplate(templateId);
+						done.catch(() => { /* reported to the Bottom Panel Diagnostics */ });
+					});
+				}
+			}
 			if (node.children.length > 0) {
 				this.renderNodes(append(row, $('.pae-children')), node.children);
 			}
@@ -255,6 +268,8 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 		// Inspector Selection Sync: "Referenced by Selection" follows the Service Selection after its write completes.
 		this._register(subscribeInspectorDeployTemplateSync(this.appEditor.views, this.appEditor.onDidChangeBuildConfiguration, () => this.refresh()));
 		this._register(this.appEditor.onDidChangeDeployTemplates(() => this.refresh()));
+		this._register({ dispose: this.appEditor.views.githubActionsTemplateSelection.onDidChange(() => this.refresh()) });
+		this._register(this.appEditor.onDidChangeGitHubActionsTemplates(() => this.refresh()));
 		this._register(this.appEditor.onDidChangeTimeZone(() => this.refresh()));
 	}
 
@@ -287,6 +302,20 @@ export class PrimitiveAppEditorInspectorView extends PrimitiveAppEditorViewPane 
 
 	private async renderInspector(generation: number): Promise<void> {
 		const container = this.container;
+		const githubActionsView = createGitHubActionsTemplateInspectorView(this.appEditor.getGitHubActionsTemplateRegistry(), this.appEditor.views.githubActionsTemplateSelection.selection);
+		if (container && githubActionsView) {
+			clearNode(container);
+			append(container, $('h3', { 'data-pae-marker': 'inspector.header' }, githubActionsView.header));
+			if (githubActionsView.diagnostic) {
+				append(container, $('.pae-error', undefined, githubActionsView.diagnostic));
+			}
+			const list = append(container, $('dl', { 'data-pae-marker': 'inspector.github-actions-template', 'data-pae-state': githubActionsView.valid ? 'valid' : 'invalid' }));
+			for (const [label, value] of githubActionsView.rows) {
+				append(list, $('dt', undefined, label));
+				append(list, $('dd', undefined, value));
+			}
+			return;
+		}
 		const templateView = resolveDeployTemplateInspectorView(this.appEditor.views.deployTemplateSelection.selection, this.appEditor.getDeployTemplateRegistry(), this.appEditor);
 		if (container && templateView) {
 			clearNode(container);
