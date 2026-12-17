@@ -152,6 +152,71 @@ suite('Primitive App Editor - GitHub Actions Template', () => {
 			assert.strictEqual(parseGitHubActionsTemplate(withSymbols).workflow, workflow);
 			assert.strictEqual(parseGitHubActionsTemplate(`# comment\n${text}`).id, 'hello', 'comments are allowed (not preserved on write)');
 		});
+
+		test('& / * / ! inside a plain scalar are part of the value and round-trip (Issue #350)', () => {
+			const text = serializeGitHubActionsTemplate(createGitHubActionsTemplate({ github_actions_template: body() }));
+			const cases: [string, string, keyof ReturnType<typeof parseGitHubActionsTemplate>, string][] = [
+				['  label: "Hello"', '  label: Hello !', 'label', 'Hello !'],
+				['  label: "Hello"', '  label: R&D', 'label', 'R&D'],
+				['  label: "Hello"', '  label: a*b!c&d', 'label', 'a*b!c&d'],
+				['  label: "Hello"', '  label: Hello\n  description: R & D tools', 'description', 'R & D tools'],
+				['  label: "Hello"', '  label: Hello\n  description: Update *.md files', 'description', 'Update *.md files'],
+				['  label: "Hello"', '  label: Hello\n  description: Say hi! & * ! end', 'description', 'Say hi! & * ! end'],
+			];
+			for (const [from, to, key, expected] of cases) {
+				const parsed = parseGitHubActionsTemplate(text.replace(from, to));
+				assert.strictEqual(parsed[key], expected, to);
+				assert.deepStrictEqual(parseGitHubActionsTemplate(serializeGitHubActionsTemplate(parsed)), parsed, `round-trip: ${to}`);
+			}
+		});
+
+		test('anchors / aliases / tags at a node start are rejected with the line (mapping value, sequence item, flow item, line-start key)', () => {
+			const text = serializeGitHubActionsTemplate(createGitHubActionsTemplate({ github_actions_template: body() }));
+			const label = '  label: "Hello"';
+			const cases: [string, RegExp][] = [
+				['  label: &a Hello', /'&'/],
+				['  label: *a', /'\*'/],
+				['  label: !tag Hello', /'!'/],
+				['  label: !!str Hello', /'!'/],
+				['  label: !<tag:yaml.org,2002:str> Hello', /'!'/],
+				['  label:   &a Hello', /'&'/],
+				['  label:\t*a', /'\*'/],
+				['  label:\n    - &a x', /'&'/],
+				['  label:\n    -   *a', /'\*'/],
+				['  label:\n    - - !!str x', /'!'/],
+				['  label: [a, &b c]', /'&'/],
+				['  label: [*a]', /'\*'/],
+				['  label: { k: !!str v }', /'!'/],
+				['  label: {k: x,*a : y}', /'\*'/],
+				['  label: [a,\n    !t b]', /'!'/],
+				['  &a label: Hello', /'&'/],
+				['  *a : Hello', /'\*'/],
+				['  !!str label: Hello', /'!'/],
+				['  ? &a label\n  : Hello', /'&'/],
+				['  "label": &a Hello', /'&'/],
+			];
+			for (const [replacement, reason] of cases) {
+				const document = text.replace(label, replacement);
+				const offset = replacement.split('\n').findIndex(line => /(^|[\s:\-?\[{,])[&*!]/.test(line));
+				rejects(() => parseGitHubActionsTemplate(document), `document (line ${3 + offset})`, reason);
+			}
+		});
+
+		test('quoted scalars, block scalars and comments are not inspected; merge keys and multiple documents stay rejected', () => {
+			const text = serializeGitHubActionsTemplate(createGitHubActionsTemplate({ github_actions_template: body() }));
+			const label = '  label: "Hello"';
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, '  label: "&a *b !c"')).label, '&a *b !c');
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, `  label: '&a *b ''!c'' &d'`)).label, `&a *b '!c' &d`);
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, '  label: "x \\" &a"')).label, 'x " &a');
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, '  label: Hello # &a *b !c')).label, 'Hello');
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, '  # &a *b !!str\n  label: Hello')).label, 'Hello');
+			const readme = '&anchor line\n*alias line\n!tag line\n- &a item\nkey: *b\n';
+			const template = createGitHubActionsTemplate({ github_actions_template: body({ readme_example: readme }) });
+			assert.strictEqual(parseGitHubActionsTemplate(serializeGitHubActionsTemplate(template)).readme_example, readme);
+			assert.strictEqual(parseGitHubActionsTemplate(text.replace(label, '  label: Hello\n  description: >-\n    &a *b\n    !c')).description, '&a *b !c');
+			rejects(() => parseGitHubActionsTemplate(text.replace(label, '  <<: {a: 1}')), 'document (line 3)', /merge key/);
+			rejects(() => parseGitHubActionsTemplate(`${text}---\nextra: 1\n`), `document (line ${text.split('\n').length})`, /multiple YAML documents/);
+		});
 	});
 
 	suite('Registry (4)', () => {

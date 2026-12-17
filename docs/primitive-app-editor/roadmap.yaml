@@ -5754,8 +5754,12 @@ section:
               - "§11 Decisions"
         depends_on:
           - "github-actions.template-registry"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/githubActionsTemplate.ts checkDocumentBoundary (§3.1 未知Key / 文書形式の境界, §11 #12, Issue #350): anchor (&name) / alias (*name) / explicit tag (!tag, !!type, !<...>) rejected only at a node start: line start after indentation, after ':' + blank of a mapping value, after '- ' of a block sequence, after '? ' of an explicit key, after '[' / '{' / ',' of a flow collection (optional spaces; flow depth tracked across lines). & / * / ! inside a plain scalar outside quotes are part of the value. Quoted scalars (double with backslash escapes, single with '' escapes, multi-line), literal / folded block scalars (after ': ' or '- ' at a node start) and comments are not inspected. Multiple documents and merge keys stay rejected; diagnostic path 'document (line N)'. Schema keys, writer, Registry, Scaffold and the built-in workflow unchanged. Commit 4ea69a41."
+          - "Tests test/common/githubActionsTemplate.test.ts (+3): plain scalars 'Hello !', 'R&D', 'a*b!c&d', 'R & D tools', 'Update *.md files', 'Say hi! & * ! end' Valid with the value preserved and round-tripped through serialize/parse; 20 node-start cases (&a / *a / !tag / !!str / !<...> as mapping value incl. extra spaces / tab, block sequence item incl. nested '- -', flow sequence / mapping item incl. multi-line flow, line-start key, explicit '? ' key, after a quoted key) rejected with the expected 'document (line N)'; quoted (double / single with '' and \\\" escapes), comments (trailing and full-line), literal readme_example and folded description contents not inspected; merge key and multiple documents still rejected. Existing Schema / writer / Registry / built-in tests unchanged and passing."
+          - "Verification: npm run transpile-client; mocha 10 --ui tdd: githubActionsTemplate*.test.js 25 passing; test/common/** + test/node githubActionsScaffold / directoryTreeProjection = 611 passing, 0 failing. eslint --max-warnings 0 and build/hygiene.ts on the 2 changed files: clean. tsc -p src/tsconfig.json --noEmit: 0 errors in primitiveAppEditor files."
+          - "No earlier producer required an integration fix."
         remaining: []
 
       # Issue #349 (PR #348 audit, non-blocking separate point). Added by design_change (GitHub Actions Template.md §7.1 / §7.3 / §10 / §11 #13).
