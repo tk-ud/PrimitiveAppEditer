@@ -483,6 +483,13 @@ function indentBlock(text: string, indent: string): string {
 	return text.replace(/\n$/, '').split('\n').map(line => line === '' ? '' : `${indent}${line}`).join('\n');
 }
 
+/**
+ * 7.1 job `if`: only default-branch runs by a non-bot actor project the tree. The same condition selects the
+ * fixed concurrency group, so runs whose job is skipped never enter it and cannot cancel a pending default-branch
+ * run (Issue #349); they get a unique group through `github.run_id`.
+ */
+export const DIRECTORY_TREE_PROJECTION_JOB_CONDITION = `github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]'`;
+
 /** The built-in Workflow body (7.1 execution contract + the 7.2 / 7.3 script). */
 export const DIRECTORY_TREE_PROJECTION_WORKFLOW = [
 	'name: Directory Tree Projection',
@@ -493,11 +500,11 @@ export const DIRECTORY_TREE_PROJECTION_WORKFLOW = [
 	'  workflow_dispatch:',
 	'permissions: {}',
 	'concurrency:',
-	'  group: directory-tree-projection',
+	`  group: \${{ ${DIRECTORY_TREE_PROJECTION_JOB_CONDITION} && 'directory-tree-projection' || format('directory-tree-projection-{0}', github.run_id) }}`,
 	'  cancel-in-progress: false',
 	'jobs:',
 	'  project:',
-	`    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-actions[bot]'`,
+	`    if: ${DIRECTORY_TREE_PROJECTION_JOB_CONDITION}`,
 	'    runs-on: ubuntu-24.04',
 	'    timeout-minutes: 10',
 	'    permissions:',
