@@ -340,6 +340,24 @@ bootstrap:
     - 完了更新は実装したroadmap.completeで行い、Tool検証のEvidenceとする
 ```
 
+## Verification Environment
+
+開発検証でOwnerが指定した外部環境。本Repositoryとは別のApplication Repositoryで実行する検証に使用する。
+
+```yaml
+verification_environment:
+  directory_tree_projection:
+    repository: https://github.com/tk-ud/PrimitiveAppEditor-Verification
+    designated_by: Owner (Issue #359)
+    purpose: 組込みTemplate Directory Tree Projectionの実GitHub Actions検証 (github-actions.directory-tree-verification)
+    tool: tools/primitive-app-editor/directory-tree-verification (実行方法・必要権限はREADME.md)
+    specification: docs/primitive-app-editor/GitHub Actions Template.md §10
+    rule:
+      - 対象Repositoryは実行時にPAE_VERIFY_REPOSITORYで指定する。Toolは既定のRepositoryを持たない
+      - 認証情報は環境変数 (PAE_VERIFY_TOKEN) で渡し、Repositoryに保存しない
+      - force push・保護規則の変更・本Repositoryに対する実行は禁止する
+```
+
 ## GUI Debug
 
 Roadmap Driven GUI Debug Toolによる開発時GUI検証の責務分離。
