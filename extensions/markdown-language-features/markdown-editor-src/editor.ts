@@ -3,14 +3,14 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { AsyncClipboardStrategy, CommentModeController, CommentsModel, CommentsView, EditorController, EditorModel, EditorView, GutterMarker, OffsetRange, Selection, StringEdit, StringReplacement, StringValue, commands, findNodeOffsetById, vscodeHostKeyboardProfile, vscodeLocalKeyboardProfile, type CodeBlockAstNode, type LinkPresentationKind } from '@vscode/markdown-editor';
+import { AsyncClipboardStrategy, CommentModeController, CommentThreadsView, EditorController, EditorModel, EditorView, GutterMarker, OffsetRange, Selection, StringEdit, StringReplacement, StringValue, commands, findNodeOffsetById, vscodeHostKeyboardProfile, vscodeLocalKeyboardProfile, type CodeBlockAstNode, type CommentThread, type LinkPresentationKind } from '@vscode/markdown-editor';
 import { VirtualizedIframeEmbeddedEditorFactory, type IframeEmbeddedEditorHostTransport, type IframeEmbeddedEditorProvider, type IframeEmbeddedEditorProviderSelector, type ResolvedIframeEmbeddedEditor } from '@vscode/markdown-editor/web-editors';
 import { Disposable, autorun, observableValue, transaction } from '@vscode/observables';
 import 'katex/dist/katex.min.css';
 import '@vscode/markdown-editor/editor.css';
 import '@vscode/markdown-editor/themes/vscode-default.css';
 import '@vscode/markdown-editor/commentInput.css';
-import '@vscode/markdown-editor/commentWidget.css';
+import '@vscode/markdown-editor/commentThreads.css';
 import './markdownEditor.css';
 import { WebviewSyntaxHighlighter } from './syntaxHighlighter';
 import { WebviewLinkPresentationProvider } from './linkPresentationProvider';
@@ -111,10 +111,32 @@ class CodeBlockEditorHostTransport implements IframeEmbeddedEditorHostTransport 
 	}
 }
 
+const deleteCommentActionPrefix = 'deleteComment:';
+
+function parseDeleteCommentActionId(actionId: string): string | undefined {
+	return actionId.startsWith(deleteCommentActionPrefix) ? actionId.slice(deleteCommentActionPrefix.length) : undefined;
+}
+
+/** Shows a comment of the workbench feedback store as a thread of that one comment, with a delete action. */
+function toCommentThread(comment: { id: string; start: number; endExclusive: number; body: string; author?: string }): CommentThread {
+	return {
+		id: comment.id,
+		range: OffsetRange.fromTo(comment.start, comment.endExclusive),
+		collapsed: false,
+		comments: [{
+			id: comment.id,
+			body: comment.body,
+			author: comment.author ?? '',
+			actions: [],
+		}],
+		actions: [{ id: deleteCommentActionPrefix + comment.id, label: 'Delete Comment', icon: 'trash', inline: true, enabled: true }],
+		replyActions: [],
+	};
+}
+
 class Editor extends Disposable {
 	readonly model = new EditorModel();
 	isUpdatingFromExtension = false;
-	#isUpdatingComments = false;
 	#mermaidCounter = 0;
 	#codeBlockEditorProviders: readonly CodeBlockEditorProviderDefinition[] = [];
 	#nextCodeBlockEditorRequestId = 1;
@@ -127,8 +149,9 @@ class Editor extends Disposable {
 	/** Identifies the authoritative text baseline against which local edits are computed. */
 	#editEpoch: number;
 
-	readonly #comments = new CommentsModel();
-	#commentsView: CommentsView | undefined;
+	/** The comments of the workbench feedback store, each shown as a thread of one comment. */
+	readonly #commentThreads = observableValue<readonly CommentThread[]>('commentThreads', []);
+	#commentThreadsView: CommentThreadsView | undefined;
 	/** Whether the workbench feedback store currently accepts new comments for this resource. */
 	readonly #acceptsComments = observableValue<boolean>('acceptsComments', false);
 	// the message secret allows to distinguish vscode sending us a message vs a nested iframe
@@ -214,19 +237,12 @@ class Editor extends Disposable {
 					break;
 				}
 				case 'comments': {
-					this.#isUpdatingComments = true;
-					this.#comments.set(message.comments.map((comment: { id: string; start: number; endExclusive: number; body: string; author?: string }) => ({
-						id: comment.id,
-						range: OffsetRange.fromTo(comment.start, comment.endExclusive),
-						body: comment.body,
-						author: comment.author,
-					})));
-					this.#isUpdatingComments = false;
+					this.#commentThreads.set(message.comments.map((comment: { id: string; start: number; endExclusive: number; body: string; author?: string }) => toCommentThread(comment)), undefined);
 					this.#acceptsComments.set(!!message.acceptsComments, undefined);
 					break;
 				}
 				case 'revealComment': {
-					this.#commentsView?.revealComment(message.id);
+					this.#commentThreadsView?.reveal(message.id);
 					break;
 				}
 				case 'revealLinkTarget': {
@@ -388,7 +404,23 @@ class Editor extends Disposable {
 		postEditorFocus();
 
 		// Render comments as the VS Code V2 markdown cards. The card colours come
-		this.#commentsView = this._register(new CommentsView(this.#comments, view));
+		this.#commentThreadsView = this._register(new CommentThreadsView(view, {
+			threads: this.#commentThreads,
+			layoutHost: host,
+			host: {
+				runAction: async (actionId) => {
+					// The only action is the comment's delete button. Remove the thread
+					// locally right away and let the extension update the shared store
+					// (and the code editor), which then sends the comments back.
+					const id = parseDeleteCommentActionId(actionId);
+					if (id === undefined) {
+						return;
+					}
+					this.#commentThreads.set(this.#commentThreads.get().filter(thread => thread.id !== id), undefined);
+					this.#vscode.postMessage({ type: 'deleteComment', id });
+				},
+			},
+		}));
 		// The comment input (the gdocs-style "add a comment" affordance) is only
 		// useful when the workbench feedback store will actually accept the comment;
 		// otherwise submitting is a no-op. Mount the controller only while the
@@ -409,23 +441,6 @@ class Editor extends Disposable {
 		}));
 		this._register({ dispose: () => commentController?.dispose() });
 
-		// The comment card's delete button mutates the local CommentsModel
-		// directly. Mirror those removals back to the extension so the shared
-		// store (and the code editor) stay in sync. Removals coming from an
-		// extension-driven update set `#isUpdatingComments`, so they are not
-		// echoed back.
-		let knownCommentIds = new Set(this.#comments.comments.get().map(comment => comment.id));
-		this._register(autorun((reader) => {
-			const currentIds = new Set(reader.readObservable(this.#comments.comments).map(comment => comment.id));
-			if (!this.#isUpdatingComments) {
-				for (const id of knownCommentIds) {
-					if (!currentIds.has(id)) {
-						this.#vscode.postMessage({ type: 'deleteComment', id });
-					}
-				}
-			}
-			knownCommentIds = currentIds;
-		}));
 
 		if (savedViewState.selection) {
 			const max = content.length;
