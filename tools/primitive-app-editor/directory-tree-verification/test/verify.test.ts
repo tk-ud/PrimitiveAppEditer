@@ -68,7 +68,7 @@ describe('preconditions (NOT EXECUTED is never success)', () => {
 
 describe('Issue #349 pending evidence (run / job timestamps)', () => {
 
-	const base = { aCreated: '2026-12-17T04:34:45Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:48Z', bJobStarted: '2026-12-17T04:34:56Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:50Z' };
+	const base = { aCreated: '2026-12-17T04:34:45Z', aJobStarted: '2026-12-17T04:34:47Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:48Z', bJobStarted: '2026-12-17T04:34:56Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:50Z' };
 
 	test('B created while A runs, B job started after A job completed and C created inside that window is pending evidence', () => {
 		assert.deepEqual(pendingEvidence(base), { pendingWhenCQueued: true, bSucceeded: true, reasons: [] });
@@ -76,7 +76,7 @@ describe('Issue #349 pending evidence (run / job timestamps)', () => {
 	});
 
 	test('a B created after A completed (the timing of the failed real attempt) is not pending evidence', () => {
-		const result = pendingEvidence({ aCreated: '2026-12-17T04:34:45Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:57Z', bJobStarted: '2026-12-17T04:34:59Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:58Z' });
+		const result = pendingEvidence({ aCreated: '2026-12-17T04:34:45Z', aJobStarted: '2026-12-17T04:34:47Z', aJobCompleted: '2026-12-17T04:34:55Z', bCreated: '2026-12-17T04:34:57Z', bJobStarted: '2026-12-17T04:34:59Z', bConclusion: 'success', cCreated: '2026-12-17T04:34:58Z' });
 		assert.equal(result.pendingWhenCQueued, false);
 		assert.ok(result.reasons.includes('run B was not created before run A job completed'));
 	});
@@ -85,6 +85,8 @@ describe('Issue #349 pending evidence (run / job timestamps)', () => {
 		assert.equal(pendingEvidence({ ...base, cCreated: base.aJobCompleted }).pendingWhenCQueued, false);
 		assert.equal(pendingEvidence({ ...base, bJobStarted: '2026-12-17T04:34:54Z' }).pendingWhenCQueued, false);
 		assert.equal(pendingEvidence({ ...base, cCreated: '2026-12-17T04:34:47Z' }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, aJobStarted: '2026-12-17T04:34:49Z' }).pendingWhenCQueued, false);
+		assert.equal(pendingEvidence({ ...base, aJobStarted: null }).pendingWhenCQueued, false);
 		assert.equal(pendingEvidence({ ...base, aJobCompleted: null }).pendingWhenCQueued, false);
 		assert.equal(pendingEvidence({ ...base, bJobStarted: null }).pendingWhenCQueued, false);
 		assert.equal(pendingEvidence({ ...base, bConclusion: 'cancelled' }).bSucceeded, false);

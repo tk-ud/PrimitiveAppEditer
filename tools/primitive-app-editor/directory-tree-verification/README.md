@@ -50,14 +50,15 @@ All changes live under `pae-verification/<UTC timestamp>/` of the verification r
 5. **Rapid pushes:** four pushes in a row; replaced pending runs may be cancelled, the last run succeeds and the final
    `directory.json` equals the latest tree; every bot commit equals the projection of its own parent (no older
    snapshot).
-6. **Issue #349:** as soon as default-branch run A exists, push B to the default branch and then C to a temporary
-   non-default branch (the projection job takes only seconds, so intermediate states are not awaited). From the run /
-   job timestamps, B and C must have been created before A's job completed and B's job must have started only after it
-   (B was the pending run when C was queued); B must not be cancelled and must succeed, C's run must not project, and
-   the final `directory.json` equals the latest tree. If the pending window is not established in 3 attempts the
-   check FAILS (not executed is not success). The temporary branch is deleted afterwards through `git push --delete`. Cleanup is housekeeping outside the verification
-   contract: its outcome is recorded in the report's `cleanup` (with any leftover branch for the Owner to delete when the
-   environment refuses the ref deletion) and does not change the verification result.
+6. **Issue #349:** a fixed delay after pushing A to the default branch (varied per attempt), push B to the default
+   branch and then C to a temporary non-default branch (the projection job takes only seconds, so intermediate states are
+   not awaited). From the run / job timestamps, B must have been created while A's job was running, C after B and before
+   A's job completed, and B's job must have started only after it (B was the pending run when C was queued). B must not
+   be cancelled and must succeed in every attempt, C's run must not project, and the final `directory.json` equals the
+   latest tree. If the pending window is not established in 6 attempts the check FAILS (not executed is not success).
+   The temporary branch is deleted afterwards through `git push --delete`. Cleanup is housekeeping outside the
+   verification contract: its outcome is recorded in the report's `cleanup` (with any leftover branch for the Owner to
+   delete when the environment refuses the ref deletion) and does not change the verification result.
 7. **History:** no force push (starting tip and every pushed commit are ancestors of the final tip; the repository
    activity API shows no `force_push`), bot commits start no run, exactly one push run per push (none for the
    `directory.json`-only push), and the 8 `readme_example` jq commands (verbatim and re-targeted at the verification

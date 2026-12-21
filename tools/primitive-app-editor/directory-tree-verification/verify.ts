@@ -99,8 +99,8 @@ interface IRunRecord { readonly id: number; readonly url: string; readonly event
 
 /** Timestamps (GitHub REST, ISO 8601) used to establish after the fact that run B waited in the concurrency group. */
 export interface IPendingTimeline {
-	/** run A (default branch) creation and its `project` job completion */
-	readonly aCreated: string; readonly aJobCompleted: string | null;
+	/** run A (default branch) creation and its `project` job start / completion */
+	readonly aCreated: string; readonly aJobStarted: string | null; readonly aJobCompleted: string | null;
 	/** run B (default branch) creation, its `project` job start and the run conclusion */
 	readonly bCreated: string; readonly bJobStarted: string | null; readonly bConclusion: string | null;
 	/** run C (non-default branch) creation */
@@ -119,6 +119,7 @@ export function pendingEvidence(t: IPendingTimeline): { pendingWhenCQueued: bool
 	const aDone = ms(t.aJobCompleted);
 	if (Number.isNaN(aDone)) { reasons.push('run A job has no completion time'); }
 	if (!(ms(t.aCreated) <= ms(t.bCreated))) { reasons.push('run B was not created after run A'); }
+	if (!(ms(t.aJobStarted) <= ms(t.bCreated))) { reasons.push('run B was not created while run A job was running'); }
 	if (!(ms(t.bCreated) < aDone)) { reasons.push('run B was not created before run A job completed'); }
 	if (!(ms(t.bJobStarted) >= aDone)) { reasons.push('run B job did not wait for run A job to complete'); }
 	if (!(ms(t.bCreated) <= ms(t.cCreated))) { reasons.push('run C was not created after run B'); }
@@ -481,27 +482,19 @@ class Verification {
 
 	/**
 	 * Issue #349: run A in progress on the default branch, push B to the default branch (B pending in the fixed group), then push C
-	 * to a non-default branch. The projection job takes only seconds, so B and C are pushed as soon as run A exists, without
-	 * waiting to observe intermediate states; whether B was pending when C was queued is then established from the GitHub run / job
-	 * timestamps (pendingEvidence). An attempt whose timing does not prove the pending window is retried (3 attempts, otherwise FAIL).
+	 * to a non-default branch. The projection job takes only seconds, less than observing run A through the REST API and then
+	 * pushing, so B is pushed a fixed delay after A (varied per attempt) and C right after B; whether B was pending when C was
+	 * queued is then established from the GitHub run / job timestamps (pendingEvidence). An attempt whose timing does not prove
+	 * the pending window is retried (6 attempts, otherwise FAIL); a B that did not succeed fails at once in any attempt.
 	 */
 	private async issue349(): Promise<void> {
-		for (let attempt = 1; attempt <= 3; attempt++) {
+		const delays = [2000, 1000, 3000, 1500, 2500, 500];
+		for (let attempt = 1; attempt <= delays.length; attempt++) {
 			await this.waitForQuietBranch();
 			this.sync();
 			this.write(`${this.namespace}/issue349/${attempt}/a.txt`, 'a\n');
 			const a = this.commitAndPush(`verification: issue 349 attempt ${attempt} (A)`);
-			let runA: IRunRecord | undefined;
-			const by = Date.now() + this.config.appearTimeout * 1000;
-			while (!runA && Date.now() < by) {
-				runA = (await this.runsFor(`head_sha=${a}`))[0];
-				if (!runA) { await sleep(500); }
-			}
-			if (!runA || runA.status === 'completed') {
-				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: 'run A was not observed before completion; retrying', runA });
-				if (runA) { await this.waitForRuns(a); }
-				continue;
-			}
+			await sleep(delays[attempt - 1]);
 			// B: default-branch push while A is active (A has normally not pushed yet; a bot commit that landed first is rebased onto)
 			this.write(`${this.namespace}/issue349/${attempt}/b.txt`, 'b\n');
 			const b = this.commitAndPush(`verification: issue 349 attempt ${attempt} (B)`);
@@ -512,7 +505,9 @@ class Verification {
 				if (this.gitRaw(args, this.clone, index).status !== 0) { throw new Error(`git ${args[0]} for the non-default commit failed`); }
 			}
 			const tree = this.gitRaw(['write-tree'], this.clone, index).stdout.toString('utf8').trim();
-			const c = this.git('commit-tree', tree, '-p', b, '-m', `verification: issue 349 attempt ${attempt} (non-default branch)`);
+			// The commit of an earlier attempt is a second parent, so that a retry stays a fast-forward of the same branch (never a force push).
+			const previous = this.pushedOther.at(-1);
+			const c = this.git('commit-tree', tree, '-p', b, ...(previous ? ['-p', previous] : []), '-m', `verification: issue 349 attempt ${attempt} (non-default branch)`);
 			const pushC = this.gitRaw(['push', '--porcelain', 'origin', `${c}:refs/heads/${this.otherBranch}`]);
 			if (pushC.status !== 0) { throw new Error(`push to ${this.otherBranch} failed: ${pushC.stderr}`); }
 			this.pushedOther.push(c);
@@ -525,11 +520,16 @@ class Verification {
 			const comparison = this.compare(tip);
 			const [fullA, fullB, fullC] = await Promise.all([this.runById(runsA[0].id), this.runById(runsB[0].id), this.runById(runsC[0].id)]);
 			const [jobA, jobB] = await Promise.all([this.job(fullA.id), this.job(fullB.id)]);
-			const timeline: IPendingTimeline = { aCreated: fullA.created_at, aJobCompleted: jobA?.completed_at ?? null, bCreated: fullB.created_at, bJobStarted: jobB?.started_at ?? null, bConclusion: fullB.conclusion, cCreated: fullC.created_at };
+			const timeline: IPendingTimeline = { aCreated: fullA.created_at, aJobStarted: jobA?.started_at ?? null, aJobCompleted: jobA?.completed_at ?? null, bCreated: fullB.created_at, bJobStarted: jobB?.started_at ?? null, bConclusion: fullB.conclusion, cCreated: fullC.created_at };
 			const evidence = pendingEvidence(timeline);
 			this.report.scenarios.push({ scenario: 'issue 349', attempt, default_a: a, default_b: b, non_default: c, branch: this.otherBranch, live_b_after_c_push: liveB, timeline, pending_evidence: evidence, runs: [...runsA, ...runsB, ...runsC], tip, comparison: comparison.record });
+			if (!evidence.bSucceeded) {
+				// Nothing but C was queued after B, so a B that did not succeed is a violation whatever the timing; it is never retried away.
+				this.check('Issue #349: the default-branch run B was not cancelled and succeeded', false, `attempt ${attempt}: ${fullB.id} ${fullB.conclusion} ${fullB.url}`);
+				return;
+			}
 			if (!evidence.pendingWhenCQueued) {
-				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: `the pending window was not established (${evidence.reasons.join('; ')}); retrying` });
+				this.report.scenarios.push({ scenario: 'issue 349', attempt, note: `the pending window was not established with a delay of ${delays[attempt - 1]} ms (${evidence.reasons.join('; ')}); retrying` });
 				continue;
 			}
 			this.check('Issue #349: run B was pending behind in-progress run A when the non-default branch push C was queued (run / job timestamps)', true, JSON.stringify(timeline));
@@ -538,7 +538,7 @@ class Verification {
 			this.check('Issue #349: the final directory.json equals the latest tree', comparison.ok && this.git('merge-base', '--is-ancestor', b, tip) === '', JSON.stringify(comparison.record));
 			return;
 		}
-		this.check('Issue #349: a pending default-branch run behind an in-progress run was reached', false, 'the pending window of run B was not established in 3 attempts; the scenario is not executed (not counted as success)');
+		this.check('Issue #349: a pending default-branch run behind an in-progress run was reached', false, `the pending window of run B was not established in ${delays.length} attempts; the scenario is not executed (not counted as success)`);
 	}
 
 	private async historyChecks(): Promise<void> {
