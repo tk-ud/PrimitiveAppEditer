@@ -441,7 +441,6 @@ class Editor extends Disposable {
 		}));
 		this._register({ dispose: () => commentController?.dispose() });
 
-
 		if (savedViewState.selection) {
 			const max = content.length;
 			const anchor = Math.min(savedViewState.selection.anchor, max);
