@@ -6006,9 +6006,15 @@ section:
               - "Repository / Upstream"
         depends_on:
           - "library.lock-build-integration"
-        status: "not started"
-        evidence: []
-        remaining: []
+        status: "partial"
+        evidence:
+          - "Implementation: tools/primitive-app-editor/library-release (fetch/ = library-fetch, build.ts = single-file bundle with esbuild pinned to 0.27.2, release/ = checks, conformance runners and GitHub Release publishing, external-build/ = external Build fixture) and .github/workflows/library-release.yml (check, conformance, external-build; publish only on a push of ledger.json to main, contents: write limited to that job). ledger.json lists the 3 Contracts, 7 Libraries and library-fetch at 1.0.0 as the entries to publish."
+          - "Required integration fix in library.release-registry (lock.ts): the missing Contract reject did not show the required versions that library-fetch lock has to display; it now does. libraryVersionIntegration.test.ts follows the new text."
+          - "Local (Node 24.18.0): npm test in library-release -> 20 passing (fetch reproducible in two directories, cache / offline, missing / tampered Artifact, manifest mismatch, contract conflict, missing dependency, withdrawn / deprecated on lock, existing output, two Application Locks with different versions, exit codes 0 / 1 / 2; bump shortage, changed published asset, append-only Ledger, publish against a fake GitHub API, unexecuted runner). The built file also ran on Node 20.18.0 (offline fetch of all 10 Artifacts)."
+          - "Local: release/run.ts conformance -> all 8 runners executed, 0 failed, 0 skipped, every vector file covered (primitive typescript 51 / csharp 37 / dart 39 on Dart 3.14.4, Editor Runtime 19, runtime typescript 38 / csharp 28, renderer projection 17 / react 8). release/run.ts check against the real repository (read only): no lib-* tag exists, 11 entries to publish. external-build/run.ts: primitive-typescript 186 cases and primitive-csharp 37 tests over the 32 fetched vector files passed."
+          - "Local: primitiveAppEditor test/common 645 passing, test/node libraryRelease drift check passing, eslint, hygiene and tsc of the tools clean."
+        remaining:
+          - "GitHub Actions dry run on the pull request (every runner and the external Build fixture) has not been executed yet."
 
   - name: "Host / Storage Library (Issue #308)"
     # Issue #308 Owner decision (separate Host and Storage Libraries next to the Function / Runtime / Renderer Libraries, joined only through the storage-contract Storage Port; environment / language / storage / capability resolved independently; no implicit fallback; no shared SQL assumption).
