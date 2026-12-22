@@ -6158,8 +6158,17 @@ section:
         depends_on:
           - "library.host-storage-contract"
           - "build.persistence-host-frontend"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/hostLibrary/web/typescript/ (host.ts, load.ts, persistence.ts): the browser Host, embedded in hostLibraryResources.ts and registered as resource 'web/typescript' of host-browser-typescript; it imports only itself and the typescript Runtime Library (test). The directory is not named browser because Code OSS reads that as a layer"
+          - "loadBrowserHost: frontend Definition from application.definition.json, every row of the Plan and the Renderer Bindings read once by the Application's loader, Load reject for a missing row, a failed read, a malformed Definition, no frame scheduler / clock (runtime.frame_loop) or no transport for a frontend Save / Load Binding (persistence.remote)"
+          - "createPersistenceTransport: POST /api/runtime/persistence with the request options of the Application; a transport failure, 4xx, 5xx or invalid response fails the whole batch with one Diagnostic; no retry, no browser storage"
+          - "FrontendRuntimeHost keeps the Application Contract of #287 / #290: a test compares its code and the batch code with runtimeLibrary/typescript/host.ts and persistence.ts. One difference: concurrent step calls also wait for the batch the previous step sends"
+          - "Build output is unchanged: the Build still outputs its generated Host until library.host-storage-build-integration switches the output paths"
+          - "test/node/browserHostLibrary.test.ts: 16 tests for Load, frames, step, batch order, failure mapping, transport and dependencies; 8 defects put into the compiled Library each make them fail"
+          - "Local, reference adapter and real PostgreSQL 16: dotnet test tools/primitive-app-editor/host-library-conformance/csharp: 58 passed, 0 failed, 0 skipped. 14 are new: the 13 Persistence Host vectors sent by the browser Host (in node, with fetch) to the endpoint of host-aspnetcore-csharp, and Load -> Save / Load frames through that endpoint, each on both adapters"
+          - "Local, Node 24: primitiveAppEditor test/common 653 passing and test/node 458 passing, 0 failing; tsc, eslint, valid-layers-check, tsec, hygiene and the Library Resource drift checks pass"
+          - ".github/workflows/storage-library-conformance.yml installs Node and runs the browser Host tests on pull requests; its result is not part of this record. Not run locally: a real browser, test/browser and Deploy E2E"
         remaining: []
 
       - id: "library.host-storage-build-integration"
