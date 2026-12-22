@@ -15,66 +15,76 @@ const tools = join(repositoryRoot, 'tools/primitive-app-editor');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 export interface IConformanceRunner {
-	/** The Library whose sources it executes; the Editor Runtime runs the vectors too, but is not a released Library. */
-	readonly library?: string;
+	/** The Libraries whose sources it executes; the Editor Runtime runs the vectors too, but is not a released Library. */
+	readonly libraries: readonly string[];
 	readonly name: string;
-	/** The directory of the Contract's vectors/, relative to common/. */
-	readonly contract: string;
+	/** The Contract's vector directories, relative to common/. */
+	readonly vectors: readonly string[];
 	readonly directory: string;
 	/** Every command must succeed; the last one runs the tests. */
 	readonly commands: (results: string) => readonly (readonly string[])[];
 	readonly report: (output: string, results: string) => IRunnerReport;
+	/** Runners of one group build shared projects, so they never run at the same time. */
+	readonly group?: string;
 }
 
 const mocha = (test: string, contract: string, name: string, library?: string): IConformanceRunner => ({
-	library, name, contract, directory: repositoryRoot,
+	libraries: library === undefined ? [] : [library], name, vectors: [`${contract}/vectors`], directory: repositoryRoot,
 	commands: () => [[process.execPath, 'test/unit/node/index.js', '--runGlob', `vs/workbench/contrib/primitiveAppEditor/test/node/${test}.test.js`]],
 	report: parseMocha,
 });
-const dotnet = (project: string, contract: string, library: string): IConformanceRunner => ({
-	library, name: `${library} (dotnet test)`, contract, directory: join(tools, project),
+const dotnet = (project: string, vectors: readonly string[], libraries: readonly string[], group?: string): IConformanceRunner => ({
+	libraries, name: `${libraries.join(', ')} (dotnet test)`, vectors, group, directory: join(tools, project),
 	commands: results => [['dotnet', 'test', '--logger', 'trx;LogFileName=report.trx', '--results-directory', results]],
 	report: (_output, results) => parseTrx(readFileSync(join(results, 'report.trx'), 'utf8')),
 });
 
-/** Every runner of 17. / 22. / 27. Conformance. */
+/** Every runner of 17. / 22. / 27. Conformance and of the Host / Storage Conformance (Host Storage Library 11.). */
 export const conformanceRunners: readonly IConformanceRunner[] = [
 	mocha('primitiveLibrary', 'primitiveLibrary', 'primitive-typescript (mocha)', 'primitive-typescript'),
-	dotnet('primitive-library-conformance/csharp', 'primitiveLibrary', 'primitive-csharp'),
+	dotnet('primitive-library-conformance/csharp', ['primitiveLibrary/vectors'], ['primitive-csharp']),
 	{
-		library: 'primitive-dart', name: 'primitive-dart (dart test)', contract: 'primitiveLibrary', directory: join(tools, 'primitive-library-conformance/dart'),
+		libraries: ['primitive-dart'], name: 'primitive-dart (dart test)', vectors: ['primitiveLibrary/vectors'], directory: join(tools, 'primitive-library-conformance/dart'),
 		commands: () => [['dart', 'pub', 'get'], ['dart', 'test', '--reporter', 'json']],
 		report: parseDartTest,
 	},
 	mocha('runtimeConformance', 'runtimeLibrary', 'Editor Runtime (mocha)'),
 	mocha('runtimeLibraryTypescript', 'runtimeLibrary', 'runtime-typescript (mocha)', 'runtime-typescript'),
-	dotnet('runtime-conformance/csharp', 'runtimeLibrary', 'runtime-csharp'),
+	dotnet('runtime-conformance/csharp', ['runtimeLibrary/vectors'], ['runtime-csharp']),
 	mocha('rendererLibrary', 'rendererLibrary', 'renderer-projection-typescript (mocha)', 'renderer-projection-typescript'),
 	{
-		library: 'renderer-react', name: 'renderer-react (npm test)', contract: 'rendererLibrary', directory: join(tools, 'renderer-library-conformance/react'),
+		libraries: ['renderer-react'], name: 'renderer-react (npm test)', vectors: ['rendererLibrary/vectors'], directory: join(tools, 'renderer-library-conformance/react'),
 		commands: () => [[npm, 'ci'], [npm, 'test']],
 		report: parseNodeTest,
 	},
+	// The Storage Port is verified through the reference adapter; the other two need a real PostgreSQL and fail without one.
+	dotnet('storage-library-conformance/csharp', ['storageLibrary/vectors'], ['storage-port-csharp'], 'host-storage'),
+	dotnet('storage-library-conformance/csharp-postgresql', ['storageLibrary/vectors'], ['storage-postgresql-csharp'], 'host-storage'),
+	dotnet('host-library-conformance/csharp', ['hostLibrary/vectors', 'runtimeLibrary/persistence-vectors'], ['host-aspnetcore-csharp', 'host-browser-typescript'], 'host-storage'),
 ];
 
 /**
  * Runs every runner and returns the problems: a missing toolchain, a failure, a skip or a vector file without a passed test.
- * The runners are independent of each other, so a few of them run at a time.
+ * Runners of different groups are independent of each other, so a few of them run at a time.
  */
 export async function runConformance(libraries: readonly string[], logs: string, runners: readonly IConformanceRunner[] = conformanceRunners): Promise<readonly string[]> {
 	const found: (readonly string[])[] = [];
-	const waiting = [...runners.entries()];
+	const waiting = [...Map.groupBy(runners.entries(), ([i, { group }]) => group ?? i).values()];
 	const work = async () => {
 		for (let next = waiting.shift(); next; next = waiting.shift()) {
-			const [i, runner] = next;
-			const results = join(logs, runner.name.replace(/[^\w-]+/g, '-'));
-			rmSync(results, { recursive: true, force: true });
-			mkdirSync(results, { recursive: true });
-			found[i] = (await runOne(runner, results)).map(problem => `${runner.name}: ${problem}`);
+			for (const [i, runner] of next) {
+				await runInto(i, runner);
+			}
 		}
 	};
+	const runInto = async (i: number, runner: IConformanceRunner) => {
+		const results = join(logs, runner.name.replace(/[^\w-]+/g, '-'));
+		rmSync(results, { recursive: true, force: true });
+		mkdirSync(results, { recursive: true });
+		found[i] = (await runOne(runner, results)).map(problem => `${runner.name}: ${problem}`);
+	};
 	await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, work));
-	return [...libraries.filter(id => !runners.some(({ library }) => library === id)).map(id => `${id}: no conformance runner`), ...found.flat()];
+	return [...libraries.filter(id => !runners.some(runner => runner.libraries.includes(id))).map(id => `${id}: no conformance runner`), ...found.flat()];
 }
 
 interface IProcessResult {
@@ -111,7 +121,7 @@ async function runOne(runner: IConformanceRunner, results: string): Promise<read
 	}
 	try {
 		const report = runner.report(output, results);
-		const vectors = readdirSync(join(common, runner.contract, 'vectors')).filter(name => name.endsWith('.json'));
+		const vectors = runner.vectors.flatMap(directory => readdirSync(join(common, directory)).filter(name => name.endsWith('.json')));
 		console.log(`${runner.name}: ${report.passed.length} passed, ${report.failed} failed, ${report.skipped} skipped; ${vectors.length} vector files`);
 		return reportProblems(report, vectors);
 	} catch (error) {

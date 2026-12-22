@@ -8,11 +8,12 @@
  *    node --experimental-strip-types tools/primitive-app-editor/library-release-resources/generate.ts --check  exit 1 on drift
  *
  *  Writes, under src/vs/workbench/contrib/primitiveAppEditor/common/:
- *    primitiveLibrary/contract.json, rendererLibrary/contract.json      contract.ts as JSON (fixed key order, 2 space indent, LF)
+ *    {primitive,renderer,host,storage}Library/contract.json             contract.ts as JSON (fixed key order, 2 space indent, LF)
  *    libraryRelease/libraryReleaseResources.ts                          the Contract Artifact sources and ledger.json, embedded
  *--------------------------------------------------------------------------------------------*/
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -58,6 +59,21 @@ export function renderRendererContract(module: JsonObject): string {
 	});
 }
 
+export function renderHostContract(module: JsonObject): string {
+	const contract = pick(module.hostContract as JsonObject, ['load', 'frame', 'persistenceHost', 'lifecycle']);
+	return json({ capabilities: Object.entries(module.hostCapabilities as JsonObject).map(([capability, meaning]) => ({ capability, meaning })), ...contract });
+}
+
+export function renderStorageContract(module: JsonObject): string {
+	return json({
+		capabilities: (module.storageCapabilities as readonly string[]).map(capability => ({ capability })),
+		operations: pickAll(module.storageOperations, ['operation', 'capability', 'input', 'results', 'effect', 'idempotent']),
+		storedKeyLength: pick(module.storedKeyLength as JsonObject, ['min', 'max']),
+		stateAddressMembers: module.stateAddressMembers,
+		rules: module.storageContractRules,
+	});
+}
+
 const read = (path: string) => readFileSync(join(common, path), 'utf8').replace(/\r\n/g, '\n');
 
 /** A single-quoted, ASCII-only TypeScript string literal. */
@@ -69,7 +85,7 @@ function literal(text: string): string {
 
 function renderResources(contractFiles: ReadonlyMap<string, string>): string {
 	const sources = new Map(contractFiles);
-	for (const directory of ['primitiveLibrary/vectors', 'runtimeLibrary/vectors', 'rendererLibrary/vectors']) {
+	for (const directory of ['primitiveLibrary/vectors', 'runtimeLibrary/vectors', 'runtimeLibrary/persistence-vectors', 'rendererLibrary/vectors', 'hostLibrary/vectors', 'storageLibrary/vectors']) {
 		for (const file of readdirSync(join(common, directory)).filter(name => name.endsWith('.json'))) {
 			sources.set(`${directory}/${file}`, read(`${directory}/${file}`));
 		}
@@ -101,9 +117,13 @@ function renderResources(contractFiles: ReadonlyMap<string, string>): string {
 /** Every generated file: path relative to common/ -> content. */
 export async function render(): Promise<ReadonlyMap<string, string>> {
 	const load = (path: string) => import(pathToFileURL(join(common, path)).href) as Promise<JsonObject>;
+	/** A self-contained contract.ts with an enum, which type stripping alone cannot load. */
+	const loadTransformed = (path: string) => import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(read(path), { mode: 'transform' }))}`) as Promise<JsonObject>;
 	const contractFiles = new Map([
 		['primitiveLibrary/contract.json', renderFunctionContract(await load('primitiveLibrary/contract.ts'))],
 		['rendererLibrary/contract.json', renderRendererContract(await load('rendererLibrary/contract.ts'))],
+		['hostLibrary/contract.json', renderHostContract(await loadTransformed('hostLibrary/contract.ts'))],
+		['storageLibrary/contract.json', renderStorageContract(await loadTransformed('storageLibrary/contract.ts'))],
 	]);
 	return new Map([...contractFiles, ['libraryRelease/libraryReleaseResources.ts', renderResources(contractFiles)]]);
 }

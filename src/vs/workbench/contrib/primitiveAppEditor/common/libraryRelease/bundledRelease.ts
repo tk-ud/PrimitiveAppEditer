@@ -3,12 +3,16 @@
  *  Specification SSOT: docs/primitive-app-editor/Library Release.md (4. Validate, 5.3 identity with the bundled Library, 6.2 Lock resolution)
  *--------------------------------------------------------------------------------------------*/
 
+import { hostLibraryResources } from '../hostLibrary/hostLibraryResources.js';
+import { hostLibraryRegistry } from '../hostLibrary/registry.js';
 import { primitiveLibraryResources } from '../primitiveLibrary/primitiveLibraryResources.js';
 import { primitiveLibraryLanguageEnvironments, primitiveLibraryRegistry } from '../primitiveLibrary/registry.js';
 import { rendererLibraryFrameworkEnvironments, rendererLibraryLanguageEnvironments, rendererLibraryRegistry } from '../rendererLibrary/registry.js';
 import { rendererLibraryResources } from '../rendererLibrary/rendererLibraryResources.js';
 import { runtimeLibraryResources } from '../runtimeLibrary/runtimeLibraryResources.js';
 import { sha256Hex } from '../sha256.js';
+import { storageLibraryRegistry } from '../storageLibrary/registry.js';
+import { storageLibraryResources } from '../storageLibrary/storageLibraryResources.js';
 import { IReleaseSymbol } from './artifact.js';
 import { ICurrentRelease, parseReleaseLedger, validateReleaseLedger } from './ledger.js';
 import { releaseContractSources, releaseLedgerSource } from './libraryReleaseResources.js';
@@ -19,7 +23,7 @@ import { buildRegisteredArtifact, ILibraryReleaseContext, ILibraryReleaseDiagnos
 
 const unique = (values: readonly string[]) => [...new Set(values)];
 
-/** The (language / framework) set of the existing Registries, under the ids of 3.1. */
+/** The (language / framework) set of the existing Registries, under the ids of 3.1, and the ids of the Host / Storage Library Registries. */
 export function releaseLibraryIdentities(): readonly IReleaseLibraryIdentity[] {
 	const functionSymbols = (language: string): IReleaseSymbol[] => primitiveLibraryRegistry.flatMap(({ executor, implementations }) =>
 		implementations.filter(implementation => implementation.language === language).map(({ path, symbol }) => ({ executor, path, symbol })));
@@ -39,6 +43,10 @@ export function releaseLibraryIdentities(): readonly IReleaseLibraryIdentity[] {
 			.map(language => ({ id: `renderer-projection-${language}`, kind: 'renderer', language, environments: rendererLibraryLanguageEnvironments[language], symbols: projectionSymbols(language) })),
 		...unique(rendererLibraryRegistry.flatMap(entry => entry.presentations.map(presentation => presentation.framework))).filter(framework => presentationSymbols(framework).length > 0)
 			.map(framework => ({ id: `renderer-${framework}`, kind: 'renderer', framework, environments: rendererLibraryFrameworkEnvironments[framework], symbols: presentationSymbols(framework) })),
+		// A Host / Storage has capabilities, not executors.
+		...storageLibraryRegistry.map(({ id, language, depends_on, external_dependencies }) =>
+			({ id, kind: 'storage', language, symbols: [], depends_on, ...(Object.keys(external_dependencies).length > 0 ? { external_dependencies } : {}) })),
+		...hostLibraryRegistry.map(({ id, language, environment, depends_on }) => ({ id, kind: 'host', language, environments: [environment], symbols: [], depends_on })),
 	];
 }
 
@@ -52,6 +60,8 @@ export function bundledReleaseContext(): ILibraryReleaseContext {
 			...under('primitiveLibrary', primitiveLibraryResources),
 			...under('runtimeLibrary', runtimeLibraryResources),
 			...under('rendererLibrary', rendererLibraryResources),
+			...under('hostLibrary', hostLibraryResources),
+			...under('storageLibrary', storageLibraryResources),
 		],
 		contractSources: releaseContractSources,
 	};

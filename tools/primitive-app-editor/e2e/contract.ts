@@ -23,7 +23,7 @@
  *  answers 401 / 403 with the Storage unchanged (App Editer.md 31. Persistence Host, persistence-check.ts).
  *  build.persistence-host-frontend: the typescript runner executes every Persistence Host Conformance Vector case through
  *  POST /api/runtime/persistence of the same generated api/ project (application / named mode) with the Frontend Persistence
- *  Host batch of the typescript Runtime Library (persistence-vectors-check.ts).
+ *  Host batch of the browser Host Library (persistence-vectors-check.ts).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -395,8 +395,8 @@ try {
 	database.psql(['-f', join(outDir, '001_init_postgresql.sql')]);
 	database.psql(['-f', join(outDir, '002_seed_data.sql')]);
 	const connection = database.connection;
-	check('Generated Function Runtime: api/RuntimeCore/ (csharp Runtime Library) and api/BackendRuntime.cs are generated', ['api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/BackendRuntime.cs'].every(path => files[path] !== undefined)
-		&& files['api/Program.cs'].includes('/api/runtime/frame') && !/ExecutionPlan|TargetMerge/.test(files['api/BackendRuntime.cs']));
+	check('Generated Function Runtime: api/RuntimeCore/, api/PrimitiveHost/ and api/PrimitiveStorage/ are in the Output, composed by api/Program.cs', ['api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/PrimitiveHost/BackendRuntimeHost.cs', 'api/PrimitiveStorage/Port/StoragePort.cs', 'api/PrimitiveStorage/PostgreSql/PostgreSqlStorage.cs'].every(path => files[path] !== undefined)
+		&& files['api/Program.cs'].includes('app.MapPrimitiveHost();') && !/ExecutionPlan|TargetMerge/.test(files['api/Program.cs']));
 
 	await withRunningApi('Auth (no Application registration)', plainApi, connection, async base => {
 		for (const e of GENERATED_ENDPOINTS) {

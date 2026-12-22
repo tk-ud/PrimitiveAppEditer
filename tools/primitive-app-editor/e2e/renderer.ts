@@ -195,8 +195,8 @@ try {
 		'ui/lib/renderer-library/react/gauge.tsx', 'ui/lib/renderer-library/react/sprite.tsx', 'ui/lib/renderer-library/react/support.tsx', 'ui/lib/renderer-library/react/text.tsx',
 	]), library.join(' '));
 	step('No Renderer in the backend (C# API)', !Object.keys(files).some(path => path.startsWith('api/') && /renderer/i.test(path)) && !Object.entries(files).some(([path, content]) => path.startsWith('api/') && path.endsWith('.cs') && /RendererCanvas|renderer-library/.test(content)));
-	step('Frontend Runtime generated for the Renderer Bindings (ui/lib/runtime/, ui/lib/function-runtime.ts) with the Renderer rows in the Initial State',
-		files['ui/lib/runtime/runtime.ts'] !== undefined && (files['ui/lib/function-runtime.ts'] ?? '').includes('for (const row of initialStateRows(definition)) {'));
+	step('Frontend Runtime generated for the Renderer Bindings (ui/lib/runtime/, ui/lib/primitive-host/, ui/lib/function-runtime.ts) with the Renderer rows in the Initial State',
+		files['ui/lib/runtime/runtime.ts'] !== undefined && (files['ui/lib/function-runtime.ts'] ?? '').includes('loadBrowserHost({') && (files['ui/lib/primitive-host/load.ts'] ?? '').includes('for (const row of initialStateRows(options.definition, definition)) {'));
 	const applicationCode = Object.keys(files).filter(path => path.startsWith('ui/app/renderer-check/') || path.startsWith('ui/application/')).map(path => files[path]).join('\n');
 	step('Application code has no hand-written Core Renderer (no Gauge / Sprite / Text component, no projection) and no JSON display',
 		applicationCode.length > 0 && !/\b(Gauge|Sprite|Text)\s*:|gauge_ratio|data-pae-|resolveAsset|JSON\.stringify|<pre/.test(applicationCode), applicationCode.slice(0, 300));

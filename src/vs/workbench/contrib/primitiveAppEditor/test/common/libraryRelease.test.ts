@@ -5,6 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { hostLibraryResources } from '../../common/hostLibrary/hostLibraryResources.js';
 import { buildReleaseArtifact, IReleaseArtifact, IReleaseDescriptor, IReleaseFile, readReleaseArtifact } from '../../common/libraryRelease/artifact.js';
 import { checkReleaseBump, ReleaseChange } from '../../common/libraryRelease/bump.js';
 import { buildBundledReleases, bundledLockArtifact, bundledReleaseContext, validateBundledReleases } from '../../common/libraryRelease/bundledRelease.js';
@@ -17,6 +18,7 @@ import { primitiveLibraryResources } from '../../common/primitiveLibrary/primiti
 import { rendererLibraryResources } from '../../common/rendererLibrary/rendererLibraryResources.js';
 import { runtimeLibraryResources } from '../../common/runtimeLibrary/runtimeLibraryResources.js';
 import { sha256Hex } from '../../common/sha256.js';
+import { storageLibraryResources } from '../../common/storageLibrary/storageLibraryResources.js';
 
 const ascii = (bytes: Uint8Array) => Array.from(bytes, byte => String.fromCharCode(byte)).join('');
 const encode = (text: string) => new TextEncoder().encode(text);
@@ -171,6 +173,10 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 				['runtime-csharp', 'runtime', 'csharp', 'runtime-contract', 'primitive-csharp'],
 				['renderer-projection-typescript', 'renderer', 'typescript', 'renderer-contract'],
 				['renderer-react', 'renderer', 'react', 'renderer-contract', 'renderer-projection-typescript'],
+				['storage-port-csharp', 'storage', 'csharp', 'storage-contract'],
+				['storage-postgresql-csharp', 'storage', 'csharp', 'storage-contract', 'storage-port-csharp'],
+				['host-aspnetcore-csharp', 'host', 'csharp', 'host-contract', 'runtime-csharp', 'storage-port-csharp'],
+				['host-browser-typescript', 'host', 'typescript', 'host-contract', 'runtime-typescript'],
 			]);
 	});
 
@@ -187,6 +193,10 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			'runtime-csharp': resource(runtimeLibraryResources, 'csharp'),
 			'renderer-projection-typescript': resource(rendererLibraryResources, 'projection/typescript'),
 			'renderer-react': resource(rendererLibraryResources, 'presentation/react'),
+			'storage-port-csharp': resource(storageLibraryResources, 'port/csharp'),
+			'storage-postgresql-csharp': resource(storageLibraryResources, 'postgresql/csharp'),
+			'host-aspnetcore-csharp': resource(hostLibraryResources, 'aspnetcore/csharp'),
+			'host-browser-typescript': resource(hostLibraryResources, 'web/typescript'),
 		};
 		for (const [id, files] of Object.entries(expected)) {
 			assert.ok(files.length > 0, id);
@@ -197,14 +207,20 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			assert.strictEqual(again.get(id)!.sha256, release.sha256, id);
 			assert.strictEqual(release.version, '1.0.0');
 		}
-		assert.deepStrictEqual(['function-contract', 'runtime-contract', 'renderer-contract'].map(id => {
+		assert.deepStrictEqual(['function-contract', 'runtime-contract', 'renderer-contract', 'storage-contract'].map(id => {
 			const { manifest, files } = read(id);
 			return [Object.keys(manifest).join(), files.length, files[0].path, files.slice(1).every(({ path }) => path.startsWith('vectors/'))];
 		}), [
 			['schema,id,kind,version,files', 33, 'contract.json', true],
 			['schema,id,kind,version,files', 6, 'vectors/load-reject.json', true],
 			['schema,id,kind,version,files', 4, 'contract.json', true],
+			['schema,id,kind,version,files', 5, 'contract.json', true],
 		]);
+		assert.deepStrictEqual(read('host-contract').files.map(({ path }) => path), ['contract.json', 'persistence-vectors/scope.json', 'persistence-vectors/storage.json', 'vectors/load.json']);
+		// Only a Library with a Storage SDK has external_dependencies; the others keep the manifest of the published versions.
+		assert.deepStrictEqual([...releases.keys()].filter(id => Object.hasOwn(read(id).manifest, 'external_dependencies')), ['storage-postgresql-csharp']);
+		assert.deepStrictEqual([read('storage-postgresql-csharp').manifest.external_dependencies, read('storage-postgresql-csharp').manifest.environments], [{ Npgsql: '8.0.3' }, undefined]);
+		assert.deepStrictEqual([read('host-browser-typescript').manifest.environments, read('host-browser-typescript').manifest.symbols], [['browser'], []]);
 		assert.strictEqual(read('primitive-dart').manifest.symbols!.length, 32);
 		assert.deepStrictEqual(read('renderer-react').manifest.symbols![0], { executor: 'Gauge', path: 'presentation/react/gauge.tsx', symbol: 'GaugeRenderer' });
 		assert.deepStrictEqual(read('runtime-csharp').manifest.symbols, []);
@@ -237,6 +253,9 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 		assert.deepStrictEqual(
 			diagnose({ libraries: libraries.map(entry => entry.id === 'primitive-csharp' ? { ...entry, depends_on: { 'runtime-csharp': '^1.0.0' } } : entry) }),
 			['primitive-csharp: dependency cycle', 'runtime-csharp: dependency cycle']);
+		const withHost = (change: Partial<IReleaseLibraryEntry>) => diagnose({ libraries: libraries.map(entry => entry.id === 'host-aspnetcore-csharp' ? { ...entry, ...change } : entry) });
+		assert.deepStrictEqual(withHost({ depends_on: { 'runtime-csharp': '^1.0.0' } }), [`host-aspnetcore-csharp: depends_on 'runtime-csharp' differs from the existing Registry value 'runtime-csharp, storage-port-csharp'`]);
+		assert.deepStrictEqual(diagnose({ libraries: libraries.filter(({ id }) => id !== 'host-aspnetcore-csharp') }), ['host-aspnetcore-csharp: language / framework of the existing Registries has no Library']);
 		assert.match(diagnose({ library: { resource: 'runtimeLibrary/java' } }).join(), /resource 'runtimeLibrary\/java' does not exist/);
 		assert.match(diagnose({ contracts: [...contracts.slice(1), { ...contracts[0], sources: ['primitiveLibrary/none.json'] }] }).join(), /source 'primitiveLibrary\/none\.json' does not exist/);
 		assert.match(diagnose({ contracts: [...contracts.slice(1), { ...contracts[0], sources: [] }] }).join(), /no sources/);
@@ -353,6 +372,19 @@ suite('Primitive App Editor - Library Release: version bump', () => {
 		assert.strictEqual(change({ depends_on: { base: '^1.0.0', other: '^1.0.0' } }), ReleaseChange.Minor);
 		assert.strictEqual(change({ environments: [] }), ReleaseChange.Major);
 		assert.strictEqual(change({}, [libraryFiles[0], { ...libraryFiles[1], content: 'fixed' }]), ReleaseChange.Patch, 'content only');
+	});
+
+	test('Host / Storage contract data: a new capability or vector file is MINOR, any other change MAJOR', () => {
+		const data = { capabilities: [{ capability: 'a', meaning: 'x' }], operations: [{ operation: 'o' }], rules: { r: 'text' } };
+		const contract = (version: string, value: object, files: readonly IReleaseFile[] = []) => release({ id: 'host-contract', kind: 'contract', version }, [{ path: 'contract.json', content: JSON.stringify(value) }, ...files]);
+		const vectors = (name: string): IReleaseFile => ({ path: 'persistence-vectors/scope.json', content: JSON.stringify({ version: 1, cases: [{ name, expect: 1 }] }) });
+		const change = (value: object, files?: readonly IReleaseFile[]) => required(contract('1.0.0', data, [vectors('c')]), contract('9.0.0', value, files ?? [vectors('c')]));
+		assert.strictEqual(change({ ...data, capabilities: [...data.capabilities, { capability: 'b' }], operations: [...data.operations, { operation: 'p' }] }), ReleaseChange.Minor);
+		assert.strictEqual(change({ ...data, capabilities: [] }), ReleaseChange.Major);
+		assert.strictEqual(change({ ...data, capabilities: [{ capability: 'a', meaning: 'y' }] }), ReleaseChange.Major);
+		assert.strictEqual(change({ ...data, rules: {} }), ReleaseChange.Major);
+		assert.strictEqual(change(data, [vectors('d')]), ReleaseChange.Major, 'case removed');
+		assert.strictEqual(change(data, [vectors('c'), { ...vectors('d'), path: 'vectors/load.json' }]), ReleaseChange.Minor);
 	});
 
 	test('the bump must cover the change, and an unchanged content is rejected', () => {

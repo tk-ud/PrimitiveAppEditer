@@ -36,7 +36,8 @@ import { readTableRegistry, TableColumnKind } from '../../common/tableRegistry.j
 import { projectWebProgramApplicationOutput } from '../../common/webProgramProjection.js';
 import { primitiveLibraryResources } from '../../common/primitiveLibrary/primitiveLibraryResources.js';
 import { primitiveLibraryRegistry } from '../../common/primitiveLibrary/registry.js';
-import { postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from '../../common/primitiveLibraryIntegration.js';
+import { resolvePrimitiveLibraryIntegration } from '../../common/primitiveLibraryIntegration.js';
+import { postgresqlWebApplicationExecutionContexts } from '../../common/hostStorageIntegration.js';
 import { ProjectSqliteDatabaseFactory } from '../../node/projectSqliteDatabase.js';
 
 const TABLE = '00000000-0000-4000-8000-0000000000a9';

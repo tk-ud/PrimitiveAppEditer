@@ -18,7 +18,7 @@ import { buildLibraryFetch, loadRelease, repositoryRoot } from '../build.ts';
 import { runConformance } from './conformance.ts';
 
 const LEDGER = 'src/vs/workbench/contrib/primitiveAppEditor/common/libraryRelease/ledger.json';
-const generators = ['library-release-resources', 'primitive-library-resources', 'runtime-library-resources', 'renderer-library-resources'];
+const generators = ['library-release-resources', 'primitive-library-resources', 'runtime-library-resources', 'renderer-library-resources', 'host-library-resources', 'storage-library-resources'];
 
 const { positionals: [command], values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, base: { type: 'string' } } });
 

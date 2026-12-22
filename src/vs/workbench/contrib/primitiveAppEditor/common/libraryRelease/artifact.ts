@@ -37,6 +37,8 @@ export interface IReleaseDescriptor {
 	readonly implements?: ILibraryImplements;
 	readonly depends_on?: Readonly<Record<string, string>>;
 	readonly symbols?: readonly IReleaseSymbol[];
+	/** Library only: package -> exact version of the Storage SDK (Host Storage Library 9.). Never resolved by a Lock. */
+	readonly external_dependencies?: Readonly<Record<string, string>>;
 }
 
 /** library.json. */
@@ -73,7 +75,7 @@ function checkPath(path: unknown): asserts path is string {
 	}
 }
 
-/** Fixed key order; `depends_on`, `symbols` and `files` in code point order. */
+/** Fixed key order; `depends_on`, `external_dependencies`, `symbols` and `files` in code point order. */
 function normalizeManifest(descriptor: IReleaseDescriptor, files: IReleaseManifest['files']): IReleaseManifest {
 	return {
 		schema: RELEASE_ARTIFACT_SCHEMA,
@@ -85,6 +87,7 @@ function normalizeManifest(descriptor: IReleaseDescriptor, files: IReleaseManife
 		...(descriptor.environments === undefined ? {} : { environments: [...descriptor.environments] }),
 		...(descriptor.implements === undefined ? {} : { implements: { contract: descriptor.implements.contract, version: descriptor.implements.version } }),
 		...(descriptor.depends_on === undefined ? {} : { depends_on: Object.fromEntries(Object.entries(descriptor.depends_on).sort(([a], [b]) => compareCodePoints(a, b))) }),
+		...(descriptor.external_dependencies === undefined ? {} : { external_dependencies: Object.fromEntries(Object.entries(descriptor.external_dependencies).sort(([a], [b]) => compareCodePoints(a, b))) }),
 		...(descriptor.symbols === undefined ? {} : {
 			symbols: descriptor.symbols
 				.map(({ executor, path, symbol }) => ({ executor, path, symbol }))
@@ -101,7 +104,7 @@ function checkManifest(value: unknown): asserts value is IReleaseManifest {
 	if (!isJsonObject(value)) {
 		reject('library.json is not an object');
 	}
-	const unknown = unknownKeyOf(value, ['schema', 'id', 'kind', 'version', 'language', 'framework', 'environments', 'implements', 'depends_on', 'symbols', 'files']);
+	const unknown = unknownKeyOf(value, ['schema', 'id', 'kind', 'version', 'language', 'framework', 'environments', 'implements', 'depends_on', 'external_dependencies', 'symbols', 'files']);
 	if (unknown !== undefined) {
 		reject(`library.json has the unknown key '${unknown}'`);
 	}
@@ -115,7 +118,7 @@ function checkManifest(value: unknown): asserts value is IReleaseManifest {
 		reject(`library.json version ${JSON.stringify(value.version)} is not MAJOR.MINOR.PATCH`);
 	}
 	if (value.kind === CONTRACT_KIND) {
-		const extra = ['language', 'framework', 'environments', 'implements', 'depends_on', 'symbols'].find(key => hasOwn(value, key));
+		const extra = ['language', 'framework', 'environments', 'implements', 'depends_on', 'external_dependencies', 'symbols'].find(key => hasOwn(value, key));
 		if (extra !== undefined) {
 			reject(`library.json of a contract has the Library key '${extra}'`);
 		}
@@ -137,6 +140,10 @@ function checkManifest(value: unknown): asserts value is IReleaseManifest {
 		}
 		if (!isJsonObject(value.depends_on) || !Object.entries(value.depends_on).every(([id, range]) => isLibraryId(id) && parseLibraryRange(range))) {
 			reject('library.json depends_on is not { "<id>": "^X.Y.Z" }');
+		}
+		if (hasOwn(value, 'external_dependencies') && !(isJsonObject(value.external_dependencies) && Object.keys(value.external_dependencies).length > 0
+			&& Object.entries(value.external_dependencies).every(([name, version]) => /^[A-Za-z0-9@][A-Za-z0-9@/._-]*$/.test(name) && parseLibraryVersion(version)))) {
+			reject('library.json external_dependencies is not { "<package>": "X.Y.Z" }');
 		}
 		if (!Array.isArray(value.symbols) || !value.symbols.every(entry => isJsonObject(entry) && unknownKeyOf(entry, ['executor', 'path', 'symbol']) === undefined && isText(entry.executor) && isText(entry.path) && isText(entry.symbol))) {
 			reject('library.json symbols is not a list of { executor, path, symbol }');

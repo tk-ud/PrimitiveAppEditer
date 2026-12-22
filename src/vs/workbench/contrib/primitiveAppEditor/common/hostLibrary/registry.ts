@@ -37,7 +37,6 @@ export interface IHostLibraryRegistryEntry {
 }
 
 export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.freeze([
-	// The Build still outputs its generated Hosts; library.host-storage-build-integration switches it to these.
 	Object.freeze({
 		id: 'host-aspnetcore-csharp',
 		language: PrimitiveLibraryLanguage.CSharp,

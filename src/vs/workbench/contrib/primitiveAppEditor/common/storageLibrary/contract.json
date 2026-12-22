@@ -1,0 +1,72 @@
+{
+  "capabilities": [
+    {
+      "capability": "savedata.save_load"
+    },
+    {
+      "capability": "state.initial_read"
+    }
+  ],
+  "operations": [
+    {
+      "operation": "savedata.save",
+      "capability": "savedata.save_load",
+      "input": [
+        "stored_key",
+        "data"
+      ],
+      "results": [
+        "ok",
+        "failed"
+      ],
+      "effect": "one atomic unit: one new Save Event and the current row of the key (new key: new uuid; existing key: uuid kept, saveId and data updated); failed leaves neither",
+      "idempotent": false
+    },
+    {
+      "operation": "savedata.load",
+      "capability": "savedata.save_load",
+      "input": [
+        "stored_key"
+      ],
+      "results": [
+        "ok",
+        "not_found",
+        "failed"
+      ],
+      "effect": "none; ok carries the data of the current row",
+      "idempotent": true
+    },
+    {
+      "operation": "state.initial_read",
+      "capability": "state.initial_read",
+      "input": [
+        "addresses"
+      ],
+      "results": [
+        "ok",
+        "not_found",
+        "failed"
+      ],
+      "effect": "none; ok carries the value of every address, not_found the addresses that do not exist",
+      "idempotent": true
+    }
+  ],
+  "storedKeyLength": {
+    "min": 1,
+    "max": 512
+  },
+  "stateAddressMembers": [
+    "table",
+    "row",
+    "column"
+  ],
+  "rules": {
+    "value": "data and values are JSON values; reading returns the same JSON value (object key order has no meaning, numbers are binary64, text is a code point list)",
+    "stored_key": "opaque text: never split, normalized, case-folded or interpreted as a scope",
+    "scope": "stored keys are completely separate; there is no listing or reading by key prefix, and the Host builds scoped keys",
+    "failure": "Storage errors become failed with diagnostics naming the Storage and the reason, without connection information or secrets",
+    "partial": "failed never leaves a partial write; a Storage without an atomic save does not declare savedata.save_load",
+    "completion": "a value is never completed or truncated to return ok",
+    "retry": "neither Host nor Storage repeats a failed or unconfirmed save; one Request creates at most one Save Event"
+  }
+}

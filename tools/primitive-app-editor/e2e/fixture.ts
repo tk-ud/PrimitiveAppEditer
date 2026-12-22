@@ -25,10 +25,10 @@ import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../sr
 import { createSchemaSnapshot, prepareSchemaRelease, SchemaReleaseRecordMode } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/schemaRelease.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
 
-// Persistence Host Conformance Vectors through the generated endpoint (persistence-vectors-check.ts): the typescript Runtime Library
-// batch (the Frontend Persistence Host of ui/lib/runtime/) and the Host-independent comparison of the vectors.
+// Persistence Host Conformance Vectors through the generated endpoint (persistence-vectors-check.ts): the batch of the
+// browser Host Library (the Frontend Persistence Host of ui/lib/primitive-host/) and the Host-independent comparison of the vectors.
 export { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
-export { performPersistenceBatch } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/typescript/persistence.js';
+export { performPersistenceBatch } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/hostLibrary/web/typescript/persistence.js';
 export { checkPersistenceHostConformanceVectorFile, comparePersistenceHostConformanceResults, comparePersistenceHostConformanceStorage, uncoveredPersistenceHostConformanceCases } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/persistenceHostConformance.js';
 
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';

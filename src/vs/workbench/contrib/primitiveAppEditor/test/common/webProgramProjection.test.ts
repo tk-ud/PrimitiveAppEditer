@@ -121,7 +121,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		assert.ok(api.includes('${i + 1}'));
 		// Boundary: no dependency on the Node-side Editor API or a fixed transport to it. The copied Primitive Library
 		// (namespace PrimitiveAppEditor.PrimitiveLibrary, .NET standard library only) is Core Library code, not an Editor module.
-		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api.replaceAll('PrimitiveAppEditor.PrimitiveLibrary', '').replaceAll('PrimitiveAppEditor.RuntimeLibrary', '')));
+		assert.ok(!/primitiveAppEditor|workbench|vscode/i.test(api.replace(/PrimitiveAppEditor\.(?:PrimitiveLibrary|RuntimeLibrary|HostLibrary|PersistenceHost|Storage)\b/g, '')));
 	});
 
 	test('API validates Insert / Update bodies against the Definition and answers 400 ProblemDetails before any SQL', () => {
@@ -153,7 +153,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 		assert.match(page, /loadFrontendRuntime\(\)/);
 		assert.match(page, /<RendererCanvas host=\{host\} \/>/);
 		assert.ok(!/selectRows|getDefinition/.test(page), 'no Table read per render');
-		assert.ok(host.includes('for (const row of initialStateRows(definition)) {'));
+		assert.ok(host.includes('return loadBrowserHost({') && host.includes('readInitialRow: row => readInitialRow(row, options.init),'));
 		assert.match(api, /\/api\/tables\//);
 		assert.ok(api.includes('`${API_BASE}${path}`'));
 	});
@@ -342,7 +342,7 @@ suite('Primitive App Editor - ASP.NET Core API and Next.js application projectio
 				'api/ApplicationDefinition.cs': '6eeb0a37685bb3477f0358e2d69e648fa9492f25',
 				'api/RequestValidation.cs': 'd736c80f7de0f14ef52ebf52b6e9ddd7109c499f',
 				'api/TableRuntime.cs': 'd85dd2c1662f1569b0d4248ad52ecbc98056d527',
-				'api/Program.cs': 'ea13bfdd752b88a823ad10fa53bd5bd3941ea360', // build.schema-migration-runtime: migrate dispatch + Schema Version Check
+				'api/Program.cs': '62d9b8aad20f9a96b10eed6da0c4990385ad9a63', // library.host-storage-build-integration: composition of the Host / Storage Libraries
 				'api/FunctionRuntime.cs': '900a45c2486b172a9115e71f7e54efa6d49e1c32',
 			});
 			// The UI copy of the Definition (ui/application.definition.json, 31. Generated Function Runtime) is the same file.

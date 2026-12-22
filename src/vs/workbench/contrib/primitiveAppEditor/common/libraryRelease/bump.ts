@@ -132,9 +132,35 @@ function projectionDefaults(executor: Readonly<Record<string, unknown>>): Readon
 	return isJsonObject(executor.projection) && isJsonObject(executor.projection.defaults) ? executor.projection.defaults : undefined;
 }
 
+/** Lists of the Host / Storage contract data and the member that names an entry. An addition changes nothing for existing users (Host Storage Library 6.3). */
+const capabilityLists: readonly (readonly [list: string, key: string])[] = [['capabilities', 'capability'], ['operations', 'operation']];
+
+function compareCapabilityData(before: Readonly<Record<string, unknown>>, after: Readonly<Record<string, unknown>>, path: string, report: Report): void {
+	for (const [list, key] of capabilityLists) {
+		const previous = indexBy(before[list] ?? [], key, `${path} ${list}`);
+		const next = indexBy(after[list] ?? [], key, `${path} ${list}`);
+		for (const [name, value] of previous) {
+			if (!jsonEquals(value, next.get(name))) {
+				report(ReleaseChange.Major, `${key} ${name} ${next.has(name) ? 'changed' : 'removed'}`);
+			}
+		}
+		for (const name of [...next.keys()].filter(name => !previous.has(name))) {
+			report(ReleaseChange.Minor, `${key} ${name} added`);
+		}
+	}
+	const lists = capabilityLists.map(([list]) => list);
+	if (!jsonEquals(without(before, lists), without(after, lists))) {
+		report(ReleaseChange.Major, `${path} shared contract data changed`);
+	}
+}
+
 function compareContractData(before: unknown, after: unknown, path: string, report: Report): void {
 	if (!isJsonObject(before) || !isJsonObject(after)) {
 		fail(`${path} is not an object`);
+	}
+	if (hasOwn(before, 'capabilities') && hasOwn(after, 'capabilities')) {
+		compareCapabilityData(before, after, path, report);
+		return;
 	}
 	const previous = indexBy(before.executors, 'executor', `${path} executors`);
 	const next = indexBy(after.executors, 'executor', `${path} executors`);
@@ -186,7 +212,7 @@ function compareContracts(previous: IReleaseArtifact, next: IReleaseArtifact, re
 	for (const [path, value] of before) {
 		if (!after.has(path)) {
 			report(ReleaseChange.Major, `${path} removed`);
-		} else if (path.startsWith('vectors/')) {
+		} else if (/^(?:[\w-]+-)?vectors\//.test(path)) {
 			compareVectors(value, after.get(path), path, report);
 		} else {
 			compareContractData(value, after.get(path), path, report);

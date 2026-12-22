@@ -83,7 +83,7 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 		assert.deepStrictEqual(Object.fromEntries([...project.matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)].map(match => [match[1], match[2]])), adapter.external_dependencies);
 	});
 
-	test('the adapter runs the SQL of the Persistence Host the Build outputs until the Build uses this Library', () => {
+	test('the adapter runs the SQL of the Persistence Host it supersedes', () => {
 		const statements = (source: string) => [...source.matchAll(/private const string (InsertSaveEvent|UpsertCurrent|SelectCurrent) = ([^;]+);/g)].map(match => [match[1], match[2].replace(/\s+/g, ' ')]);
 		const adapter = statements(read('postgresql/csharp/PostgreSqlStorage.cs'));
 		assert.deepStrictEqual(adapter.map(([name]) => name), ['InsertSaveEvent', 'UpsertCurrent', 'SelectCurrent']);

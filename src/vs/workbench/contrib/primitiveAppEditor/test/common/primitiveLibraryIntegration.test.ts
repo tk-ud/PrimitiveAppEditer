@@ -13,9 +13,10 @@ import { createFunctionBindingEntry, IFunctionBindingArgument, IFunctionBindingE
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, loadDefinition, saveDefinition, setDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry, IFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { primitiveLibraryResources } from '../../common/primitiveLibrary/primitiveLibraryResources.js';
+import { postgresqlWebApplicationExecutionContexts } from '../../common/hostStorageIntegration.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import {
-	BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, PrimitiveLibraryIntegrationError, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration,
+	BuildTargetExecutionContexts, PrimitiveLibraryIntegrationError, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration,
 } from '../../common/primitiveLibraryIntegration.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 import { projectWebProgramApplicationOutput } from '../../common/webProgramProjection.js';
@@ -74,33 +75,28 @@ function rejects(run: () => unknown, message: RegExp): void {
 suite('Primitive App Editor - Primitive Library Integration (31. Function Executor Validate / Library output)', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('PostgreSQL Web Application Output: frontend -> browser / typescript, backend -> dotnet / csharp, both with a Persistence Host', () => {
+	test('PostgreSQL Web Application Output: frontend -> browser / typescript, backend -> dotnet / csharp', () => {
 		const [resolved] = resolvePrimitiveLibraryIntegration([linear(A, ['backend', 'frontend'])], functions, postgresqlWebApplicationExecutionContexts);
 		assert.strictEqual(resolved.executor, 'Linear');
 		assert.deepStrictEqual(resolved.contexts.map(context => [context.context, context.environment, context.language, context.implementation.path]),
 			[['backend', 'dotnet', 'csharp', 'csharp/Linear.cs'], ['frontend', 'browser', 'typescript', 'typescript/linear.ts']]);
 		assert.deepStrictEqual({ constructor: resolved.constructor, parameters: resolved.parameters, kinds: resolved.kinds }, { constructor: { subtract_b: false }, parameters: { a: 1, b: 0 }, kinds: {} });
-		// Save / Load resolve in both Contexts (the Target supplies a Persistence Host to both).
 		assert.strictEqual(resolvePrimitiveLibraryIntegration([binding(A, SAVE, ['frontend', 'backend'], { data: { source: 'constant', value: { hp: 1 } } }, DATA)], functions, postgresqlWebApplicationExecutionContexts).length, 1);
 		// Kind Variables are resolved from the Registry entry (Set<T> registered as double).
 		assert.deepStrictEqual(resolvePrimitiveLibraryIntegration([binding(A, SET, ['frontend'], { value: { source: 'constant', value: 1 } })], functions, postgresqlWebApplicationExecutionContexts)[0].kinds, { T: 'double' });
 	});
 
-	test('rejects: execution context undefined / unsupported execution context / missing implementation / incompatible environment / host capability unavailable', () => {
+	test('rejects: execution context undefined / unsupported execution context / missing implementation / incompatible environment', () => {
 		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, undefined)], functions, postgresqlWebApplicationExecutionContexts),
 			new RegExp(`^binding '${A}' executor 'Linear': execution context undefined`));
 		const backendOnly: BuildTargetExecutionContexts = { backend: postgresqlWebApplicationExecutionContexts.backend };
 		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, ['frontend', 'backend'])], functions, backendOnly),
 			new RegExp(`^binding '${A}' executor 'Linear' context 'frontend': unsupported execution context`));
-		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, ['frontend'])], functions, { frontend: { environment: 'jvm', language: 'kotlin', persistenceHost: true } }),
+		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, ['frontend'])], functions, { frontend: { environment: 'jvm', language: 'kotlin' } }),
 			new RegExp(`^binding '${A}' executor 'Linear' context 'frontend' language 'kotlin': missing implementation`));
 		// Dart Library exists but no Target integrates it: a flutter environment is incompatible with the dart (Dart VM) implementation.
-		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, ['frontend'])], functions, { frontend: { environment: 'flutter', language: 'dart', persistenceHost: true } }),
+		rejects(() => resolvePrimitiveLibraryIntegration([linear(A, ['frontend'])], functions, { frontend: { environment: 'flutter', language: 'dart' } }),
 			new RegExp(`^binding '${A}' executor 'Linear' context 'frontend' language 'dart': incompatible environment 'flutter'`));
-		const noHost: BuildTargetExecutionContexts = { ...postgresqlWebApplicationExecutionContexts, frontend: { ...postgresqlWebApplicationExecutionContexts.frontend, persistenceHost: false } };
-		rejects(() => resolvePrimitiveLibraryIntegration([binding(A, LOAD, ['frontend'], {}, DATA)], functions, noHost),
-			new RegExp(`^binding '${A}' executor 'Load' context 'frontend' language 'typescript': host capability unavailable`));
-		assert.strictEqual(resolvePrimitiveLibraryIntegration([linear(A, ['frontend'])], functions, noHost).length, 1, 'a non-Persistence primitive needs no Host');
 	});
 
 	test('cross-context dependency: a function_output consumer runs only in Contexts its producer runs in', () => {

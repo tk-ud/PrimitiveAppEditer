@@ -82,12 +82,13 @@ public sealed class ContractPolicyModule : IApplicationModule
 /** The generated files of the Persistence integration (static checks of the Output). */
 export function checkPersistenceOutput(files: Record<string, string>, check: Check) {
 	const program = files['api/Program.cs'] ?? '';
-	check('Persistence Host: api/PersistenceHost/PostgresqlPersistenceHost.cs and api/RuntimePersistence.cs are generated for Save / Load Bindings',
-		files['api/PersistenceHost/PostgresqlPersistenceHost.cs'] !== undefined && files['api/RuntimePersistence.cs'] !== undefined);
-	check('Persistence Host: the backend Runtime Instances are bound to the Persistence Host (BackendRuntime.cs)',
-		/new InstancePersistenceHost\(persistence\.Host, scope\)/.test(files['api/BackendRuntime.cs'] ?? ''));
+	const host = files['api/PrimitiveHost/PrimitiveHost.cs'] ?? '';
+	check('Persistence Host: the Host Library, the Storage Port and the PostgreSQL Storage Library are in the Output',
+		['api/PrimitiveHost/StoragePersistenceHost.cs', 'api/PrimitiveHost/RuntimePersistence.cs', 'api/PrimitiveStorage/Port/StoragePort.cs', 'api/PrimitiveStorage/PostgreSql/PostgreSqlStorage.cs'].every(path => files[path] !== undefined));
+	check('Persistence Host: api/Program.cs registers one Storage and maps the Host',
+		program.includes('builder.Services.AddPrimitivePostgreSqlStorage();') && program.includes('app.MapPrimitiveHost();'));
 	check('Persistence Host: POST /api/runtime/persistence is mapped without AllowAnonymous / authorization metadata',
-		program.includes(`app.MapPost("${PERSISTENCE}"`) && !/\.AllowAnonymous\(|\.RequireAuthorization\(|\[Authorize/.test(program));
+		host.includes(`MapPost("${PERSISTENCE}"`) && !/\.AllowAnonymous\(|\.RequireAuthorization\(|\[Authorize/.test(host + program));
 }
 
 /** Backend Persistence Host through POST /api/runtime/frame (application mode). */

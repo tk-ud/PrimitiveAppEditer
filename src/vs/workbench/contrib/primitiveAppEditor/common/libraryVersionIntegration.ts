@@ -7,11 +7,12 @@
 import { Lazy } from '../../../../base/common/lazy.js';
 import { IFunctionBindingEntry } from './functionBinding.js';
 import { IFunctionRegistryEntry } from './functionRegistry.js';
+import { bundledHostStorageRegistries, IHostStorageDiagnostic, librariesWithoutResource, validateHostStorageRegistries } from './hostLibrary/registry.js';
+import { integratedHostContexts, ResolvedBuildTarget } from './hostStorageIntegration.js';
 import { buildBundledReleases, bundledLockArtifact, IBundledRelease, validateBundledReleases } from './libraryRelease/bundledRelease.js';
 import { ILibraryLockEntry, ILibraryLockReject, LIBRARY_LOCK_DEFAULT_SOURCE, LIBRARY_LOCK_FILE, LibraryLockRejectKind, parseLibraryLock, resolveLibraryLock, serializeLibraryLock } from './libraryRelease/lock.js';
 import { ILibraryReleaseDiagnostic, IReleaseLibraryEntry, libraryReleaseRegistry } from './libraryRelease/registry.js';
 import { PrimitiveLibraryLanguage, resolvePrimitiveLibraryImplementation } from './primitiveLibrary/registry.js';
-import { BuildTargetExecutionContexts } from './primitiveLibraryIntegration.js';
 import { IRendererBuildTarget, usedCoreRendererExecutors } from './rendererLibraryIntegration.js';
 import { IRendererBindingEntry, IRendererRegistryEntry } from './rendererRegistry.js';
 import { sha256Hex } from './sha256.js';
@@ -37,8 +38,16 @@ export class LibraryVersionIntegrationError extends Error {
 const bundledReleases = new Lazy(() => buildBundledReleases());
 const bundledDiagnostics = new Lazy(() => validateBundledReleases());
 
-/** Registry Validate / Ledger Validate of this Editor. The inputs are embedded constants, so it runs once. */
-export function validateBundledLibraryVersions(diagnostics: readonly ILibraryReleaseDiagnostic[] = bundledDiagnostics.value): void {
+const hostStorageDiagnostics = new Lazy((): readonly IHostStorageDiagnostic[] => {
+	const registries = bundledHostStorageRegistries();
+	return [...validateHostStorageRegistries(registries), ...librariesWithoutResource(registries).map(id => ({ id, message: 'no Library Resource' }))];
+});
+
+/** Registry Validate / Ledger Validate of this Editor. The inputs are embedded constants, so each runs once. */
+export function validateBundledLibraryVersions(diagnostics: readonly ILibraryReleaseDiagnostic[] = bundledDiagnostics.value, hostStorage: readonly IHostStorageDiagnostic[] = hostStorageDiagnostics.value): void {
+	if (hostStorage.length > 0) {
+		throw new LibraryVersionIntegrationError(`Host / Storage Library Registry Validate: ${hostStorage.map(({ id, message }) => `${id}: ${message}`).join('; ')}`);
+	}
 	if (diagnostics.length > 0) {
 		throw new LibraryVersionIntegrationError(`Library Release Registry / Ledger Validate: ${diagnostics.map(({ id, message }) => `${id}: ${message}`).join('; ')}`);
 	}
@@ -53,7 +62,8 @@ export interface ILibraryIntegrationInput {
 	readonly functions: readonly IFunctionRegistryEntry[];
 	readonly renderers: readonly IRendererRegistryEntry[];
 	readonly rendererBindings: readonly IRendererBindingEntry[];
-	readonly contexts: BuildTargetExecutionContexts;
+	/** The Host / Storage of each Execution Context. */
+	readonly target: ResolvedBuildTarget;
 	/** Absent when the Build Target draws nothing. */
 	readonly rendererTarget: IRendererBuildTarget | undefined;
 }
@@ -70,15 +80,15 @@ export interface IIntegratedLibraries {
  *
  * ```text
  * Function Binding x Context  -> primitive-<language> + runtime-<language>
- * Renderer Binding            -> runtime-<language> of the Context that draws (31. Generated Function Runtime: empty Plan)
+ * Context whose Host runs     -> its Host + Storage Library (hostStorageIntegration.ts: a Function Binding, the Renderers, or the
+ *                                Save / Load of another Context), with the Runtime Library and the Storage Port they depend on
  * Build Target that draws     -> renderer-projection-typescript + renderer-<framework> (the generated Renderer Canvas always
  *                                carries their support sources, also without a Core Renderer)
  * each of them                -> its depends_on
  * ```
  *
  * It never throws: a Binding, Context or executor that does not resolve is rejected by the stage that owns it (Function
- * Executor Validate / Renderer Validate), which runs after this one. The generated PostgreSQL Persistence Host is not a
- * Library of the Library Release Registry, so it is not listed.
+ * Executor Validate / Renderer Validate), which runs after this one.
  */
 export function resolveIntegratedLibraries(input: ILibraryIntegrationInput): IIntegratedLibraries {
 	const registered = libraryReleaseRegistry.libraries;
@@ -104,10 +114,10 @@ export function resolveIntegratedLibraries(input: ILibraryIntegrationInput): IIn
 	for (const binding of input.bindings) {
 		const executor = executors.get(binding.function.uuid);
 		for (const context of binding.execution.contexts ?? []) {
-			const target = Object.hasOwn(input.contexts, context) ? input.contexts[context] : undefined;
-			if (executor !== undefined && target && resolvePrimitiveLibraryImplementation(executor, target.language).ok) {
-				use(ofLanguage('function', target.language), executor);
-				use(ofLanguage('runtime', target.language));
+			const language = input.target.get(context)?.host.language;
+			if (executor !== undefined && language !== undefined && resolvePrimitiveLibraryImplementation(executor, language).ok) {
+				use(ofLanguage('function', language), executor);
+				use(ofLanguage('runtime', language));
 			}
 		}
 	}
@@ -122,9 +132,10 @@ export function resolveIntegratedLibraries(input: ILibraryIntegrationInput): IIn
 			use(projection, executor);
 			use(presentation, executor);
 		}
-		const drawing = Object.values(input.contexts).find(context => context.environment === rendererTarget.environment);
-		if (input.rendererBindings.length > 0 && drawing) {
-			use(ofLanguage('runtime', drawing.language));
+	}
+	for (const { host, storage } of integratedHostContexts({ ...input, rendererEnvironment: rendererTarget?.environment }, input.target)) {
+		for (const id of [host.id, storage?.id]) {
+			use(registered.find(candidate => candidate.id === id));
 		}
 	}
 

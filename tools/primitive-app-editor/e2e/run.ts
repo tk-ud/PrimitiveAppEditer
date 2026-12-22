@@ -250,8 +250,8 @@ try {
 
 	// 10. Generated Function Runtime (App Editer.md 31.): the Editor is not running; the generated Runtime of each Context executes the
 	// fixture's function_output chain and its results equal the Editor Runtime for the same Definition / Initial State / Frame Inputs.
-	const runtimeFiles = ['ui/lib/runtime/runtime.ts', 'ui/lib/runtime/host.ts', 'ui/lib/runtime/application.ts', 'ui/lib/function-runtime.ts', 'ui/application.definition.json', 'api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/BackendRuntime.cs'];
-	step('Generated Function Runtime: typescript / csharp Runtime Library and Hosts generated (ui/lib/runtime/, api/RuntimeCore/)', runtimeFiles.every(p => first.files[p] !== undefined), runtimeFiles.filter(p => first.files[p] === undefined).join(', '));
+	const runtimeFiles = ['ui/lib/runtime/runtime.ts', 'ui/lib/runtime/application.ts', 'ui/lib/primitive-host/host.ts', 'ui/lib/primitive-host/load.ts', 'ui/lib/function-runtime.ts', 'ui/application.definition.json', 'api/RuntimeCore/RuntimeInstance.cs', 'api/RuntimeCore/RuntimeApplication.cs', 'api/PrimitiveHost/BackendRuntimeHost.cs', 'api/PrimitiveStorage/Port/StoragePort.cs', 'api/PrimitiveStorage/PostgreSql/PostgreSqlStorage.cs'];
+	step('Generated Function Runtime: typescript / csharp Runtime Library and Host / Storage Libraries in the Output (ui/lib/runtime/, ui/lib/primitive-host/, api/RuntimeCore/, api/PrimitiveHost/, api/PrimitiveStorage/)', runtimeFiles.every(p => first.files[p] !== undefined), runtimeFiles.filter(p => first.files[p] === undefined).join(', '));
 	const applicationCode = Object.keys(first.files).filter(p => p.startsWith('ui/app/runtime-check/') || p.startsWith('ui/application/')).map(p => first.files[p] as string).join('\n');
 	step('Generated Function Runtime: the Application code has no hand-written Execution Plan / Source Resolve / Target Merge', !/loadRuntime|executeFrame|ExecutionPlan|initialStateRowsOf|runtimeDefinitionOf|merge|new Runtime\(/i.test(applicationCode));
 	const definitionFile = JSON.parse(first.files['application.definition.json'] as string);

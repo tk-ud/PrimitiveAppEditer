@@ -10,10 +10,13 @@ on:
       - 'tools/primitive-app-editor/primitive-library-conformance/**'
       - 'tools/primitive-app-editor/runtime-conformance/**'
       - 'tools/primitive-app-editor/renderer-library-conformance/**'
+      - 'tools/primitive-app-editor/{host,storage}-library-conformance/**'
+      - 'tools/primitive-app-editor/persistence-host-conformance/csharp/PostgresCluster.cs'
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/libraryRelease/**'
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/**'
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/**'
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/rendererLibrary/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/{hostLibrary,storageLibrary}/**'
       - '.github/workflows/library-release.yml'
   push:
     branches:
@@ -63,10 +66,23 @@ jobs:
           if-no-files-found: error
 
   conformance:
-    name: Conformance runners (typescript, csharp, dart, react)
+    name: Conformance runners (typescript, csharp, dart, react, PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16.4 # the image of the generated Deploy Template
+        env:
+          POSTGRES_PASSWORD: conformance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
+      PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance
       DART_VERSION: 3.14.4
       DART_SHA256: 182f6749b1e8c5e3dd7befbed531e0ef99b63f6880b4caba99f6719b503d5070
     steps:

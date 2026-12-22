@@ -2,7 +2,7 @@
  *  Primitive App Editor - Generated Function Runtime integration (build.generated-runtime-integration)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. Generated Function Runtime);
  *  boundary: 22. Runtime Contract, 31. Primitive Library Integration, 31. Application Code Integration
- *  build.persistence-host-backend: 31. Persistence Host (Backend Persistence Host, Frontend Persistence Host endpoint, Persistence Scope)
+ *  library.host-storage-build-integration: Host Storage Library.md (10. Output paths)
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -12,15 +12,15 @@ import { createFunctionBindingEntry, IFunctionBindingArgument, IFunctionBindingE
 import { createFunctionDependencyEntry, IFunctionDependencyEntry } from '../../common/functionDependency.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, loadDefinition, saveDefinition, sinDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
-import {
-	BACKEND_RUNTIME_HOST_FILE, FRONTEND_RUNTIME_HOST_FILE, PERSISTENCE_HOST_API_DIRECTORY, RUNTIME_LIBRARY_API_DIRECTORY, RUNTIME_LIBRARY_UI_DIRECTORY, RUNTIME_PERSISTENCE_ENDPOINT,
-	RUNTIME_PERSISTENCE_FILE, RUNTIME_UI_DEFINITION_FILE,
-} from '../../common/generatedFunctionRuntime.js';
+import { FRONTEND_RUNTIME_HOST_FILE, RUNTIME_LIBRARY_API_DIRECTORY, RUNTIME_LIBRARY_UI_DIRECTORY, RUNTIME_UI_DEFINITION_FILE } from '../../common/generatedFunctionRuntime.js';
+import { hostLibraryResources } from '../../common/hostLibrary/hostLibraryResources.js';
+import { hostStorageOutputDirectories } from '../../common/hostStorageIntegration.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { createTypescriptRuntimePrimitives } from '../../common/runtimeLibrary/runtimeLibraryPrimitives.js';
 import { runtimeLibraryResources } from '../../common/runtimeLibrary/runtimeLibraryResources.js';
 import { IApplicationDefinitionTable, initialStateEntityOf, initialStateRowsOf, runtimeDefinitionOf } from '../../common/runtimeLibrary/typescript/application.js';
 import { Runtime } from '../../common/runtimeLibrary/typescript/runtime.js';
+import { storageLibraryResources } from '../../common/storageLibrary/storageLibraryResources.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 import { projectWebProgramApplicationOutput, WEB_PROGRAM_DEFINITION_FILE } from '../../common/webProgramProjection.js';
 
@@ -109,6 +109,12 @@ function project(bindings: readonly IFunctionBindingEntry[], dependencies: reado
 	return projectWebProgramApplicationOutput(authoring(bindings, dependencies), configuration()).result;
 }
 
+const HOST = hostStorageOutputDirectories['host-aspnetcore-csharp'];
+const PORT = hostStorageOutputDirectories['storage-port-csharp'];
+const POSTGRESQL = hostStorageOutputDirectories['storage-postgresql-csharp'];
+const BROWSER = hostStorageOutputDirectories['host-browser-typescript'];
+const REMOVED = /^api\/(?:BackendRuntime\.cs|RuntimePersistence\.cs|PersistenceHost\/)/;
+
 suite('Primitive App Editor - Generated Function Runtime (31. Generated Function Runtime)', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -116,7 +122,7 @@ suite('Primitive App Editor - Generated Function Runtime (31. Generated Function
 		const { bindings, dependencies } = chain();
 		const result = project([...bindings, linear(BACKEND_ONLY, 2, ['backend'], { source: 'constant', value: 1 }, BASE, 'overwrite')], dependencies);
 		const content = (path: string) => result.files.find(file => file.path === path)?.content;
-		for (const resource of runtimeLibraryResources.filter(candidate => candidate.language !== 'csharpPersistenceHost')) {
+		for (const resource of runtimeLibraryResources.filter(candidate => candidate.language !== 'csharpPersistenceHost')) { // superseded by the Storage Library, not output
 			const name = resource.path.slice(resource.path.lastIndexOf('/') + 1);
 			const directory = resource.language === 'typescript' ? RUNTIME_LIBRARY_UI_DIRECTORY : RUNTIME_LIBRARY_API_DIRECTORY;
 			assert.strictEqual(content(`${directory}${name}`), resource.content, `${resource.path} copied verbatim`);
@@ -124,107 +130,90 @@ suite('Primitive App Editor - Generated Function Runtime (31. Generated Function
 		assert.strictEqual(content(RUNTIME_UI_DEFINITION_FILE), content(WEB_PROGRAM_DEFINITION_FILE), 'the UI holds the same Application Definition');
 		const frontend = content(FRONTEND_RUNTIME_HOST_FILE)!;
 		assert.match(frontend, /runtimeDefinitionOf\(applicationDefinition, 'frontend'\)/);
-		assert.match(frontend, /new Runtime\(definition, initialState, \{ primitives, context: 'frontend' \}\)/);
+		assert.match(frontend, /return loadBrowserHost\(\{\n\t\tdefinition: applicationDefinition,\n\t\tprimitives,/);
 		assert.match(frontend, /\['Linear', linearImplementation\]/);
-		const backend = content(BACKEND_RUNTIME_HOST_FILE)!;
-		assert.match(backend, /\["Linear"\] = global::PrimitiveAppEditor\.PrimitiveLibrary\.Linear\.EvaluateArguments/);
-		assert.match(backend, /new RuntimeLoadOptions\(Primitives, "backend"\)/);
+		const program = content('api/Program.cs')!;
+		assert.match(program, /\["Linear"\] = global::PrimitiveAppEditor\.PrimitiveLibrary\.Linear\.EvaluateArguments/);
+		const backend = program;
 		for (const host of [frontend, backend]) {
 			// The Plan is built by the Library at Load: no binding uuid, Plan, Source Resolve or Target Merge is generated as code.
 			assert.ok(![PRODUCER, CONSUMER, BACKEND_ONLY].some(uuid => host.includes(uuid)), 'no binding is generated into the Host');
 			assert.doesNotMatch(host, /orderPlan|function_output|overlay|\bmerge/i);
 		}
-		const program = content('api/Program.cs')!;
-		const load = program.indexOf('await app.Services.GetRequiredService<BackendRuntimeHost>().LoadAsync(CancellationToken.None);');
+		const load = program.indexOf('await app.LoadPrimitiveHostAsync();');
 		assert.ok(load > program.indexOf('app.Services.GetRequiredService<FunctionRuntime>();') && load < program.indexOf('app.UseCors();') && load < program.indexOf('app.MapGet('), 'Load before any endpoint');
-		assert.match(program, /Environment\.ExitCode = 1;\n\treturn;/, 'a Load reject stops the startup');
-		assert.match(program, /app\.MapPost\("\/api\/runtime\/frame"[\s\S]*Status400BadRequest[\s\S]*Status422UnprocessableEntity/);
-		assert.match(program, /app\.MapGet\("\/api\/runtime\/state"/);
+		assert.match(program.slice(load), /^[^}]*\}\ncatch \(Exception e\)\n\{[^}]*\{e\.Message\}[^}]*Environment\.ExitCode = 1;\n\treturn;/, 'a Load reject stops the startup');
+		assert.ok(program.indexOf('app.MapPrimitiveHost();') > program.indexOf('app.UseAuthorization();'));
+		assert.strictEqual(program.split('AddPrimitivePostgreSqlStorage()').length, 2, 'one Storage is registered');
 		assert.doesNotMatch(program, /\.AllowAnonymous\(|\.RequireAuthorization\(/, 'the Application authorization policy applies');
-		// Without a Save / Load Binding there is no Persistence Host and no Persistence endpoint.
-		assert.ok(!result.files.some(file => file.path.startsWith(PERSISTENCE_HOST_API_DIRECTORY) || file.path === RUNTIME_PERSISTENCE_FILE));
-		assert.doesNotMatch(program, /RuntimePersistence|\/api\/runtime\/persistence/);
-		assert.doesNotMatch(backend, /IRuntimePersistenceHost|PersistenceHost/);
+		// Without a frontend Save / Load Binding the UI has no Persistence endpoint client.
+		assert.doesNotMatch(frontend, /createPersistenceTransport|primitive-host\/persistence/);
 		assert.strictEqual(JSON.stringify(project([...bindings, linear(BACKEND_ONLY, 2, ['backend'], { source: 'constant', value: 1 }, BASE, 'overwrite')], dependencies)), JSON.stringify(result), 'deterministic');
 	});
 
-	test('Output: only the Contexts that have a Binding get a Runtime', () => {
-		const paths = (result: ReturnType<typeof project>) => result.files.map(file => file.path);
-		const backendOnly = project([linear(BACKEND_ONLY, 0, ['backend'], { source: 'constant', value: 1 }, BASE, 'overwrite')]);
-		assert.ok(paths(backendOnly).includes(BACKEND_RUNTIME_HOST_FILE) && paths(backendOnly).some(path => path.startsWith(RUNTIME_LIBRARY_API_DIRECTORY)));
-		assert.ok(!paths(backendOnly).some(path => path.startsWith(RUNTIME_LIBRARY_UI_DIRECTORY) || path === FRONTEND_RUNTIME_HOST_FILE || path === RUNTIME_UI_DEFINITION_FILE));
-		const frontendOnly = project(chain(['frontend']).bindings, chain(['frontend']).dependencies);
-		assert.ok(paths(frontendOnly).includes(FRONTEND_RUNTIME_HOST_FILE) && !paths(frontendOnly).some(path => path.startsWith(RUNTIME_LIBRARY_API_DIRECTORY) || path === BACKEND_RUNTIME_HOST_FILE));
-		assert.doesNotMatch(frontendOnly.files.find(file => file.path === 'api/Program.cs')!.content, /BackendRuntimeHost|\/api\/runtime\//);
-		const none = project([]);
-		assert.ok(!paths(none).some(path => path.startsWith(RUNTIME_LIBRARY_API_DIRECTORY) || path.startsWith(RUNTIME_LIBRARY_UI_DIRECTORY) || path === FRONTEND_RUNTIME_HOST_FILE || path === BACKEND_RUNTIME_HOST_FILE));
-	});
-
-	test('Persistence Host: Save / Load Bindings in both Contexts bind the backend Instances and map the Persistence endpoint', () => {
+	test('Output: the Host / Storage Libraries are copied to the paths of Host Storage Library 10.', () => {
 		const result = project([...chain().bindings, ...persistence(['frontend', 'backend'])], chain().dependencies);
-		const content = (path: string) => result.files.find(file => file.path === path)?.content;
-		const hosts = runtimeLibraryResources.filter(resource => resource.language === 'csharpPersistenceHost');
-		assert.deepStrictEqual(hosts.map(resource => resource.path), ['csharpPersistenceHost/PostgresqlPersistenceHost.cs']);
-		for (const resource of hosts) {
-			assert.strictEqual(content(`${PERSISTENCE_HOST_API_DIRECTORY}${resource.path.slice(resource.path.lastIndexOf('/') + 1)}`), resource.content, `${resource.path} copied verbatim`);
+		const outputs = [
+			[HOST, 'api/PrimitiveHost/', hostLibraryResources, 'aspnetcore/csharp/'], [PORT, 'api/PrimitiveStorage/Port/', storageLibraryResources, 'port/csharp/'],
+			[POSTGRESQL, 'api/PrimitiveStorage/PostgreSql/', storageLibraryResources, 'postgresql/csharp/'], [BROWSER, 'ui/lib/primitive-host/', hostLibraryResources, 'web/typescript/'],
+		] as const;
+		for (const [directory, path, resources, source] of outputs) {
+			assert.strictEqual(directory, path);
+			const expected = resources.filter(resource => resource.path.startsWith(source)).map(resource => [
+				`${path}${resource.path.slice(source.length)}`, resource.content.replaceAll('../../../runtimeLibrary/typescript/', '../runtime/'),
+			]);
+			assert.ok(expected.length > 0);
+			assert.deepStrictEqual(result.files.filter(file => file.path.startsWith(path)).map(file => [file.path, file.content]), expected);
 		}
-		// The Persistence Host is the Npgsql Storage Operation; the Runtime Library (api/RuntimeCore/) still has no Storage access.
-		assert.match(hosts[0].content.replaceAll('\\"', '"'), /ON CONFLICT \("key"\) DO UPDATE SET "saveId" = EXCLUDED\."saveId", "data" = EXCLUDED\."data"/);
-		assert.match(hosts[0].content, /BeginTransaction\(\)[\s\S]*transaction\.Commit\(\)[\s\S]*transaction\.Rollback\(\)/);
+		// Every relative import of the browser Host resolves inside the Output.
+		for (const file of result.files.filter(candidate => candidate.path.startsWith(BROWSER))) {
+			for (const [, specifier] of file.content.matchAll(/from '([^']+)\.js'/g)) {
+				const target = specifier.startsWith('../runtime/') ? `${RUNTIME_LIBRARY_UI_DIRECTORY}${specifier.slice('../runtime/'.length)}` : `${BROWSER}${specifier.slice('./'.length)}`;
+				assert.ok(result.files.some(candidate => candidate.path === `${target}.ts`), `${file.path}: ${specifier}`);
+			}
+		}
+		assert.ok(!result.files.some(file => REMOVED.test(file.path)));
 		assert.ok(result.files.filter(file => file.path.startsWith(RUNTIME_LIBRARY_API_DIRECTORY)).every(file => !/\bNpgsql\b|System\.Data|DbConnection/.test(file.content)));
-		const backend = content(BACKEND_RUNTIME_HOST_FILE)!;
-		assert.match(backend, /public sealed class BackendRuntimeHost\(ApplicationDefinition definition, TableRuntime tables, RuntimePersistence persistence\)/);
-		assert.match(backend, /new RuntimeInstance\(runtimeDefinition, initialState, new RuntimeLoadOptions\(Primitives, "backend"\), new InstancePersistenceHost\(persistence\.Host, scope\)\)/);
-		assert.match(backend, /CreateInstanceAsync\(string\? persistenceScope, CancellationToken cancellation\)/, 'Instances accept a Persistence Scope');
-		assert.match(backend, /case "persistence":\n\t\t\t\t\treturn "persistence is supplied by the Persistence Host/, 'a body persistence stays a 400');
-		const persistenceCs = content(RUNTIME_PERSISTENCE_FILE)!;
-		assert.match(persistenceCs, /public interface IPersistenceScopeProvider\n\{[\s\S]*string\? GetScope\(HttpContext context\);/);
-		assert.match(persistenceCs, /IsService\(typeof\(IPersistenceScopeProvider\)\)/, 'named mode when the Application registers a provider');
-		assert.doesNotMatch(persistenceCs, /Request\.Headers|\["scope"\]|TryGetPropertyValue\("scope"/, 'Core never reads a scope from the body / headers');
-		const program = content('api/Program.cs')!;
-		assert.strictEqual(program.split(`app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}"`).length, 2, 'the endpoint is mapped once');
-		assert.match(program, /builder\.Services\.AddSingleton<RuntimePersistence>\(\);/);
-		const endpoint = program.slice(program.indexOf(`app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}"`));
-		const validate = endpoint.indexOf('ValidateFrontendRequests'), scope = endpoint.indexOf('persistence.ScopeOf(context)'), perform = endpoint.indexOf('persistence.Host.Perform(requests, scope)');
-		assert.ok(validate > 0 && validate < scope && scope < perform, 'the whole batch is validated (400) and the scope resolved (403) before any Storage Operation');
-		assert.match(endpoint, /Status400BadRequest[\s\S]*Status403Forbidden/);
-		assert.doesNotMatch(program, /\.AllowAnonymous\(|\.RequireAuthorization\(/, 'the Application authorization policy applies');
-		assert.ok(program.indexOf(`app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}"`) > program.indexOf('app.UseAuthorization();'));
-		// Frontend Persistence Host (build.persistence-host-frontend): the generated UI binds the Runtime Library to the endpoint.
-		const frontend = content(FRONTEND_RUNTIME_HOST_FILE)!;
-		assert.match(frontend, /import type \{ IRuntimePersistenceTransport \} from '\.\/runtime\/persistence';/);
-		assert.match(frontend, /function persistenceTransport\(init: RequestInit \| undefined\): IRuntimePersistenceTransport/);
-		assert.ok(frontend.includes('await fetch(`${API_BASE}/api/runtime/persistence`, { cache: \'no-store\', ...init, method: \'POST\', headers, body: JSON.stringify({ requests }) })'), 'POST of the batch with the Application request options');
-		assert.match(frontend, /if \(!response\.ok\) \{[\s\S]*throw new Error/, '4xx / 5xx rejects (the Library marks the batch failed)');
-		assert.match(frontend, /\t\tpersistence: persistenceTransport\(options\.init\),/);
-		assert.doesNotMatch(frontend, /localStorage|sessionStorage|indexedDB|scope/i, 'no browser storage; the browser never names a scope');
-		assert.match(frontend, /IRuntimePersistenceDiagnosticEvent/);
 	});
 
-	test('Persistence Host: only the Contexts with a Save / Load Binding get their Persistence integration', () => {
-		const paths = (result: ReturnType<typeof project>) => result.files.map(file => file.path);
+	test('Output: only the Contexts whose Host runs get a Runtime, Host and Storage', () => {
+		const directories = (result: ReturnType<typeof project>) => [
+			RUNTIME_LIBRARY_API_DIRECTORY, 'api/PrimitiveLibrary/', HOST, PORT, POSTGRESQL, RUNTIME_LIBRARY_UI_DIRECTORY, BROWSER, FRONTEND_RUNTIME_HOST_FILE, RUNTIME_UI_DEFINITION_FILE,
+		].filter(directory => result.files.some(file => file.path.startsWith(directory)));
 		const program = (result: ReturnType<typeof project>) => result.files.find(file => file.path === 'api/Program.cs')!.content;
-		const backendOnly = project(persistence(['backend']));
-		assert.ok(paths(backendOnly).includes(RUNTIME_PERSISTENCE_FILE) && paths(backendOnly).some(path => path.startsWith(PERSISTENCE_HOST_API_DIRECTORY)));
-		assert.match(backendOnly.files.find(file => file.path === BACKEND_RUNTIME_HOST_FILE)!.content, /InstancePersistenceHost/);
-		assert.doesNotMatch(program(backendOnly), /\/api\/runtime\/persistence/, 'no frontend Save / Load -> no endpoint');
-		const frontendOnly = project(persistence(['frontend']));
-		assert.ok(paths(frontendOnly).includes(RUNTIME_PERSISTENCE_FILE) && !paths(frontendOnly).includes(BACKEND_RUNTIME_HOST_FILE));
-		assert.doesNotMatch(backendOnly.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)?.content ?? '', /persistence/);
-		assert.match(frontendOnly.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)!.content, /persistence: persistenceTransport\(options\.init\)/);
-		assert.match(program(frontendOnly), /app\.MapPost\("\/api\/runtime\/persistence"/);
-		assert.doesNotMatch(program(frontendOnly), /BackendRuntimeHost/);
-		// A backend Runtime without Save / Load keeps the Instance unbound (no Persistence Host).
-		const frontendLinear = project(chain(['frontend']).bindings, chain(['frontend']).dependencies);
-		assert.doesNotMatch(frontendLinear.files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)!.content, /persistenceTransport|\/api\/runtime\/persistence/, 'no frontend Save / Load -> no transport');
-		const linearOnly = project(chain(['backend']).bindings, chain(['backend']).dependencies);
-		assert.ok(!paths(linearOnly).includes(RUNTIME_PERSISTENCE_FILE));
-		assert.doesNotMatch(linearOnly.files.find(file => file.path === BACKEND_RUNTIME_HOST_FILE)!.content, /RuntimePersistence|InstancePersistenceHost/);
+		const API = [RUNTIME_LIBRARY_API_DIRECTORY, 'api/PrimitiveLibrary/', HOST, PORT, POSTGRESQL];
+		const UI = [RUNTIME_LIBRARY_UI_DIRECTORY, BROWSER, FRONTEND_RUNTIME_HOST_FILE, RUNTIME_UI_DEFINITION_FILE];
+		const composition = /PrimitiveHost|PrimitivePostgreSqlStorage/;
+
+		const backendOnly = project([linear(BACKEND_ONLY, 0, ['backend'], { source: 'constant', value: 1 }, BASE, 'overwrite')]);
+		assert.deepStrictEqual(directories(backendOnly), API);
+		assert.match(program(backendOnly), composition);
+		const frontendOnly = project(chain(['frontend']).bindings, chain(['frontend']).dependencies);
+		assert.deepStrictEqual(directories(frontendOnly), UI);
+		assert.doesNotMatch(program(frontendOnly), composition);
+		const none = project([]);
+		assert.deepStrictEqual(directories(none), []);
+		assert.doesNotMatch(program(none), composition);
+
+		// The backend Host serves the Persistence endpoint of a frontend Save / Load, with the Libraries it depends on and no executor.
+		const frontendSave = project(persistence(['frontend']));
+		assert.deepStrictEqual(directories(frontendSave), [...API, ...UI]);
+		assert.deepStrictEqual(frontendSave.files.filter(file => file.path.startsWith('api/PrimitiveLibrary/')).map(file => file.path), ['api/PrimitiveLibrary/Support.cs']);
+		assert.match(program(frontendSave), composition);
+		assert.doesNotMatch(program(frontendSave), /EvaluateArguments/);
+	});
+
+	test('Persistence: a frontend Save / Load gives the browser Host the endpoint client', () => {
+		const frontend = (contexts: readonly string[]) => project(persistence(contexts)).files.find(file => file.path === FRONTEND_RUNTIME_HOST_FILE)?.content;
+		assert.match(frontend(['frontend', 'backend'])!, /\t\tpersistence: createPersistenceTransport\(API_BASE, options\.init\),/);
+		assert.match(frontend(['frontend'])!, /IRuntimePersistenceDiagnosticEvent/);
+		assert.doesNotMatch(frontend(['frontend'])!, /localStorage|sessionStorage|indexedDB|scope/i, 'no browser storage; the browser never names a scope');
+		assert.strictEqual(frontend(['backend']), undefined);
 	});
 
 	test('Build Validation: Application code colliding with a Runtime Library / Host path is rejected (never overwritten)', () => {
 		const { bindings, dependencies } = chain();
-		for (const source of ['functions/ui/lib/runtime/frame.ts', 'functions/ui/lib/function-runtime.ts', 'functions/ui/application.definition.json']) {
+		for (const source of ['functions/ui/lib/runtime/frame.ts', 'functions/ui/lib/function-runtime.ts', 'functions/ui/application.definition.json', 'functions/ui/lib/primitive-host/Host.ts']) {
 			let thrown: unknown;
 			try {
 				projectWebProgramApplicationOutput(authoring(bindings, dependencies, [source]), configuration([source]));

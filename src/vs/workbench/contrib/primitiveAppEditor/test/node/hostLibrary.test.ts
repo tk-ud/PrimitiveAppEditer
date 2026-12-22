@@ -3,7 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (4. Host Contract, 7. Library Resource, 8. Capability)
  *
  *  The vectors are executed by tools/primitive-app-editor/host-library-conformance (dotnet test); this suite checks their format, the
- *  Library Resource, the dependencies, and that the Library keeps the contract of the Host the Build generates.
+ *  Library Resource, the dependencies, and the public names an Application uses.
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -70,31 +70,19 @@ suite('Primitive App Editor - Host Library: ASP.NET Core Host', () => {
 		assert.deepStrictEqual([...unavailable].sort(), [...parts, ...storageCapabilities].sort());
 	});
 
-	test('the Library keeps the contract of the Host the Build generates until the Build uses this Library', () => {
-		const generated = [read('generatedFunctionRuntime.ts'), read('webProgramProjection.ts'), read('runtimeLibrary/csharpPersistenceHost/PostgresqlPersistenceHost.cs')].join('\n')
-			.replaceAll('\\t', '\t').replaceAll('${RUNTIME_PERSISTENCE_ENDPOINT}', '/api/runtime/persistence');
-		/** The text from `start` to the end of its block, without indentation. */
-		const block = (source: string, start: string) => {
-			const from = source.indexOf(start);
-			assert.ok(from >= 0, `'${start}' exists`);
-			const indent = /[\t]*$/.exec(source.slice(0, from))![0];
-			const end = source.indexOf(`\n${indent}}`, from);
-			return source.slice(from, end).split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('///')).join('\n');
-		};
-		for (const start of [
-			'public interface IPersistenceScopeProvider', 'public sealed class PersistenceScope\n', 'public enum PersistenceScopeMode',
-			'public PersistenceScope ScopeOf(string? scope)', 'public static string? ValidateFrameRequest(',
+	test('the Library provides the endpoints and public names of App Editer 31.', () => {
+		for (const name of [
+			'public interface IPersistenceScopeProvider', 'string? GetScope(HttpContext context);', 'public RuntimeInstance Instance', 'public RuntimeFrameResult ExecuteFrame(JsonObject request)',
+			'public Task<RuntimeInstance> CreateInstanceAsync(CancellationToken cancellation)', 'public Task<RuntimeInstance> CreateInstanceAsync(string? persistenceScope, CancellationToken cancellation)',
 		]) {
-			assert.strictEqual(block(library, start), block(generated, start), start);
+			assert.ok(library.includes(name), name);
 		}
-		assert.strictEqual(block(library, 'public string? ValidateFrontendRequests(').replace('_definition.PersistenceBindings("frontend")', 'FrontendBindings()'), block(generated, 'public string? ValidateFrontendRequests('));
-		const endpoint = (source: string, receiver: string, method: string, path: string) => block(source, `${receiver}.${method}("${path}"`).slice(receiver.length);
-		for (const [method, path] of [['MapPost', '/api/runtime/frame'], ['MapPost', '/api/runtime/persistence']]) {
-			assert.strictEqual(endpoint(library, 'endpoints', method, path).replace('await persistence.Host.PerformAsync(', 'persistence.Host.Perform(').replace('(await runtime.ExecuteFrameAsync(body!.AsObject()))', 'runtime.ExecuteFrame(body!.AsObject())'), endpoint(generated, 'app', method, path), path);
-		}
-		assert.match(library, /\.MapGet\("\/api\/runtime\/state"/);
-		// The frame the Host builds from a request.
-		const frame = /var frame = new JsonObject\n[\s\S]*?\n\t+\};/;
-		assert.strictEqual(frame.exec(library)?.[0].replace(/\s+/g, ' '), frame.exec(generated)?.[0].replace(/\s+/g, ' '));
+		assert.deepStrictEqual([...library.matchAll(/endpoints\.(Map\w+)\("([^"]+)"/g)].map(match => [match[1], match[2]]), [
+			['MapPost', '/api/runtime/frame'], ['MapGet', '/api/runtime/state'], ['MapPost', '/api/runtime/persistence'],
+		]);
+		const endpoint = library.slice(library.indexOf('"/api/runtime/persistence"'));
+		const [validate, scope, perform] = ['ValidateFrontendRequests(', 'persistence.ScopeOf(context)', 'persistence.Host.PerformAsync('].map(call => endpoint.indexOf(call));
+		assert.ok(validate > 0 && validate < scope && scope < perform, 'the batch is validated (400) and the scope resolved (403) before any Storage operation');
+		assert.doesNotMatch(library, /Request\.Headers|\["scope"\]|TryGetPropertyValue\("scope"/, 'a scope of the body / headers is not read');
 	});
 });

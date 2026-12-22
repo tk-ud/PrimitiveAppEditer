@@ -41,8 +41,8 @@ test('every Ledger entry without a tag is pending; a published one is verified a
 	const all = await release.checkReleases({ ledger: ledgerOf(...bundled), current: bundled, published: [] });
 	assert.deepEqual(all.problems, []);
 	assert.deepEqual(all.pending.map(({ tag, asset }) => `${tag}/${asset}`), bundled.map(artifact => `${tagOf(artifact)}/${assetOf(artifact)}`));
-	const rest = await release.checkReleases({ ledger: ledgerOf(...bundled), current: bundled, published: bundled.slice(0, 10).map(artifact => publishedOf(artifact)) });
-	assert.deepEqual([rest.problems, rest.pending.map(({ id }) => id), rest.published.length], [[], ['library-fetch'], 10]);
+	const rest = await release.checkReleases({ ledger: ledgerOf(...bundled), current: bundled, published: bundled.slice(0, -1).map(artifact => publishedOf(artifact)) });
+	assert.deepEqual([rest.problems, rest.pending.map(({ id }) => id), rest.published.length], [[], ['library-fetch'], bundled.length - 1]);
 	const empty = await release.checkReleases({ ledger: ledgerOf(), current: bundled, published: [] });
 	assert.deepEqual([empty.problems, empty.pending], [[], []]);
 });
@@ -62,7 +62,7 @@ test('the Ledger: a source change under a listed version, an entry that cannot b
 	const source = changed('primitive-csharp', '1.0.0', content => `${content}\n`);
 	assert.match(await problems(ledgerOf(get('primitive-csharp')), withCurrent(source)), /primitive-csharp: version 1\.0\.0 is published .* raise the version/);
 	const tool = { ...get('library-fetch'), sha256: '0'.repeat(64) };
-	assert.match(await problems(ledgerOf(tool)), /library-fetch: version 1\.0\.0 is published .* raise the version/);
+	assert.match(await problems(ledgerOf(tool)), /library-fetch: version 1\.1\.0 is published .* raise the version/);
 	assert.match(await problems(ledgerOf(changed('primitive-csharp', '0.9.0'))), /lib-primitive-csharp-v0\.9\.0 is not published and cannot be generated: the current version is 1\.0\.0/);
 	assert.match(await problems(ledgerOf(), bundled, ledgerOf(get('primitive-csharp'))), /the entry was changed or removed/);
 	assert.equal(await problems(ledgerOf(...bundled), bundled, ledgerOf(bundled[0])), '');
@@ -97,10 +97,10 @@ test('publish: each pending item becomes one Release that is read back; existing
 			return `https://example.invalid/${tag}`;
 		},
 	};
-	const check = async () => release.checkReleases({ ledger: ledgerOf(bundled[0], bundled[1], bundled[10]), current: bundled, published: await host.published() });
+	const check = async () => release.checkReleases({ ledger: ledgerOf(bundled[0], bundled[1], bundled.at(-1)!), current: bundled, published: await host.published() });
 	const log: string[] = [];
 	await release.publishReleases(host, await check(), line => log.push(line));
-	assert.deepEqual(calls, [bundled[1], bundled[10]].map(artifact => `${tagOf(artifact)}/${assetOf(artifact)}`));
+	assert.deepEqual(calls, [bundled[1], bundled.at(-1)!].map(artifact => `${tagOf(artifact)}/${assetOf(artifact)}`));
 	assert.equal(log.length, 2);
 	await release.publishReleases(host, await check(), line => log.push(line));
 	assert.equal(calls.length, 2);
@@ -191,12 +191,12 @@ test('runner reports: passed, failed, skipped and missing vector files', () => {
 test('a missing toolchain, a failing runner and a Library without a runner are problems', async () => {
 	const logs = mkdtempSync(join(tmpdir(), 'pae-conformance-'));
 	try {
-		const base: IConformanceRunner = { library: 'a', name: 'a', contract: 'rendererLibrary', directory: logs, commands: () => [['pae-no-such-toolchain']], report: parseMocha };
+		const base: IConformanceRunner = { libraries: ['a'], name: 'a', vectors: ['rendererLibrary/vectors'], directory: logs, commands: () => [['pae-no-such-toolchain']], report: parseMocha };
 		assert.match((await runConformance(['a'], logs, [base])).join(), /^a: not executed: .*ENOENT/);
 		assert.deepEqual(await runConformance(['a', 'b'], logs, [{ ...base, commands: () => [[process.execPath, '-e', 'process.exit(3)']] }]), ['b: no conformance runner', `a: ${process.execPath} ended with 3`]);
 		assert.deepEqual(await runConformance(['a'], logs, [{ ...base, commands: () => [[process.execPath, '-e', '']] }]), ['a: not executed: gauge.json, sprite.json, text.json']);
 	} finally {
 		rmSync(logs, { recursive: true, force: true });
 	}
-	assert.deepEqual(release.libraryReleaseRegistry.libraries.map(({ id }) => id).filter(id => !conformanceRunners.some(({ library }) => library === id)), []);
+	assert.deepEqual(release.libraryReleaseRegistry.libraries.map(({ id }) => id).filter(id => !conformanceRunners.some(({ libraries }) => libraries.includes(id))), []);
 });
