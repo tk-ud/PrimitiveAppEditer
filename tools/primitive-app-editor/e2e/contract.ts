@@ -24,6 +24,8 @@
  *  build.persistence-host-frontend: the typescript runner executes every Persistence Host Conformance Vector case through
  *  POST /api/runtime/persistence of the same generated api/ project (application / named mode) with the Frontend Persistence
  *  Host batch of the browser Host Library (persistence-vectors-check.ts).
+ *  library.host-storage-build-integration: Builds whose Save / Load Bindings are frontend-only, backend-only and mixed all carry
+ *  the Libraries of the backend Host, while the API Loads and publishes only what the Bindings need (Issue #371).
  *--------------------------------------------------------------------------------------------*/
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -35,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkBackendRuntime } from './runtime-check.ts';
 import { checkAssetOutput, checkBackendAssets } from './asset-check.ts';
 import { checkPersistenceVectorsThroughEndpoint } from './persistence-vectors-check.ts';
-import { checkBackendPersistence, checkNamedPersistence, checkPersistenceAuthorization, checkPersistenceEndpoint, checkPersistenceOutput, NAMED_SCOPE_MODULE_CS, POLICY_MODULE_CS } from './persistence-check.ts';
+import { checkBackendHostLibraries, checkBackendPersistence, checkNamedPersistence, checkPersistenceAuthorization, checkPersistenceEndpoint, checkPersistenceOutput, checkPublishedEndpoints, NAMED_SCOPE_MODULE_CS, POLICY_MODULE_CS } from './persistence-check.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-contract-'));
@@ -452,6 +454,7 @@ try {
 		writeFileSync(join(persistenceOut, path), content);
 	}
 	checkPersistenceOutput(persistenceFiles, check);
+	checkBackendHostLibraries(persistenceFiles, check, 'Save / Load (mixed)');
 	persistenceDatabase = await startPostgres(join(work, 'postgres-persistence'));
 	persistenceDatabase.psql(['-f', join(persistenceOut, '001_init_postgresql.sql')]);
 	persistenceDatabase.psql(['-f', join(persistenceOut, '002_seed_data.sql')]);
@@ -466,6 +469,7 @@ try {
 	mkdirSync(join(persistenceApis.policy, 'Application'), { recursive: true });
 	writeFileSync(join(persistenceApis.policy, 'Application', 'ContractPolicyModule.cs'), POLICY_MODULE_CS);
 	await withRunningApi('Persistence Host (application mode)', persistenceApis.plain, persistenceDatabase.connection, async base => {
+		await checkPublishedEndpoints(base, request, { runtime: true, persistence: true }, check, 'Save / Load (mixed)');
 		await checkBackendPersistence(base, request, persistencePsql, fixture, check, 'Backend Persistence Host');
 		await checkPersistenceEndpoint(base, request, persistencePsql, fixture, check, 'Persistence endpoint');
 	});
@@ -486,6 +490,31 @@ try {
 			return startApi(`Persistence Host Conformance Vectors (${mode})`, vectorBins[mode], vectorConnection);
 		},
 	}, check, 'Persistence Host Conformance Vectors (typescript Frontend Persistence Host through POST /api/runtime/persistence)');
+
+	// library.host-storage-build-integration (Issue #371): Save / Load Bindings in one Context only. Both start on the same Storage; then
+	// the row of the Initial State is deleted, which only an API that Loads a backend Plan notices.
+	const single = (['frontend', 'backend'] as const).map(context => {
+		const name = `Save / Load (${context} only)`;
+		const singleFiles: Record<string, string> = fixture.buildPersistenceFiles([], false, [context]);
+		const out = join(work, `persistence-${context}`);
+		for (const [path, content] of Object.entries(singleFiles)) {
+			mkdirSync(dirname(join(out, path)), { recursive: true });
+			writeFileSync(join(out, path), content);
+		}
+		checkBackendHostLibraries(singleFiles, check, name);
+		return { context, name, api: join(out, 'api') };
+	});
+	for (const { context, name, api } of single) {
+		await withRunningApi(name, api, vectorConnection, base => checkPublishedEndpoints(base, request, { runtime: context === 'backend', persistence: context === 'frontend' }, check, name));
+	}
+	persistencePsql(['-c', `DELETE FROM "items"."save_check" WHERE "uuid" = '${fixture.PERSISTENCE_ROW}'`]);
+	const [frontendOnlySave, backendOnlySave] = single;
+	await withRunningApi(`${frontendOnlySave.name}, Initial State row missing`, frontendOnlySave.api, vectorConnection, async base => {
+		const save = { binding_uuid: fixture.PERSISTENCE_FRONTEND_SAVE, operation: 'save', key: fixture.PERSISTENCE_FRONTEND_KEY, data: 'frontend-only' };
+		const r = await request(base, 'POST', '/api/runtime/persistence', {}, { requests: [save] });
+		check(`${frontendOnlySave.name}: no backend Plan is Loaded, so the API starts without the Initial State row and performs a Save`, r.status === 200 && JSON.parse(r.text).results[0].status === 'ok', `${r.status} ${r.text.slice(0, 300)}`);
+	});
+	await checkStartupRejected(`${backendOnlySave.name}, Initial State row missing`, backendOnlySave.api, fixture.PERSISTENCE_BACKEND_SAVE, vectorConnection);
 
 	console.log(failures === 0 ? '\nContract OK' : `\nContract FAILED: ${failures} check(s)`);
 	process.exitCode = failures === 0 ? 0 : 1;

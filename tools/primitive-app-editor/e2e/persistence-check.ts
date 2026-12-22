@@ -91,6 +91,27 @@ export function checkPersistenceOutput(files: Record<string, string>, check: Che
 		host.includes(`MapPost("${PERSISTENCE}"`) && !/\.AllowAnonymous\(|\.RequireAuthorization\(|\[Authorize/.test(host + program));
 }
 
+/** Output condition: the Libraries the backend Host depends on are output, whichever Context has the Save / Load Bindings (Issue #371). */
+export function checkBackendHostLibraries(files: Record<string, string>, check: Check, name: string) {
+	const missing = ['api/RuntimeCore/RuntimeInstance.cs', 'api/PrimitiveLibrary/Support.cs', 'api/PrimitiveHost/PrimitiveHost.cs'].filter(path => files[path] === undefined);
+	check(`${name}: api/RuntimeCore/, api/PrimitiveLibrary/Support.cs and api/PrimitiveHost/ are in the Output`, missing.length === 0, `missing: ${missing.join(', ')}`);
+}
+
+/**
+ * Publication condition (Issue #371): frame / state only with a backend Binding (`runtime`), persistence only with a frontend Save /
+ * Load (`persistence`). An invalid body tells a published endpoint (400) from an absent one (404) and changes nothing.
+ */
+export async function checkPublishedEndpoints(base: string, request: Request, published: { readonly runtime: boolean; readonly persistence: boolean }, check: Check, name: string) {
+	for (const [method, path, body, status] of [
+		['POST', '/api/runtime/frame', [], published.runtime ? 400 : 404],
+		['GET', '/api/runtime/state', undefined, published.runtime ? 200 : 404],
+		['POST', PERSISTENCE, {}, published.persistence ? 400 : 404],
+	] as const) {
+		const r = await request(base, method, path, {}, body);
+		check(`${name}: ${method} ${path} is ${status === 404 ? 'not published' : 'published'} -> ${status}`, r.status === status, `${r.status} ${r.text.slice(0, 200)}`);
+	}
+}
+
 /** Backend Persistence Host through POST /api/runtime/frame (application mode). */
 export async function checkBackendPersistence(base: string, request: Request, psql: (args: string[]) => string, fixture: any, check: Check, name: string) {
 	const frame = async (body: unknown) => {

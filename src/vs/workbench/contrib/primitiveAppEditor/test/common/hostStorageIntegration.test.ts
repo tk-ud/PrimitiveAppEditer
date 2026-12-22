@@ -14,6 +14,7 @@ import { executionContextsOf, HostStorageIntegrationError, IBuildTargetRegistrie
 import { LogicalNamespace } from '../../common/projectSqlite.js';
 import { storageLibraryRegistry } from '../../common/storageLibrary/registry.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
+import { projectWebProgramApplicationOutput } from '../../common/webProgramProjection.js';
 
 const uuid = (suffix: string) => `00000000-0000-4000-8000-0000000009${suffix}`;
 const [TABLE, ROW, VALUE, DATA, SAVED, BINDING] = ['a1', 'b1', 'c1', 'c2', 'c3', 'd1'].map(uuid);
@@ -121,6 +122,23 @@ suite('Primitive App Editor - Host / Storage Library Integration (Host Storage L
 		assert.deepStrictEqual([...new Set(files.map(({ path }) => path.slice(0, path.lastIndexOf('/') + 1)))], ['api/PrimitiveHost/', 'api/PrimitiveStorage/Port/', 'api/PrimitiveStorage/PostgreSql/', 'ui/lib/primitive-host/']);
 		const renamed = [{ ...bundled.get('backend')!, host: { ...hostLibraryRegistry[0], id: 'host-x' } }];
 		assert.throws(() => projectHostStorageFiles(renamed, { ...registries({}), hosts: [renamed[0].host] }), /'host-x' has no Output directory/);
+	});
+
+	test('Build: the Runtime Library of the backend and its support source are output exactly when the backend Host is (Issue #371)', () => {
+		const output = (executor: 'Linear' | 'Save' | 'Load', contexts: readonly string[]) => {
+			const paths = projectWebProgramApplicationOutput(authoring(executor, contexts), configuration).result.files.map(({ path }) => path);
+			return {
+				host: paths.includes('api/PrimitiveHost/PrimitiveHost.cs'), runtime: paths.some(path => path.startsWith('api/RuntimeCore/')),
+				primitives: paths.filter(path => path.startsWith('api/PrimitiveLibrary/')).map(path => path.slice(path.lastIndexOf('/') + 1)),
+			};
+		};
+		for (const executor of ['Save', 'Load'] as const) {
+			assert.deepStrictEqual(output(executor, ['frontend']), { host: true, runtime: true, primitives: ['Support.cs'] }, `${executor}: no executor implementation, because none runs in the backend`);
+			for (const contexts of [['backend'], ['frontend', 'backend']]) {
+				assert.deepStrictEqual(output(executor, contexts), { host: true, runtime: true, primitives: [`${executor}.cs`, 'Support.cs'] }, `${executor} ${contexts}`);
+			}
+		}
+		assert.deepStrictEqual(output('Linear', ['frontend']), { host: false, runtime: false, primitives: [] }, 'no backend Host is needed');
 	});
 
 	test('Build: every missing capability rejects at Function Executor Validate, naming context, capability and library', () => {

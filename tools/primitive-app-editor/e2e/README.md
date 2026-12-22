@@ -206,6 +206,13 @@ with the copied csharp Library, answers 404 ProblemDetails for the frontend-only
 Application Function whose `Executor` is `Linear` must stop at startup (before listening) with the Core Primitive collision
 message.
 
+### Output and publication conditions of the backend Host (library.host-storage-build-integration, Issue #371)
+
+The Save / Load fixture is built with frontend-only, backend-only and mixed Bindings. All three carry `api/RuntimeCore/` and
+`api/PrimitiveLibrary/Support.cs`, because the backend Host Library depends on them. Each generated API is then run: frame / state are
+404 without a backend Binding, persistence is 404 without a frontend Save / Load. With the Initial State row deleted, the
+frontend-only API still starts and saves (no backend Plan is Loaded) and the backend-only API refuses to start.
+
 ## CI / diagnostics
 
 `.github/workflows/deploy-e2e.yml` runs this harness on a GitHub-hosted Ubuntu runner (preinstalled Docker Engine + Compose). Set `PAE_E2E_LOG_DIR` to have the harness write `steps.log`, `error.log`, `compose-build.log`, `compose-ps.log` and `compose-logs.log` before compose teardown; the workflow uploads that directory as an artifact on failure.
