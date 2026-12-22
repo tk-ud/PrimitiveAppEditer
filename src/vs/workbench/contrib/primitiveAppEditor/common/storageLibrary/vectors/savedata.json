@@ -1,0 +1,369 @@
+{
+	"version": 1,
+	"group": "savedata",
+	"cases": [
+		{
+			"name": "Save of a new key creates one current row and one Save Event; Load returns its data",
+			"covers": [
+				"save.new-key",
+				"load.ok"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "player.hp",
+					"data": 100,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "player.hp",
+					"status": "ok",
+					"value": 100
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": {
+							"new": "current"
+						},
+						"saveId": {
+							"new": "save"
+						},
+						"key": "player.hp",
+						"data": 100
+					}
+				]
+			}
+		},
+		{
+			"name": "Save of an existing key keeps the current uuid and updates saveId and data",
+			"covers": [
+				"save.same-key-update",
+				"load.ok"
+			],
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "player.hp",
+						"data": 100
+					}
+				],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.load",
+					"stored_key": "player.hp",
+					"status": "ok",
+					"value": 100
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "player.hp",
+					"data": 80,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "player.hp",
+					"status": "ok",
+					"value": 80
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": {
+							"new": "save"
+						},
+						"key": "player.hp",
+						"data": 80
+					}
+				]
+			}
+		},
+		{
+			"name": "Saves of different keys keep separate current rows and Save Events",
+			"covers": [
+				"save.different-keys"
+			],
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "kept"
+					}
+				],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot2",
+					"data": {
+						"level": 2
+					},
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot3",
+					"data": {
+						"level": 3
+					},
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot1",
+					"status": "ok",
+					"value": "kept"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot2",
+					"status": "ok",
+					"value": {
+						"level": 2
+					}
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot3",
+					"status": "ok",
+					"value": {
+						"level": 3
+					}
+				}
+			],
+			"expect": {
+				"save_events": 3,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": "kept"
+					},
+					{
+						"uuid": {
+							"new": "current2"
+						},
+						"saveId": {
+							"new": "save2"
+						},
+						"key": "slot2",
+						"data": {
+							"level": 2
+						}
+					},
+					{
+						"uuid": {
+							"new": "current3"
+						},
+						"saveId": {
+							"new": "save3"
+						},
+						"key": "slot3",
+						"data": {
+							"level": 3
+						}
+					}
+				]
+			}
+		},
+		{
+			"name": "Load of a key without a current row is not_found and changes nothing",
+			"covers": [
+				"load.not_found"
+			],
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": 1
+					}
+				],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot2",
+					"status": "not_found"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot2",
+					"status": "not_found"
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": 1
+					}
+				]
+			}
+		},
+		{
+			"name": "Repeated Saves of one key: the last value stays, each Save has its own Save Event, also for an equal value",
+			"covers": [
+				"save.repeated-final-value"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot1",
+					"data": 1,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot1",
+					"data": 2,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot1",
+					"data": 2,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot1",
+					"status": "ok",
+					"value": 2
+				}
+			],
+			"expect": {
+				"save_events": 3,
+				"current": [
+					{
+						"uuid": {
+							"new": "current"
+						},
+						"saveId": {
+							"new": "last save"
+						},
+						"key": "slot1",
+						"data": 2
+					}
+				]
+			}
+		},
+		{
+			"name": "A failed Save leaves no Save Event and no current change",
+			"covers": [
+				"save.failed-no-save-event"
+			],
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": 1
+					}
+				],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "",
+					"data": 2,
+					"status": "failed"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+					"data": 2,
+					"status": "failed"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "",
+					"status": "failed"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+					"status": "failed"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+					"status": "not_found"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot1",
+					"status": "ok",
+					"value": 1
+				}
+			],
+			"expect": {
+				"save_events": 1,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": 1
+					}
+				]
+			}
+		}
+	]
+}
