@@ -1,0 +1,163 @@
+name: Library Release
+
+# Library Release.md §8. A pull request and a manual run are dry runs; only a push of ledger.json to main publishes.
+on:
+  pull_request:
+    paths:
+      - 'tools/primitive-app-editor/library-release/**'
+      - 'tools/primitive-app-editor/*-library-resources/**'
+      - 'tools/primitive-app-editor/library-release-resources/**'
+      - 'tools/primitive-app-editor/primitive-library-conformance/**'
+      - 'tools/primitive-app-editor/runtime-conformance/**'
+      - 'tools/primitive-app-editor/renderer-library-conformance/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/libraryRelease/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/rendererLibrary/**'
+      - '.github/workflows/library-release.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/libraryRelease/ledger.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Publishing runs wait for each other and are never cancelled.
+  group: library-release-${{ github.event_name == 'push' && 'publish' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Registry, Ledger, Artifacts, bump and published assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1 = the base whose Ledger entries must be kept
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the pinned bundler
+        run: npm ci --ignore-scripts
+        working-directory: tools/primitive-app-editor/library-release
+      - name: Run library-fetch and Release check tests
+        run: npm test
+        working-directory: tools/primitive-app-editor/library-release
+      - name: Check the Release and generate its Artifacts
+        run: node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts check --base HEAD^1 --out "$RUNNER_TEMP/releases"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Upload the Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: library-releases
+          path: ${{ runner.temp }}/releases
+          if-no-files-found: error
+
+  conformance:
+    name: Conformance runners (typescript, csharp, dart, react)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DART_VERSION: 3.14.4
+      DART_SHA256: 182f6749b1e8c5e3dd7befbed531e0ef99b63f6880b4caba99f6719b503d5070
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the Dart SDK
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          echo "$DART_SHA256  $RUNNER_TEMP/dart.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/dart-sdk/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix build
+          npm ci --ignore-scripts --prefix tools/primitive-app-editor/library-release
+      - name: Type check the Library Release tools
+        run: node node_modules/typescript/lib/tsc.js -p tools/primitive-app-editor/library-release
+      - name: Transpile the Editor sources for the mocha runners
+        run: npm run transpile-client
+      - name: Run every conformance runner
+        run: node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts conformance --out "$RUNNER_TEMP/conformance"
+      - name: Upload the runner reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-reports
+          path: ${{ runner.temp }}/conformance
+          if-no-files-found: warn
+
+  external-build:
+    # The Editor is neither built nor running here: the Libraries come only from the Artifacts of the check job.
+    name: External Build fixture (library-fetch)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the fixture without the Library sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.nvmrc
+            /tools/primitive-app-editor/library-release/
+            /tools/primitive-app-editor/primitive-library-conformance/csharp/
+          sparse-checkout-cone-mode: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the pinned bundler
+        run: npm ci --ignore-scripts
+        working-directory: tools/primitive-app-editor/library-release
+      - name: Download the Artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: library-releases
+          path: ${{ runner.temp }}/releases
+      - name: Fetch the Libraries and run the Contract vectors
+        run: |
+          test ! -e src
+          node --experimental-strip-types tools/primitive-app-editor/library-release/external-build/run.ts "$RUNNER_TEMP/releases"
+
+  publish:
+    name: Publish the GitHub Releases
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, conformance, external-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the pinned bundler
+        run: npm ci --ignore-scripts
+        working-directory: tools/primitive-app-editor/library-release
+      - name: Publish every Ledger entry without a tag
+        run: node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts publish --base HEAD^1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
