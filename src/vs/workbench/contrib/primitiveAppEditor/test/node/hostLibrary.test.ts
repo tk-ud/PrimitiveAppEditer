@@ -34,9 +34,11 @@ suite('Primitive App Editor - Host Library: ASP.NET Core Host', () => {
 	const names = readdirSync(join(commonDir, directory)).sort();
 	const library = names.map(name => read(`${directory}/${name}`)).join('\n');
 
-	test('the Library Resource embeds exactly the Library sources (drift check)', () => {
+	test('the Library Resource embeds exactly the sources of the registered Libraries (drift check)', () => {
 		assert.deepStrictEqual(names, ['BackendRuntimeHost.cs', 'PersistenceScope.cs', 'PrimitiveHost.cs', 'PrimitiveHostDefinition.cs', 'RuntimePersistence.cs', 'StoragePersistenceHost.cs']);
-		assert.deepStrictEqual(hostLibraryResources, names.map(name => ({ language: 'csharp', path: `${aspnetcore.resource}/${name}`, content: read(`${directory}/${name}`) })),
+		const sources = hostLibraryRegistry.flatMap(({ language, resource }) => readdirSync(join(commonDir, 'hostLibrary', resource!)).sort()
+			.map(name => ({ language, path: `${resource}/${name}`, content: read(`hostLibrary/${resource}/${name}`) })));
+		assert.deepStrictEqual(hostLibraryResources, sources,
 			'Host Library Resource drift: run node --experimental-strip-types tools/primitive-app-editor/host-library-resources/generate.ts');
 	});
 

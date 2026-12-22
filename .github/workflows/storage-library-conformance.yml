@@ -5,7 +5,7 @@ on:
   pull_request:
     paths:
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/{hostLibrary,storageLibrary,runtimeLibrary}/**'
-      - 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/csharp/**'
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/primitiveLibrary/{csharp,typescript}/**'
       - 'tools/primitive-app-editor/{host,storage}-library-conformance/**'
       - 'tools/primitive-app-editor/persistence-host-conformance/csharp/PostgresCluster.cs'
       - '.github/workflows/storage-library-conformance.yml'
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   csharp:
-    name: C# Storage Port and Host (reference adapter, PostgreSQL)
+    name: Storage Port and Hosts (reference adapter, PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -41,7 +41,13 @@ jobs:
         run: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp-postgresql
         env:
           PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance
-      - name: Run the Host vectors with both adapters
+      - name: Setup Node.js for the browser Host
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Run the Host vectors with both adapters, in process, over HTTP and from the browser Host
         run: dotnet test tools/primitive-app-editor/host-library-conformance/csharp
         env:
           PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance

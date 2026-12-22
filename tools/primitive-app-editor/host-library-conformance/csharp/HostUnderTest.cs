@@ -96,6 +96,8 @@ namespace PrimitiveAppEditor.HostConformance
 			_client = client;
 		}
 
+		public string Address => _application.Urls.Single();
+
 		public IServiceProvider Services => _application.Services;
 
 		public IReadOnlyCollection<string> Routes => ((IEndpointRouteBuilder)_application).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
