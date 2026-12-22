@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - ASP.NET Core Host Library, C#, compiled alone (library.host-aspnetcore-csharp)
+		The Storage Port, the C# Runtime / Primitive Libraries and the shared framework, without any PackageReference:
+		host-aspnetcore-csharp must build without a concrete Storage Library or a Storage SDK.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.HostAspNetCore</AssemblyName>
+		<ContribDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common</ContribDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(ContribDirectory)/hostLibrary/aspnetcore/csharp/**/*.cs" Link="Host/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(ContribDirectory)/runtimeLibrary/csharp/**/*.cs" Link="RuntimeLibrary/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(ContribDirectory)/primitiveLibrary/csharp/**/*.cs" Link="PrimitiveLibrary/%(RecursiveDir)%(Filename)%(Extension)" />
+		<ProjectReference Include="../../storage-library-conformance/port/StoragePort.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+</Project>

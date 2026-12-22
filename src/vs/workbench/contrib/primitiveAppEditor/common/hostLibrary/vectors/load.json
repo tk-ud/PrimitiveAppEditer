@@ -1,0 +1,195 @@
+{
+	"version": 1,
+	"group": "load",
+	"cases": [
+		{
+			"name": "a Storage with every required capability starts the Host",
+			"covers": [
+				"load.started"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": [
+					"savedata.save_load",
+					"state.initial_read"
+				]
+			},
+			"expect": {
+				"load": "started",
+				"unavailable": []
+			}
+		},
+		{
+			"name": "a capability the Host does not require changes nothing",
+			"covers": [
+				"load.started"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": [
+					"savedata.save_load",
+					"state.initial_read",
+					"table.crud"
+				]
+			},
+			"expect": {
+				"load": "started",
+				"unavailable": []
+			}
+		},
+		{
+			"name": "no Storage Port registration",
+			"covers": [
+				"load.port-missing"
+			],
+			"storage": {
+				"registered": [],
+				"capabilities": []
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				]
+			}
+		},
+		{
+			"name": "no savedata part of the Storage Port",
+			"covers": [
+				"load.port-missing"
+			],
+			"storage": {
+				"registered": [
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": [
+					"savedata.save_load",
+					"state.initial_read"
+				]
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"save_data"
+				]
+			}
+		},
+		{
+			"name": "no state reader part of the Storage Port",
+			"covers": [
+				"load.port-missing"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"descriptor"
+				],
+				"capabilities": [
+					"savedata.save_load",
+					"state.initial_read"
+				]
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"state_reader"
+				]
+			}
+		},
+		{
+			"name": "no StorageDescriptor: the capabilities are unknown and not assumed",
+			"covers": [
+				"load.port-missing"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader"
+				],
+				"capabilities": []
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"descriptor"
+				]
+			}
+		},
+		{
+			"name": "the Storage does not provide savedata.save_load",
+			"covers": [
+				"load.capability-missing"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": [
+					"state.initial_read"
+				]
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"savedata.save_load"
+				]
+			}
+		},
+		{
+			"name": "the Storage does not provide state.initial_read",
+			"covers": [
+				"load.capability-missing"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": [
+					"savedata.save_load"
+				]
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"state.initial_read"
+				]
+			}
+		},
+		{
+			"name": "the Storage provides no capability",
+			"covers": [
+				"load.capability-missing"
+			],
+			"storage": {
+				"registered": [
+					"save_data",
+					"state_reader",
+					"descriptor"
+				],
+				"capabilities": []
+			},
+			"expect": {
+				"load": "rejected",
+				"unavailable": [
+					"savedata.save_load",
+					"state.initial_read"
+				]
+			}
+		}
+	]
+}

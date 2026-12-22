@@ -26,11 +26,22 @@ function literal(text: string): string {
 	return `'${escaped}'`;
 }
 
-export function render(): string {
-	const sources = directories.flatMap(([directory, language, extension]) => readdirSync(join(library, directory))
+/** The array elements of a Library Resource: the sources of `directories` below `root`, sorted by path. */
+export function renderSources(root: string, directories: readonly (readonly [string, string, string])[]): readonly string[] {
+	return directories.flatMap(([directory, language, extension]) => readdirSync(join(root, directory))
 		.filter(name => name.endsWith(extension))
-		.map(name => ({ language, path: `${directory}/${name}`, content: readFileSync(join(library, directory, name), 'utf8').replace(/\r\n/g, '\n') })))
-		.sort((a, b) => a.path < b.path ? -1 : 1);
+		.map(name => ({ language, path: `${directory}/${name}`, content: readFileSync(join(root, directory, name), 'utf8').replace(/\r\n/g, '\n') })))
+		.sort((a, b) => a.path < b.path ? -1 : 1)
+		.flatMap(({ language, path, content }) => [
+			'\tObject.freeze({',
+			`\t\tlanguage: ${literal(language)},`,
+			`\t\tpath: ${literal(path)},`,
+			`\t\tcontent: ${literal(content)},`,
+			'\t}),',
+		]);
+}
+
+export function render(): string {
 	return [
 		'/*---------------------------------------------------------------------------------------------',
 		' *  Primitive App Editor - Storage Library Resource (library.host-storage-contract)',
@@ -49,13 +60,7 @@ export function render(): string {
 		'',
 		'/** The Library sources sorted by path; vectors/, the reference adapter and conformance runners are not included. */',
 		'export const storageLibraryResources: readonly IStorageLibraryResource[] = Object.freeze([',
-		...sources.flatMap(({ language, path, content }) => [
-			'\tObject.freeze({',
-			`\t\tlanguage: ${literal(language)},`,
-			`\t\tpath: ${literal(path)},`,
-			`\t\tcontent: ${literal(content)},`,
-			'\t}),',
-		]),
+		...renderSources(library, directories),
 		']);',
 		'',
 	].join('\n');
