@@ -293,8 +293,12 @@ Library    kind host    : host-aspnetcore-csharp (implements host-contract)、ho
                 api/PrimitiveStorage/PostgreSql/ (storage-postgresql-csharp)
       frontend: ui/lib/primitive-host/ (host-browser-typescript)
       api/RuntimeCore/ / ui/lib/runtime/ は Runtime Library (Runtime Contract 実装) の出力とし、その path・内容は変更しない。
+      出力条件は Host Library の depends_on に従う: backend Host を出力する Build は runtime-csharp (api/RuntimeCore/) と
+      その依存の api/PrimitiveLibrary/Support.cs も出力する。frontend のみの Save / Load でも backend Host が persistence endpoint を
+      提供するため同じ (Issue #371)。出力は実行・公開の条件ではない (App Editer.md §31 Generated Function Runtime)
       #287 / #290 の実装が api/RuntimeCore/ / ui/lib/runtime/ に出力した Host 部分 (Load・Instance・Frame 入口・endpoint・Persistence Host・
-      Save Data Storage) のみを上記 Host / Storage の path へ移す。api/PrimitiveLibrary/ / ui/lib/primitive-library/ は変更しない
+      Save Data Storage) のみを上記 Host / Storage の path へ移す。api/PrimitiveLibrary/ / ui/lib/primitive-library/ は
+      上記の Support.cs の出力条件を除き変更しない
       Application コードの出力 path と衝突 -> 既存規則どおり Build Validation reject
   = Application コードが参照する公開型・名前 (IPersistenceScopeProvider / Runtime Instance の ExecuteFrame / Frontend の Application Contract
     start・stop・step・setInput・clearInput・emit・setProgress) と HTTP 契約 (frame / state / persistence endpoint) は
@@ -336,6 +340,11 @@ library.host-browser-typescript
 library.host-storage-build-integration
   = Build Target 解決と capability 検証の Build test (正常 / 各 reject、Build / Export の部分出力なし)、Application Output の決定性、
     library.lock.json に Host / Storage / Port と host-contract / storage-contract が記録されること
+  = Save / Load Binding の contexts が frontend のみ / backend のみ / 混在 の各 Build で、次の出力条件と公開条件を別々に検証すること (Issue #371)
+      出力: 3構成とも api/RuntimeCore/ と api/PrimitiveLibrary/Support.cs を含む。backend Host を必要としない Build は api/RuntimeCore/ を含まない
+      公開: frontend のみ -> backend Plan を Load せず frame / state は 404、persistence は公開
+            backend のみ  -> Load し frame / state を公開、persistence は 404
+            混在          -> Load し frame / state / persistence を公開
   = 既存 Primitive / Runtime / Renderer / Persistence Host の出力内容 (Host / Storage 以外の path・内容) と Build / Deploy E2E
     (Deploy Configuration.md 7.2、step 13 の Save -> Load・再起動後保持を含む) が回帰しないこと
   = Release workflow の dry run が host-contract / storage-contract の runner (PostgreSQL service を含む) を実行し成功すること
@@ -348,6 +357,7 @@ library.host-storage-build-integration
 2. **storage-contract は key / address 単位の操作のみを持つ**（§5.1）。PostgreSQL の SQL・join・範囲 query を共通契約にすると key-value 型 Storage で実装できず、暗黙の機能差を生むため。Application Table CRUD は `table.crud` として予約し、既存 PostgreSQL Table API は Build 生成 Program のまま維持する（§6.3）。
 3. **capability は Build 時（Application Definition から導出）と Host 起動時（adapter の宣言）の2段で検証し、実行時 fallback を持たない**（§8）。Build は Application コードを解釈しない既存原則（§31）を維持し、コードに依存する部分のみ起動時に判定する。
 4. **Host / Storage の組合せは Build Target 解決表でのみ決まる**（§7）。Application が任意の Host / Storage を指定する経路を設けず、新しい組合せは Build Target の追加として design_change で定義する。Application の選択は Build Target と Lock（版）で表す。
-5. **既存 PostgreSQL 実装は意味論・公開名・HTTP 契約・DDL を変えずに Library へ再配置する**（§10）。#287 / #290 の Bundle の契約と完了条件は変更せず、再配置は本書の後続 Bundle が行う。出力 path は Host / Storage 部分のみ追加・移動し、Runtime / Primitive の出力は変更しない。
+5. **既存 PostgreSQL 実装は意味論・公開名・HTTP 契約・DDL を変えずに Library へ再配置する**（§10）。#287 / #290 の Bundle の契約と完了条件は変更せず、再配置は本書の後続 Bundle が行う。出力 path は Host / Storage 部分のみ追加・移動し、Runtime / Primitive の出力 path・内容は変更しない。
 6. **save は非冪等とし、自動再試行を禁止する**（§5.1）。Save Event を Request ごとに1件作る既存意味論（§32）を維持し、commit 有無不明時の判断を Application（Load による確認）に残す。
 7. **認証 / 認可は Application policy、Scope 決定は Application、Scope 付与は Host、Storage は stored key のみを扱う**（§2 / §4 / §5.1）。Storage に認可判断を置かないことで、Storage 追加時に認可の実装差が生じない。
+8. **Runtime Library の出力条件は Host Library の依存関係に従い、実行・公開条件と分離する**（§10、Issue #371 Owner承認）。frontend のみの Save / Load でも persistence endpoint を提供する `host-aspnetcore-csharp` が `runtime-csharp` に依存するため、`api/RuntimeCore/` を出力する。backend Binding がなければ backend Runtime の Load と frame / state endpoint の公開は行わない。persistence endpoint だけを別 Library に分割しない。
