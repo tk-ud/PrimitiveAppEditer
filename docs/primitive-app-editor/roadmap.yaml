@@ -6120,8 +6120,18 @@ section:
               - "§31 Application Code Integration"
         depends_on:
           - "library.storage-postgresql-csharp"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/hostLibrary/aspnetcore/csharp: AddPrimitiveAspNetCoreHost / LoadPrimitiveHostAsync / MapPrimitiveHost, BackendRuntimeHost (Initial State through IStateReader), StoragePersistenceHost and RuntimePersistence (ISaveDataStorage), IPersistenceScopeProvider in its existing namespace; depends on the Runtime / Primitive Libraries, the Storage Port and the shared framework only (compiled alone in host-library-conformance/aspnetcore)"
+          - "Startup rejects a missing part of the Storage Port, a missing required capability, more than one Storage, a broken Definition and a missing Initial State row; MapPrimitiveHost publishes no endpoint before a successful Load"
+          - "The source is embedded in hostLibraryResources.ts and the Registry entry has resource aspnetcore/csharp; test/node/hostLibrary.test.ts checks the drift, the dependencies, requires_storage, the load vectors, and that validation, scope and endpoint code equal the Host the Build generates"
+          - "Build output is unchanged: the Build still outputs its generated Host until library.host-storage-build-integration switches the output paths"
+          - "Local, reference adapter and real PostgreSQL 16: dotnet test tools/primitive-app-editor/host-library-conformance/csharp: 44 passed, 0 failed, 0 skipped (13 Persistence Host vectors in process and through the endpoint with equal Results and Storage states, 9 load vectors, frames, scopes, 400 / 401 / 403 / 422)"
+          - "Concurrent frame / state requests wait for their turn without holding thread pool threads: with a lock, a waiting batch kept the asynchronous save of the running frame from completing and it was reported failed"
+          - "Local: 10 defects put into a copy of the Host (scope, capability, retry, endpoint guard, anonymous access, blocking wait and others) each make the runner fail"
+          - "Local: storage-library-conformance 32 and 35 passed (StorageVectors.CompareState is public for the Host runner), persistence-host-conformance 18 passed, runtime-conformance 28 passed"
+          - "Local, Node 24: primitiveAppEditor test/common 653 passing and test/node 442 passing, 0 failing; eslint, hygiene and the Library Resource drift checks pass"
+          - ".github/workflows/storage-library-conformance.yml runs the Host runner with a postgres:16.4 service container on pull requests; its result is not part of this record"
         remaining: []
 
       - id: "library.host-browser-typescript"
