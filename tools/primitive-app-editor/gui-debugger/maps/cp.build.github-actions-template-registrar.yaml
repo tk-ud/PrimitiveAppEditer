@@ -1,0 +1,390 @@
+# Checkpoint: GitHub Actions Template Registrar (Build view GitHub Actions Templates + GitHub Actions Template Editor) keeps the
+# built-in Template read-only, rejects a Workflow without `permissions`, creates / duplicates / deletes user Templates and shows
+# an Invalid user Template with Delete only, never offering it to the Scaffold
+# (GitHub Actions Template.md §3.2 / §4 / §5, Editor UI.md §9 / §10 / §19, GUI Debug Tool.md §17 designed
+# cp.build.github-actions-template-registrar).
+# Write Checkpoint (checkpoint.writes: profile): Save / Duplicate / Delete write the Editor-wide GitHub Actions Template Registry of
+# the user-data-dir, so it runs only with --fixtures in a Workbench started with
+# --user-data-dir <fixtures>/empty-project+invalid-github-actions-template.user-data.
+# Profile: one GUI Map declares one preconditions.profile, but the designed steps use profile clean (Registrar flow) and profile
+# invalid-github-actions-template (Invalid item display). The whole map uses the latter: it is the clean registry plus one
+# schema-violating user Template (gui-fixtures/fixtures.ts INVALID_GITHUB_ACTIONS_TEMPLATE_ID, listed under its id with the
+# description "Invalid"), so every designed step is observable in it. Templates are identified by their label / id text or their
+# `origin:id` Item Identity, never by the number of Side Bar items, so the extra Invalid item does not change any assertion.
+# Side Bar Template nodes (`sidebar.node` within the Build view) have no data-pae-item; their text is "<label> <description>"
+# after whitespace normalization ("Built-in" / "User" / "Invalid"). The Side Bar row actions are
+# `sidebar.github-actions-template.<action>` with data-pae-item = `origin:id`.
+# Template Editor fields: `github-actions-template.field` data-pae-item is the Schema path (not a UUID, Editor UI.md §19) and the
+# field is identified by its label text; the editable control has no Marker of its own and is addressed by a justified css
+# locator. The draft follows every `input` event, so no commit key is needed.
+# The Workflow is replaced as a whole (focus -> select all -> delete -> insert): `insert` passes the multi-line text as one input
+# event, without a key event per character.
+# Workbench start (operator, §17): the Delete confirmation is the Code OSS confirm dialog, so the profile User/settings.json must
+# contain "window.dialogStyle": "custom". The custom dialog focuses its primary button ("Delete"), which Enter activates.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.github-actions-template-registrar"
+    title: "GitHub Actions Template Registrar creates, validates, duplicates and deletes user Templates"
+    bundles:
+      - "github-actions.template-ui"
+      - "github-actions.template-registry"
+    condition:
+      require:
+        - { bundle: "github-actions.template-ui", status: ["implemented"] }
+        - { bundle: "github-actions.template-registry", status: ["implemented"] }
+    regression: true
+    writes: "profile"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (generated with --profile-kind invalid-github-actions-template; opened by the Tool with --fixtures)"
+    profile: "invalid-github-actions-template"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    group.build: { kind: "marker", value: "sidebar.group", within: "view.build" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    row.duplicate: { kind: "marker", value: "sidebar.github-actions-template.duplicate", within: "view.build" }
+    row.delete: { kind: "marker", value: "sidebar.github-actions-template.delete", within: "view.build" }
+
+    tpl.editor: { kind: "marker", value: "github-actions-template.editor", within: "editor" }
+    tpl.readonly: { kind: "marker", value: "github-actions-template.readonly", within: "tpl.editor" }
+    tpl.invalid: { kind: "marker", value: "github-actions-template.invalid", within: "tpl.editor" }
+    tpl.save: { kind: "marker", value: "github-actions-template.save", within: "tpl.editor" }
+    tpl.duplicate: { kind: "marker", value: "github-actions-template.duplicate", within: "tpl.editor" }
+    tpl.delete: { kind: "marker", value: "github-actions-template.delete", within: "tpl.editor" }
+    tpl.validation: { kind: "marker", value: "github-actions-template.validation", within: "tpl.editor" }
+    tpl.fields: { kind: "marker", value: "github-actions-template.fields", within: "tpl.editor" }
+    tpl.field: { kind: "marker", value: "github-actions-template.field", within: "tpl.fields" }
+    tpl.id-input:
+      kind: "css"
+      value: "[data-pae-item=\"id\"] > input[type=\"text\"]"
+      within: "tpl.fields"
+      justification: >-
+        The Control of a GitHub Actions Template field has no Marker of its own: github-actions-template.field (data-pae-item =
+        Schema path) is on its container (browser/primitiveAppEditorSurfaces.ts drawGitHubActionsTemplateEditor) and its label is
+        not associated with the Control, so it has no Accessible Name. `type` must act on the input element itself and `item`
+        only narrows the final locator, so the input is the direct child of the field whose Schema path is `id`.
+    tpl.label-input:
+      kind: "css"
+      value: "[data-pae-item=\"label\"] > input[type=\"text\"]"
+      within: "tpl.fields"
+      justification: >-
+        Same as tpl.id-input for the field whose Schema path is `label`.
+    tpl.workflow-input:
+      kind: "css"
+      value: "[data-pae-item=\"workflow\"] > textarea"
+      within: "tpl.fields"
+      justification: >-
+        Same as tpl.id-input for the multi-line Control of the field whose Schema path is `workflow`.
+
+    scaffold.surface: { kind: "marker", value: "github-actions-scaffold.surface", within: "editor" }
+    scaffold.template: { kind: "marker", value: "github-actions-scaffold.template", within: "scaffold.surface" }
+    scaffold.candidate:
+      kind: "css"
+      value: "option"
+      within: "scaffold.template"
+      justification: >-
+        The Template candidates are the option elements of the native select; they have the Item Identity `origin:id`
+        (data-pae-item) but no Marker of their own. Only counted, always narrowed by item.identity.
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    diagnostics: { kind: "marker", value: "panel.diagnostics", within: "view.panel" }
+    diagnostics.entry: { kind: "marker", value: "panel.entry", within: "diagnostics" }
+
+    quick-input:
+      kind: "css"
+      value: ".quick-input-widget .quick-input-box input.input"
+      justification: >-
+        The Code OSS Quick Input (quickInputService.input of Duplicate) has no part / view / status id and no Marker; its
+        accessible name is derived from the prompt text. The input element of the single Quick Input widget is addressed
+        structurally to check the proposed id before it is accepted.
+    dialog.message:
+      kind: "css"
+      value: "[id=\"monaco-dialog-message-text\"]"
+      justification: >-
+        The Code OSS custom confirm dialog (base/browser/ui/dialog/dialog.ts) has no Workbench part id and no Marker; its
+        accessible name concatenates the icon label and the message. The fixed DOM id of its message element is used to
+        check that the Delete confirmation is shown.
+
+  inputs:
+    builtin_node: "Directory Tree Projection Built-in"
+    builtin_key: "builtin:directory-tree-projection"
+    invalid_node: "fixture-invalid-github-actions-template Invalid"
+    invalid_key: "user:fixture-invalid-github-actions-template"
+    permissions_path: "github_actions_template.workflow.permissions"
+    new_id: "pae-gui-workflow"
+    new_key: "user:pae-gui-workflow"
+    new_label: "GUI Workflow"
+    new_node: "GUI Workflow User"
+    copy_id: "pae-gui-workflow-copy"
+    copy_key: "user:pae-gui-workflow-copy"
+    copy_node: "GUI Workflow (copy) User"
+    registered: "GitHub Actions Template 'pae-gui-workflow' was registered."
+    duplicated: "GitHub Actions Template 'pae-gui-workflow-copy' was created from 'pae-gui-workflow'."
+    delete_message: "Delete the GitHub Actions Template 'pae-gui-workflow-copy'?"
+    deleted: "GitHub Actions Template 'pae-gui-workflow-copy' was deleted."
+    # The same Workflow without / with the required top-level `permissions` (GitHub Actions Template.md §3.2).
+    workflow_without_permissions: |
+      name: GUI Workflow
+      on:
+        workflow_dispatch:
+      jobs:
+        run:
+          runs-on: ubuntu-latest
+          steps:
+            - run: echo "GUI"
+    workflow_with_permissions: |
+      name: GUI Workflow
+      on:
+        workflow_dispatch:
+      permissions:
+        contents: read
+      jobs:
+        run:
+          runs-on: ubuntu-latest
+          steps:
+            - run: echo "GUI"
+
+  steps:
+    - id: "s01"
+      title: "Open the Build view with the GitHub Actions Templates group"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+        - { assert: "count", target: "group.build", item: { text: "GitHub Actions Templates" }, op: "eq", value: 1 }
+    - id: "s02"
+      title: "Open the Bottom Panel (Diagnostics receives the Registrar results)"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "diagnostics" }
+
+    # --- built-in Template: read-only ---
+    - id: "s03"
+      title: "The built-in Template opens read-only without Save / Delete"
+      action: "click"
+      target: "node.build"
+      item: { text: "{{ inputs.builtin_node }}" }
+      expect:
+        - { assert: "visible", target: "tpl.readonly" }
+        - { assert: "absent", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.delete" }
+        - { assert: "visible", target: "tpl.duplicate" }
+        - { assert: "disabled", target: "tpl.workflow-input" }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.builtin_key }}" }, op: "eq", value: 0 }
+      report:
+        summary: "Built-in GitHub Actions Template is not read-only in the Template Editor"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui"]
+
+    # --- New: Workflow without permissions -> Save disabled with the Key Path -> fix -> Save ---
+    - id: "s04"
+      title: "New GitHub Actions Template starts as an invalid draft with Save disabled"
+      action: "click"
+      target: "node.build"
+      item: { text: "New GitHub Actions Template" }
+      expect:
+        - { assert: "visible", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.readonly" }
+        - { assert: "count", target: "tpl.field", item: { text: "workflow" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "tpl.save" }
+    - id: "s05"
+      title: "Type the id"
+      action: "type"
+      target: "tpl.id-input"
+      value: "{{ inputs.new_id }}"
+      expect:
+        - { assert: "text_equals", target: "tpl.id-input", source: "input_value", value: "{{ inputs.new_id }}" }
+    - id: "s06"
+      title: "Type the label: the draft with the default Workflow is valid"
+      action: "type"
+      target: "tpl.label-input"
+      value: "{{ inputs.new_label }}"
+      expect:
+        - { assert: "text_equals", target: "tpl.label-input", source: "input_value", value: "{{ inputs.new_label }}" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "tpl.save" }
+    - id: "s07"
+      title: "Focus the Workflow"
+      action: "focus"
+      target: "tpl.workflow-input"
+      expect:
+        - { assert: "focused", target: "tpl.workflow-input" }
+    - id: "s08"
+      title: "Select the Workflow text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s09"
+      title: "Delete the Workflow text"
+      action: "press"
+      value: "Backspace"
+      expect:
+        - { assert: "text_equals", target: "tpl.workflow-input", source: "input_value", value: "" }
+    - id: "s10"
+      title: "A Workflow without permissions is rejected with its Key Path and Save disabled"
+      action: "insert"
+      target: "tpl.workflow-input"
+      value: "{{ inputs.workflow_without_permissions }}"
+      expect:
+        - { assert: "text_equals", target: "tpl.workflow-input", source: "input_value", value: "{{ inputs.workflow_without_permissions }}" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "text_contains", target: "tpl.validation", value: "{{ inputs.permissions_path }}" }
+        - { assert: "disabled", target: "tpl.save" }
+      report:
+        summary: "A Workflow without permissions is not rejected with its Key Path (Save not disabled)"
+        category: "template-validation"
+        suspected_bundles: ["github-actions.template-registry", "github-actions.template-ui"]
+    - id: "s11"
+      title: "Focus the rejected Workflow"
+      action: "focus"
+      target: "tpl.workflow-input"
+      expect:
+        - { assert: "focused", target: "tpl.workflow-input" }
+    - id: "s12"
+      title: "Select the rejected Workflow text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s13"
+      title: "Delete the rejected Workflow text"
+      action: "press"
+      value: "Backspace"
+      expect:
+        - { assert: "text_equals", target: "tpl.workflow-input", source: "input_value", value: "" }
+    - id: "s14"
+      title: "The Workflow with permissions validates and Save is enabled"
+      action: "insert"
+      target: "tpl.workflow-input"
+      value: "{{ inputs.workflow_with_permissions }}"
+      expect:
+        - { assert: "text_equals", target: "tpl.workflow-input", source: "input_value", value: "{{ inputs.workflow_with_permissions }}" }
+        - { assert: "attribute", target: "tpl.validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "enabled", target: "tpl.save" }
+      report:
+        summary: "Corrected GitHub Actions Template draft does not validate"
+        category: "template-validation"
+        suspected_bundles: ["github-actions.template-registry", "github-actions.template-ui"]
+    # After Save the Editor Area shows the registered user Template (Duplicate / Delete available).
+    - id: "s15"
+      title: "Save registers the user Template: Side Bar User item and Diagnostics entry"
+      action: "click"
+      target: "tpl.save"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.new_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.new_key }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.registered }}" }, op: "eq", value: 1 }
+        - { assert: "visible", target: "tpl.duplicate" }
+      report:
+        summary: "Saving a new GitHub Actions Template does not register a user Template"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+
+    # --- Duplicate (Quick Input id) -> Delete -> confirmation dialog -> removed from the list ---
+    - id: "s16"
+      title: "Duplicate asks for the new id in the Quick Input"
+      action: "click"
+      target: "tpl.duplicate"
+      expect:
+        - { assert: "visible", target: "quick-input" }
+        - { assert: "text_equals", target: "quick-input", source: "input_value", value: "{{ inputs.copy_id }}" }
+      report:
+        summary: "Duplicate does not ask for the id of the new GitHub Actions Template"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui"]
+    # The Editor Area shows the copy (its locked id) before the next step deletes it.
+    - id: "s17"
+      title: "Accepting the id creates the copy as a user Template and opens it"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.copy_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.duplicate", item: { identity: "{{ inputs.copy_key }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.copy_key }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.duplicated }}" }, op: "eq", value: 1 }
+        - { assert: "text_equals", target: "tpl.id-input", source: "input_value", value: "{{ inputs.copy_id }}" }
+      report:
+        summary: "Duplicate does not create a user GitHub Actions Template"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+    - id: "s18"
+      title: "Delete asks for confirmation"
+      action: "click"
+      target: "tpl.delete"
+      expect:
+        - { assert: "visible", target: "dialog.message" }
+        - { assert: "text_equals", target: "dialog.message", value: "{{ inputs.delete_message }}" }
+      report:
+        summary: "Deleting a user GitHub Actions Template does not ask for confirmation"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui"]
+    - id: "s19"
+      title: "Confirming removes the Template from the list and keeps the other user Template"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "dialog.message" }
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.copy_node }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "diagnostics.entry", item: { text: "{{ inputs.deleted }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.new_node }}" }, op: "eq", value: 1 }
+      report:
+        summary: "Confirmed Delete does not remove the user GitHub Actions Template"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+
+    # --- profile invalid-github-actions-template: Invalid item -> Delete only, not a Scaffold candidate ---
+    - id: "s20"
+      title: "The Invalid user Template offers Delete only in the Side Bar"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "node.build", item: { text: "{{ inputs.invalid_node }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "row.duplicate", item: { identity: "{{ inputs.invalid_key }}" }, op: "eq", value: 0 }
+        - { assert: "count", target: "row.delete", item: { identity: "{{ inputs.invalid_key }}" }, op: "eq", value: 1 }
+    - id: "s21"
+      title: "The Invalid user Template opens with its Key Path and Delete only"
+      action: "click"
+      target: "node.build"
+      item: { text: "{{ inputs.invalid_node }}" }
+      expect:
+        - { assert: "visible", target: "tpl.invalid" }
+        - { assert: "text_contains", target: "tpl.invalid", value: "{{ inputs.permissions_path }}" }
+        - { assert: "visible", target: "tpl.delete" }
+        - { assert: "absent", target: "tpl.save" }
+        - { assert: "absent", target: "tpl.duplicate" }
+        - { assert: "absent", target: "tpl.readonly" }
+        - { assert: "absent", target: "tpl.fields" }
+      report:
+        summary: "Invalid user GitHub Actions Template is not shown as Invalid with Delete only"
+        category: "template-registrar"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+    - id: "s22"
+      title: "The Scaffold offers the Valid built-in and user Templates but not the Invalid one"
+      action: "click"
+      target: "node.build"
+      item: { text: "Scaffold Workflow" }
+      expect:
+        - { assert: "visible", target: "scaffold.template" }
+        - { assert: "count", target: "scaffold.candidate", item: { identity: "{{ inputs.builtin_key }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "scaffold.candidate", item: { identity: "{{ inputs.new_key }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "scaffold.candidate", item: { identity: "{{ inputs.invalid_key }}" }, op: "eq", value: 0 }
+      report:
+        summary: "The GitHub Actions Scaffold candidates are not exactly the Valid Templates"
+        category: "scaffold-candidates"
+        suspected_bundles: ["github-actions.template-ui"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "GitHub Actions Template Registrar check failed"
+    category: "template-registrar"
+    suspected_bundles: ["github-actions.template-ui"]

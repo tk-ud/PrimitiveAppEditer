@@ -5880,8 +5880,14 @@ section:
         depends_on:
           - "github-actions.template-ui"
           - "tooling.gui-debugger"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "GUI Maps: tools/primitive-app-editor/gui-debugger/maps/cp.build.github-actions-template-registrar.yaml (writes profile, empty-project + profile invalid-github-actions-template = clean + one Invalid Template, 22 steps: built-in read-only, Workflow without permissions rejected with its Key Path and Save disabled, fix / Save, Duplicate, Delete with confirmation, Invalid item with Delete only and not a Scaffold candidate) and cp.build.github-actions-scaffold.yaml (writes working-directory, empty-project + profile clean, 17 steps: target / valid, Scaffold Log without Error, collision without a sequenced name, '../x.yml' rejected, README example copied, no README written). bundles / condition.require = github-actions.template-ui and github-actions.template-registry, as designed."
+          - "GUI Debug Tool.md §17: both entries moved from designed_pending_github_actions_template (now []) to the designed block with their design unchanged; markers_as_implemented / marker_note / operation_note added."
+          - "tests/test_designed_maps.py: designed count 35, empty pending block check, both maps loaded and compared with their §17 design, all marker values rendered by the UI code, permissions / Invalid Template / collision / escaping file name contracts of the two maps."
+          - "Tests: python3 -m unittest discover -s tests -t . (gui-debugger) = 195 run, OK, 37 skipped (Playwright / PySide6 absent). The Playwright driver modules were run separately with playwright 1.49.1 and Chromium: 49 run, OK, none skipped. The PySide6 smoke test was not run. python3 -m gui_debugger --fixture-plan plans the own Fixture directory and profile of both Checkpoints."
+          - "Stand-in run of both maps (one-off harness, not committed; not a Workbench GUI verification): the Tool's CheckpointRun + PlaywrightDriver on a Chromium page with the real PrimitiveAppEditorService, renderEditorSurface and createSideBarTree over an in-memory file system; the Workbench shell, Side Bar DOM, Command Palette, Quick Input, confirm dialog, Explorer and Ready Project state were stubs. 22/22 and 17/17 steps passed."
+          - "No producer integration fix was required. GUI execution on the Workbench (README GUI Verification Cycle step 4) was not performed and is not a completion condition."
         remaining: []
 
   - name: "Library Version Management (Issue #307)"
