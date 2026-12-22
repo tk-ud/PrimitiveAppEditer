@@ -36,7 +36,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 			},
 			{
 				id: 'host-browser-typescript', language: 'typescript', environment: 'browser',
-				capabilities: ['runtime.frame_loop', 'runtime.in_process', 'persistence.remote'], requires_storage: [], depends_on: ['runtime-typescript'],
+				capabilities: ['runtime.frame_loop', 'runtime.in_process', 'persistence.remote'], requires_storage: [], depends_on: ['runtime-typescript'], resource: 'web/typescript',
 			},
 		]);
 		assert.deepStrictEqual(storageLibraryRegistry, [
@@ -57,8 +57,9 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		});
 	});
 
-	test('the Libraries without a Resource are exactly those of the following Bundles', () => {
-		assert.deepStrictEqual(librariesWithoutResource(bundled), ['host-browser-typescript']);
+	test('every registered Library has a Resource', () => {
+		assert.deepStrictEqual(librariesWithoutResource(bundled), []);
+		assert.deepStrictEqual(librariesWithoutResource({ hosts: [aspnetcore, { ...browser, resource: undefined }], storages: [port, postgresql] }), ['host-browser-typescript']);
 	});
 
 	test('the Registry agrees with the contracts, the Library environments and the generated API', () => {
@@ -144,7 +145,10 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 			`storage-port-csharp: resource 'port/csharp' does not exist in the Library Resource`,
 			`storage-postgresql-csharp: resource 'postgresql/csharp' does not exist in the Library Resource`,
 		]);
-		assert.deepStrictEqual(validate({ hostResources: [] }), [`host-aspnetcore-csharp: resource 'aspnetcore/csharp' does not exist in the Library Resource`]);
+		assert.deepStrictEqual(validate({ hostResources: [] }), [
+			`host-aspnetcore-csharp: resource 'aspnetcore/csharp' does not exist in the Library Resource`,
+			`host-browser-typescript: resource 'web/typescript' does not exist in the Library Resource`,
+		]);
 		assert.deepStrictEqual(withHost({ resource: 'aspnetcore/cs' }), [`host-aspnetcore-csharp: resource 'aspnetcore/cs' does not exist in the Library Resource`]);
 	});
 

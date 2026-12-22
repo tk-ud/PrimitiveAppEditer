@@ -36,7 +36,7 @@ namespace PrimitiveAppEditor.HostConformance
 	}
 
 	[Collection("postgres")]
-	public sealed class HostConformanceTests
+	public sealed partial class HostConformanceTests
 	{
 		private const string Frame = "/api/runtime/frame";
 		private const string State = "/api/runtime/state";
@@ -54,7 +54,13 @@ namespace PrimitiveAppEditor.HostConformance
 
 		private readonly PostgresCluster _cluster;
 
-		public HostConformanceTests(PostgresCluster cluster) => _cluster = cluster;
+		private readonly BrowserHost _browser;
+
+		public HostConformanceTests(PostgresCluster cluster, BrowserHost browser)
+		{
+			_cluster = cluster;
+			_browser = browser;
+		}
 
 		// #region Vectors
 

@@ -1,7 +1,7 @@
-# Host Library Resource Generator (library.host-aspnetcore-csharp)
+# Host Library Resource Generator (library.host-aspnetcore-csharp, library.host-browser-typescript)
 
 Generates `src/vs/workbench/contrib/primitiveAppEditor/common/hostLibrary/hostLibraryResources.ts`, the Library Resource of the Host
-Libraries (`docs/primitive-app-editor/Host Storage Library.md` §7): the sources of `aspnetcore/csharp/` embedded as `{ language, path, content }`.
+Libraries (`docs/primitive-app-editor/Host Storage Library.md` §7): the sources of `aspnetcore/csharp/` and `web/typescript/` embedded as `{ language, path, content }`.
 
 ```
 node --experimental-strip-types tools/primitive-app-editor/host-library-resources/generate.ts          # write the Resource

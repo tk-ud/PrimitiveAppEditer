@@ -32,12 +32,12 @@ export interface IHostLibraryRegistryEntry {
 	/** The Storage capabilities it needs from the Storage Port. */
 	readonly requires_storage: readonly string[];
 	readonly depends_on: readonly string[];
-	/** The Library Resource directory relative to hostLibrary/; absent while no Resource supplies the Library yet. */
+	/** The Library Resource directory relative to hostLibrary/; absent while no Resource supplies the Library. */
 	readonly resource?: string;
 }
 
 export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.freeze([
-	// The Build still outputs its generated Host; library.host-storage-build-integration switches it to this.
+	// The Build still outputs its generated Hosts; library.host-storage-build-integration switches it to these.
 	Object.freeze({
 		id: 'host-aspnetcore-csharp',
 		language: PrimitiveLibraryLanguage.CSharp,
@@ -50,7 +50,6 @@ export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.
 		depends_on: Object.freeze(['runtime-csharp', 'storage-port-csharp']),
 		resource: 'aspnetcore/csharp',
 	}),
-	// The Resource is supplied by library.host-browser-typescript.
 	Object.freeze({
 		id: 'host-browser-typescript',
 		language: PrimitiveLibraryLanguage.TypeScript,
@@ -58,6 +57,7 @@ export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.
 		capabilities: Object.freeze([HostCapability.RuntimeFrameLoop, HostCapability.RuntimeInProcess, HostCapability.PersistenceRemote]),
 		requires_storage: Object.freeze([]),
 		depends_on: Object.freeze(['runtime-typescript']),
+		resource: 'web/typescript',
 	}),
 ]);
 
