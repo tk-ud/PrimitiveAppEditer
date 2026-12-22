@@ -6083,8 +6083,16 @@ section:
         depends_on:
           - "library.host-storage-contract"
           - "build.persistence-host-backend"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/storageLibrary/postgresql/csharp: PostgreSqlStorage (ISaveDataStorage / IStateReader), one transaction per save with the SQL of the #290 Persistence Host, state.initial_read by point reads placed by the tables of application.definition.json, AddPrimitivePostgreSqlStorage() with the connection string from ConnectionStrings__Application"
+          - "The source is embedded in storageLibraryResources.ts and the Registry entry has resource postgresql/csharp; test/node/storageLibrary.test.ts checks the drift, the dependencies, Npgsql equal to the Registry version, and SQL equal to runtimeLibrary/csharpPersistenceHost"
+          - "Build output, 001_init_postgresql.sql, Seed, Schema Migration and Table API sources are unchanged: the Build still outputs csharpPersistenceHost until library.host-storage-build-integration switches the output paths"
+          - "Local, real PostgreSQL 16.16: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp-postgresql: 35 passed, 0 failed, 0 skipped (all 17 vector cases; connection failure, constraint violation, duplicate identity, failed commit, connection lost inside the transaction and cancellation leave the Storage unchanged; diagnostics without connection details). Without PostgreSQL the runner fails"
+          - "Local: removing the transaction, the surrogate check or the read depth from a copy of the adapter each makes the runner fail"
+          - "Local: reference adapter runner 32 passed; persistence-host-conformance (its PostgresCluster is shared) 18 passed"
+          - "Local, Node 24: primitiveAppEditor test/common 653 passing and test/node 438 passing, 0 failing; eslint, hygiene and the Library Resource drift checks pass"
+          - ".github/workflows/storage-library-conformance.yml runs both runners with a postgres:16.4 service container on pull requests; its result is not part of this record"
         remaining: []
 
       - id: "library.host-aspnetcore-csharp"

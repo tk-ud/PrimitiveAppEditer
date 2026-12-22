@@ -1,5 +1,6 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Storage Port sources and Storage Conformance Vectors (library.host-storage-contract)
+ *  Primitive App Editor - Storage Library sources and Storage Conformance Vectors (library.host-storage-contract,
+ *  library.storage-postgresql-csharp)
  *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (5. Storage Contract, 7. Library Resource)
  *
  *  The vectors are executed by tools/primitive-app-editor/storage-library-conformance (dotnet test); this suite checks their
@@ -53,7 +54,10 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 	test('the Library Resource embeds exactly the Library sources (drift check)', () => {
 		const sources = storageLibraryRegistry.flatMap(({ resource, language }) => resource === undefined ? [] : readdirSync(join(libraryDir, resource)).sort()
 			.map(name => ({ language, path: `${resource}/${name}`, content: read(`${resource}/${name}`) })));
-		assert.deepStrictEqual(sources.map(({ path }) => path), ['port/csharp/StoragePort.cs']);
+		assert.deepStrictEqual(sources.map(({ path }) => path), [
+			'port/csharp/StoragePort.cs',
+			...['Json', 'Storage', 'StorageServiceCollectionExtensions', 'TableLayout'].map(name => `postgresql/csharp/PostgreSql${name}.cs`),
+		]);
 		assert.deepStrictEqual(storageLibraryResources, sources, 'Storage Library Resource drift: run node --experimental-strip-types tools/primitive-app-editor/storage-library-resources/generate.ts');
 	});
 
@@ -64,5 +68,25 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 		assert.doesNotMatch(source, /Npgsql|AWSSDK|Amazon|System\.Data|RuntimeLibrary|PersistenceHost\b/);
 		assert.deepStrictEqual([...source.matchAll(/public const string \w+ = "([^"]+)";/g)].map(match => match[1]), storageCapabilities);
 		assert.deepStrictEqual([storedKeyLength.min, /MaxCodePoints = (\d+);/.exec(source)?.[1]], [1, String(storedKeyLength.max)]);
+	});
+
+	test('the PostgreSQL adapter depends on the Port and Npgsql, and declares what the Registry says', () => {
+		const directory = 'postgresql/csharp';
+		const sources = readdirSync(join(libraryDir, directory)).sort().map(name => read(`${directory}/${name}`));
+		const usings = new Set(sources.flatMap(source => [...source.matchAll(/^using\s+([\w.]+);/gm)].map(match => match[1])).filter(name => name !== 'System' && !name.startsWith('System.')));
+		assert.deepStrictEqual([...usings].sort(), ['Microsoft.Extensions.Configuration', 'Microsoft.Extensions.DependencyInjection', 'Npgsql', 'NpgsqlTypes']);
+		assert.ok(sources.every(source => /^namespace PrimitiveAppEditor\.Storage\.PostgreSql$/m.test(source)));
+		const adapter = storageLibraryRegistry.find(({ id }) => id === 'storage-postgresql-csharp')!;
+		assert.strictEqual(adapter.resource, directory);
+		assert.deepStrictEqual(adapter.capabilities, storageCapabilities);
+		const project = readFileSync(join(libraryDir, '../../../../../../..', 'tools/primitive-app-editor/storage-library-conformance/postgresql/StoragePostgreSql.csproj'), 'utf8');
+		assert.deepStrictEqual(Object.fromEntries([...project.matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)].map(match => [match[1], match[2]])), adapter.external_dependencies);
+	});
+
+	test('the adapter runs the SQL of the Persistence Host the Build outputs until the Build uses this Library', () => {
+		const statements = (source: string) => [...source.matchAll(/private const string (InsertSaveEvent|UpsertCurrent|SelectCurrent) = ([^;]+);/g)].map(match => [match[1], match[2].replace(/\s+/g, ' ')]);
+		const adapter = statements(read('postgresql/csharp/PostgreSqlStorage.cs'));
+		assert.deepStrictEqual(adapter.map(([name]) => name), ['InsertSaveEvent', 'UpsertCurrent', 'SelectCurrent']);
+		assert.deepStrictEqual(adapter, statements(read('../runtimeLibrary/csharpPersistenceHost/PostgresqlPersistenceHost.cs')));
 	});
 });

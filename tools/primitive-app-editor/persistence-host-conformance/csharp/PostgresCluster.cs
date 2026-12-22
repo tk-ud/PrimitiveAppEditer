@@ -69,7 +69,10 @@ CREATE TABLE ""registry"".""current"" (
 		}
 
 		/// <summary>A new empty database with the Save Data Storage DDL applied.</summary>
-		public NpgsqlDataSource CreateDatabase()
+		public NpgsqlDataSource CreateDatabase() => NpgsqlDataSource.Create(CreateDatabaseConnectionString());
+
+		/// <summary>The connection string (with its password) of a new database as in <see cref="CreateDatabase"/>.</summary>
+		public string CreateDatabaseConnectionString()
 		{
 			var name = $"persistence_{Environment.ProcessId}_{Interlocked.Increment(ref _databases)}";
 			using (var admin = new NpgsqlConnection(_admin))
@@ -79,11 +82,11 @@ CREATE TABLE ""registry"".""current"" (
 				create.ExecuteNonQuery();
 			}
 			var builder = new NpgsqlConnectionStringBuilder(_admin) { Database = name, Pooling = false };
-			var dataSource = NpgsqlDataSource.Create(builder.ConnectionString);
-			using var connection = dataSource.OpenConnection();
+			using var connection = new NpgsqlConnection(builder.ConnectionString);
+			connection.Open();
 			using var ddl = new NpgsqlCommand(SaveDataStorageDdl, connection);
 			ddl.ExecuteNonQuery();
-			return dataSource;
+			return builder.ConnectionString;
 		}
 
 		public void Dispose()
