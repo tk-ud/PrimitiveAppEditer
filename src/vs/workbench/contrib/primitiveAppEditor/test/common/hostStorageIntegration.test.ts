@@ -66,6 +66,18 @@ function authoring(executor: 'Linear' | 'Save' | 'Load', contexts: readonly stri
 	};
 }
 
+/** The Function Executor Validate reject of a Build. (`assert.throws` of the browser runner takes no arrow function.) */
+function rejected(run: () => unknown): string {
+	try {
+		run();
+	} catch (error) {
+		assert.ok(error instanceof BuildValidationError, String(error));
+		assert.strictEqual(error.stage, BuildValidationStage.FunctionExecutor);
+		return error.message;
+	}
+	assert.fail('expected a reject');
+}
+
 suite('Primitive App Editor - Host / Storage Library Integration (Host Storage Library 7. / 8.)', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -123,9 +135,9 @@ suite('Primitive App Editor - Host / Storage Library Integration (Host Storage L
 			['Save', ['frontend'], 'savedata.save_load', 'backend', 'storage-postgresql-csharp'],
 		] as const) {
 			validateBuild(authoring(executor, contexts), configuration);
-			assert.throws(() => validateBuild(authoring(executor, contexts), configuration, registries({ without })), error => error instanceof BuildValidationError && error.stage === BuildValidationStage.FunctionExecutor
-				&& error.message.includes(`binding '${BINDING}' executor '${executor}' context '${contexts[0]}'`)
-				&& error.message.includes(`host capability unavailable (context '${context}' capability '${without}' library '${library}')`), `${executor} ${contexts} ${without}`);
+			const message = rejected(() => validateBuild(authoring(executor, contexts), configuration, registries({ without })));
+			assert.ok(message.includes(`binding '${BINDING}' executor '${executor}' context '${contexts[0]}'`), message);
+			assert.ok(message.includes(`host capability unavailable (context '${context}' capability '${without}' library '${library}')`), message);
 		}
 		validateBuild(authoring('Linear', ['frontend', 'backend']), configuration, registries({ without: 'savedata.save_load' }));
 	});
@@ -135,7 +147,6 @@ suite('Primitive App Editor - Host / Storage Library Integration (Host Storage L
 		assert.throws(() => validateHostCapabilities(input('Save', ['backend']), noStorage), /context 'backend' capability 'savedata\.save_load' has no library/);
 		const noRemote = resolveBuildTarget(POSTGRESQL_WEB_APPLICATION_OUTPUT, registries({ contexts: ({ frontend, backend }) => ({ frontend: { host: frontend.host }, backend }) }));
 		assert.throws(() => validateHostCapabilities(input('Save', ['frontend']), noRemote), /context 'frontend' capability 'persistence\.host' library 'host-browser-typescript'/);
-		assert.throws(() => validateBuild(authoring('Linear', ['frontend']), configuration, registries({ contexts: ({ backend }) => ({ backend }) })),
-			error => error instanceof BuildValidationError && error.stage === BuildValidationStage.FunctionExecutor && /unsupported execution context/.test(error.message));
+		assert.match(rejected(() => validateBuild(authoring('Linear', ['frontend']), configuration, registries({ contexts: ({ backend }) => ({ backend }) }))), /unsupported execution context/);
 	});
 });
