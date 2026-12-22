@@ -4170,6 +4170,8 @@ Build は、Application が利用する Core Primitive の Library 実装を、E
 統合 (PostgreSQL Web Application Output)
   backend (csharp)
     = 利用される executor の csharp 実装と csharp/Support.cs を api/PrimitiveLibrary/ へ出力 (Library Resource から copy)
+    = backend で利用される executor がなくても api/RuntimeCore/ を出力する場合 (§31 Generated Function Runtime) は、
+      その依存として csharp/Support.cs を出力する (executor 実装は出力しない)
     = 生成 FunctionRuntime は Core Primitive を executor で解決して呼ぶ (Application Function の登録を必要としない)
     = /api/functions/{binding} は contexts に backend を含む Binding のみ実行する。含まない Binding -> 404 ProblemDetails
   frontend (typescript)
@@ -4222,7 +4224,12 @@ Runtime Library
 出力 (PostgreSQL Web Application Output)
   frontend = ui/lib/runtime/  (contexts に frontend を含む Binding、または Renderer Binding が Build に含まれる場合のみ。
                                Renderer Binding のみの場合は空の Plan で Load し、Runtime State = Initial State。§31 Renderer Library Integration)
-  backend  = api/RuntimeCore/ (contexts に backend を含む Binding が Build に含まれる場合のみ)
+  backend  = api/RuntimeCore/ (backend Host Library が Build に含まれる場合のみ。含まれるのは次のいずれか)
+               - contexts に backend を含む Binding が Build に含まれる
+               - contexts に frontend を含む Save / Load Binding が Build に含まれる
+                 (backend Host が POST /api/runtime/persistence を提供する。§31 Persistence Host)
+             = Host Library の depends_on (Host Storage Library.md §7) に従う出力であり、実行・公開条件ではない。
+               backend Plan の Load と frame / state endpoint の公開は「Backend Runtime Host」の条件に従う
   = 出力 path は決定的。Application コードの出力 path と衝突 -> Build Validation reject (上書きしない)
 ```
 
@@ -4268,6 +4275,8 @@ Backend Runtime Host (生成 C# API、csharp)
     = contexts に backend を含む Binding が存在する場合、API 起動時 (endpoint 公開前) に backend Plan を構築し、
       Initial State を PostgreSQL の参照 row から読む
     = Load reject -> API 起動失敗 (endpoint を公開しない、binding uuid と理由を log へ出力)
+    = contexts に backend を含む Binding が存在しない場合は、api/RuntimeCore/ が出力されていても Load を行わず、
+      既定 Instance を作らず、POST /api/runtime/frame と GET /api/runtime/state を公開しない
   Runtime Instance
     = Runtime State は process memory の transient state。PostgreSQL へ書き戻さない (§24 / §32)。API 再起動で Initial State から再 Load
     = 既定 Instance は1つ。同一 Instance の frame は直列に実行する (同時要求は順に処理)
@@ -4443,7 +4452,8 @@ Frontend の Save Data Storage は Backend と同じ PostgreSQL とし、生成 
 
 ```text
 生成 API endpoint
-  POST /api/runtime/persistence
+  POST /api/runtime/persistence  (contexts に frontend を含む Save / Load Binding が Build に含まれる場合のみ公開する。
+                                  backend Binding の有無によらない)
     body     = { requests: [{ binding_uuid, operation, key, data? }] }  (frame の Persistence Request list そのまま)
     200      = { results: [{ binding_uuid, operation, key, status, value? }] }  (Request 順)
   Validation (全 Request を検証してから Storage Operation を行う。1件でも不正なら全体 400、Storage 不変)
