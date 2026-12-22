@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Storage Port, C#, compiled alone (library.host-storage-contract)
+		No PackageReference: storage-port-csharp must build with the .NET standard library only.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.StoragePort</AssemblyName>
+		<StorageLibraryDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary</StorageLibraryDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(StorageLibraryDirectory)/port/csharp/**/*.cs" Link="Port/%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+</Project>

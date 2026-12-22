@@ -1,0 +1,736 @@
+{
+	"version": 1,
+	"group": "values",
+	"cases": [
+		{
+			"name": "Objects: empty, nested, empty member name, and members that differ only in case",
+			"covers": [
+				"value.object"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "empty",
+					"data": {},
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "nested",
+					"data": {
+						"b": {
+							"c": [
+								{
+									"d": null
+								}
+							]
+						},
+						"a": 1,
+						"": "",
+						"A": 2,
+						"with space": {
+							"quote\"": "\\"
+						}
+					},
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "empty",
+					"status": "ok",
+					"value": {}
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "nested",
+					"status": "ok",
+					"value": {
+						"b": {
+							"c": [
+								{
+									"d": null
+								}
+							]
+						},
+						"a": 1,
+						"": "",
+						"A": 2,
+						"with space": {
+							"quote\"": "\\"
+						}
+					}
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": {
+							"new": "current empty"
+						},
+						"saveId": {
+							"new": "save empty"
+						},
+						"key": "empty",
+						"data": {}
+					},
+					{
+						"uuid": {
+							"new": "current nested"
+						},
+						"saveId": {
+							"new": "save nested"
+						},
+						"key": "nested",
+						"data": {
+							"b": {
+								"c": [
+									{
+										"d": null
+									}
+								]
+							},
+							"a": 1,
+							"": "",
+							"A": 2,
+							"with space": {
+								"quote\"": "\\"
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"name": "Arrays keep their order and null elements",
+			"covers": [
+				"value.array"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "empty",
+					"data": [],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "mixed",
+					"data": [
+						3,
+						1,
+						2,
+						null,
+						"1",
+						true,
+						[],
+						[
+							[
+								1
+							],
+							[
+								2,
+								[
+									3
+								]
+							]
+						],
+						{}
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "empty",
+					"status": "ok",
+					"value": []
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "mixed",
+					"status": "ok",
+					"value": [
+						3,
+						1,
+						2,
+						null,
+						"1",
+						true,
+						[],
+						[
+							[
+								1
+							],
+							[
+								2,
+								[
+									3
+								]
+							]
+						],
+						{}
+					]
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": {
+							"new": "current empty"
+						},
+						"saveId": {
+							"new": "save empty"
+						},
+						"key": "empty",
+						"data": []
+					},
+					{
+						"uuid": {
+							"new": "current mixed"
+						},
+						"saveId": {
+							"new": "save mixed"
+						},
+						"key": "mixed",
+						"data": [
+							3,
+							1,
+							2,
+							null,
+							"1",
+							true,
+							[],
+							[
+								[
+									1
+								],
+								[
+									2,
+									[
+										3
+									]
+								]
+							],
+							{}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "Scalars at the top level, null included, are values and not a missing row",
+			"covers": [
+				"value.scalar"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "null",
+					"data": null,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "false",
+					"data": false,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "true",
+					"data": true,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "zero",
+					"data": 0,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "empty text",
+					"data": "",
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "text of a number",
+					"data": "1",
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "text of null",
+					"data": "null",
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "null",
+					"status": "ok",
+					"value": null
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "false",
+					"status": "ok",
+					"value": false
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "true",
+					"status": "ok",
+					"value": true
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "zero",
+					"status": "ok",
+					"value": 0
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "empty text",
+					"status": "ok",
+					"value": ""
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "text of a number",
+					"status": "ok",
+					"value": "1"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "text of null",
+					"status": "ok",
+					"value": "null"
+				}
+			],
+			"expect": {
+				"save_events": 7,
+				"current": [
+					{
+						"uuid": {
+							"new": "current null"
+						},
+						"saveId": {
+							"new": "save null"
+						},
+						"key": "null",
+						"data": null
+					},
+					{
+						"uuid": {
+							"new": "current false"
+						},
+						"saveId": {
+							"new": "save false"
+						},
+						"key": "false",
+						"data": false
+					},
+					{
+						"uuid": {
+							"new": "current true"
+						},
+						"saveId": {
+							"new": "save true"
+						},
+						"key": "true",
+						"data": true
+					},
+					{
+						"uuid": {
+							"new": "current zero"
+						},
+						"saveId": {
+							"new": "save zero"
+						},
+						"key": "zero",
+						"data": 0
+					},
+					{
+						"uuid": {
+							"new": "current empty text"
+						},
+						"saveId": {
+							"new": "save empty text"
+						},
+						"key": "empty text",
+						"data": ""
+					},
+					{
+						"uuid": {
+							"new": "current text of a number"
+						},
+						"saveId": {
+							"new": "save text of a number"
+						},
+						"key": "text of a number",
+						"data": "1"
+					},
+					{
+						"uuid": {
+							"new": "current text of null"
+						},
+						"saveId": {
+							"new": "save text of null"
+						},
+						"key": "text of null",
+						"data": "null"
+					}
+				]
+			}
+		},
+		{
+			"name": "Save of null over a value stores null",
+			"covers": [
+				"value.scalar",
+				"save.same-key-update"
+			],
+			"initial": {
+				"savedata": [
+					{
+						"uuid": "00000000-0000-4000-8000-e00000000001",
+						"timestamptz": "2026-12-01T00:00:00.000Z"
+					}
+				],
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": "00000000-0000-4000-8000-e00000000001",
+						"key": "slot1",
+						"data": {
+							"a": 1
+						}
+					}
+				],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "slot1",
+					"data": null,
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "slot1",
+					"status": "ok",
+					"value": null
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": "00000000-0000-4000-8000-a00000000001",
+						"saveId": {
+							"new": "save"
+						},
+						"key": "slot1",
+						"data": null
+					}
+				]
+			}
+		},
+		{
+			"name": "Numbers are binary64 values",
+			"covers": [
+				"value.number-boundary"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "integers",
+					"data": [
+						0,
+						-1,
+						2147483648,
+						9007199254740991,
+						-9007199254740991
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "fractions",
+					"data": [
+						0.1,
+						-0.5,
+						0.30000000000000004,
+						1.0000000000000002
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "limits",
+					"data": [
+						1.7976931348623157e+308,
+						-1.7976931348623157e+308,
+						2.2250738585072014e-308,
+						5e-324,
+						-5e-324
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "exponents",
+					"data": [
+						1e+21,
+						1e-07,
+						1.5e+300
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "integers",
+					"status": "ok",
+					"value": [
+						0,
+						-1,
+						2147483648,
+						9007199254740991,
+						-9007199254740991
+					]
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "fractions",
+					"status": "ok",
+					"value": [
+						0.1,
+						-0.5,
+						0.30000000000000004,
+						1.0000000000000002
+					]
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "limits",
+					"status": "ok",
+					"value": [
+						1.7976931348623157e+308,
+						-1.7976931348623157e+308,
+						2.2250738585072014e-308,
+						5e-324,
+						-5e-324
+					]
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "exponents",
+					"status": "ok",
+					"value": [
+						1e+21,
+						1e-07,
+						1.5e+300
+					]
+				}
+			],
+			"expect": {
+				"save_events": 4,
+				"current": [
+					{
+						"uuid": {
+							"new": "current integers"
+						},
+						"saveId": {
+							"new": "save integers"
+						},
+						"key": "integers",
+						"data": [
+							0,
+							-1,
+							2147483648,
+							9007199254740991,
+							-9007199254740991
+						]
+					},
+					{
+						"uuid": {
+							"new": "current fractions"
+						},
+						"saveId": {
+							"new": "save fractions"
+						},
+						"key": "fractions",
+						"data": [
+							0.1,
+							-0.5,
+							0.30000000000000004,
+							1.0000000000000002
+						]
+					},
+					{
+						"uuid": {
+							"new": "current limits"
+						},
+						"saveId": {
+							"new": "save limits"
+						},
+						"key": "limits",
+						"data": [
+							1.7976931348623157e+308,
+							-1.7976931348623157e+308,
+							2.2250738585072014e-308,
+							5e-324,
+							-5e-324
+						]
+					},
+					{
+						"uuid": {
+							"new": "current exponents"
+						},
+						"saveId": {
+							"new": "save exponents"
+						},
+						"key": "exponents",
+						"data": [
+							1e+21,
+							1e-07,
+							1.5e+300
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "Text keeps its code points: no normalization, escape or line ending change",
+			"covers": [
+				"value.unicode"
+			],
+			"initial": {
+				"savedata": [],
+				"current": [],
+				"tables": []
+			},
+			"steps": [
+				{
+					"operation": "savedata.save",
+					"stored_key": "text",
+					"data": [
+						"\u65e5\u672c\u8a9e",
+						"\ud83d\ude00",
+						"\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+						"\u00e9",
+						"e\u0301",
+						"\uff21A",
+						"\u2028\u2029\ufeff",
+						"\r\n\t\b\f\u0001\u007f",
+						"\"\\/",
+						" lead and trail "
+					],
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.save",
+					"stored_key": "members",
+					"data": {
+						"\u00e9": 1,
+						"e\u0301": 2,
+						"\ud83d\ude00": 3,
+						"\u9375": 4
+					},
+					"status": "ok"
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "text",
+					"status": "ok",
+					"value": [
+						"\u65e5\u672c\u8a9e",
+						"\ud83d\ude00",
+						"\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+						"\u00e9",
+						"e\u0301",
+						"\uff21A",
+						"\u2028\u2029\ufeff",
+						"\r\n\t\b\f\u0001\u007f",
+						"\"\\/",
+						" lead and trail "
+					]
+				},
+				{
+					"operation": "savedata.load",
+					"stored_key": "members",
+					"status": "ok",
+					"value": {
+						"\u00e9": 1,
+						"e\u0301": 2,
+						"\ud83d\ude00": 3,
+						"\u9375": 4
+					}
+				}
+			],
+			"expect": {
+				"save_events": 2,
+				"current": [
+					{
+						"uuid": {
+							"new": "current text"
+						},
+						"saveId": {
+							"new": "save text"
+						},
+						"key": "text",
+						"data": [
+							"\u65e5\u672c\u8a9e",
+							"\ud83d\ude00",
+							"\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+							"\u00e9",
+							"e\u0301",
+							"\uff21A",
+							"\u2028\u2029\ufeff",
+							"\r\n\t\b\f\u0001\u007f",
+							"\"\\/",
+							" lead and trail "
+						]
+					},
+					{
+						"uuid": {
+							"new": "current members"
+						},
+						"saveId": {
+							"new": "save members"
+						},
+						"key": "members",
+						"data": {
+							"\u00e9": 1,
+							"e\u0301": 2,
+							"\ud83d\ude00": 3,
+							"\u9375": 4
+						}
+					}
+				]
+			}
+		}
+	]
+}
