@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Host Conformance, ASP.NET Core Host runner (library.host-aspnetcore-csharp)
+		Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (4. Host Conformance Vectors, 11. Verification)
+		The same Host assembly with the reference adapter and with storage-postgresql-csharp on a real PostgreSQL. Without one the
+		PostgreSQL tests fail.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<ContribDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common</ContribDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="../../storage-library-conformance/csharp/InMemoryStorage.cs" Link="InMemoryStorage.cs" />
+		<Compile Include="../../storage-library-conformance/csharp/StorageVectors.cs" Link="StorageVectors.cs" />
+		<Compile Include="../../storage-library-conformance/csharp-postgresql/PostgreSqlDatabase.cs" Link="PostgreSqlDatabase.cs" />
+		<Compile Include="../../persistence-host-conformance/csharp/PostgresCluster.cs" Link="PostgresCluster.cs" />
+		<ProjectReference Include="../aspnetcore/HostAspNetCore.csproj" />
+		<ProjectReference Include="../../storage-library-conformance/postgresql/StoragePostgreSql.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>ContribDirectory</_Parameter1>
+			<_Parameter2>$(ContribDirectory)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>StorageLibraryDirectory</_Parameter1>
+			<_Parameter2>$(ContribDirectory)/storageLibrary</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+		<PackageReference Include="xunit" Version="2.4.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+	</ItemGroup>
+
+</Project>

@@ -10,6 +10,7 @@ import { StorageCapability, storageCapabilities } from '../storageLibrary/contra
 import { IStorageLibraryRegistryEntry, StorageLibraryRole, storageLibraryRegistry, storageLibraryStorages } from '../storageLibrary/registry.js';
 import { storageLibraryResources } from '../storageLibrary/storageLibraryResources.js';
 import { HostCapability, hostCapabilities } from './contract.js';
+import { hostLibraryResources } from './hostLibraryResources.js';
 
 /**
  * Host Library Registry = the Libraries that connect the Runtime to an execution environment; build_target_resolution = which
@@ -36,7 +37,7 @@ export interface IHostLibraryRegistryEntry {
 }
 
 export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.freeze([
-	// The Resource is supplied by library.host-aspnetcore-csharp.
+	// The Build still outputs its generated Host; library.host-storage-build-integration switches it to this.
 	Object.freeze({
 		id: 'host-aspnetcore-csharp',
 		language: PrimitiveLibraryLanguage.CSharp,
@@ -47,6 +48,7 @@ export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.
 		]),
 		requires_storage: Object.freeze([StorageCapability.SaveDataSaveLoad, StorageCapability.StateInitialRead]),
 		depends_on: Object.freeze(['runtime-csharp', 'storage-port-csharp']),
+		resource: 'aspnetcore/csharp',
 	}),
 	// The Resource is supplied by library.host-browser-typescript.
 	Object.freeze({
@@ -109,7 +111,7 @@ export function bundledHostStorageRegistries(): IHostStorageRegistries {
 		buildTargets: buildTargetResolution,
 		runtimes: new Map(runtimeLibraryResources.map(({ language }) => language)
 			.filter(language => Object.hasOwn(primitiveLibraryLanguageEnvironments, language)).map(language => [`runtime-${language}`, language])),
-		hostResources: [],
+		hostResources: hostLibraryResources.map(({ path }) => path),
 		storageResources: storageLibraryResources.map(({ path }) => path),
 	};
 }

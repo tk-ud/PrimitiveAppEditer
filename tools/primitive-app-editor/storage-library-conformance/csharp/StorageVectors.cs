@@ -152,7 +152,7 @@ namespace PrimitiveAppEditor.StorageConformance
 			}
 		}
 
-		private static void CompareState(StorageState actual, StorageState initial, JsonObject expect, List<string> errors)
+		public static void CompareState(StorageState actual, StorageState initial, JsonObject expect, List<string> errors)
 		{
 			if (actual.SaveEvents.Count != expect["save_events"]!.GetValue<int>())
 			{
