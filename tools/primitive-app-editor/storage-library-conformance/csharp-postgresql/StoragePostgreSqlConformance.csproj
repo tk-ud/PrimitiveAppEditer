@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Storage Conformance, PostgreSQL runner (library.storage-postgresql-csharp)
+		Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (5.1 Storage Conformance Vectors, 11. Verification)
+		The same StorageVectors.cs as the reference adapter, on a real PostgreSQL. Without one every test fails.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<StorageLibraryDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary</StorageLibraryDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="../csharp/StorageVectors.cs" Link="StorageVectors.cs" />
+		<Compile Include="../../persistence-host-conformance/csharp/PostgresCluster.cs" Link="PostgresCluster.cs" />
+		<ProjectReference Include="../postgresql/StoragePostgreSql.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>StorageLibraryDirectory</_Parameter1>
+			<_Parameter2>$(StorageLibraryDirectory)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+		<PackageReference Include="xunit" Version="2.4.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+	</ItemGroup>
+
+</Project>

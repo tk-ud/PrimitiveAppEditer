@@ -1,0 +1,42 @@
+name: Storage Library Conformance
+
+# Host Storage Library.md §11: the Storage Conformance Vectors on a real PostgreSQL. Without the service the runner fails.
+on:
+  pull_request:
+    paths:
+      - 'src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary/**'
+      - 'tools/primitive-app-editor/storage-library-conformance/**'
+      - 'tools/primitive-app-editor/persistence-host-conformance/csharp/PostgresCluster.cs'
+      - '.github/workflows/storage-library-conformance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  csharp:
+    name: C# Storage Port (reference adapter, PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.4 # the image of the generated Deploy Template
+        env:
+          POSTGRES_PASSWORD: conformance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the vectors on the reference adapter (runner's preinstalled .NET 8 SDK)
+        run: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp
+      - name: Run the vectors and the failure tests on PostgreSQL
+        run: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp-postgresql
+        env:
+          PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance

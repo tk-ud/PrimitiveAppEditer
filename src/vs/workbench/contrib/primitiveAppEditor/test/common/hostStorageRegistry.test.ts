@@ -43,7 +43,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 			{ id: 'storage-port-csharp', role: 'port', language: 'csharp', capabilities: [], depends_on: [], external_dependencies: {}, resource: 'port/csharp' },
 			{
 				id: 'storage-postgresql-csharp', role: 'adapter', language: 'csharp', storage: 'postgresql',
-				capabilities: ['savedata.save_load', 'state.initial_read'], depends_on: ['storage-port-csharp'], external_dependencies: { Npgsql: '8.0.3' },
+				capabilities: ['savedata.save_load', 'state.initial_read'], depends_on: ['storage-port-csharp'], external_dependencies: { Npgsql: '8.0.3' }, resource: 'postgresql/csharp',
 			},
 		]);
 		assert.deepStrictEqual(buildTargetResolution, {
@@ -58,7 +58,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 	});
 
 	test('the Libraries without a Resource are exactly those of the following Bundles', () => {
-		assert.deepStrictEqual(librariesWithoutResource(bundled), ['host-aspnetcore-csharp', 'host-browser-typescript', 'storage-postgresql-csharp']);
+		assert.deepStrictEqual(librariesWithoutResource(bundled), ['host-aspnetcore-csharp', 'host-browser-typescript']);
 	});
 
 	test('the Registry agrees with the contracts, the Library environments and the generated API', () => {
@@ -140,7 +140,10 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 	});
 
 	test('a registered resource exists in the Library Resource', () => {
-		assert.deepStrictEqual(validate({ storageResources: [] }), [`storage-port-csharp: resource 'port/csharp' does not exist in the Library Resource`]);
+		assert.deepStrictEqual(validate({ storageResources: [] }), [
+			`storage-port-csharp: resource 'port/csharp' does not exist in the Library Resource`,
+			`storage-postgresql-csharp: resource 'postgresql/csharp' does not exist in the Library Resource`,
+		]);
 		assert.deepStrictEqual(withHost({ resource: 'aspnetcore/csharp' }), [`host-aspnetcore-csharp: resource 'aspnetcore/csharp' does not exist in the Library Resource`]);
 		assert.deepStrictEqual(validate({ hosts: [{ ...aspnetcore, resource: 'aspnetcore/csharp' }, browser], hostResources: ['aspnetcore/csharp/Host.cs'] }), []);
 	});

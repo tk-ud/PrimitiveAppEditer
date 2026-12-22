@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - PostgreSQL Storage Library, C#, compiled alone (library.storage-postgresql-csharp)
+		The Storage Port, Npgsql at the version of the Registry, and IServiceCollection / IConfiguration of the shared framework:
+		storage-postgresql-csharp must build without a Runtime, Function or Host Library.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.StoragePostgreSql</AssemblyName>
+		<StorageLibraryDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary</StorageLibraryDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(StorageLibraryDirectory)/postgresql/csharp/**/*.cs" Link="PostgreSql/%(RecursiveDir)%(Filename)%(Extension)" />
+		<ProjectReference Include="../port/StoragePort.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<PackageReference Include="Npgsql" Version="8.0.3" />
+	</ItemGroup>
+
+</Project>
