@@ -72,6 +72,12 @@ SAMPLE_APPLICATION_PREREQUISITE_CHECKPOINTS = (
 )
 
 
+GITHUB_ACTIONS_TEMPLATE_CHECKPOINTS = (
+	"cp.build.github-actions-template-registrar",
+	"cp.build.github-actions-scaffold",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -94,6 +100,11 @@ def designed_pending_step6_reverification_checkpoints() -> list[dict]:
 def designed_pending_sample_application_prerequisites_checkpoints() -> list[dict]:
 	"""The `designed_pending_sample_application_prerequisites:` block (PR #264 G-1 Checkpoints, tooling.gui-maps-registry-json-import)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, Sample Application Core前提)", "designed_pending_sample_application_prerequisites")
+
+
+def designed_pending_github_actions_template_checkpoints() -> list[dict]:
+	"""The `designed_pending_github_actions_template:` block (Issue #293 Checkpoints, tooling.gui-maps-github-actions-template)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, GitHub Actions Template)", "designed_pending_github_actions_template")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -145,8 +156,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 33)
-		self.assertEqual(len({d["id"] for d in self.designed}), 33)
+		self.assertEqual(len(self.designed), 35)
+		self.assertEqual(len({d["id"] for d in self.designed}), 35)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -175,6 +186,61 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_github_actions_template_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-github-actions-template: the Issue #293 Checkpoints are designed (with GUI Maps) and none stays pending."""
+		self.assertEqual(designed_pending_github_actions_template_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in GITHUB_ACTIONS_TEMPLATE_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_github_actions_template_registrar_rejects_missing_permissions_and_hides_the_invalid_template(self):
+		"""GitHub Actions Template.md §3.2 / §4 / §5: removing only `permissions` disables Save with its Key Path; the Invalid
+		Template of the profile has Delete only and is no Scaffold candidate."""
+		gm = self.load("cp.build.github-actions-template-registrar")
+		self.assertEqual(gm.preconditions["profile"], "invalid-github-actions-template")
+		steps = {s["id"]: s for s in gm.steps}
+		without, fixed = gm.inputs["workflow_without_permissions"], gm.inputs["workflow_with_permissions"]
+		self.assertEqual(fixed.replace("permissions:\n  contents: read\n", ""), without)
+		self.assertNotEqual(fixed, without)
+		for step_id, value, state, save in (("s10", "workflow_without_permissions", "invalid", "disabled"), ("s14", "workflow_with_permissions", "valid", "enabled")):
+			step = steps[step_id]
+			self.assertEqual((step["action"], step["target"], step["value"]), ("insert", "tpl.workflow-input", f"{{{{ inputs.{value} }}}}"))
+			self.assertIn({"assert": "attribute", "target": "tpl.validation", "name": "data-pae-state", "op": "equals", "value": state}, step["expect"])
+			self.assertIn({"assert": save, "target": "tpl.save"}, step["expect"])
+		self.assertEqual(gm.inputs["permissions_path"], "github_actions_template.workflow.permissions")
+		self.assertIn({"assert": "text_contains", "target": "tpl.validation", "value": "{{ inputs.permissions_path }}"}, steps["s10"]["expect"])
+		# The fixture id of the Invalid Template (gui-fixtures/fixtures.ts) is the one the map observes.
+		fixtures = (REPO / "tools/primitive-app-editor/gui-fixtures/fixtures.ts").read_text(encoding="utf-8")
+		invalid_id = re.search(r"INVALID_GITHUB_ACTIONS_TEMPLATE_ID = '([^']+)'", fixtures).group(1)
+		self.assertEqual((gm.inputs["invalid_key"], gm.inputs["invalid_node"]), (f"user:{invalid_id}", f"{invalid_id} Invalid"))
+		for target in ("tpl.save", "tpl.duplicate", "tpl.fields"):
+			self.assertIn({"assert": "absent", "target": target}, steps["s21"]["expect"])
+		for key, count in (("builtin_key", 1), ("new_key", 1), ("invalid_key", 0)):
+			self.assertIn({"assert": "count", "target": "scaffold.candidate", "item": {"identity": f"{{{{ inputs.{key} }}}}"}, "op": "eq", "value": count}, steps["s22"]["expect"])
+
+	def test_github_actions_scaffold_refuses_a_collision_without_a_sequenced_name(self):
+		"""GitHub Actions Template.md §6.2: after the Scaffold the same name is a collision (file name / target unchanged), and
+		'../x.yml' is rejected; the action is disabled in both."""
+		gm = self.load("cp.build.github-actions-scaffold")
+		self.assertEqual(gm.preconditions["profile"], "clean")
+		steps = {s["id"]: s for s in gm.steps}
+		target = {"assert": "text_equals", "target": "scaffold-target", "value": "{{ inputs.workflow_target }}"}
+		file_name = {"assert": "text_equals", "target": "file-name", "source": "input_value", "value": "{{ inputs.workflow_file }}"}
+		for step_id in ("s04", "s06"):
+			self.assertIn(target, steps[step_id]["expect"])
+			self.assertIn(file_name, steps[step_id]["expect"])
+		self.assertEqual(gm.inputs["workflow_target"], ".github/workflows/directory-tree-projection.yml")
+		self.assertIn({"assert": "count", "target": "build-log.error", "op": "eq", "value": 0}, steps["s05"]["expect"])
+		self.assertEqual(gm.inputs["escaping_file"], "../x.yml")
+		for step_id, reason in (("s06", "collision"), ("s11", "escaping_reason")):
+			self.assertIn({"assert": "attribute", "target": "validation", "name": "data-pae-state", "op": "equals", "value": "invalid"}, steps[step_id]["expect"])
+			self.assertIn({"assert": "text_contains", "target": "diagnostic", "value": f"{{{{ inputs.{reason} }}}}"}, steps[step_id]["expect"])
+			self.assertIn({"assert": "disabled", "target": "action"}, steps[step_id]["expect"])
+		# Only one Scaffold runs.
+		self.assertEqual([s["id"] for s in gm.steps if s.get("target") == "action"], ["s05"])
 
 	def test_registry_json_import_follows_the_context_menu_dialog_notification_flow(self):
 		"""Editor UI.md §9 Registry JSON Import: invalid file rejected without a partial registration, valid file imported with

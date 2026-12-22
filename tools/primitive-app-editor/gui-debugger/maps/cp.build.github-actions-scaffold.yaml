@@ -1,0 +1,251 @@
+# Checkpoint: the GitHub Actions Scaffold Surface creates one Workflow file, refuses a collision and an escaping file name without
+# proposing a sequenced name, and copies the README example without writing a README
+# (GitHub Actions Template.md §5 / §6 / §8, Editor UI.md §13 / §14 / §19, GUI Debug Tool.md §17 designed
+# cp.build.github-actions-scaffold).
+# Write Checkpoint (checkpoint.writes: working-directory): the action writes .github/workflows/directory-tree-projection.yml into the
+# Working Directory, so it runs only with --fixtures on a freshly generated empty-project fixture (§17 Per-Checkpoint Workspace
+# write contract) in a Workbench started with --user-data-dir <fixtures>/empty-project+clean.user-data. A fixture directory where
+# this Checkpoint already ran has the Workflow and must be regenerated.
+# Not observed here (designed note): the bytes of the generated file, non-overwrite and path containment are the contract tests of
+# github-actions.template-registry; the Workflow result (directory.json) is github-actions.directory-tree-verification. The Editor
+# runs no git / GitHub operation, so no commit / push / Workflow run is expected.
+# The Scaffold Log is written to the Build Log view (browser/primitiveAppEditorService.ts scaffoldGitHubActionsWorkflow). The entry
+# counts assume the Build Log of this window session is empty before s05 (the Tool opens a fresh fixture in a reloaded window).
+# Clipboard (s13-s16): the Tool has no clipboard assertion, so the copied text is pasted into the Workflow file name input and
+# read back. The pasted text is at most the invalid in-memory Scaffold Selection and is never scaffolded; the system clipboard of
+# the Workbench host is overwritten. A single-line input drops line breaks, so only the first heading is compared.
+# README: the empty-project fixture has no README.md; s17 observes in the Code OSS Explorer (keybinding Ctrl/Cmd+Shift+E as in
+# cp.build.application-dependencies) that Copy created none, with fixture.manifest.json as the positive control.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.build.github-actions-scaffold"
+    title: "GitHub Actions Scaffold creates the Workflow once and refuses a collision or an escaping file name"
+    bundles:
+      - "github-actions.template-ui"
+      - "github-actions.template-registry"
+    condition:
+      require:
+        - { bundle: "github-actions.template-ui", status: ["implemented"] }
+        - { bundle: "github-actions.template-registry", status: ["implemented"] }
+    regression: true
+    writes: "working-directory"
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:empty-project (freshly generated disposable Working Directory without .github; opened by the Tool with --fixtures)"
+    profile: "clean"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+
+    surface: { kind: "marker", value: "github-actions-scaffold.surface", within: "editor" }
+    template: { kind: "marker", value: "github-actions-scaffold.template", within: "surface" }
+    file-name: { kind: "marker", value: "github-actions-scaffold.file-name", within: "surface" }
+    scaffold-target: { kind: "marker", value: "github-actions-scaffold.target", within: "surface" }
+    validation: { kind: "marker", value: "github-actions-scaffold.validation", within: "surface" }
+    diagnostic: { kind: "marker", value: "github-actions-scaffold.diagnostic", within: "validation" }
+    action: { kind: "marker", value: "github-actions-scaffold.action", within: "surface" }
+    open: { kind: "marker", value: "github-actions-scaffold.open", within: "surface" }
+    readme-example: { kind: "marker", value: "github-actions-scaffold.readme-example", within: "surface" }
+    copy: { kind: "marker", value: "github-actions-scaffold.copy", within: "surface" }
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    build-log: { kind: "marker", value: "panel.build_log", within: "view.panel" }
+    build-log.entry: { kind: "marker", value: "panel.entry", within: "build-log" }
+    build-log.error:
+      kind: "css"
+      value: "li.error"
+      within: "build-log"
+      justification: >-
+        The Build Log severity is only the entry class (li.error / li.warning, browser/primitiveAppEditorViews.ts
+        PrimitiveAppEditorPanelView); there is no Marker or attribute for it. Used only to assert that no Error entry exists.
+
+    # Code OSS standard Explorer (View Container DOM id) and its file tree rows (ARIA treeitem named by the file name).
+    view.code-explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
+    explorer.manifest: { kind: "role", value: "treeitem:fixture.manifest.json", within: "view.code-explorer" }
+    explorer.readme: { kind: "role", value: "treeitem:README.md", within: "view.code-explorer" }
+
+  inputs:
+    builtin_template: "Directory Tree Projection (directory-tree-projection)"
+    workflow_file: "directory-tree-projection.yml"
+    workflow_target: ".github/workflows/directory-tree-projection.yml"
+    created: "GitHub Actions Scaffold: 'directory-tree-projection' -> .github/workflows/directory-tree-projection.yml (created)"
+    collision: "collides with the existing .github/workflows/directory-tree-projection.yml"
+    escaping_file: "../x.yml"
+    escaping_reason: "the file name '../x.yml' does not match"
+    readme_heading: "## Directory Tree (directory.json)"
+
+  steps:
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "Open the Build Log so the Scaffold Log is visible"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "build-log" }
+    - id: "s03"
+      title: "Scaffold Workflow opens the Surface without a Selection: the action is disabled"
+      action: "click"
+      target: "node.build"
+      item: { text: "Scaffold Workflow" }
+      expect:
+        - { assert: "visible", target: "surface" }
+        - { assert: "enabled", target: "template" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "disabled", target: "action" }
+        - { assert: "disabled", target: "open" }
+
+    # --- built-in Template -> target / valid -> Scaffold ---
+    - id: "s04"
+      title: "Selecting the built-in Template shows its target and validates"
+      action: "select"
+      target: "template"
+      value: "{{ inputs.builtin_template }}"
+      expect:
+        - { assert: "text_equals", target: "file-name", source: "input_value", value: "{{ inputs.workflow_file }}" }
+        - { assert: "text_equals", target: "scaffold-target", value: "{{ inputs.workflow_target }}" }
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "absent", target: "diagnostic" }
+        - { assert: "enabled", target: "action" }
+      report:
+        summary: "Built-in GitHub Actions Template does not validate for the Scaffold"
+        category: "scaffold-validation"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+    - id: "s05"
+      title: "Scaffold logs the created Workflow without Error"
+      action: "click"
+      target: "action"
+      timeout_ms: 10000
+      expect:
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.created }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.error", op: "eq", value: 0 }
+        - { assert: "enabled", target: "open" }
+      report:
+        summary: "GitHub Actions Scaffold did not log the created Workflow"
+        category: "scaffold"
+        suspected_bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+
+    # --- the Surface re-validates against the written file: collision, no sequenced name ---
+    - id: "s06"
+      title: "Re-Validation reports the collision, disables the action and keeps the file name"
+      action: "wait"
+      timeout_ms: 10000
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "count", target: "diagnostic", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "diagnostic", value: "{{ inputs.collision }}" }
+        - { assert: "disabled", target: "action" }
+        - { assert: "text_equals", target: "file-name", source: "input_value", value: "{{ inputs.workflow_file }}" }
+        - { assert: "text_equals", target: "scaffold-target", value: "{{ inputs.workflow_target }}" }
+      report:
+        summary: "Re-Validation does not reject the existing Workflow or proposes another file name"
+        category: "scaffold-collision"
+        suspected_bundles: ["github-actions.template-registry", "github-actions.template-ui"]
+
+    # --- file name '../x.yml': select all -> delete -> type -> Enter commits the change ---
+    - id: "s07"
+      title: "Focus the Workflow file name"
+      action: "focus"
+      target: "file-name"
+      expect:
+        - { assert: "focused", target: "file-name" }
+    - id: "s08"
+      title: "Select the file name text"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s09"
+      title: "Delete the file name text"
+      action: "press"
+      value: "Backspace"
+      expect:
+        - { assert: "text_equals", target: "file-name", source: "input_value", value: "" }
+    - id: "s10"
+      title: "Type a file name that leaves .github/workflows"
+      action: "type"
+      target: "file-name"
+      value: "{{ inputs.escaping_file }}"
+      expect:
+        - { assert: "text_equals", target: "file-name", source: "input_value", value: "{{ inputs.escaping_file }}" }
+    - id: "s11"
+      title: "The escaping file name is rejected and the action stays disabled"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "attribute", target: "validation", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "count", target: "diagnostic", op: "eq", value: 1 }
+        - { assert: "text_contains", target: "diagnostic", value: "{{ inputs.escaping_reason }}" }
+        - { assert: "disabled", target: "action" }
+      report:
+        summary: "A Workflow file name outside .github/workflows is not rejected"
+        category: "scaffold-validation"
+        suspected_bundles: ["github-actions.template-registry", "github-actions.template-ui"]
+
+    # --- README example -> clipboard (read back through a paste), no README written ---
+    - id: "s12"
+      title: "Copy is available for the shown README example"
+      action: "click"
+      target: "copy"
+      expect:
+        - { assert: "text_contains", target: "readme-example", value: "{{ inputs.readme_heading }}" }
+        - { assert: "enabled", target: "copy" }
+        - { assert: "count", target: "build-log.error", op: "eq", value: 0 }
+    - id: "s13"
+      title: "Focus the Workflow file name to read the clipboard back"
+      action: "focus"
+      target: "file-name"
+      expect:
+        - { assert: "focused", target: "file-name" }
+    - id: "s14"
+      title: "Select the file name text to replace it"
+      action: "press"
+      value: "ControlOrMeta+A"
+    - id: "s15"
+      title: "Delete the file name text before the paste"
+      action: "press"
+      value: "Backspace"
+      expect:
+        - { assert: "text_equals", target: "file-name", source: "input_value", value: "" }
+    - id: "s16"
+      title: "The clipboard has the README example"
+      action: "press"
+      value: "ControlOrMeta+V"
+      expect:
+        - { assert: "text_contains", target: "file-name", source: "input_value", value: "{{ inputs.readme_heading }}" }
+      report:
+        summary: "Copy does not put the README example on the clipboard"
+        category: "readme-example"
+        suspected_bundles: ["github-actions.template-ui"]
+    - id: "s17"
+      title: "Copy wrote no README into the Working Directory"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.code-explorer" }
+        - { assert: "count", target: "explorer.manifest", op: "eq", value: 1 }
+        - { assert: "count", target: "explorer.readme", op: "eq", value: 0 }
+      report:
+        summary: "Copying the README example changed the Working Directory"
+        category: "readme-example"
+        suspected_bundles: ["github-actions.template-ui"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "GitHub Actions Scaffold check failed"
+    category: "scaffold"
+    suspected_bundles: ["github-actions.template-ui"]

@@ -1961,6 +1961,43 @@ designed:
       不正 file の reason position は Registry Service の拒否を列へ絞り込んだ 'table_registry[0].columns[1]' であり、
       Notification はこの position と 'Bad Name' を含むことで観測する
 
+  # --- Issue #293 (GitHub Actions Template) の Bundle。designed_pending_github_actions_templateから移動 (tooling.gui-maps-github-actions-template) ---
+  - id: "cp.build.github-actions-template-registrar"
+    writes: "profile"
+    bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+    spec: "GitHub Actions Template.md §4 / §5、Editor UI.md §9 / §10 / §19"
+    fixture: "empty-project + profile clean (Invalid表示はprofile invalid-github-actions-template)"
+    steps:
+      - "Build view 'GitHub Actions Templates' -> builtin 'directory-tree-projection' を開く -> github-actions-template.readonly、Saveなし"
+      - "New -> workflow から permissions を削除 -> github-actions-template.save disabled、Key Path を含む Validation 表示 -> 修正 -> Save -> Side Bar に user 項目"
+      - "Duplicate (Quick Input に id) -> Side Bar に user 項目 -> Delete -> 確認 dialog -> 一覧から消える"
+      - "profile invalid-github-actions-template: Invalid項目 -> github-actions-template.invalid + Deleteのみ、Scaffold の Template 候補に出ない"
+    markers_to_add: ["github-actions-template.readonly", "github-actions-template.invalid", "github-actions-template.field (+item Schema path)", "github-actions-template.save"]
+    note: "github-actions-template.field の data-pae-item はSchema path (UUIDでない)。Field特定はitem.text (表示label) で行う (Editor UI.md §19)"
+    markers_as_implemented: ["github-actions-template.readonly", "github-actions-template.invalid (+item Key Path)", "github-actions-template.field (+item Schema path)", "github-actions-template.save / duplicate / delete", "github-actions-template.validation (data-pae-state valid | invalid)", "sidebar.github-actions-template.duplicate / delete (+item origin:id)"]
+    marker_note: "入力Control自身はMarkerとAccessible Nameを持たないため、Schema pathのfield直下のinput / textareaを css locator (justification付き) で操作する。Scaffold の Template 候補 (option) は Item Identity origin:id で数える"
+    operation_note: "1つのGUI Mapは1つのprofileを宣言するため、全stepを profile invalid-github-actions-template (clean + Invalid 1件) で実行する。permissions の削除 / 修正は Workflow 全体の置換 (全選択 -> 削除 -> insert) で行う。Delete の対象は Duplicate で作成した Template"
+
+  - id: "cp.build.github-actions-scaffold"
+    writes: "working-directory"
+    bundles: ["github-actions.template-ui", "github-actions.template-registry"]
+    spec: "GitHub Actions Template.md §5 / §6 / §8、Editor UI.md §13 / §14 / §19"
+    fixture: "empty-project + profile clean"
+    steps:
+      - "Scaffold Workflow -> builtin 'directory-tree-projection' 選択 -> github-actions-scaffold.target '.github/workflows/directory-tree-projection.yml'、validation valid"
+      - "Scaffold -> Bottom Panel に生成成功の Log (Errorなし)"
+      - "再 Validation -> validation invalid (既存Workflowとの衝突)、github-actions-scaffold.action disabled、連番名を提示しない"
+      - "file名を '../x.yml' に変更 -> validation invalid (file名 / path逸脱)、action disabled"
+      - "github-actions-scaffold.copy -> readme_example を clipboard へ (README は変更されない)"
+    markers_to_add: ["github-actions-scaffold.template (+item origin:id)", "github-actions-scaffold.file-name", "github-actions-scaffold.target", "github-actions-scaffold.validation (data-pae-state valid | invalid)", "github-actions-scaffold.diagnostic", "github-actions-scaffold.action", "github-actions-scaffold.open", "github-actions-scaffold.readme-example", "github-actions-scaffold.copy"]
+    note: >-
+      生成fileの内容のbyte一致・非上書き・path逸脱の判定は契約テスト (github-actions.template-registry)、
+      Workflowの実行結果 (directory.json) は github-actions.directory-tree-verification の責務とし、GUI検証へ重複させない。
+      Editor は git / GitHub を操作しないため、GUI では commit / push / Workflow 実行を観測しない
+    markers_as_implemented: ["markers_to_add のとおり (github-actions-scaffold.template の Item Identity は option 要素が持つ)"]
+    marker_note: "生成成功の Log は Build Log view (panel.build_log) の entry で観測する"
+    operation_note: "Tool は clipboard を直接読まないため、Copy の結果は file名入力欄への貼り付け (改行は入力欄が除く) で readme_example の見出しを照合する。README を書かないことは Code OSS Explorer に README.md が無いこと (fixture は README.md を持たない) で観測する"
+
 ```
 
 ```text
@@ -2012,41 +2049,14 @@ designed_pending_sample_application_prerequisites: []
 
 ### 設計済み・GUI Map未作成 (designed_pending, GitHub Actions Template)
 
-Issue #293 (design_change) で設計したCheckpointの待機block。`bundles`はroadmap.yaml section "GitHub Actions Template (Issue #293)" に登録した未実装Bundle。GUI Map YAMLは対象Bundleの実装とFixture生成 (profile `invalid-github-actions-template`、github-actions.template-ui) の後に tooling.gui-maps-github-actions-template が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。
+Issue #293 (design_change) で設計したCheckpointの待機block。`bundles`はroadmap.yaml section "GitHub Actions Template (Issue #293)" に登録したBundle。GUI Map YAMLは対象Bundleの実装とFixture生成 (profile `invalid-github-actions-template`、github-actions.template-ui) の後に tooling.gui-maps-github-actions-template が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。
 
 GUI検証対象外 (契約テスト / 実GitHub検証の責務): 生成Workflow fileの内容のbyte一致・非上書き・path逸脱の判定、Workflowの実行結果 (directory.json)、再帰実行・並行pushの安全性。
 
-```yaml
-designed_pending_github_actions_template:
-  - id: "cp.build.github-actions-template-registrar"
-    writes: "profile"
-    bundles: ["github-actions.template-ui", "github-actions.template-registry"]
-    spec: "GitHub Actions Template.md §4 / §5、Editor UI.md §9 / §10 / §19"
-    fixture: "empty-project + profile clean (Invalid表示はprofile invalid-github-actions-template)"
-    steps:
-      - "Build view 'GitHub Actions Templates' -> builtin 'directory-tree-projection' を開く -> github-actions-template.readonly、Saveなし"
-      - "New -> workflow から permissions を削除 -> github-actions-template.save disabled、Key Path を含む Validation 表示 -> 修正 -> Save -> Side Bar に user 項目"
-      - "Duplicate (Quick Input に id) -> Side Bar に user 項目 -> Delete -> 確認 dialog -> 一覧から消える"
-      - "profile invalid-github-actions-template: Invalid項目 -> github-actions-template.invalid + Deleteのみ、Scaffold の Template 候補に出ない"
-    markers_to_add: ["github-actions-template.readonly", "github-actions-template.invalid", "github-actions-template.field (+item Schema path)", "github-actions-template.save"]
-    note: "github-actions-template.field の data-pae-item はSchema path (UUIDでない)。Field特定はitem.text (表示label) で行う (Editor UI.md §19)"
+tooling.gui-maps-github-actions-template で cp.build.github-actions-template-registrar / cp.build.github-actions-scaffold のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 35)。
 
-  - id: "cp.build.github-actions-scaffold"
-    writes: "working-directory"
-    bundles: ["github-actions.template-ui", "github-actions.template-registry"]
-    spec: "GitHub Actions Template.md §5 / §6 / §8、Editor UI.md §13 / §14 / §19"
-    fixture: "empty-project + profile clean"
-    steps:
-      - "Scaffold Workflow -> builtin 'directory-tree-projection' 選択 -> github-actions-scaffold.target '.github/workflows/directory-tree-projection.yml'、validation valid"
-      - "Scaffold -> Bottom Panel に生成成功の Log (Errorなし)"
-      - "再 Validation -> validation invalid (既存Workflowとの衝突)、github-actions-scaffold.action disabled、連番名を提示しない"
-      - "file名を '../x.yml' に変更 -> validation invalid (file名 / path逸脱)、action disabled"
-      - "github-actions-scaffold.copy -> readme_example を clipboard へ (README は変更されない)"
-    markers_to_add: ["github-actions-scaffold.template (+item origin:id)", "github-actions-scaffold.file-name", "github-actions-scaffold.target", "github-actions-scaffold.validation (data-pae-state valid | invalid)", "github-actions-scaffold.diagnostic", "github-actions-scaffold.action", "github-actions-scaffold.open", "github-actions-scaffold.readme-example", "github-actions-scaffold.copy"]
-    note: >-
-      生成fileの内容のbyte一致・非上書き・path逸脱の判定は契約テスト (github-actions.template-registry)、
-      Workflowの実行結果 (directory.json) は github-actions.directory-tree-verification の責務とし、GUI検証へ重複させない。
-      Editor は git / GitHub を操作しないため、GUI では commit / push / Workflow 実行を観測しない
+```yaml
+designed_pending_github_actions_template: []
 ```
 
 ### Verification Fixture
