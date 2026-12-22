@@ -10,6 +10,13 @@ PAE_VERIFY_REPOSITORY=<owner>/<name> PAE_VERIFY_TOKEN=<token> \
   node --experimental-strip-types tools/primitive-app-editor/directory-tree-verification/verify.ts
 ```
 
+The Owner-designated verification repository (Issue #359) is
+[`tk-ud/PrimitiveAppEditor-Verification`](https://github.com/tk-ud/PrimitiveAppEditor-Verification):
+`PAE_VERIFY_REPOSITORY=tk-ud/PrimitiveAppEditor-Verification`. The tool has no default repository; it is always given at
+run time. Never store the token in a repository. Behind an HTTPS proxy, add `NODE_USE_ENV_PROXY=1` (Node.js `fetch`
+does not read `HTTPS_PROXY` otherwise). Do not run the local tests during a verification: both compile into
+`.build/directory-tree-verification`.
+
 ## Requirements
 
 - A repository other than this one, with GitHub Actions enabled. It may be empty; a previous verification run may
@@ -43,10 +50,15 @@ All changes live under `pae-verification/<UTC timestamp>/` of the verification r
 5. **Rapid pushes:** four pushes in a row; replaced pending runs may be cancelled, the last run succeeds and the final
    `directory.json` equals the latest tree; every bot commit equals the projection of its own parent (no older
    snapshot).
-6. **Issue #349:** while a default-branch run A is in progress, push B to the default branch (B pending), then push to
-   a temporary non-default branch. B must not be cancelled and must succeed; the final `directory.json` equals the
-   latest tree. If B is never observed pending in 3 attempts the check FAILS (not executed is not success). The
-   temporary branch is deleted afterwards.
+6. **Issue #349:** a fixed delay after pushing A to the default branch (varied per attempt), push B to the default
+   branch and then C to a temporary non-default branch (the projection job takes only seconds, so intermediate states are
+   not awaited). From the run / job timestamps, B must have been created while A's job was running, C after B and before
+   A's job completed, and B's job must have started only after it (B was the pending run when C was queued). B must not
+   be cancelled and must succeed in every attempt, C's run must not project, and the final `directory.json` equals the
+   latest tree. If the pending window is not established in 6 attempts the check FAILS (not executed is not success).
+   The temporary branch is deleted afterwards through `git push --delete`. Cleanup is housekeeping outside the
+   verification contract: its outcome is recorded in the report's `cleanup` (with any leftover branch for the Owner to
+   delete when the environment refuses the ref deletion) and does not change the verification result.
 7. **History:** no force push (starting tip and every pushed commit are ancestors of the final tip; the repository
    activity API shows no `force_push`), bot commits start no run, exactly one push run per push (none for the
    `directory.json`-only push), and the 8 `readme_example` jq commands (verbatim and re-targeted at the verification
