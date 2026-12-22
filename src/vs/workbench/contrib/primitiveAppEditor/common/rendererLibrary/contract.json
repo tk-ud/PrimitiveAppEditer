@@ -1,0 +1,98 @@
+{
+  "canvas": {
+    "width": 640,
+    "height": 360,
+    "unplacedSpacing": 32,
+    "identityCamera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "errors": [
+    "type mismatch: a non-number or non-finite value for double, a non-bool for bool, a non-text for text",
+    "an Asset bound to a state input",
+    "an address bound to an asset input",
+    "an Asset kind outside the executor asset kinds",
+    "an Asset that cannot be resolved"
+  ],
+  "executors": [
+    {
+      "executor": "Gauge",
+      "name": "gauge",
+      "inputs": [
+        {
+          "name": "value",
+          "kind": "double"
+        }
+      ],
+      "projection": {
+        "kind": "gauge",
+        "defaults": {
+          "value": null
+        }
+      },
+      "assetKinds": [],
+      "presentation": "bar fill = clamp(value, 0, 1), null -> 0; value text = the value as a string, null -> no text; stacked from the origin in Renderer Binding order"
+    },
+    {
+      "executor": "Sprite",
+      "name": "sprite",
+      "inputs": [
+        {
+          "name": "position_x",
+          "kind": "double"
+        },
+        {
+          "name": "position_y",
+          "kind": "double"
+        },
+        {
+          "name": "scale",
+          "kind": "double"
+        },
+        {
+          "name": "visible",
+          "kind": "bool"
+        },
+        {
+          "name": "asset",
+          "kind": "asset"
+        }
+      ],
+      "projection": {
+        "kind": "sprite",
+        "defaults": {
+          "position_x": 0,
+          "position_y": 0,
+          "scale": 1,
+          "visible": true,
+          "asset": null
+        }
+      },
+      "assetKinds": [
+        "image",
+        "sprite"
+      ],
+      "presentation": "the Asset image at (position_x, position_y) scaled by scale; visible false -> hidden; asset null -> no image"
+    },
+    {
+      "executor": "Text",
+      "name": "text",
+      "inputs": [
+        {
+          "name": "value",
+          "kind": "text"
+        }
+      ],
+      "projection": {
+        "kind": "text",
+        "defaults": {
+          "value": null
+        }
+      },
+      "assetKinds": [],
+      "presentation": "the value as text, null -> empty; stacked from the origin in Renderer Binding order"
+    }
+  ]
+}
