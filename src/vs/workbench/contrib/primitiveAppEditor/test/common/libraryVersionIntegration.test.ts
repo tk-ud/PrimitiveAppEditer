@@ -196,7 +196,7 @@ suite('Primitive App Editor - Library Version Integration (Library Release 7.1)'
 		rejects(() => project({ lock: lockOf(ALL, lock => { lock.libraries['renderer-react'].sha256 = other; }) }),
 			/artifact sha256 mismatch: renderer-react 1\.0\.0: .*; this Editor bundles renderer-react 1\.0\.0/);
 		rejects(() => project({ lock: lockOf(ALL.filter(id => id !== 'runtime-csharp')) }), /missing dependency: runtime-csharp: the Build integrates this Library/);
-		rejects(() => project({ lock: lockOf(ALL, lock => { delete lock.contracts['function-contract']; }) }), /missing dependency: primitive-csharp 1\.0\.0: the implemented Contract function-contract is not in the Lock/);
+		rejects(() => project({ lock: lockOf(ALL, lock => { delete lock.contracts['function-contract']; }) }), /missing dependency: primitive-csharp 1\.0\.0: it implements function-contract 1\.0\.0, but the Contract is not in the Lock/);
 		rejects(() => project({ lock: lockOf(ALL, lock => { lock.libraries['primitive-go'] = { version: '1.0.0', sha256: other }; }) }), /artifact missing: primitive-go 1\.0\.0/);
 		rejects(() => project({ lock: '{ invalid' }), /lock schema invalid: not valid JSON/);
 		rejects(() => project({ lock: lockOf(ALL).replace('{"schema"', '{"schema":1,"schema"') }), /lock schema invalid: duplicate key 'schema'/);

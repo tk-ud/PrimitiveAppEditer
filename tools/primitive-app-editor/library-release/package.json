@@ -1,0 +1,14 @@
+{
+  "name": "primitive-app-editor-library-release",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Builds library-fetch and runs the Library Release checks. Specification: docs/primitive-app-editor/Library Release.md §7.2 / §8",
+  "scripts": {
+    "test": "node --experimental-strip-types --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "esbuild": "0.27.2"
+  }
+}

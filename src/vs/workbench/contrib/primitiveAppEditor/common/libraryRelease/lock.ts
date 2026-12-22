@@ -229,7 +229,7 @@ function checkConsistency(lock: ILibraryLock, resolved: ResolvedLibraryLock, rep
 		const implemented = manifest.implements!;
 		const contract = lock.contracts.get(implemented.contract);
 		if (!contract) {
-			report(LibraryLockRejectKind.MissingDependency, id, version, `the implemented Contract ${implemented.contract} is not in the Lock`);
+			report(LibraryLockRejectKind.MissingDependency, id, version, `it implements ${implemented.contract} ${implemented.version}, but the Contract is not in the Lock (required: the same MAJOR, not higher than ${implemented.version})`);
 		} else if (majorsOf.get(implemented.contract)!.size === 1 && !satisfiesContract(implemented, implemented.contract, contract.version)) {
 			report(LibraryLockRejectKind.ContractNotSatisfied, id, version, `it implements ${implemented.contract} ${implemented.version}, the Lock has ${contract.version}`);
 		}
