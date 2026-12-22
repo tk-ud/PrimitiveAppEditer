@@ -7,7 +7,7 @@
 import { persistenceBuildLogNotes } from './primitiveLibraryIntegration.js';
 import { rendererBuildLogNotes } from './rendererLibraryIntegration.js';
 import { ApplicationDependencyDeclarationError, DependencyOrigin, IDependencyListing, listApplicationDependencies } from './applicationDependencies.js';
-import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, createBuildConfiguration, IBuildAuthoringData, resolveApplicationDependencies } from './buildValidation.js';
+import { BuildValidationError, BuildValidationStage, buildTargetRuntimeStorageTargets, createBuildConfiguration, IBuildAuthoringData, IBuildLibraryVersions, resolveApplicationDependencies, validateLibraryVersions } from './buildValidation.js';
 import {
 	applyBuildConfigurationChange, BuildConfigurationItemKind, buildConfigurationInput, buildConfigurationInventory, IBuildConfigurationSource, IBuildConfigurationValue, initialBuildConfiguration, InMemoryBuildConfigurationSource,
 } from './buildConfigurationPersistence.js';
@@ -168,6 +168,33 @@ export function dependencySurfaceNodes(report: IBuildDependencyReport): readonly
 	];
 }
 
+/**
+ * The integrated Library versions of the Build Validation result (App Editer 31. Library Version Integration), read-only: one
+ * kind-fixed `build.export.libraries` Marker, whose `data-pae-state` reflects whether the Library Lock is selected, and
+ * `build.export.library` per Contract / Library with its id as Item Identity.
+ */
+export function librarySurfaceNodes(versions: IBuildLibraryVersions): readonly IBuildSurfaceNode[] {
+	const note = versions.lockSelected
+		? localize('primitiveAppEditor.build.libraryLockSelected', "The Library Lock (config/library.lock.json) matches the bundled versions.")
+		: localize('primitiveAppEditor.build.libraryLockNotSelected', "The Library Lock (config/library.lock.json) is not selected (the bundled versions are used).");
+	return [
+		{ tag: 'h4', text: localize('primitiveAppEditor.build.libraries', "Libraries") },
+		{
+			tag: 'div',
+			attrs: { 'data-pae-marker': 'build.export.libraries', 'data-pae-state': versions.lockSelected ? 'lock-selected' : 'lock-not-selected' },
+			children: [
+				{ tag: 'p', attrs: { class: 'pae-empty' }, text: note },
+				{
+					tag: 'ul',
+					children: [...versions.contracts, ...versions.libraries].map(([id, { version }]): IBuildSurfaceNode => ({
+						tag: 'li', attrs: { 'data-pae-marker': 'build.export.library', 'data-pae-item': id }, text: `${id} ${version}`,
+					})),
+				},
+			],
+		},
+	];
+}
+
 /** Build Target / Runtime-Storage Target: read-only identifier for one resolvable Target, a select for two or more. */
 export function targetSurfaceNodes(marker: string, title: string, display: IBuildTargetDisplay): readonly IBuildSurfaceNode[] {
 	const heading: IBuildSurfaceNode = { tag: 'h3', text: title };
@@ -273,6 +300,8 @@ export interface IBuildValidationReport {
 	readonly diagnostics: readonly string[];
 	/** The integrated dependency list; absent when the Build Configuration or the declaration is rejected. */
 	readonly dependencies?: IBuildDependencyReport;
+	/** The integrated Library versions; absent when the Build Configuration or the Library Lock is rejected. */
+	readonly libraries?: IBuildLibraryVersions;
 }
 
 /** A generated file of the plan (Application Output projection or Scaffold). */
@@ -347,10 +376,10 @@ export function composeStartCommand(composeFile: string): string {
 	return `docker compose -f ${composeFile} up -d`;
 }
 
-function invalid(stage: string | undefined, diagnostics: readonly string[], dependencies?: IBuildDependencyReport): IBuildExportPreview {
+function invalid(stage: string | undefined, diagnostics: readonly string[], lists: Pick<IBuildValidationReport, 'dependencies' | 'libraries'> = {}): IBuildExportPreview {
 	return Object.freeze({
 		valid: false,
-		report: Object.freeze({ valid: false, stage, diagnostics: Object.freeze([...diagnostics]), ...(dependencies ? { dependencies } : {}) }),
+		report: Object.freeze({ valid: false, stage, diagnostics: Object.freeze([...diagnostics]), ...lists }),
 		scaffoldFiles: Object.freeze([]),
 		plan: Object.freeze([]),
 		startCommand: undefined,
@@ -678,10 +707,24 @@ export class BuildExportConfigurationModel {
 				declarationError = error;
 			}
 		}
+		// Likewise the Library versions and a rejection of the selected Library Lock.
+		let libraries: IBuildLibraryVersions | undefined;
+		let libraryError: BuildValidationError | undefined;
+		try {
+			libraries = validateLibraryVersions(this.authoring, createBuildConfiguration(this.configuration()));
+		} catch (error) {
+			if (error instanceof BuildValidationError && error.stage === BuildValidationStage.LibraryVersion) {
+				libraryError = error;
+			}
+		}
+		const lists = { ...(dependencies ? { dependencies } : {}), ...(libraries ? { libraries } : {}) };
 		if (this.templateId === undefined) {
-			return declarationError
-				? invalid(BuildValidationStage.BuildConfiguration, [new BuildValidationError(BuildValidationStage.BuildConfiguration, declarationError.message).message])
-				: invalid(undefined, ['Select a Deploy Template to validate and Scaffold the deployment.'], dependencies);
+			if (declarationError) {
+				return invalid(BuildValidationStage.BuildConfiguration, [new BuildValidationError(BuildValidationStage.BuildConfiguration, declarationError.message).message]);
+			}
+			return libraryError
+				? invalid(libraryError.stage, [libraryError.message], lists)
+				: invalid(undefined, ['Select a Deploy Template to validate and Scaffold the deployment.'], lists);
 		}
 		try {
 			const { output, result, scaffold } = projectDeployScaffold(this.authoring, this.configuration(), this.registry, existingFiles);
@@ -695,7 +738,7 @@ export class BuildExportConfigurationModel {
 			const compose = scaffold.files.find(file => file.requested === DEPLOY_COMPOSE_FILE);
 			return Object.freeze({
 				valid: true,
-				report: Object.freeze({ valid: true, diagnostics: Object.freeze([]), ...(dependencies ? { dependencies } : {}) }),
+				report: Object.freeze({ valid: true, diagnostics: Object.freeze([]), ...lists }),
 				scaffoldFiles: scaffold.files,
 				plan: Object.freeze(plan.map(file => Object.freeze(file))),
 				startCommand: compose ? composeStartCommand(compose.path) : undefined,
@@ -703,10 +746,10 @@ export class BuildExportConfigurationModel {
 			});
 		} catch (error) {
 			if (error instanceof BuildValidationError) {
-				return invalid(error.stage, [error.message], error.stage === BuildValidationStage.BuildConfiguration ? undefined : dependencies);
+				return invalid(error.stage, [error.message], error.stage === BuildValidationStage.BuildConfiguration ? {} : lists);
 			}
 			if (error instanceof DeployValidationError) {
-				return invalid('Deploy Validate', [error.message], dependencies);
+				return invalid('Deploy Validate', [error.message], lists);
 			}
 			throw error;
 		}

@@ -24,6 +24,7 @@ import { IBuildExportPlanFile, IDeploySelection, listDeployTemplates } from '../
 import { BUILD_CONFIGURATION_FILE, buildConfigurationInventory, BuildConfigurationStore, IBuildConfigurationFileAccess } from '../common/buildConfigurationPersistence.js';
 import { writeBuildExport } from '../common/buildExportWriter.js';
 import { APPLICATION_DEPENDENCIES_FILE } from '../common/applicationDependencies.js';
+import { LIBRARY_LOCK_FILE } from '../common/libraryRelease/lock.js';
 import { createBuildConfiguration, IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
 import { ISchemaRelease, ISchemaReleaseRecordResult, readSchemaReleases, recordBuildSchemaRelease } from '../common/schemaRelease.js';
 import { ISchemaPlanView, recordSchemaReleaseDecisions, SchemaReleaseDecisionDraft } from '../common/schemaReleaseSurface.js';
@@ -347,14 +348,14 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		}));
 		store.add(this.fileService.watch(paths.config, { recursive: true, excludes: [] }));
 		store.add(this.fileService.watch(paths.scripts, { recursive: true, excludes: [] }));
-		// An edit of the Application Dependency Declaration changes the Build Validation result, not the selection inventory.
-		const declaration = joinPath(paths.root, APPLICATION_DEPENDENCIES_FILE);
+		// An edit of the Application Dependency Declaration / Library Lock changes the Build Validation result, not the selection inventory.
+		const validated = [APPLICATION_DEPENDENCIES_FILE, LIBRARY_LOCK_FILE].map(path => joinPath(paths.root, path));
 		const revalidate = store.add(new RunOnceScheduler(() => { if (generation === this.generation) { this._onDidChangeBuildConfiguration.fire(); } }, 300));
 		store.add(this.fileService.onDidFilesChange(event => {
 			if (event.affects(paths.functions) || event.affects(paths.scripts) || event.affects(paths.config)) {
 				resync.schedule();
 			}
-			if (event.contains(declaration)) {
+			if (validated.some(resource => event.contains(resource))) {
 				revalidate.schedule();
 			}
 		}));
@@ -795,6 +796,10 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		const applicationDependencyDeclaration = workingDirectoryPaths.includes(APPLICATION_DEPENDENCIES_FILE)
 			? await this.readWorkingDirectoryText(joinPath(root, APPLICATION_DEPENDENCIES_FILE))
 			: undefined;
+		// Library Lock (Library Release 6.2): the Application's choice of versions; read, never written.
+		const libraryLock = workingDirectoryPaths.includes(LIBRARY_LOCK_FILE)
+			? await this.readWorkingDirectoryText(joinPath(root, LIBRARY_LOCK_FILE))
+			: undefined;
 		// Asset Resource Validate input (31. Asset Resource Integration): the stored Missing entries and each present
 		// Asset's source read once through IFileService (only read, never written).
 		const present = new Set(context.assets.map(asset => asset.uuid.toLowerCase()));
@@ -817,6 +822,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			rawData,
 			workingDirectoryPaths,
 			applicationDependencyDeclaration,
+			libraryLock,
 			executorCatalog: this.executorCatalog,
 			missingAssets,
 			assetFiles,

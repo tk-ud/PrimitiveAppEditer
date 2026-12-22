@@ -14,6 +14,8 @@ import { buildFunctionExecutionPlan, IFunctionDependencyEntry, validateFunctionD
 import { IFunctionExecutorCatalog, IFunctionRegistryEntry, validateFunctionRegistryConformance } from './functionRegistry.js';
 import { resolveFunctionExecutors } from './functionProgramScan.js';
 import { BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
+import { LIBRARY_LOCK_FILE } from './libraryRelease/lock.js';
+import { IIntegratedLibraryVersions, integratedLibraryVersions, resolveIntegratedLibraries, validateBundledLibraryVersions, validateSelectedLibraryLock } from './libraryVersionIntegration.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
 import { validateRegistryProjection } from './registryService.js';
 import { ISchemaRelease, serializeSchemaSnapshot, validateSchemaRelease } from './schemaRelease.js';
@@ -105,6 +107,8 @@ export class BuildValidationError extends Error {
 /** The Build Validation pipeline, in order. */
 export const enum BuildValidationStage {
 	BuildConfiguration = 'Build Configuration Validate',
+	/** The Library Version part of Build Configuration Validate (31. Library Version Integration). */
+	LibraryVersion = 'Library Version Validate',
 	Registry = 'Registry Validate',
 	PhysicalSchema = 'Physical Schema Validate',
 	SchemaRelease = 'Schema Release Validate',
@@ -118,6 +122,7 @@ export const enum BuildValidationStage {
 
 export const buildValidationStages: readonly BuildValidationStage[] = Object.freeze([
 	BuildValidationStage.BuildConfiguration,
+	BuildValidationStage.LibraryVersion,
 	BuildValidationStage.Registry,
 	BuildValidationStage.PhysicalSchema,
 	BuildValidationStage.SchemaRelease,
@@ -311,6 +316,11 @@ export interface IBuildAuthoringData {
 	 * through IFileService; `undefined` when the file does not exist. Only read, never written by the Build.
 	 */
 	readonly applicationDependencyDeclaration?: string;
+	/**
+	 * The text of `config/library.lock.json` (Library Release 6.2), read through IFileService; `undefined` when the file does
+	 * not exist. Only read, never written by the Build.
+	 */
+	readonly libraryLock?: string;
 	/** Code Primitive executors (`Registry executor -> Code Primitive`). */
 	readonly executorCatalog: IFunctionExecutorCatalog;
 	/**
@@ -536,6 +546,39 @@ function validateBuildConfigurationAgainst(authoring: IBuildAuthoringData, confi
 	resolveApplicationDependencies(authoring, configuration);
 }
 
+/** The Library versions of a Build (31. Library Version Integration). */
+export interface IBuildLibraryVersions extends IIntegratedLibraryVersions {
+	/** `include.config` selects the Library Lock, so it was verified; otherwise the bundled versions are used without one. */
+	readonly lockSelected: boolean;
+}
+
+/**
+ * Library Version Validate (Library Release 7.1): Library Release Registry / Ledger Validate, then the Library Lock when
+ * `include.config` selects it. The integrated versions are always the bundled ones. Throws a stage LibraryVersion
+ * {@link BuildValidationError}.
+ */
+export function validateLibraryVersions(authoring: IBuildAuthoringData, configuration: IBuildConfiguration): IBuildLibraryVersions {
+	return wrap(BuildValidationStage.LibraryVersion, () => {
+		validateBundledLibraryVersions();
+		const integrated = resolveIntegratedLibraries({
+			bindings: authoring.bindings,
+			functions: authoring.functions,
+			renderers: authoring.renderers,
+			rendererBindings: authoring.rendererBindings,
+			contexts: buildTargetExecutionContexts.get(configuration.build_target) ?? {},
+			rendererTarget: buildTargetRendererTargets.get(configuration.build_target),
+		});
+		const lockSelected = configuration.include.config.includes(LIBRARY_LOCK_FILE);
+		if (lockSelected) {
+			if (authoring.libraryLock === undefined) {
+				throw new Error(`include.config: '${LIBRARY_LOCK_FILE}' could not be read`);
+			}
+			validateSelectedLibraryLock(authoring.libraryLock, integrated);
+		}
+		return Object.freeze({ ...integratedLibraryVersions(integrated), lockSelected });
+	});
+}
+
 /**
  * Asset Resource Validate (31. Asset Resource Integration): every `include.assets` entry is a present Asset Registry
  * entry (not Missing), its `source` normalizes below `assets/`, and the file seam read it as a regular file. Each
@@ -578,7 +621,7 @@ function validateAssetResources(authoring: IBuildAuthoringData, configuration: I
 }
 
 /**
- * `Build Configuration Validate -> Registry Validate -> Physical Schema Validate -> Schema Release Validate -> Relation Validate
+ * `Build Configuration Validate (incl. Library Version Validate) -> Registry Validate -> Physical Schema Validate -> Schema Release Validate -> Relation Validate
  * -> Function Executor Validate -> Dependency Validate -> Runtime Address Validate -> Renderer
  * Validate -> Asset Validate -> Build`. The first failing stage rejects with a
  * {@link BuildValidationError} naming it; nothing is written. A passing run returns the normalized
@@ -587,6 +630,7 @@ function validateAssetResources(authoring: IBuildAuthoringData, configuration: I
 export function validateBuild(authoring: IBuildAuthoringData, input: unknown): { readonly configuration: IBuildConfiguration; readonly view: ISelectedAuthoringView } {
 	const configuration = createBuildConfiguration(input);
 	wrap(BuildValidationStage.BuildConfiguration, () => validateBuildConfigurationAgainst(authoring, configuration));
+	validateLibraryVersions(authoring, configuration);
 	const view = applyBuildTargetFilter(authoring, configuration);
 
 	wrap(BuildValidationStage.Registry, () => {

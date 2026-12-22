@@ -15,6 +15,7 @@ import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
 import { generatedPersistenceContexts, generatedRuntimeContexts, IGeneratedRuntimeContexts, projectGeneratedRuntimeFiles, RUNTIME_PERSISTENCE_ENDPOINT } from './generatedFunctionRuntime.js';
 import { buildTargetRendererTargets, projectRendererLibraryFiles, rendererPresentationImports, serializeUiPage, serializeUiRenderers, usedCoreRendererExecutors, WEB_PROGRAM_UI_PAGE_FILE, WEB_PROGRAM_UI_RENDERERS_FILE } from './rendererLibraryIntegration.js';
 import { rendererLibraryRegistry } from './rendererLibrary/registry.js';
+import { integratedLibraryVersions, LIBRARY_LOCK_OUTPUT_FILE, resolveIntegratedLibraries, serializeIntegratedLibraryLock } from './libraryVersionIntegration.js';
 import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, postgresqlWebApplicationExecutionContexts, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 
 /**
@@ -81,7 +82,7 @@ export interface IWebProgramAssetFile {
 
 export interface IWebProgramProjection {
 	readonly schema: IPostgresqlSchema;
-	/** `api/` (ASP.NET Core), `ui/` (Next.js) and the shared Application Definition, sorted by path. Includes the Asset Manifests. */
+	/** `api/` (ASP.NET Core), `ui/` (Next.js), the shared Application Definition and `library.lock.json`, sorted by path. Includes the Asset Manifests. */
 	readonly files: readonly IWebProgramFile[];
 	/** Application code selected by `include.functions / scripts / config`, sorted by path. */
 	readonly application: readonly IApplicationCodeFile[];
@@ -2034,8 +2035,14 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 	const coreExecutors = usedCoreRendererExecutors(renderers, rendererBindings);
 	const rendererLibrary = projectRendererLibraryFiles(coreExecutors, rendererTarget);
 	const runtime = projectGeneratedRuntimeFiles(resolved, definition, hasRendererBindings);
+	// 31. Library Version Integration: the bundled versions of the Libraries integrated above and of their Contracts.
+	const integrated = resolveIntegratedLibraries({
+		bindings: output.definition.binding.functions, functions: output.definition.schema.functions, renderers, rendererBindings,
+		contexts: postgresqlWebApplicationExecutionContexts, rendererTarget,
+	});
 	const files: IWebProgramFile[] = [
 		{ path: WEB_PROGRAM_DEFINITION_FILE, content: definition },
+		{ path: LIBRARY_LOCK_OUTPUT_FILE, content: serializeIntegratedLibraryLock(integratedLibraryVersions(integrated)) },
 		{ path: 'api/PrimitiveApplication.Api.csproj', content: csproj(output.program.dependencies) },
 		{ path: 'api/appsettings.json', content: APPSETTINGS },
 		{ path: 'api/ApplicationDefinition.cs', content: DEFINITION_CS },

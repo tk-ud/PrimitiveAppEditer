@@ -5967,8 +5967,17 @@ section:
           - "build.generated-runtime-integration"
           - "build.renderer-library-integration"
           - "build.application-dependency-declaration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/libraryVersionIntegration.ts: integrated Library set from the existing resolution (Function Binding x Context, Renderer Binding, Renderer Canvas, closed over depends_on), Registry / Ledger Validate, Lock validation through libraryRelease/lock.ts with Artifacts of the bundled Resource, and the Output record. No network or file access"
+          - "common/buildValidation.ts: stage LibraryVersion ('Library Version Validate') directly after Build Configuration Validate; IBuildAuthoringData.libraryLock is read only when include.config selects config/library.lock.json; every reject is a BuildValidationError before anything is projected"
+          - "common/webProgramProjection.ts: library.lock.json at the Application Output root (integrated Libraries and their Contracts, bundled version / sha256, default source); common/libraryRelease/lock.ts: serializeLibraryLock (normalized text)"
+          - "common/buildExportConfiguration.ts and browser/: the Validation lists the Library versions and whether the Lock is selected (Markers build.export.libraries / build.export.library); the Service reads the Lock through IFileService and revalidates when it changes, and never writes it"
+          - "Tests: test/common/libraryVersionIntegration.test.ts (11): no Lock, matching Lock, version not bundled, sha256 mismatch, missing Library / Contract, contract conflict / not satisfied, dependency not satisfied, missing implementation, schema invalid, no partial plan, determinism, recorded Libraries equal the carried sources"
+          - "Regression against main ce39152a: the generated files of the Deploy (69), Persistence (62) and Renderer (54) E2E fixtures are byte-identical; library.lock.json is the only added file"
+          - "primitiveAppEditor test/common 645 passing and test/node 432 passing, 0 failing (Node 24, native sqlite3); gui-fixtures 32 / 32; e2e/contract.ts (dotnet 8 + PostgreSQL 16) Contract OK; eslint, hygiene and layersChecker pass; tsc reports no primitiveAppEditor error"
+          - "The Docker based Deploy / Migration / Persistence / Renderer E2E was not run locally (no Docker daemon); it runs in the Deploy E2E workflow of the PR"
+          - "Required integration fixes: none in producer bundles. Two existing stage order assertions (buildValidation.test.ts, schemaRelease.test.ts) include the new stage. Browser GUI operation was not performed"
         remaining: []
 
       - id: "library.release-distribution"

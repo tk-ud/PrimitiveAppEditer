@@ -5,7 +5,7 @@
 
 import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
-import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
+import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, librarySurfaceNodes, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
 import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
@@ -432,6 +432,9 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			}
 			if (preview.report.dependencies) {
 				mountSurfaceNodes(status, dependencySurfaceNodes(preview.report.dependencies), () => { });
+			}
+			if (preview.report.libraries) {
+				mountSurfaceNodes(status, librarySurfaceNodes(preview.report.libraries), () => { });
 			}
 			// Update Deploy (Deploy Configuration 5) with the adopted Compose YAML name: shown, never run.
 			const composeFile = planView.status !== SchemaPlanStatus.NotApplicable && model.selectedTemplate() ? adoptedComposeFile(preview.scaffoldFiles, existing) : undefined;
