@@ -105,7 +105,7 @@ suite('Primitive App Editor - Build Configuration / Target Filter / Validation',
 
 	test('pipeline stage order follows the SSOT', () => {
 		assert.deepStrictEqual(buildValidationStages, [
-			'Build Configuration Validate', 'Registry Validate', 'Physical Schema Validate', 'Schema Release Validate', 'Relation Validate',
+			'Build Configuration Validate', 'Library Version Validate', 'Registry Validate', 'Physical Schema Validate', 'Schema Release Validate', 'Relation Validate',
 			'Function Executor Validate', 'Dependency Validate', 'Runtime Address Validate', 'Renderer Validate', 'Asset Validate',
 		]);
 	});

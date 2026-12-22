@@ -5,7 +5,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CONTRACT_KIND, IReleaseArtifact, readReleaseArtifact } from './artifact.js';
-import { hasOwn, isJsonObject, isLibraryId, isSha256Hex, LibraryReleaseError, libraryVersionInRange, parseLibraryVersion, parseStrictJson, satisfiesContract, Sha256, unknownKeyOf } from './support.js';
+import { compareCodePoints, hasOwn, isJsonObject, isLibraryId, isSha256Hex, LibraryReleaseError, libraryVersionInRange, parseLibraryVersion, parseStrictJson, renderReleaseJson, satisfiesContract, Sha256, unknownKeyOf } from './support.js';
 
 /**
  * The Library Lock is the Application's choice of exact versions. Resolving it only verifies it: no version is ever
@@ -124,6 +124,14 @@ export function parseLibraryLock(text: string): LibraryLockResult<ILibraryLock> 
 		}
 		throw error;
 	}
+}
+
+/** The normalized text of a Lock: `source` is explicit and the ids are in code point order. */
+export function serializeLibraryLock(lock: ILibraryLock): string {
+	const entries = (map: ReadonlyMap<string, ILibraryLockEntry>) => Object.fromEntries([...map]
+		.sort(([a], [b]) => compareCodePoints(a, b))
+		.map(([id, { version, sha256 }]) => [id, { version, sha256 }]));
+	return renderReleaseJson({ schema: lock.schema, source: lock.source, contracts: entries(lock.contracts), libraries: entries(lock.libraries) });
 }
 
 // #endregion

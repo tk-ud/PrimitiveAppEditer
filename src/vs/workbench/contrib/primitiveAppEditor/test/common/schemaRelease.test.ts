@@ -320,7 +320,7 @@ suite('Primitive App Editor - Schema Release (31. PostgreSQL Schema Migration)',
 	});
 
 	test('Schema Release Validate: stage order, baseline / Safe-only pass (recorded by the Build command), Conditional without Decision rejects', () => {
-		assert.deepStrictEqual(buildValidationStages.slice(2, 5), [BuildValidationStage.PhysicalSchema, BuildValidationStage.SchemaRelease, BuildValidationStage.Relation]);
+		assert.deepStrictEqual(buildValidationStages.slice(3, 6), [BuildValidationStage.PhysicalSchema, BuildValidationStage.SchemaRelease, BuildValidationStage.Relation]);
 		const { tables, enums } = baseRegistry();
 		const latest = released(createSchemaSnapshot(tables, enums));
 		const authoring = (registry: ReturnType<typeof baseRegistry>, latestSchemaRelease = latest as IBuildAuthoringData['latestSchemaRelease']): IBuildAuthoringData => ({
