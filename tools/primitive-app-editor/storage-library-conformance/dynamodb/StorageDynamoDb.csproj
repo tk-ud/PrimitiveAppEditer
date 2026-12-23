@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - DynamoDB Storage Library, C#, compiled alone (library.storage-dynamodb-csharp)
+		The Storage Port, AWSSDK.DynamoDBv2 at the version of the Registry, and IServiceCollection / IConfiguration of the shared
+		framework: storage-dynamodb-csharp must build without a Runtime, Function or Host Library.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.StorageDynamoDb</AssemblyName>
+		<StorageLibraryDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary</StorageLibraryDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(StorageLibraryDirectory)/dynamodb/csharp/**/*.cs" Link="DynamoDb/%(RecursiveDir)%(Filename)%(Extension)" />
+		<ProjectReference Include="../port/StoragePort.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<PackageReference Include="AWSSDK.DynamoDBv2" Version="4.0.110" />
+	</ItemGroup>
+
+</Project>

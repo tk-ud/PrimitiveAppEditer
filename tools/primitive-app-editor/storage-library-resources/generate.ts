@@ -17,7 +17,9 @@ const library = join(repository, 'src/vs/workbench/contrib/primitiveAppEditor/co
 const target = join(library, 'storageLibraryResources.ts');
 
 /** Library Resource directory -> (language, source extension). */
-const directories: readonly (readonly [string, string, string])[] = [['port/csharp', 'csharp', '.cs'], ['postgresql/csharp', 'csharp', '.cs']];
+const directories: readonly (readonly [string, string, string])[] = [
+	['port/csharp', 'csharp', '.cs'], ['postgresql/csharp', 'csharp', '.cs'], ['dynamodb', 'json', '.json'], ['dynamodb/csharp', 'csharp', '.cs'],
+];
 
 /** A single-quoted, ASCII-only TypeScript string literal. */
 function literal(text: string): string {

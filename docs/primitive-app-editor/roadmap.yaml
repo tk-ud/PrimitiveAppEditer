@@ -6263,8 +6263,18 @@ section:
               - "§32 Runtime Save Data"
         depends_on:
           - "library.host-storage-contract"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/storageLibrary/dynamodb/: tables.json (key schema, attribute types and configuration names of the current / log / rows tables) and csharp/ (DynamoDbStorage, DynamoDbJson, AddPrimitiveDynamoDbStorage); depends on the Storage Port, AWSSDK.DynamoDBv2 and the shared framework only (compiled alone in storage-library-conformance/dynamodb)"
+          - "savedata.save is one TransactWriteItems with ClientRequestToken = saveId; load is a consistent GetItem; state.initial_read is a consistent BatchGetItem in batches of 100 that reads UnprocessedKeys within the call; a save that was sent is not cancelled and is never repeated by the Library"
+          - "max_data_bytes = 407463: the longest stored key with the largest data is stored as an item of exactly 400 KB on DynamoDB Local; one byte more is failed before any request"
+          - "Missing table names or an invalid ServiceUrl reject when the Storage is created (the same point as storage-postgresql-csharp), without a fallback"
+          - "storageLibraryRegistry has storage-dynamodb-csharp (limits, AWSSDK.DynamoDBv2 4.0.110; 4.1 needs System.IO.Hashing 11, which does not support net8.0) and Registry Validate checks limits; no Build Target uses it, so the Editor Build output is unchanged"
+          - "libraryRelease/registry.ts has the entry at 1.0.0 and the Release conformance runs its runner with a DynamoDB Local service. This assignment to this Bundle was settled by the design change PR #376 (Issue #375, merge commit 395b103a). ledger.json is unchanged, so nothing is published; publication and the fixture stay in library.aws-lambda-dynamodb-release-fixture"
+          - "Local, DynamoDB Local 3.3.2 (emulator, not AWS): dotnet test storage-library-conformance/csharp-dynamodb: 52 passed, 0 failed, 0 skipped (every Storage Conformance Vector, only TransactWriteItems / GetItem / BatchGetItem sent), repeated after merging #376; without PAE_DYNAMODB_ENDPOINT the runner fails; 10 defects put into a copy of the Library each make it fail (both before the merge, on the same code)"
+          - "Local, Node 24: after merging #376 primitiveAppEditor test/common 662 passing (including the id set check of the Release Registry) and library-release tests 20 passing; before the merge, on the same code, test/node 460 passing and eslint, hygiene, layersChecker and the Library Resource drift checks pass"
+          - "GitHub Actions on 49e4d673, which contains #376 (emulator, not AWS): Host / Storage Library Conformance run 51269663339 with an amazon/dynamodb-local:3.3.2 service container: storage-dynamodb-csharp 52, reference adapter 32, PostgreSQL 35, Hosts 58 passed, 0 failed, 0 skipped; Library Release dry run 51269663291: every conformance runner passed including storage-dynamodb-csharp 52, and the published assets are verified unchanged; Compile & Hygiene, Deploy E2E and the other checks succeeded"
+          - "Not verified: missing IAM permission on real AWS (library.aws-lambda-dynamodb-real-environment); an AccessDeniedException response is tested with a substituted response"
         remaining: []
 
       - id: "library.host-lambda-csharp"

@@ -1,7 +1,7 @@
 # Storage Library Resource Generator (library.host-storage-contract)
 
 Generates `src/vs/workbench/contrib/primitiveAppEditor/common/storageLibrary/storageLibraryResources.ts`, the Library Resource of the
-Storage Libraries (`docs/primitive-app-editor/Host Storage Library.md` §7): the sources of `port/csharp/` and `postgresql/csharp/` embedded as
+Storage Libraries (`docs/primitive-app-editor/Host Storage Library.md` §7): the sources of `port/csharp/`, `postgresql/csharp/` and `dynamodb/csharp/`, and `dynamodb/tables.json`, embedded as
 `{ language, path, content }`. `vectors/`, the reference adapter and the conformance runner are not included.
 
 ```

@@ -1,6 +1,6 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Storage Library sources and Storage Conformance Vectors (library.host-storage-contract,
- *  library.storage-postgresql-csharp)
+ *  library.storage-postgresql-csharp, library.storage-dynamodb-csharp)
  *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (5. Storage Contract, 7. Library Resource)
  *
  *  The vectors are executed by tools/primitive-app-editor/storage-library-conformance (dotnet test); this suite checks their
@@ -52,9 +52,13 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 	});
 
 	test('the Library Resource embeds exactly the Library sources (drift check)', () => {
-		const sources = storageLibraryRegistry.flatMap(({ resource, language }) => resource === undefined ? [] : readdirSync(join(libraryDir, resource)).sort()
-			.map(name => ({ language, path: `${resource}/${name}`, content: read(`${resource}/${name}`) })));
+		const files = (directory: string): string[] => readdirSync(join(libraryDir, directory), { withFileTypes: true })
+			.flatMap(entry => entry.isDirectory() ? files(`${directory}/${entry.name}`) : [`${directory}/${entry.name}`]);
+		const sources = storageLibraryRegistry.flatMap(({ resource, language }) => resource === undefined ? [] : files(resource)
+			.map(path => ({ language: path.endsWith('.json') ? 'json' : language, path, content: read(path) }))).sort((a, b) => a.path < b.path ? -1 : 1);
 		assert.deepStrictEqual(sources.map(({ path }) => path), [
+			...['Json', 'Storage', 'StorageServiceCollectionExtensions'].map(name => `dynamodb/csharp/DynamoDb${name}.cs`),
+			'dynamodb/tables.json',
 			'port/csharp/StoragePort.cs',
 			...['Json', 'Storage', 'StorageServiceCollectionExtensions', 'TableLayout'].map(name => `postgresql/csharp/PostgreSql${name}.cs`),
 		]);
@@ -81,6 +85,32 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 		assert.deepStrictEqual(adapter.capabilities, storageCapabilities);
 		const project = readFileSync(join(libraryDir, '../../../../../../..', 'tools/primitive-app-editor/storage-library-conformance/postgresql/StoragePostgreSql.csproj'), 'utf8');
 		assert.deepStrictEqual(Object.fromEntries([...project.matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)].map(match => [match[1], match[2]])), adapter.external_dependencies);
+	});
+
+	test('the DynamoDB adapter depends on the Port and the AWS SDK, and declares what the Registry says', () => {
+		const directory = 'dynamodb/csharp';
+		const sources = readdirSync(join(libraryDir, directory)).sort().map(name => read(`${directory}/${name}`));
+		const usings = new Set(sources.flatMap(source => [...source.matchAll(/^using\s+([\w.]+);/gm)].map(match => match[1])).filter(name => name !== 'System' && !name.startsWith('System.')));
+		assert.deepStrictEqual([...usings].sort(), ['Amazon.DynamoDBv2', 'Amazon.DynamoDBv2.Model', 'Amazon.Runtime', 'Microsoft.Extensions.Configuration', 'Microsoft.Extensions.DependencyInjection']);
+		assert.ok(sources.every(source => /^namespace PrimitiveAppEditor\.Storage\.DynamoDb$/m.test(source)));
+		// Point operations on tables the Application created; no other request.
+		assert.deepStrictEqual([...new Set(sources.flatMap(source => [...source.matchAll(/_client\.(\w+)\(/g)].map(match => match[1])))].sort(), ['BatchGetItemAsync', 'Dispose', 'GetItemAsync', 'TransactWriteItemsAsync']);
+		const adapter = storageLibraryRegistry.find(({ id }) => id === 'storage-dynamodb-csharp')!;
+		assert.deepStrictEqual(adapter.capabilities, storageCapabilities);
+		assert.match(read(`${directory}/DynamoDbStorage.cs`), /MaxItemBytes = 400 \* 1024;[^]*MaxDataBytes = MaxItemBytes - StoredKey\.MaxCodePoints \* 4 - 2 \* 36 - \(3 \+ 4 \+ 6 \+ 4\);/);
+		assert.deepStrictEqual(adapter.limits, { max_data_bytes: 400 * 1024 - storedKeyLength.max * 4 - 2 * 36 - ['key', 'uuid', 'saveId', 'data'].join('').length });
+		const project = readFileSync(join(libraryDir, '../../../../../../..', 'tools/primitive-app-editor/storage-library-conformance/dynamodb/StorageDynamoDb.csproj'), 'utf8');
+		assert.deepStrictEqual(Object.fromEntries([...project.matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)].map(match => [match[1], match[2]])), adapter.external_dependencies);
+	});
+
+	test('tables.json defines the key schema of the three tables and names their configuration', () => {
+		const { tables } = JSON.parse(read('dynamodb/tables.json')) as { tables: { table: string; configuration: string; KeySchema: { AttributeName: string; KeyType: string }[]; AttributeDefinitions: { AttributeName: string; AttributeType: string }[]; attributes: Record<string, string> }[] };
+		assert.deepStrictEqual(tables.map(({ table, configuration, KeySchema, attributes }) => [table, configuration, KeySchema.map(key => `${key.AttributeName} ${key.KeyType}`).join(), Object.keys(attributes).join()]), [
+			['current', 'PrimitiveStorage__DynamoDb__CurrentTable', 'key HASH', 'key,uuid,saveId,data'],
+			['log', 'PrimitiveStorage__DynamoDb__LogTable', 'uuid HASH', 'uuid,timestamptz'],
+			['rows', 'PrimitiveStorage__DynamoDb__RowsTable', 't HASH,r RANGE', 't,r,<column Machine Identity>'],
+		]);
+		assert.ok(tables.every(({ KeySchema, AttributeDefinitions }) => JSON.stringify(AttributeDefinitions) === JSON.stringify(KeySchema.map(({ AttributeName }) => ({ AttributeName, AttributeType: 'S' })))));
 	});
 
 	test('the adapter runs the SQL of the Persistence Host it supersedes', () => {

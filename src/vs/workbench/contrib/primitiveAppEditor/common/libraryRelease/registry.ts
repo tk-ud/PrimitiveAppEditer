@@ -92,6 +92,11 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 			id: 'storage-postgresql-csharp', kind: 'storage', language: 'csharp', version: '1.0.0',
 			implements: { contract: 'storage-contract', version: '1.0.0' }, depends_on: { 'storage-port-csharp': '^1.0.0' }, resource: 'storageLibrary/postgresql/csharp',
 		}),
+		// Not in the Ledger yet, so it is verified with every Release but not published.
+		library({
+			id: 'storage-dynamodb-csharp', kind: 'storage', language: 'csharp', version: '1.0.0',
+			implements: { contract: 'storage-contract', version: '1.0.0' }, depends_on: { 'storage-port-csharp': '^1.0.0' }, resource: 'storageLibrary/dynamodb',
+		}),
 		library({
 			id: 'host-aspnetcore-csharp', kind: 'host', language: 'csharp', version: '1.0.0',
 			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'runtime-csharp': '^1.0.0', 'storage-port-csharp': '^1.0.0' }, resource: 'hostLibrary/aspnetcore/csharp',
