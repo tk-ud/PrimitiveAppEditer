@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'tools/primitive-app-editor/library-release/**'
+      - 'tools/primitive-app-editor/aws-lambda-dynamodb-fixture/**'
       - 'tools/primitive-app-editor/*-library-resources/**'
       - 'tools/primitive-app-editor/library-release-resources/**'
       - 'tools/primitive-app-editor/primitive-library-conformance/**'
@@ -166,10 +167,47 @@ jobs:
           test ! -e src
           node --experimental-strip-types tools/primitive-app-editor/library-release/external-build/run.ts "$RUNNER_TEMP/releases"
 
+  aws-lambda-dynamodb-fixture:
+    # Like external-build: no Editor and no Library sources. The function runs on emulators, not on AWS.
+    name: AWS Lambda / DynamoDB fixture (library-fetch, provided.al2023 emulator, DynamoDB Local)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the fixture without the Library sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.nvmrc
+            /tools/primitive-app-editor/aws-lambda-dynamodb-fixture/
+            /tools/primitive-app-editor/library-release/release/
+            /tools/primitive-app-editor/host-library-conformance/
+            /tools/primitive-app-editor/storage-library-conformance/
+          sparse-checkout-cone-mode: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Download the Artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: library-releases
+          path: ${{ runner.temp }}/releases
+      - name: Install Chromium
+        run: |
+          npm ci --ignore-scripts
+          npx playwright-core install --with-deps chromium
+        working-directory: tools/primitive-app-editor/aws-lambda-dynamodb-fixture
+      - name: Build the Application and run it
+        run: |
+          test ! -e src
+          node --experimental-strip-types tools/primitive-app-editor/aws-lambda-dynamodb-fixture/e2e/run.ts "$RUNNER_TEMP/releases"
+
   publish:
     name: Publish the GitHub Releases
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, conformance, external-build]
+    needs: [check, conformance, external-build, aws-lambda-dynamodb-fixture]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

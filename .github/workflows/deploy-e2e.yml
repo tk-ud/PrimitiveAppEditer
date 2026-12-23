@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tools/primitive-app-editor/e2e/**'
+      - 'tools/primitive-app-editor/aws-lambda-dynamodb-fixture/**'
       - 'src/vs/workbench/contrib/primitiveAppEditor/common/**'
       - '.github/workflows/deploy-e2e.yml'
 
@@ -26,6 +27,8 @@ jobs:
         run: echo "PAE_E2E_LOG_DIR=$RUNNER_TEMP/pae-e2e-logs" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: npm ci --ignore-scripts
+      - name: Check that the AWS Lambda / DynamoDB fixture equals the Editor Build output
+        run: node --experimental-strip-types tools/primitive-app-editor/aws-lambda-dynamodb-fixture/generate/generate.ts --check
       - name: Install Chromium for the frontend Primitive Library check (Playwright)
         run: npx playwright install --with-deps chromium
       - name: Run generated C# contract test (runner's preinstalled .NET 8 SDK)
