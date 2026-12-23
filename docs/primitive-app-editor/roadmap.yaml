@@ -6211,18 +6211,20 @@ section:
           - "library.host-browser-typescript"
           - "library.lock-build-integration"
           - "library.release-distribution"
-        status: "partial"
+        status: "implemented"
         evidence:
           - "common/hostStorageIntegration.ts: (Build Target, Execution Context) is resolved only through build_target_resolution; required capabilities are derived from the Bindings and a missing one rejects at Function Executor Validate as host capability unavailable with context / capability / library; Host / Storage / Port sources are output to api/PrimitiveHost/, api/PrimitiveStorage/Port/, api/PrimitiveStorage/PostgreSql/, ui/lib/primitive-host/"
           - "common/generatedFunctionRuntime.ts and webProgramProjection.ts: only the composition is generated (api/Program.cs, ui/lib/function-runtime.ts); api/BackendRuntime.cs, api/RuntimePersistence.cs and api/PersistenceHost/ are no longer output"
           - "common/libraryRelease: host-contract, storage-contract and the four Host / Storage Libraries at 1.0.0 with external_dependencies in library.json; the digests of the ten published Contracts / Libraries are unchanged; library-fetch 1.1.0 because artifact.ts changed"
-          - "local: mocha of primitiveAppEditor common 659 passing, node 458 passing (Node.js 24); library-release tests 20 passing; eslint, hygiene, typecheck and drift checks clean for the changed files"
-          - "local: e2e/contract.ts 194 checks passed (generated api/ built and run on a real local PostgreSQL, Persistence Host vectors 13 / 13 through the endpoint); next build of the generated Save / Load UI succeeded; the generated api/ of a frontend-only Save / Load compiles"
-          - "local: Library Release conformance runners passed, including storage-port-csharp 32, storage-postgresql-csharp 35 and host-aspnetcore-csharp + host-browser-typescript 58 on a real local PostgreSQL; primitive-dart was not executed locally (no Dart SDK)"
-          - "local: a comparison of the fixture Output before and after the change shows no difference outside api/Program.cs, library.lock.json, ui/lib/function-runtime.ts and the Host / Storage paths"
-        remaining:
-          - "GitHub Actions: Library Release dry run with the host-contract / storage-contract runners and the PostgreSQL service"
-          - "GitHub Actions: Deploy E2E including step 13 (docker compose build could not reach the NuGet registry in the local environment, so it was not executed locally)"
+          - "frontend-only, backend-only and mixed Save / Load (Issue #371): hostStorageIntegration.test.ts checks the output condition of api/RuntimeCore/ and api/PrimitiveLibrary/Support.cs (output in all three, not output in a Build that needs no backend Host); e2e/contract.ts checks the publication condition of the frame / state / persistence endpoints and the backend Load on the built API with a real PostgreSQL"
+          - "local (d1a615da): mocha of primitiveAppEditor common 660 passing, node 458 passing (Node.js 24); library-release tests 20 passing; eslint and hygiene clean for the changed files"
+          - "local (d1a615da): e2e/contract.ts 212 checks passed (generated api/ built and run on a real local PostgreSQL, Persistence Host vectors 13 / 13 through the endpoint); next build of the generated Save / Load UI succeeded"
+          - "local (d1a615da): fixture Output of the three Save / Load configurations compared with main: outside the Host / Storage files, api/Program.cs, library.lock.json and ui/lib/function-runtime.ts, the only difference is api/RuntimeCore/ and api/PrimitiveLibrary/Support.cs added to the frontend-only configuration"
+          - "CI (d1a615da, GitHub Actions run 51154562204): Library Release dry run succeeded; every conformance runner 0 failed / 0 skipped, including storage-port-csharp 32, storage-postgresql-csharp 35, host-aspnetcore-csharp + host-browser-typescript 58 with the PostgreSQL service and primitive-dart 39; the published assets were verified and seven Releases are listed as to publish (not published by the dry run)"
+          - "CI (d1a615da, GitHub Actions run 51154562325): Deploy E2E succeeded; contract.ts 212, steps 1-9 156, migration (step 12) 41, Save / Load (step 13) 72, Renderer (step 14) 89 checks passed"
+          - "CI (d1a615da, GitHub Actions run 51154562105): Fixture Generator tests succeeded on ubuntu-latest and windows-latest; macos-latest is NOT VERIFIED: GitHub could not assign a macOS runner in two attempts, so no test step was executed; recorded as not executed, not as success, and the Owner decided on 2026-12-23 to proceed with this result unverified"
+          - "real environment: none executed; the results above are local and GitHub Actions only"
+        remaining: []
 
   - name: "AWS Lambda / DynamoDB Library (Issue #309)"
     # Issue #309 Owner-approved scope: first cloud environment as generic Host / Storage Libraries following Host Storage Library.md (#308) and Library Release.md (#307).
