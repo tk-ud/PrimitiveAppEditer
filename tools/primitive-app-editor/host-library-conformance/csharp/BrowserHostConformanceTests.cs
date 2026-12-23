@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PrimitiveApplication.Api;
 using PrimitiveAppEditor.StorageConformance;
 using Xunit;
+using static PrimitiveAppEditor.HostConformance.HostVectors;
 
 namespace PrimitiveAppEditor.HostConformance
 {

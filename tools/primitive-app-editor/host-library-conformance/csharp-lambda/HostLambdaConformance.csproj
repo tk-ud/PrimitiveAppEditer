@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Host Conformance, AWS Lambda Host runner (library.host-lambda-csharp)
+		Specification SSOT: docs/primitive-app-editor/AWS Lambda DynamoDB Library.md (4., 8., 11. Verification)
+		The function of ../lambda-function on the Lambda Runtime Interface Emulator, with the reference adapter and with
+		storage-dynamodb-csharp on DynamoDB Local, compared with host-aspnetcore-csharp. Without the emulators the tests fail.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+		<ContribDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common</ContribDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="../csharp/HostUnderTest.cs" Link="HostUnderTest.cs" />
+		<Compile Include="../csharp/HostVectors.cs" Link="HostVectors.cs" />
+		<Compile Include="../../storage-library-conformance/csharp/InMemoryStorage.cs" Link="InMemoryStorage.cs" />
+		<Compile Include="../../storage-library-conformance/csharp/StorageVectors.cs" Link="StorageVectors.cs" />
+		<Compile Include="../../storage-library-conformance/csharp-dynamodb/DynamoDbLocal.cs" Link="DynamoDbLocal.cs" />
+		<ProjectReference Include="../lambda-function/LambdaFunction.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>ContribDirectory</_Parameter1>
+			<_Parameter2>$(ContribDirectory)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>StorageLibraryDirectory</_Parameter1>
+			<_Parameter2>$(ContribDirectory)/storageLibrary</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+		<PackageReference Include="xunit" Version="2.4.2" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+	</ItemGroup>
+
+</Project>

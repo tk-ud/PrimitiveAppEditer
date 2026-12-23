@@ -35,6 +35,6 @@ PAE_DYNAMODB_ENDPOINT=http://127.0.0.1:8000 dotnet test tools/primitive-app-edit
 - `dynamodb/`: compiles `storage-dynamodb-csharp` alone with the Port, AWSSDK.DynamoDBv2 and the shared framework
 - `csharp-dynamodb/`: the vectors on DynamoDB Local, each in new tables created from `storageLibrary/dynamodb/tables.json`, plus the sent
   requests (one transaction, its token, no Scan / Query), a retry inside the SDK, canonical JSON, the longest key and `max_data_bytes`,
-  failures (missing table, connection, error responses, timeout, unprocessed keys), and the registration
+  failures (missing table, connection, error responses, timeout, unprocessed keys), and the registration with its check of the tables
 
 The format of the vectors and the coverage of the required cases are checked by `test/node/storageLibrary.test.ts`.

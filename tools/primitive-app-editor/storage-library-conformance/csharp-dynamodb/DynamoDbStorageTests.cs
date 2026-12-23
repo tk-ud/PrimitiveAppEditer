@@ -434,8 +434,8 @@ namespace PrimitiveAppEditor.StorageConformance
 			return services.AddPrimitiveDynamoDbStorage().BuildServiceProvider();
 		}
 
-		[Fact]
-		public async Task TheRegistrationUsesTheConfigurationAndTheDefaultCredentialChain()
+		/// <summary>Runs <paramref name="test"/> with the variables the AWS SDK takes the region and the credentials from.</summary>
+		private static async Task WithCredentials(Func<Task> test)
 		{
 			var variables = new Dictionary<string, string> { ["AWS_ACCESS_KEY_ID"] = DynamoDbLocal.AccessKey, ["AWS_SECRET_ACCESS_KEY"] = DynamoDbLocal.SecretKey, ["AWS_REGION"] = DynamoDbLocal.Region };
 			var before = variables.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
@@ -445,16 +445,7 @@ namespace PrimitiveAppEditor.StorageConformance
 			}
 			try
 			{
-				var entry = StorageVectors.Cases.First(item => item.File == "initial-state.json").Case;
-				await using var local = await DynamoDbLocal.CreateAsync(entry);
-				await using var provider = Register(local.Tables, DynamoDbLocal.Endpoint);
-				var saveData = provider.GetRequiredService<ISaveDataStorage>();
-				var state = provider.GetRequiredService<IStateReader>();
-				Assert.Same(saveData, state);
-				Assert.Empty(await StorageVectors.RunAsync(entry, new StorageUnderTest(saveData, state, local.SnapshotAsync)));
-				var descriptor = provider.GetRequiredService<StorageDescriptor>();
-				Assert.Equal("dynamodb", descriptor.Storage);
-				Assert.Equal(new[] { StorageCapabilities.SaveDataSaveLoad, StorageCapabilities.StateInitialRead }, descriptor.Capabilities);
+				await test();
 			}
 			finally
 			{
@@ -464,6 +455,54 @@ namespace PrimitiveAppEditor.StorageConformance
 				}
 			}
 		}
+
+		[Fact]
+		public Task TheRegistrationUsesTheConfigurationAndTheDefaultCredentialChain() => WithCredentials(async () =>
+		{
+			var entry = StorageVectors.Cases.First(item => item.File == "initial-state.json").Case;
+			await using var local = await DynamoDbLocal.CreateAsync(entry);
+			await using var provider = Register(local.Tables, DynamoDbLocal.Endpoint);
+			var saveData = provider.GetRequiredService<ISaveDataStorage>();
+			var state = provider.GetRequiredService<IStateReader>();
+			Assert.Same(saveData, state);
+			Assert.Empty(await StorageVectors.RunAsync(entry, new StorageUnderTest(saveData, state, local.SnapshotAsync)));
+			var descriptor = provider.GetRequiredService<StorageDescriptor>();
+			Assert.Equal("dynamodb", descriptor.Storage);
+			Assert.Equal(new[] { StorageCapabilities.SaveDataSaveLoad, StorageCapabilities.StateInitialRead }, descriptor.Capabilities);
+		});
+
+		/// <summary>The tables are described when the Storage is created; the reason names a variable and no table or endpoint.</summary>
+		[Fact]
+		public Task WithoutTheTablesOfTheDefinitionNoStorageIsCreated() => WithCredentials(async () =>
+		{
+			await using var local = await DynamoDbLocal.CreateAsync();
+			var tables = local.Tables;
+			var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+			silent.Start();
+			try
+			{
+				foreach (var (configured, endpoint, reason) in new[]
+				{
+					(tables with { Log = "absent-table" }, DynamoDbLocal.Endpoint, "dynamodb: describe failed: a configured table does not exist (ResourceNotFoundException): PrimitiveStorage__DynamoDb__LogTable"),
+					(tables with { Current = tables.Log }, DynamoDbLocal.Endpoint, "dynamodb: the key schema of PrimitiveStorage__DynamoDb__CurrentTable is 'uuid HASH S', not 'key HASH S'"),
+					(tables with { Current = tables.Rows }, DynamoDbLocal.Endpoint, "dynamodb: the key schema of PrimitiveStorage__DynamoDb__CurrentTable is 't HASH S, r RANGE S', not 'key HASH S'"),
+					// Accepts the connection and never answers.
+					(tables, $"http://{silent.LocalEndpoint}", "dynamodb: describe failed: timeout: PrimitiveStorage__DynamoDb__CurrentTable"),
+				})
+				{
+					await using var provider = Register(configured, endpoint);
+					var clock = System.Diagnostics.Stopwatch.StartNew();
+					var error = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ISaveDataStorage>());
+					Assert.Equal(reason, error.Message);
+					Assert.True(clock.Elapsed < TimeSpan.FromSeconds(9), $"{reason}: {clock.Elapsed}");
+					Assert.Null(error.InnerException);
+				}
+			}
+			finally
+			{
+				silent.Stop();
+			}
+		});
 
 		[Theory]
 		[InlineData(null, "l", "r", null, "PrimitiveStorage__DynamoDb__CurrentTable is not set")]

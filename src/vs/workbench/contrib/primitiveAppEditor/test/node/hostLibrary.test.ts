@@ -1,5 +1,5 @@
 /*---------------------------------------------------------------------------------------------
- *  Primitive App Editor - Host Library sources and Host Conformance Vectors (library.host-aspnetcore-csharp)
+ *  Primitive App Editor - Host Library sources and Host Conformance Vectors (library.host-aspnetcore-csharp, library.host-lambda-csharp)
  *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (4. Host Contract, 7. Library Resource, 8. Capability)
  *
  *  The vectors are executed by tools/primitive-app-editor/host-library-conformance (dotnet test); this suite checks their format, the
@@ -14,6 +14,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { hostLibraryResources } from '../../common/hostLibrary/hostLibraryResources.js';
 import { hostLibraryRegistry } from '../../common/hostLibrary/registry.js';
 import { storageCapabilities } from '../../common/storageLibrary/contract.js';
+import { storageLibraryRegistry } from '../../common/storageLibrary/registry.js';
 
 /** common/ in the source tree (the test may run from out/, where only compiled JavaScript exists). */
 const commonDir = resolve(FileAccess.asFileUri('vs/workbench/contrib/primitiveAppEditor/common').fsPath).replaceAll('\\', '/').replace('/out/vs/', '/src/vs/');
@@ -52,6 +53,24 @@ suite('Primitive App Editor - Host Library: ASP.NET Core Host', () => {
 		const constants = new Map([...read('storageLibrary/port/csharp/StoragePort.cs').matchAll(/public const string (\w+) = "([^"]+)";/g)].map(match => [match[1], match[2]]));
 		const required = /RequiredStorage \{ get; \} = Array\.AsReadOnly\(new\[\] \{ ([^}]+) \}\)/.exec(library)![1].split(', ').map(name => constants.get(name.replace('StorageCapabilities.', '')));
 		assert.deepStrictEqual(required, aspnetcore.requires_storage);
+	});
+
+	test('the Lambda Host extends the ASP.NET Core Host without a Storage Library, and knows what the Registries say', () => {
+		const lambda = hostLibraryRegistry.find(({ id }) => id === 'host-lambda-csharp')!;
+		const files = readdirSync(join(commonDir, `hostLibrary/${lambda.resource}`)).sort();
+		assert.deepStrictEqual(files, ['LambdaCapabilities.cs', 'LambdaHttpServer.cs', 'PrimitiveLambdaHost.cs']);
+		const source = files.map(name => read(`hostLibrary/${lambda.resource}/${name}`)).join('\n');
+		const usings = new Set([...source.matchAll(/^using\s+([\w.]+);/gm)].map(match => match[1]).filter(name => !/^(System|Microsoft\.(AspNetCore|Extensions))(\.|$)/.test(name)));
+		assert.deepStrictEqual([...usings].sort(), [
+			'Amazon.Lambda.APIGatewayEvents', 'Amazon.Lambda.AspNetCoreServer.Hosting', 'Amazon.Lambda.AspNetCoreServer.Hosting.Internal', 'Amazon.Lambda.Core', 'Amazon.Lambda.RuntimeSupport', 'PrimitiveAppEditor.Storage',
+		]);
+		assert.doesNotMatch(source, /Npgsql|AWSSDK|Amazon\.DynamoDB|UseKestrel|\.AllowAnonymous\(|\.RequireAuthorization\(/);
+		assert.strictEqual(/LibraryId = "([^"]+)"/.exec(source)?.[1], lambda.id);
+		assert.deepStrictEqual([.../Host \{ get; \} = Array\.AsReadOnly\(new\[\]\s*\{([^}]+)\}/.exec(source)![1].matchAll(/"([^"]+)"/g)].map(match => match[1]), lambda.capabilities);
+		assert.deepStrictEqual([...source.matchAll(/\["([^"]+)"\] = "(storage-[^"]+)"/g)].map(match => [match[1], match[2]]),
+			storageLibraryRegistry.filter(({ language, storage }) => language === lambda.language && storage !== undefined).map(({ storage, id }) => [storage, id]));
+		const project = readFileSync(join(commonDir, '../../../../../..', 'tools/primitive-app-editor/host-library-conformance/lambda/HostLambda.csproj'), 'utf8');
+		assert.deepStrictEqual(Object.fromEntries([...project.matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)].map(match => [match[1], match[2]])), lambda.external_dependencies);
 	});
 
 	test('the load vectors cover a start, each missing part of the Port and each missing capability', () => {

@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Host Library Registry, Build Target resolution and Registry Validate (library.host-storage-contract)
- *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (2. Dependency direction, 3. Axes, 6. Capability, 7. Registry)
+ *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (2. Dependency direction, 3. Axes, 6. Capability, 7. Registry),
+ *  AWS Lambda DynamoDB Library.md (3. Axes, 7. Registry / External Composition)
  *--------------------------------------------------------------------------------------------*/
 
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from '../buildTarget.js';
@@ -21,17 +22,32 @@ import { hostLibraryResources } from './hostLibraryResources.js';
 /** The environments a Host of each language may run in. dart has no Host or Storage. */
 export const hostLibraryLanguageEnvironments: Readonly<Record<string, readonly string[]>> = Object.freeze({
 	[PrimitiveLibraryLanguage.TypeScript]: Object.freeze(['browser']),
-	[PrimitiveLibraryLanguage.CSharp]: Object.freeze(['dotnet']),
+	[PrimitiveLibraryLanguage.CSharp]: Object.freeze(['dotnet', 'aws-lambda']),
 });
+
+/**
+ * The Host environments that are not an environment of the Primitive Library Registry -> the one whose Function / Runtime Library
+ * they run (`language_runtime`).
+ */
+export const hostLibraryLanguageRuntimes: Readonly<Record<string, string>> = Object.freeze({ 'aws-lambda': 'dotnet' });
+
+/** Who shares one Runtime Instance: a server process, or one of the parallel execution environments of a function. */
+export const hostLibraryInstanceScopes: readonly string[] = Object.freeze(['process', 'execution_environment']);
 
 export interface IHostLibraryRegistryEntry {
 	readonly id: string;
 	readonly language: string;
 	readonly environment: string;
+	/** Present exactly for an environment of `hostLibraryLanguageRuntimes`. */
+	readonly language_runtime?: string;
+	/** Absent for a browser Host: one Runtime Instance per page. */
+	readonly instance_scope?: string;
 	readonly capabilities: readonly string[];
 	/** The Storage capabilities it needs from the Storage Port. */
 	readonly requires_storage: readonly string[];
 	readonly depends_on: readonly string[];
+	/** Package -> exact version. */
+	readonly external_dependencies?: Readonly<Record<string, string>>;
 	/** The Library Resource directory relative to hostLibrary/; absent while no Resource supplies the Library. */
 	readonly resource?: string;
 }
@@ -41,6 +57,7 @@ export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.
 		id: 'host-aspnetcore-csharp',
 		language: PrimitiveLibraryLanguage.CSharp,
 		environment: 'dotnet',
+		instance_scope: 'process',
 		capabilities: Object.freeze([
 			HostCapability.RuntimeHttp, HostCapability.RuntimeInProcess, HostCapability.PersistenceHost,
 			HostCapability.PersistenceEndpoint, HostCapability.PersistenceScopeNamed,
@@ -48,6 +65,21 @@ export const hostLibraryRegistry: readonly IHostLibraryRegistryEntry[] = Object.
 		requires_storage: Object.freeze([StorageCapability.SaveDataSaveLoad, StorageCapability.StateInitialRead]),
 		depends_on: Object.freeze(['runtime-csharp', 'storage-port-csharp']),
 		resource: 'aspnetcore/csharp',
+	}),
+	Object.freeze({
+		id: 'host-lambda-csharp',
+		language: PrimitiveLibraryLanguage.CSharp,
+		environment: 'aws-lambda',
+		language_runtime: 'dotnet',
+		instance_scope: 'execution_environment',
+		capabilities: Object.freeze([
+			HostCapability.RuntimeHttp, HostCapability.RuntimeInProcess, HostCapability.PersistenceHost,
+			HostCapability.PersistenceEndpoint, HostCapability.PersistenceScopeNamed,
+		]),
+		requires_storage: Object.freeze([StorageCapability.SaveDataSaveLoad, StorageCapability.StateInitialRead]),
+		depends_on: Object.freeze(['host-aspnetcore-csharp', 'storage-port-csharp']),
+		external_dependencies: Object.freeze({ 'Amazon.Lambda.AspNetCoreServer.Hosting': '2.2.1' }),
+		resource: 'lambda/csharp',
 	}),
 	Object.freeze({
 		id: 'host-browser-typescript',
@@ -68,10 +100,12 @@ export interface IBuildTargetContext {
 	readonly remote_context?: string;
 }
 
+export type HostStorageContexts = Readonly<Record<string, IBuildTargetContext>>;
+
 export interface IBuildTargetResolution {
 	/** The Build Configuration `build_target` it resolves. */
 	readonly build_target: string;
-	readonly contexts: Readonly<Record<string, IBuildTargetContext>>;
+	readonly contexts: HostStorageContexts;
 }
 
 export const buildTargetResolution: Readonly<Record<string, IBuildTargetResolution>> = Object.freeze({
@@ -84,12 +118,24 @@ export const buildTargetResolution: Readonly<Record<string, IBuildTargetResoluti
 	}),
 });
 
+/**
+ * The Host / Storage combinations of a Build outside the Editor, which selects one through its Library Lock. They are not Build
+ * Targets: the Editor neither offers nor outputs them.
+ */
+export const externalCompositions: Readonly<Record<string, HostStorageContexts>> = Object.freeze({
+	'aws-lambda-dynamodb': Object.freeze({
+		frontend: Object.freeze({ host: 'host-browser-typescript', persistence: 'remote', remote_context: 'backend' }),
+		backend: Object.freeze({ host: 'host-lambda-csharp', storage: 'storage-dynamodb-csharp' }),
+	}),
+});
+
 // #region Registry Validate
 
 export interface IHostStorageRegistries {
 	readonly hosts: readonly IHostLibraryRegistryEntry[];
 	readonly storages: readonly IStorageLibraryRegistryEntry[];
 	readonly buildTargets: Readonly<Record<string, IBuildTargetResolution>>;
+	readonly externalCompositions: Readonly<Record<string, HostStorageContexts>>;
 	/** Runtime Library id -> language. */
 	readonly runtimes: ReadonlyMap<string, string>;
 	/** The embedded Library Resource paths, relative to hostLibrary/ and storageLibrary/. */
@@ -108,6 +154,7 @@ export function bundledHostStorageRegistries(): IHostStorageRegistries {
 		hosts: hostLibraryRegistry,
 		storages: storageLibraryRegistry,
 		buildTargets: buildTargetResolution,
+		externalCompositions,
 		runtimes: new Map(runtimeLibraryResources.map(({ language }) => language)
 			.filter(language => Object.hasOwn(primitiveLibraryLanguageEnvironments, language)).map(language => [`runtime-${language}`, language])),
 		hostResources: hostLibraryResources.map(({ path }) => path),
@@ -152,6 +199,13 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 			report(id, `${member} '${capability}' is not a Storage capability`);
 		}
 	};
+	const checkExternalDependencies = (id: string, dependencies: Readonly<Record<string, string>>) => {
+		for (const [name, version] of Object.entries(dependencies)) {
+			if (!EXACT_VERSION.test(version)) {
+				report(id, `external dependency ${name} '${version}' is not an exact version`);
+			}
+		}
+	};
 	const checkResource = (id: string, resource: string | undefined, paths: readonly string[]) => {
 		if (resource !== undefined && !paths.some(path => path.startsWith(`${resource}/`))) {
 			report(id, `resource '${resource}' does not exist in the Library Resource`);
@@ -189,11 +243,7 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 				report(id, `limit ${name} '${value}' is not a positive integer`);
 			}
 		}
-		for (const [name, version] of Object.entries(external_dependencies)) {
-			if (!EXACT_VERSION.test(version)) {
-				report(id, `external dependency ${name} '${version}' is not an exact version`);
-			}
-		}
+		checkExternalDependencies(id, external_dependencies);
 		if (!depends_on.some(dependency => storageById.get(dependency)?.role === StorageLibraryRole.Port)) {
 			report(id, 'an adapter depends on no Storage Port');
 		}
@@ -210,10 +260,18 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 	}
 
 	for (const entry of hosts) {
-		const { id, language, environment, capabilities, requires_storage, depends_on } = entry;
+		const { id, language, environment, language_runtime, instance_scope, capabilities, requires_storage, depends_on } = entry;
 		checkResource(id, entry.resource, registries.hostResources);
+		checkExternalDependencies(id, entry.external_dependencies ?? {});
 		if (!(Object.hasOwn(hostLibraryLanguageEnvironments, language) && hostLibraryLanguageEnvironments[language].includes(environment))) {
 			report(id, `environment '${environment}' is not an environment of language '${language}'`);
+		}
+		const runtime = Object.hasOwn(hostLibraryLanguageRuntimes, environment) ? hostLibraryLanguageRuntimes[environment] : undefined;
+		if (language_runtime !== runtime) {
+			report(id, `language_runtime '${language_runtime}' of environment '${environment}' is not '${runtime}'`);
+		}
+		if (instance_scope !== undefined && !hostLibraryInstanceScopes.includes(instance_scope)) {
+			report(id, `instance_scope '${instance_scope}' is not one of ${hostLibraryInstanceScopes.join(' | ')}`);
 		}
 		for (const capability of capabilities.filter(name => !Object.hasOwn(hostCapabilities, name))) {
 			report(id, `capability '${capability}' is not a Host capability`);
@@ -250,7 +308,10 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 		}
 	}
 
-	for (const [target, { contexts }] of Object.entries(buildTargets)) {
+	for (const id of Object.keys(registries.externalCompositions).filter(id => Object.hasOwn(buildTargets, id))) {
+		report(id, 'external composition has the id of a Build Target');
+	}
+	for (const [target, contexts] of [...Object.entries(buildTargets).map(([id, { contexts }]) => [id, contexts] as const), ...Object.entries(registries.externalCompositions)]) {
 		for (const [name, context] of Object.entries(contexts)) {
 			const id = `${target}.${name}`;
 			const host = hostById.get(context.host);

@@ -33,6 +33,8 @@ export function releaseLibraryIdentities(): readonly IReleaseLibraryIdentity[] {
 	const presentationSymbols = (framework: string): IReleaseSymbol[] => rendererLibraryRegistry.flatMap(({ executor, presentations }) =>
 		presentations.flatMap(({ framework: candidate, path, symbol }) => candidate === framework && path !== undefined && symbol !== undefined ? [{ executor, path, symbol }] : []));
 
+	const external = (dependencies: Readonly<Record<string, string>> = {}) => Object.keys(dependencies).length > 0 ? { external_dependencies: dependencies } : {};
+
 	return [
 		...unique(primitiveLibraryRegistry.flatMap(entry => entry.implementations.map(implementation => implementation.language)))
 			.map(language => ({ id: `primitive-${language}`, kind: 'function', language, environments: primitiveLibraryLanguageEnvironments[language], symbols: functionSymbols(language) })),
@@ -45,8 +47,9 @@ export function releaseLibraryIdentities(): readonly IReleaseLibraryIdentity[] {
 			.map(framework => ({ id: `renderer-${framework}`, kind: 'renderer', framework, environments: rendererLibraryFrameworkEnvironments[framework], symbols: presentationSymbols(framework) })),
 		// A Host / Storage has capabilities, not executors.
 		...storageLibraryRegistry.map(({ id, language, depends_on, external_dependencies }) =>
-			({ id, kind: 'storage', language, symbols: [], depends_on, ...(Object.keys(external_dependencies).length > 0 ? { external_dependencies } : {}) })),
-		...hostLibraryRegistry.map(({ id, language, environment, depends_on }) => ({ id, kind: 'host', language, environments: [environment], symbols: [], depends_on })),
+			({ id, kind: 'storage', language, symbols: [], depends_on, ...external(external_dependencies) })),
+		...hostLibraryRegistry.map(({ id, language, environment, depends_on, external_dependencies }) =>
+			({ id, kind: 'host', language, environments: [environment], symbols: [], depends_on, ...external(external_dependencies) })),
 	];
 }
 

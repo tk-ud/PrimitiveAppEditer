@@ -63,6 +63,37 @@ namespace PrimitiveAppEditor.Storage.DynamoDb
 		public static StorageDescriptor Descriptor { get; } =
 			new StorageDescriptor("dynamodb", Array.AsReadOnly(new[] { StorageCapabilities.SaveDataSaveLoad, StorageCapabilities.StateInitialRead }));
 
+		/// <summary>
+		/// Throws when a configured table cannot be described, does not exist, or has another key schema than <c>tables.json</c>. The
+		/// message names the environment variable, not its value.
+		/// </summary>
+		public async Task VerifyTablesAsync(CancellationToken cancellationToken)
+		{
+			foreach (var (variable, table, schema) in new[]
+			{
+				("CurrentTable", _tables.Current, "key HASH S"),
+				("LogTable", _tables.Log, "uuid HASH S"),
+				("RowsTable", _tables.Rows, "t HASH S, r RANGE S"),
+			})
+			{
+				string found;
+				try
+				{
+					var description = (await _client.DescribeTableAsync(new DescribeTableRequest { TableName = table }, cancellationToken).ConfigureAwait(false)).Table;
+					found = string.Join(", ", description.KeySchema.OrderBy(key => key.KeyType == KeyType.HASH ? 0 : 1).Select(key =>
+						$"{key.AttributeName} {key.KeyType} {description.AttributeDefinitions.First(attribute => attribute.AttributeName == key.AttributeName).AttributeType}"));
+				}
+				catch (Exception error)
+				{
+					throw new InvalidOperationException($"{DynamoDbDiagnostics.Of("describe", error)}: PrimitiveStorage__DynamoDb__{variable}");
+				}
+				if (found != schema)
+				{
+					throw new InvalidOperationException($"dynamodb: the key schema of PrimitiveStorage__DynamoDb__{variable} is '{found}', not '{schema}'");
+				}
+			}
+		}
+
 		public async Task<SaveDataResult> SaveAsync(string storedKey, JsonNode? data, CancellationToken cancellationToken)
 		{
 			if (!StoredKey.IsValid(storedKey))

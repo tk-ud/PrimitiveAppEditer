@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - AWS Lambda Host Library, C#, compiled alone (library.host-lambda-csharp)
+		host-aspnetcore-csharp, the Storage Port and Amazon.Lambda.AspNetCoreServer.Hosting at the version of the Registry:
+		host-lambda-csharp must build without a concrete Storage Library or the AWS SDK of a Storage.
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.HostLambda</AssemblyName>
+		<ContribDirectory>$(MSBuildProjectDirectory)/../../../../src/vs/workbench/contrib/primitiveAppEditor/common</ContribDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="$(ContribDirectory)/hostLibrary/lambda/csharp/**/*.cs" Link="Lambda/%(RecursiveDir)%(Filename)%(Extension)" />
+		<ProjectReference Include="../aspnetcore/HostAspNetCore.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<PackageReference Include="Amazon.Lambda.AspNetCoreServer.Hosting" Version="2.2.1" />
+	</ItemGroup>
+
+</Project>

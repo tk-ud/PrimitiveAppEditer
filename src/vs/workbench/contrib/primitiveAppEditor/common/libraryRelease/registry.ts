@@ -101,6 +101,11 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 			id: 'host-aspnetcore-csharp', kind: 'host', language: 'csharp', version: '1.0.0',
 			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'runtime-csharp': '^1.0.0', 'storage-port-csharp': '^1.0.0' }, resource: 'hostLibrary/aspnetcore/csharp',
 		}),
+		// Like storage-dynamodb-csharp, not in the Ledger yet.
+		library({
+			id: 'host-lambda-csharp', kind: 'host', language: 'csharp', version: '1.0.0',
+			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'host-aspnetcore-csharp': '^1.0.0', 'storage-port-csharp': '^1.0.0' }, resource: 'hostLibrary/lambda/csharp',
+		}),
 		library({
 			id: 'host-browser-typescript', kind: 'host', language: 'typescript', version: '1.0.0',
 			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'runtime-typescript': '^1.0.0' }, resource: 'hostLibrary/web/typescript',

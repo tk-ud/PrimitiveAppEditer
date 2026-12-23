@@ -93,8 +93,8 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 		const usings = new Set(sources.flatMap(source => [...source.matchAll(/^using\s+([\w.]+);/gm)].map(match => match[1])).filter(name => name !== 'System' && !name.startsWith('System.')));
 		assert.deepStrictEqual([...usings].sort(), ['Amazon.DynamoDBv2', 'Amazon.DynamoDBv2.Model', 'Amazon.Runtime', 'Microsoft.Extensions.Configuration', 'Microsoft.Extensions.DependencyInjection']);
 		assert.ok(sources.every(source => /^namespace PrimitiveAppEditor\.Storage\.DynamoDb$/m.test(source)));
-		// Point operations on tables the Application created; no other request.
-		assert.deepStrictEqual([...new Set(sources.flatMap(source => [...source.matchAll(/_client\.(\w+)\(/g)].map(match => match[1])))].sort(), ['BatchGetItemAsync', 'Dispose', 'GetItemAsync', 'TransactWriteItemsAsync']);
+		// Point operations on tables the Application created, which are described once at the start; no other request.
+		assert.deepStrictEqual([...new Set(sources.flatMap(source => [...source.matchAll(/_client\.(\w+)\(/g)].map(match => match[1])))].sort(), ['BatchGetItemAsync', 'DescribeTableAsync', 'Dispose', 'GetItemAsync', 'TransactWriteItemsAsync']);
 		const adapter = storageLibraryRegistry.find(({ id }) => id === 'storage-dynamodb-csharp')!;
 		assert.deepStrictEqual(adapter.capabilities, storageCapabilities);
 		assert.match(read(`${directory}/DynamoDbStorage.cs`), /MaxItemBytes = 400 \* 1024;[^]*MaxDataBytes = MaxItemBytes - StoredKey\.MaxCodePoints \* 4 - 2 \* 36 - \(3 \+ 4 \+ 6 \+ 4\);/);
@@ -110,6 +110,9 @@ suite('Primitive App Editor - Storage Library: Port and Conformance Vectors', ()
 			['log', 'PrimitiveStorage__DynamoDb__LogTable', 'uuid HASH', 'uuid,timestamptz'],
 			['rows', 'PrimitiveStorage__DynamoDb__RowsTable', 't HASH,r RANGE', 't,r,<column Machine Identity>'],
 		]);
+		// What the adapter verifies when it is created.
+		const verified = [...read('dynamodb/csharp/DynamoDbStorage.cs').matchAll(/\("(\w+Table)", _tables\.\w+, "([^"]+)"\)/g)].map(match => [`PrimitiveStorage__DynamoDb__${match[1]}`, match[2]]);
+		assert.deepStrictEqual(verified, tables.map(({ configuration, KeySchema }) => [configuration, KeySchema.map(key => `${key.AttributeName} ${key.KeyType} S`).join(', ')]));
 		assert.ok(tables.every(({ KeySchema, AttributeDefinitions }) => JSON.stringify(AttributeDefinitions) === JSON.stringify(KeySchema.map(({ AttributeName }) => ({ AttributeName, AttributeType: 'S' })))));
 	});
 
