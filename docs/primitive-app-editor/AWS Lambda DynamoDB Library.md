@@ -288,6 +288,11 @@ Library Release Registry (Library Release.md §4) へ登録
   host-lambda-csharp       kind host     implements host-contract     depends_on host-aspnetcore-csharp ^1.0.0、storage-port-csharp ^1.0.0
   storage-dynamodb-csharp  kind storage  implements storage-contract  depends_on storage-port-csharp ^1.0.0
   初版 1.0.0。external_dependencies (固定版) は library.json に記録する
+担当 Bundle (Issue #375。id 集合の一致検証 (Library Release.md §4 Registry Validate) は緩和しない)
+  library.storage-dynamodb-csharp              = storage-dynamodb-csharp の登録と、その Release conformance runner
+  library.host-lambda-csharp                   = host-lambda-csharp の登録と、その Release conformance runner
+  library.aws-lambda-dynamodb-release-fixture  = 両 Library の Ledger 追加 (公開)、外部 Build fixture、手順書、その検証
+  = Ledger に無い version は公開しない (Library Release.md §8)。登録だけでは GitHub Release を作成しない
 Release Verification (Library Release.md §8)
   = storage-contract の runner に DynamoDB Local (service container) を加え、storage-dynamodb-csharp で Storage Conformance Vectors 全件
   = host-contract の runner に Lambda RIE + DynamoDB Local の組合せを加える (§11)
@@ -321,9 +326,9 @@ project.sqlite の扱い
 
 | Bundle | 内容 | 依存 |
 |---|---|---|
-| `library.storage-dynamodb-csharp` | §5 adapter・tables.json・§5.5 limit・Registry 追加（storage）、DynamoDB Local での Storage vectors | `library.host-storage-contract` |
-| `library.host-lambda-csharp` | §4 Lambda Host・§7 Registry 追加（host / 環境値 / External Composition）・§8 INIT 時検証、RIE での Host vectors（reference adapter / DynamoDB adapter） | `library.storage-dynamodb-csharp`、`library.host-aspnetcore-csharp` |
-| `library.aws-lambda-dynamodb-release-fixture` | §9 Release Registry 登録・Release runner、§10 外部 Build fixture と手順、Editor 停止状態での外部 Build → 実行 E2E（emulator） | `library.host-lambda-csharp`、`library.host-storage-build-integration`、`library.release-distribution` |
+| `library.storage-dynamodb-csharp` | §5 adapter・tables.json・§5.5 limit・§7 Registry 追加（storage）、§9 `storage-dynamodb-csharp` の Release Registry 登録・Release runner、DynamoDB Local での Storage vectors | `library.host-storage-contract` |
+| `library.host-lambda-csharp` | §4 Lambda Host・§7 Registry 追加（host / 環境値 / External Composition）・§8 INIT 時検証、§9 `host-lambda-csharp` の Release Registry 登録・Release runner、RIE での Host vectors（reference adapter / DynamoDB adapter） | `library.storage-dynamodb-csharp`、`library.host-aspnetcore-csharp` |
+| `library.aws-lambda-dynamodb-release-fixture` | §9 Ledger 追加（公開）、§10 外部 Build fixture と手順、Editor 停止状態での外部 Build → 実行 E2E（emulator） | `library.host-lambda-csharp`、`library.host-storage-build-integration`、`library.release-distribution` |
 | `library.aws-lambda-dynamodb-real-environment` | 許可された実 AWS 検証環境で fixture を Deploy し、Host / Storage vectors と frontend → Lambda → DynamoDB の E2E を実行・後片付け | `library.aws-lambda-dynamodb-release-fixture` |
 
 ### 検証契約
@@ -335,6 +340,8 @@ library.storage-dynamodb-csharp
     max_data_bytes 超過 -> failed かつ Storage 不変、ClientRequestToken による SDK 再試行で Save Event が1件、
     Table 不在 / 権限不足 (DynamoDB Local では Table 不在で代替し、権限不足は実 AWS で検証) / 通信失敗 -> failed、diagnostics に secret なし、
     Table 構成値不足で登録時に失敗すること、Scan / Query を呼ばないこと
+  = Release Registry Validate (id 集合の一致 / kind / depends_on / external_dependencies) と、Release dry run での DynamoDB runner の成功。
+    Ledger は変更しない
 library.host-lambda-csharp
   = Host Conformance Vectors (§31 Persistence Host Conformance Vectors + Host Storage Library.md §4 の追加 case) を Lambda RIE 上で
     reference adapter と storage-dynamodb-csharp (DynamoDB Local) の両方で通過し、Result と Storage 状態が host-aspnetcore-csharp の結果と一致
@@ -342,8 +349,11 @@ library.host-lambda-csharp
   = INIT 失敗: AWS_LAMBDA_RUNTIME_API 不在 / Storage 未登録 / capability 不足 (state.initial_read を宣言しない test adapter) / Table 不在・
     key schema 不一致 / 参照 row 不在 / Definition 不正
   = 2 execution environment で Instance が独立し、cold start で Initial State から再 Load されること
+  = Release Registry Validate (id 集合の一致 / kind / depends_on / external_dependencies) と、Release dry run での Lambda runner の成功。
+    Ledger は変更しない
 library.aws-lambda-dynamodb-release-fixture
-  = Release dry run で DynamoDB / Lambda runner が実行され成功。Release Registry Validate (kind / depends_on / external_dependencies)
+  = Ledger Validate (両 Library の sha256 = 現在 source から生成した Artifact) と、両 Library を公開対象に含む Release dry run の成功
+    (DynamoDB / Lambda runner を含む。未実行は fail)
   = Editor を起動せず GitHub Actions 上で library-fetch -> publish -> RIE + DynamoDB Local で frame (依存 Chain・Target Merge) と
     Save -> Load・環境再起動後の Load 保持を実行し、同じ Definition / Initial State / Frame Input の Editor Runtime 結果と一致
   = definition drift test、既存 PostgreSQL Web Application Output・Build / Deploy E2E が回帰しないこと
