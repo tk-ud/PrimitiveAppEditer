@@ -166,6 +166,11 @@ storage-postgresql-csharp
   = external_dependencies: Npgsql (version は Registry に固定し、生成 C# API project の既存 Npgsql 参照と一致すること)
   = 公開登録 API: IServiceCollection.AddPrimitivePostgreSqlStorage() (ISaveDataStorage / IStateReader / StorageDescriptor を登録)
   = 既存の Save Data Storage DDL (001_init_postgresql.sql の registry.current / logs.savedata) / Schema Migration の Core 固定 Identity は変更しない
+
+構成値の検証時点 (全 adapter 共通、Issue #374)
+  = 公開登録 API (AddPrimitive...Storage()) は service の登録だけを行い、構成値を読まない (構成は DI container の IConfiguration から解決する)
+  = 構成値の不足・不正は、Storage が最初に解決・生成される時点で例外とする。別 Storage / no-op Storage へ fallback しない
+  = Host は Load で Storage Port を解決するため、構成値の不足・不正は Host 起動失敗になる (endpoint を公開しない。§8 Host 起動時)
 ```
 
 ## 6. Capability
