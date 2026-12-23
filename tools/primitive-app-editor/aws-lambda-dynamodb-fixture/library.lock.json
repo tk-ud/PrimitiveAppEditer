@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "source": "https://github.com/tk-ud/PrimitiveAppEditer/releases/download",
+  "contracts": {
+    "function-contract": {
+      "version": "1.0.0",
+      "sha256": "0309dd4f053173593935ae259e632be556185ea651683bd79fcca19877974590"
+    },
+    "host-contract": {
+      "version": "1.0.0",
+      "sha256": "9f61506ef355508691601a9c04e6b8082df3d51a5e32db85c715f08499525a78"
+    },
+    "renderer-contract": {
+      "version": "1.0.0",
+      "sha256": "6664666696ec38d63ebc1e0dad9d6f1ae704e8ac444caf52f22aa2a72959205c"
+    },
+    "runtime-contract": {
+      "version": "1.0.0",
+      "sha256": "4ca4d19a0e57a3067d2fea283b039e321d5f8b2b0112ee491c962a30b4a0be4c"
+    },
+    "storage-contract": {
+      "version": "1.0.0",
+      "sha256": "a1231f44747bde29c98d707f8869dcea40618f887dddb29cdebab46c0ada4414"
+    }
+  },
+  "libraries": {
+    "host-aspnetcore-csharp": {
+      "version": "1.0.0",
+      "sha256": "847a295d83604e3f3a1b67e2d1578e66feed66ff2bf65b065b3e9aab381c8eac"
+    },
+    "host-browser-typescript": {
+      "version": "1.0.0",
+      "sha256": "99254c9a6e77867001933b6f5ab8f8b9f8c00258931abfe6bff1cb6e59bbca39"
+    },
+    "host-lambda-csharp": {
+      "version": "1.0.0",
+      "sha256": "d912c0e365b62e11fbd23d0c2d607898f3a872a304ca762a50068b49fc2c2d54"
+    },
+    "primitive-csharp": {
+      "version": "1.0.0",
+      "sha256": "96f790ab663a2b5fd42003a11ea72f1a81a072776d8ca3eee20a8a8ccff04b32"
+    },
+    "primitive-typescript": {
+      "version": "1.0.0",
+      "sha256": "655feb6a87e70306de85211d4de695f7afa1870abf5d0b1f51308cfad4193736"
+    },
+    "renderer-projection-typescript": {
+      "version": "1.0.0",
+      "sha256": "badcede69bf929a5d563d7c36fa12895b691af081f78951f7cdcdcb120c47f01"
+    },
+    "renderer-react": {
+      "version": "1.0.0",
+      "sha256": "49028348bac997101177fb2a08ef0816a41a7661eb6e143c56ed41c5ad124e42"
+    },
+    "runtime-csharp": {
+      "version": "1.0.0",
+      "sha256": "c4b1e5ae0a698b31ca92bf4cdc09164bf1c0aad4ae2ebebb782abcf4dd290791"
+    },
+    "runtime-typescript": {
+      "version": "1.0.0",
+      "sha256": "87928040401d6157acf074ceba6cdabdce707df19ef53df119a10b2faddf2ec2"
+    },
+    "storage-dynamodb-csharp": {
+      "version": "1.0.0",
+      "sha256": "7ca4b64aa4de34f52d89c04e9341e781c335a0d5826e50d05d90221a8b143ff5"
+    },
+    "storage-port-csharp": {
+      "version": "1.0.0",
+      "sha256": "6a24b61f5e6c22b95da3762aa4f441319cf9e919fdfdbcf50d3dbc9fcddbcebc"
+    }
+  }
+}

@@ -1,0 +1,649 @@
+{
+	"tables": [
+		{
+			"uuid": "00000000-0000-4000-8000-0000000002a1",
+			"schema": "items",
+			"name": "runtime_check",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000002c1",
+					"name": "base",
+					"kind": "double",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000002c2",
+					"name": "chained",
+					"kind": "double",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000002c3",
+					"name": "accum",
+					"kind": "double",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		},
+		{
+			"uuid": "00000000-0000-4000-8000-0000000005a1",
+			"schema": "items",
+			"name": "save_check",
+			"columns": [
+				{
+					"uuid": null,
+					"name": "uuid",
+					"kind": "uuid",
+					"notNull": true,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000005c1",
+					"name": "data",
+					"kind": "json",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000005c2",
+					"name": "saved",
+					"kind": "bool",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000005c3",
+					"name": "loaded",
+					"kind": "json",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000005c4",
+					"name": "fsaved",
+					"kind": "bool",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				},
+				{
+					"uuid": "00000000-0000-4000-8000-0000000005c5",
+					"name": "floaded",
+					"kind": "json",
+					"notNull": false,
+					"searchable": false,
+					"enumValues": null,
+					"elementKind": null,
+					"unique": false,
+					"uniqueConstraint": null
+				}
+			]
+		}
+	],
+	"relations": [],
+	"functions": [
+		{
+			"uuid": "00000000-0000-4000-8000-0000000000f1",
+			"index": 0,
+			"name": "linear",
+			"executor": "Linear",
+			"input": [
+				{
+					"name": "x",
+					"kind": "double"
+				}
+			],
+			"constructor": [
+				{
+					"name": "subtract_b",
+					"kind": "bool",
+					"default": false
+				}
+			],
+			"parameters": [
+				{
+					"name": "a",
+					"kind": "double",
+					"default": 1
+				},
+				{
+					"name": "b",
+					"kind": "double",
+					"default": 0
+				}
+			],
+			"output": {
+				"kind": "double"
+			},
+			"created_at": "2026-10-18T00:00:00.000Z"
+		},
+		{
+			"uuid": "00000000-0000-4000-8000-0000000005f1",
+			"index": 1,
+			"name": "save",
+			"executor": "Save",
+			"input": [
+				{
+					"name": "data",
+					"kind": "json"
+				}
+			],
+			"constructor": [],
+			"parameters": [
+				{
+					"name": "key",
+					"kind": "text"
+				}
+			],
+			"output": {
+				"kind": "bool"
+			},
+			"created_at": "2026-10-18T00:00:00.000Z"
+		},
+		{
+			"uuid": "00000000-0000-4000-8000-0000000005f2",
+			"index": 2,
+			"name": "load",
+			"executor": "Load",
+			"input": [],
+			"constructor": [],
+			"parameters": [
+				{
+					"name": "key",
+					"kind": "text"
+				}
+			],
+			"output": {
+				"kind": "json"
+			},
+			"created_at": "2026-10-18T00:00:00.000Z"
+		}
+	],
+	"renderers": [
+		{
+			"uuid": "00000000-0000-4000-8000-0000000000e1",
+			"index": 0,
+			"name": "gauge",
+			"executor": "Gauge",
+			"inputs": [
+				{
+					"name": "value",
+					"kind": "double"
+				}
+			],
+			"created_at": "2026-10-18T00:00:00.000Z"
+		}
+	],
+	"bindings": {
+		"functions": [
+			{
+				"uuid": "00000000-0000-4000-8000-0000000002d1",
+				"index": 0,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000000f1"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "input",
+					"contexts": [
+						"frontend",
+						"backend"
+					]
+				},
+				"inputs": {
+					"x": {
+						"source": "input",
+						"key": "boost"
+					}
+				},
+				"parameters": {},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000002a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000002b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000002c1"
+					},
+					"merge": {
+						"kind": "overlay"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000002d2",
+				"index": 1,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000000f1"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "tick",
+					"contexts": [
+						"frontend",
+						"backend"
+					]
+				},
+				"inputs": {
+					"x": {
+						"source": "state",
+						"address": {
+							"table_uuid": "00000000-0000-4000-8000-0000000002a1",
+							"row_uuid": "00000000-0000-4000-8000-0000000002b1",
+							"column_uuid": "00000000-0000-4000-8000-0000000002c1"
+						}
+					}
+				},
+				"parameters": {
+					"a": {
+						"source": "constant",
+						"value": 3
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000002a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000002b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000002c2"
+					},
+					"merge": {
+						"kind": "overwrite"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000002d3",
+				"index": 2,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000000f1"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "tick",
+					"contexts": [
+						"frontend",
+						"backend"
+					]
+				},
+				"inputs": {
+					"x": {
+						"source": "function_output",
+						"function_binding_uuid": "00000000-0000-4000-8000-0000000002d2"
+					}
+				},
+				"parameters": {
+					"a": {
+						"source": "constant",
+						"value": 0.5
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000002a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000002b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000002c3"
+					},
+					"merge": {
+						"kind": "overlay"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000005d1",
+				"index": 3,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000005f1"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "input",
+					"contexts": [
+						"backend"
+					]
+				},
+				"inputs": {
+					"data": {
+						"source": "state",
+						"address": {
+							"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+							"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+							"column_uuid": "00000000-0000-4000-8000-0000000005c1"
+						}
+					}
+				},
+				"parameters": {
+					"key": {
+						"source": "constant",
+						"value": "slot1"
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000005c2"
+					},
+					"merge": {
+						"kind": "overwrite"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000005d2",
+				"index": 4,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000005f2"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "event",
+					"contexts": [
+						"backend"
+					]
+				},
+				"inputs": {},
+				"parameters": {
+					"key": {
+						"source": "constant",
+						"value": "slot1"
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000005c3"
+					},
+					"merge": {
+						"kind": "overwrite"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000005d3",
+				"index": 5,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000005f1"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "input",
+					"contexts": [
+						"frontend"
+					]
+				},
+				"inputs": {
+					"data": {
+						"source": "state",
+						"address": {
+							"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+							"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+							"column_uuid": "00000000-0000-4000-8000-0000000005c1"
+						}
+					}
+				},
+				"parameters": {
+					"key": {
+						"source": "constant",
+						"value": "fslot"
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000005c4"
+					},
+					"merge": {
+						"kind": "overwrite"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000005d4",
+				"index": 6,
+				"function": {
+					"uuid": "00000000-0000-4000-8000-0000000005f2"
+				},
+				"constructor": {},
+				"execution": {
+					"kind": "event",
+					"contexts": [
+						"frontend"
+					]
+				},
+				"inputs": {},
+				"parameters": {
+					"key": {
+						"source": "constant",
+						"value": "fslot"
+					}
+				},
+				"target": {
+					"address": {
+						"table_uuid": "00000000-0000-4000-8000-0000000005a1",
+						"row_uuid": "00000000-0000-4000-8000-0000000005b1",
+						"column_uuid": "00000000-0000-4000-8000-0000000005c5"
+					},
+					"merge": {
+						"kind": "overwrite"
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			}
+		],
+		"dependencies": [
+			{
+				"uuid": "00000000-0000-4000-8000-0000000002f1",
+				"source_binding": {
+					"uuid": "00000000-0000-4000-8000-0000000002d2"
+				},
+				"target_binding": {
+					"uuid": "00000000-0000-4000-8000-0000000002d3"
+				},
+				"target_input": {
+					"name": "x"
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			}
+		],
+		"renderers": [
+			{
+				"uuid": "00000000-0000-4000-8000-0000000008e1",
+				"renderer": {
+					"uuid": "00000000-0000-4000-8000-0000000000e1"
+				},
+				"bindings": {
+					"value": {
+						"address": {
+							"table_uuid": "00000000-0000-4000-8000-0000000002a1",
+							"row_uuid": "00000000-0000-4000-8000-0000000002b1",
+							"column_uuid": "00000000-0000-4000-8000-0000000002c3"
+						}
+					}
+				},
+				"created_at": "2026-10-18T00:00:00.000Z"
+			}
+		]
+	},
+	"registry": {
+		"tables": [
+			{
+				"uuid": "00000000-0000-4000-8000-0000000002a1",
+				"index": 0,
+				"schema": "items",
+				"name": "runtime_check",
+				"label": "",
+				"created_at": "2026-10-18T00:00:00.000Z",
+				"columns": [
+					{
+						"uuid": "00000000-0000-4000-8000-0000000002c1",
+						"index": 0,
+						"name": "base",
+						"label": "",
+						"kind": "double",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000002c2",
+						"index": 1,
+						"name": "chained",
+						"label": "",
+						"kind": "double",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000002c3",
+						"index": 2,
+						"name": "accum",
+						"label": "",
+						"kind": "double",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					}
+				]
+			},
+			{
+				"uuid": "00000000-0000-4000-8000-0000000005a1",
+				"index": 1,
+				"schema": "items",
+				"name": "save_check",
+				"label": "",
+				"created_at": "2026-10-18T00:00:00.000Z",
+				"columns": [
+					{
+						"uuid": "00000000-0000-4000-8000-0000000005c1",
+						"index": 0,
+						"name": "data",
+						"label": "",
+						"kind": "json",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000005c2",
+						"index": 1,
+						"name": "saved",
+						"label": "",
+						"kind": "bool",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000005c3",
+						"index": 2,
+						"name": "loaded",
+						"label": "",
+						"kind": "json",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000005c4",
+						"index": 3,
+						"name": "fsaved",
+						"label": "",
+						"kind": "bool",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					},
+					{
+						"uuid": "00000000-0000-4000-8000-0000000005c5",
+						"index": 4,
+						"name": "floaded",
+						"label": "",
+						"kind": "json",
+						"not_null": false,
+						"unique": false,
+						"writable": true,
+						"searchable": false,
+						"enum": null,
+						"element_kind": null
+					}
+				]
+			}
+		],
+		"enums": [],
+		"relations": []
+	},
+	"assets": []
+}

@@ -1,0 +1,5 @@
+bin/
+obj/
+build/
+libraries/
+node_modules/

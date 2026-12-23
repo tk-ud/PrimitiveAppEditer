@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The Lambda function of the Application: Program.cs and the sources library-fetch wrote to ../libraries.
+		provided.al2023 starts the executable "bootstrap" and has neither .NET nor ICU, so the publish is self-contained and invariant.
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net8.0</TargetFramework>
+		<RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+		<SelfContained>true</SelfContained>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<AssemblyName>bootstrap</AssemblyName>
+		<RootNamespace>LambdaApplication</RootNamespace>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<LibrariesDirectory>$(MSBuildProjectDirectory)/../libraries</LibrariesDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PrimitiveLibrary Include="primitive-csharp;runtime-csharp;storage-port-csharp;storage-dynamodb-csharp;host-aspnetcore-csharp;host-lambda-csharp" />
+		<Compile Include="$(LibrariesDirectory)/primitive-csharp/**/*.cs" Link="Libraries/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(LibrariesDirectory)/runtime-csharp/**/*.cs" Link="Libraries/Runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(LibrariesDirectory)/storage-port-csharp/**/*.cs" Link="Libraries/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(LibrariesDirectory)/storage-dynamodb-csharp/**/*.cs" Link="Libraries/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(LibrariesDirectory)/host-aspnetcore-csharp/**/*.cs" Link="Libraries/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(LibrariesDirectory)/host-lambda-csharp/**/*.cs" Link="Libraries/%(RecursiveDir)%(Filename)%(Extension)" />
+		<Content Include="../application.definition.json" Link="application.definition.json" CopyToPublishDirectory="PreserveNewest" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- external_dependencies of host-lambda-csharp and storage-dynamodb-csharp (library.json). -->
+		<PackageReference Include="Amazon.Lambda.AspNetCoreServer.Hosting" Version="2.2.1" />
+		<PackageReference Include="AWSSDK.DynamoDBv2" Version="4.0.110" />
+	</ItemGroup>
+
+	<Target Name="LibrariesAreFetched" BeforeTargets="BeforeBuild">
+		<Error Condition="!Exists('$(LibrariesDirectory)/%(PrimitiveLibrary.Identity)/library.json')" Text="%(PrimitiveLibrary.Identity) is not in $(LibrariesDirectory): run library-fetch (README.md)" />
+	</Target>
+
+</Project>

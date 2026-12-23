@@ -18,6 +18,8 @@
 		{ "id": "storage-postgresql-csharp", "version": "1.0.0", "sha256": "cfe9550ff386dcb872aba69e4c6c09911602e6c4c205f629502857544712d8cf", "status": "active" },
 		{ "id": "host-aspnetcore-csharp", "version": "1.0.0", "sha256": "847a295d83604e3f3a1b67e2d1578e66feed66ff2bf65b065b3e9aab381c8eac", "status": "active" },
 		{ "id": "host-browser-typescript", "version": "1.0.0", "sha256": "99254c9a6e77867001933b6f5ab8f8b9f8c00258931abfe6bff1cb6e59bbca39", "status": "active" },
-		{ "id": "library-fetch", "version": "1.1.0", "sha256": "92b2f3aca1b6e5a1a5ba628eb0a4d18c477012327a900b519afe48b8c7596c67", "status": "active" }
+		{ "id": "library-fetch", "version": "1.1.0", "sha256": "92b2f3aca1b6e5a1a5ba628eb0a4d18c477012327a900b519afe48b8c7596c67", "status": "active" },
+		{ "id": "storage-dynamodb-csharp", "version": "1.0.0", "sha256": "7ca4b64aa4de34f52d89c04e9341e781c335a0d5826e50d05d90221a8b143ff5", "status": "active" },
+		{ "id": "host-lambda-csharp", "version": "1.0.0", "sha256": "d912c0e365b62e11fbd23d0c2d607898f3a872a304ca762a50068b49fc2c2d54", "status": "active" }
 	]
 }

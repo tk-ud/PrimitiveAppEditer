@@ -23,7 +23,10 @@ namespace PrimitiveAppEditor.HostConformance
 	/// </summary>
 	public sealed class ExecutionEnvironment : IAsyncDisposable
 	{
-		public static readonly string Function = Path.Combine(AppContext.BaseDirectory, "PrimitiveAppEditor.LambdaFunction");
+		/// <summary>PAE_LAMBDA_FUNCTION names a published function to test instead of the one built with the tests.</summary>
+		public static readonly string Function = Environment.GetEnvironmentVariable("PAE_LAMBDA_FUNCTION") is { Length: > 0 } published
+			? published
+			: Path.Combine(AppContext.BaseDirectory, "PrimitiveAppEditor.LambdaFunction");
 
 		private readonly Process _process;
 		private readonly HttpClient _client;

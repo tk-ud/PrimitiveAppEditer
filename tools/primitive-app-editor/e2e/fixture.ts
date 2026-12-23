@@ -306,7 +306,7 @@ function workingDirectory(checks: readonly IFunctionCheck[]): Record<string, str
 	};
 }
 
-function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): IBuildAuthoringData {
+export function authoring(vectors: Readonly<Record<string, readonly IVectorCase[]>>): IBuildAuthoringData {
 	const fatigue = { uuid: FATIGUE, index: 0, name: 'fatigue', kind: TableColumnKind.Double, not_null: false, writable: true, searchable: true };
 	const name = { uuid: NAME, index: 1, name: 'label', kind: TableColumnKind.Text, not_null: true, writable: true, searchable: true };
 	// Value conformance columns (App Editer.md 31. Request Validation / 8. Date / Timestamp / 11. Usage).
@@ -573,7 +573,7 @@ public sealed class UserScope : IPersistenceScopeProvider
 }
 `;
 
-function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding[] = [], workingDirectoryPaths: readonly string[] = [], contexts: readonly string[] = ['backend', 'frontend']): IBuildAuthoringData {
+export function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding[] = [], workingDirectoryPaths: readonly string[] = [], contexts: readonly string[] = ['backend', 'frontend']): IBuildAuthoringData {
 	const now = () => new Date(NOW);
 	const columns = [
 		[PERSISTENCE_DATA, 'data', TableColumnKind.Json], [PERSISTENCE_SAVED, 'saved', TableColumnKind.Bool], [PERSISTENCE_LOADED, 'loaded', TableColumnKind.Json],
@@ -703,7 +703,7 @@ export function comparableFrame(ok: boolean, result: any, state: any): ICompared
 	};
 }
 
-function editorSnapshot(state: IRuntimeState): { entities: unknown[]; functions: Record<string, unknown> } {
+export function editorSnapshot(state: IRuntimeState): { entities: unknown[]; functions: Record<string, unknown> } {
 	const functions: Record<string, unknown> = {};
 	for (const [uuid, slot] of state.functions) {
 		if (slot.output !== undefined) {

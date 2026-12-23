@@ -1,0 +1,21 @@
+{
+  "name": "primitive-app-editor-aws-lambda-dynamodb-fixture",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "An Application on AWS Lambda / DynamoDB, built outside the Editor. Specification: docs/primitive-app-editor/AWS Lambda DynamoDB Library.md §10",
+  "scripts": {
+    "build:frontend": "node --experimental-strip-types frontend/build.ts",
+    "create-tables": "node --experimental-strip-types tables/create.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1196.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.2",
+    "playwright-core": "1.60.0"
+  }
+}
