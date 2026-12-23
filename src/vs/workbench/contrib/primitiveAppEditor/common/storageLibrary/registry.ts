@@ -51,7 +51,6 @@ export const storageLibraryRegistry: readonly IStorageLibraryRegistryEntry[] = O
 		external_dependencies: Object.freeze({}),
 		resource: 'port/csharp',
 	}),
-	// The Build still outputs csharpPersistenceHost/ of the Runtime Library; library.host-storage-build-integration switches it to this.
 	Object.freeze({
 		id: 'storage-postgresql-csharp',
 		role: StorageLibraryRole.Adapter,

@@ -13,7 +13,8 @@ import { IFunctionBindingEntry, validateFunctionBindingAgainstRegistry, validate
 import { buildFunctionExecutionPlan, IFunctionDependencyEntry, validateFunctionDependencies } from './functionDependency.js';
 import { IFunctionExecutorCatalog, IFunctionRegistryEntry, validateFunctionRegistryConformance } from './functionRegistry.js';
 import { resolveFunctionExecutors } from './functionProgramScan.js';
-import { BuildTargetExecutionContexts, postgresqlWebApplicationExecutionContexts, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
+import { executionContextsOf, IBuildTargetRegistries, IHostIntegrationInput, resolveBuildTarget, validateHostCapabilities } from './hostStorageIntegration.js';
+import { resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 import { LIBRARY_LOCK_FILE } from './libraryRelease/lock.js';
 import { IIntegratedLibraryVersions, integratedLibraryVersions, resolveIntegratedLibraries, validateBundledLibraryVersions, validateSelectedLibraryLock } from './libraryVersionIntegration.js';
 import { isRegistryUuid, normalizeRegistryUuid } from './registryIdentity.js';
@@ -51,14 +52,6 @@ export { POSTGRESQL_WEB_APPLICATION_OUTPUT, POSTGRESQL_WEB_APPLICATION_RUNTIME_S
 /** `build_target` -> the `runtime_storage_target`s it supports. A pair outside this table is rejected. */
 export const buildTargetRuntimeStorageTargets: ReadonlyMap<string, readonly string[]> = new Map([
 	[POSTGRESQL_WEB_APPLICATION_OUTPUT, Object.freeze([POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE])],
-]);
-
-/**
- * `build_target` -> Execution Context -> environment / language / Persistence Host (App Editer 19. Execution Context, 31.
- * Primitive Library Integration). A Context the target does not define is rejected (never reassigned to another Context).
- */
-export const buildTargetExecutionContexts: ReadonlyMap<string, BuildTargetExecutionContexts> = new Map([
-	[POSTGRESQL_WEB_APPLICATION_OUTPUT, postgresqlWebApplicationExecutionContexts],
 ]);
 
 /**
@@ -552,8 +545,15 @@ export interface IBuildLibraryVersions extends IIntegratedLibraryVersions {
 	readonly lockSelected: boolean;
 }
 
+function hostIntegrationInput(authoring: IBuildAuthoringData, configuration: IBuildConfiguration): IHostIntegrationInput {
+	return {
+		bindings: authoring.bindings, functions: authoring.functions, rendererBindings: authoring.rendererBindings,
+		rendererEnvironment: buildTargetRendererTargets.get(configuration.build_target)?.environment,
+	};
+}
+
 /**
- * Library Version Validate (Library Release 7.1): Library Release Registry / Ledger Validate, then the Library Lock when
+ * Library Version Validate (Library Release 7.1): Host / Storage Library Registry and Library Release Registry / Ledger Validate, then the Library Lock when
  * `include.config` selects it. The integrated versions are always the bundled ones. Throws a stage LibraryVersion
  * {@link BuildValidationError}.
  */
@@ -565,7 +565,7 @@ export function validateLibraryVersions(authoring: IBuildAuthoringData, configur
 			functions: authoring.functions,
 			renderers: authoring.renderers,
 			rendererBindings: authoring.rendererBindings,
-			contexts: buildTargetExecutionContexts.get(configuration.build_target) ?? {},
+			target: resolveBuildTarget(configuration.build_target),
 			rendererTarget: buildTargetRendererTargets.get(configuration.build_target),
 		});
 		const lockSelected = configuration.include.config.includes(LIBRARY_LOCK_FILE);
@@ -625,9 +625,10 @@ function validateAssetResources(authoring: IBuildAuthoringData, configuration: I
  * -> Function Executor Validate -> Dependency Validate -> Runtime Address Validate -> Renderer
  * Validate -> Asset Validate -> Build`. The first failing stage rejects with a
  * {@link BuildValidationError} naming it; nothing is written. A passing run returns the normalized
- * Configuration and the Selected Authoring View the Build projects.
+ * Configuration and the Selected Authoring View the Build projects. `registries`: other Host / Storage Registries than the
+ * bundled ones (tests).
  */
-export function validateBuild(authoring: IBuildAuthoringData, input: unknown): { readonly configuration: IBuildConfiguration; readonly view: ISelectedAuthoringView } {
+export function validateBuild(authoring: IBuildAuthoringData, input: unknown, registries?: IBuildTargetRegistries): { readonly configuration: IBuildConfiguration; readonly view: ISelectedAuthoringView } {
 	const configuration = createBuildConfiguration(input);
 	wrap(BuildValidationStage.BuildConfiguration, () => validateBuildConfigurationAgainst(authoring, configuration));
 	validateLibraryVersions(authoring, configuration);
@@ -681,7 +682,10 @@ export function validateBuild(authoring: IBuildAuthoringData, input: unknown): {
 		}
 		// 31. Primitive Library Integration: execution.contexts x Build Target -> (executor, language) in the Primitive Library
 		// Registry. A Core Primitive's implementation comes from the Library; no Program is required in include.functions.
-		resolvePrimitiveLibraryIntegration(authoring.bindings, authoring.functions, buildTargetExecutionContexts.get(configuration.build_target) ?? {});
+		const target = resolveBuildTarget(configuration.build_target, registries);
+		resolvePrimitiveLibraryIntegration(authoring.bindings, authoring.functions, executionContextsOf(target));
+		// Host Storage Library 8.: what the Bindings need is provided by the Host / Storage of the Build Target.
+		validateHostCapabilities(hostIntegrationInput(authoring, configuration), target);
 	});
 
 	wrap(BuildValidationStage.Dependency, () => {

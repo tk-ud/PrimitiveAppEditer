@@ -5,4 +5,4 @@
 
 export const LIBRARY_FETCH_ID = 'library-fetch';
 /** Raise it with every change of the built file once this version is in the Release Ledger. */
-export const LIBRARY_FETCH_VERSION = '1.0.0';
+export const LIBRARY_FETCH_VERSION = '1.1.0';

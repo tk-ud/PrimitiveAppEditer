@@ -1,0 +1,74 @@
+{
+  "capabilities": [
+    {
+      "capability": "runtime.frame_loop",
+      "meaning": "one frame per display frame"
+    },
+    {
+      "capability": "runtime.http",
+      "meaning": "POST /api/runtime/frame and GET /api/runtime/state"
+    },
+    {
+      "capability": "runtime.in_process",
+      "meaning": "explicit frames through ExecuteFrame / step"
+    },
+    {
+      "capability": "persistence.host",
+      "meaning": "performs Persistence Requests through the Storage Port"
+    },
+    {
+      "capability": "persistence.remote",
+      "meaning": "client of POST /api/runtime/persistence"
+    },
+    {
+      "capability": "persistence.endpoint",
+      "meaning": "server of POST /api/runtime/persistence: validation, scope and Application authorization policy"
+    },
+    {
+      "capability": "persistence.scope.named",
+      "meaning": "named Persistence Scope through IPersistenceScopeProvider"
+    }
+  ],
+  "load": {
+    "plan": "the Execution Plan of the Context is built from application.definition.json",
+    "initialState": "read once: Storage state.initial_read (backend) or the loader given by the Application (frontend)",
+    "reject": "a Load reject or a missing required capability does not start the Runtime: startup fails, no endpoint is published, the Application is told"
+  },
+  "frame": {
+    "entries": [
+      {
+        "capability": "runtime.frame_loop",
+        "environments": [
+          "browser"
+        ],
+        "entry": "one frame per display frame"
+      },
+      {
+        "capability": "runtime.http",
+        "environments": [
+          "dotnet"
+        ],
+        "entry": "POST /api/runtime/frame, GET /api/runtime/state"
+      },
+      {
+        "capability": "runtime.in_process",
+        "environments": [
+          "browser",
+          "dotnet"
+        ],
+        "entry": "ExecuteFrame(frameInput) / step(frameInput)"
+      }
+    ],
+    "order": "frames of one Instance are serialized",
+    "reject": "a frame reject keeps the Runtime State and discards its Requests"
+  },
+  "persistenceHost": {
+    "order": "after the frame commit, Requests run in Request Order through the Storage Port save / load",
+    "result": "Results are given to the Input Capture of the next frame",
+    "scope": "the Host builds the stored key of the Persistence Scope (application / named); the Storage treats it as opaque",
+    "remote": "a browser Host calls POST /api/runtime/persistence as a client"
+  },
+  "lifecycle": {
+    "state": "the Runtime State is transient and never written back to the Storage by the Host"
+  }
+}

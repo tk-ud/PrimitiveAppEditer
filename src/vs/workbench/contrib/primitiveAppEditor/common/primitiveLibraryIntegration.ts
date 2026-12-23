@@ -35,21 +35,10 @@ export interface IExecutionContextTarget {
 	readonly environment: string;
 	/** A Primitive Library Registry language (typescript | csharp | dart). */
 	readonly language: string;
-	/** Whether the Target's generated Runtime of this Context supplies a Persistence Host (Save / Load, 19. Host capability). */
-	readonly persistenceHost: boolean;
 }
 
 /** Execution Context -> what the Build Target supplies. A Context absent from the table is not defined by the Target. */
 export type BuildTargetExecutionContexts = Readonly<Record<string, IExecutionContextTarget>>;
-
-/**
- * PostgreSQL Web Application Output (19. Execution Context: Build Target resolution; 31. Persistence Host: both Contexts get a
- * Persistence Host): frontend = Next.js UI (browser / typescript), backend = C# API (dotnet / csharp).
- */
-export const postgresqlWebApplicationExecutionContexts: BuildTargetExecutionContexts = Object.freeze({
-	frontend: Object.freeze({ environment: 'browser', language: PrimitiveLibraryLanguage.TypeScript, persistenceHost: true }),
-	backend: Object.freeze({ environment: 'dotnet', language: PrimitiveLibraryLanguage.CSharp, persistenceHost: true }),
-});
 
 /** Function Executor Validate failure (the Build wraps it into the stage FunctionExecutor BuildValidationError). */
 export class PrimitiveLibraryIntegrationError extends Error {
@@ -121,9 +110,9 @@ function validateRegistry(registry: readonly IPrimitiveLibraryRegistryEntry[], r
 /**
  * Function Executor Validate (31. Primitive Library Integration), after Missing Definition / Registry Conformance: for every
  * included binding, `execution.contexts` is defined, each Context is defined by the Build Target, the (executor, language)
- * implementation exists, its environments contain the Context's environment, a Persistence Primitive's Context has a
- * Persistence Host, and a `function_output` consumer runs only in Contexts its producer also runs in. Every message names
- * binding / executor and, where they exist, context / language.
+ * implementation exists, its environments contain the Context's environment, and a `function_output` consumer runs only in
+ * Contexts its producer also runs in. Every message names binding / executor and, where they exist, context / language. The Host
+ * capabilities are validated by hostStorageIntegration.ts.
  */
 export function resolvePrimitiveLibraryIntegration(
 	bindings: readonly IFunctionBindingEntry[],
@@ -159,9 +148,6 @@ export function resolvePrimitiveLibraryIntegration(
 			}
 			if (!result.implementation.environments.includes(supplied.environment)) {
 				throw new PrimitiveLibraryIntegrationError(`${at}: incompatible environment '${supplied.environment}' (the implementation supports ${result.implementation.environments.join(' | ')})`);
-			}
-			if (persistenceOperationOf(executor) !== undefined && !supplied.persistenceHost) {
-				throw new PrimitiveLibraryIntegrationError(`${at}: host capability unavailable (the Build Target supplies no Persistence Host in this Context)`);
 			}
 			resolvedContexts.push(Object.freeze({ context, environment: supplied.environment, language: supplied.language, implementation: result.implementation }));
 		}
@@ -236,6 +222,16 @@ export function projectPrimitiveLibraryFiles(
 		return Object.freeze({ path: `${directory}${path.slice(path.lastIndexOf('/') + 1)}`, resource: path, content: resource.content });
 	});
 	return Object.freeze(files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/** The support source of `language` alone, for a Context whose Libraries need it without any used executor. */
+export function projectPrimitiveLibrarySupport(language: string, directory: string, resources: readonly IPrimitiveLibraryResource[] = primitiveLibraryResources): IPrimitiveLibraryOutputFile {
+	const path = supportResources[language];
+	const resource = resources.find(candidate => candidate.path === path);
+	if (!resource) {
+		throw new PrimitiveLibraryIntegrationError(`Library Resource '${path}' does not exist`);
+	}
+	return Object.freeze({ path: `${directory}${path.slice(path.lastIndexOf('/') + 1)}`, resource: path, content: resource.content });
 }
 
 /** Every Core Primitive executor (the Primitive Library Registry), for the generated collision check of Application Functions. */

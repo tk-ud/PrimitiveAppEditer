@@ -11,6 +11,13 @@
 		{ "id": "runtime-csharp", "version": "1.0.0", "sha256": "c4b1e5ae0a698b31ca92bf4cdc09164bf1c0aad4ae2ebebb782abcf4dd290791", "status": "active" },
 		{ "id": "renderer-projection-typescript", "version": "1.0.0", "sha256": "badcede69bf929a5d563d7c36fa12895b691af081f78951f7cdcdcb120c47f01", "status": "active" },
 		{ "id": "renderer-react", "version": "1.0.0", "sha256": "49028348bac997101177fb2a08ef0816a41a7661eb6e143c56ed41c5ad124e42", "status": "active" },
-		{ "id": "library-fetch", "version": "1.0.0", "sha256": "318e2e6e5bf335541c35d653a7d35c16091a66a2165c779ff65274a320936405", "status": "active" }
+		{ "id": "library-fetch", "version": "1.0.0", "sha256": "318e2e6e5bf335541c35d653a7d35c16091a66a2165c779ff65274a320936405", "status": "active" },
+		{ "id": "host-contract", "version": "1.0.0", "sha256": "9f61506ef355508691601a9c04e6b8082df3d51a5e32db85c715f08499525a78", "status": "active" },
+		{ "id": "storage-contract", "version": "1.0.0", "sha256": "a1231f44747bde29c98d707f8869dcea40618f887dddb29cdebab46c0ada4414", "status": "active" },
+		{ "id": "storage-port-csharp", "version": "1.0.0", "sha256": "6a24b61f5e6c22b95da3762aa4f441319cf9e919fdfdbcf50d3dbc9fcddbcebc", "status": "active" },
+		{ "id": "storage-postgresql-csharp", "version": "1.0.0", "sha256": "cfe9550ff386dcb872aba69e4c6c09911602e6c4c205f629502857544712d8cf", "status": "active" },
+		{ "id": "host-aspnetcore-csharp", "version": "1.0.0", "sha256": "847a295d83604e3f3a1b67e2d1578e66feed66ff2bf65b065b3e9aab381c8eac", "status": "active" },
+		{ "id": "host-browser-typescript", "version": "1.0.0", "sha256": "99254c9a6e77867001933b6f5ab8f8b9f8c00258931abfe6bff1cb6e59bbca39", "status": "active" },
+		{ "id": "library-fetch", "version": "1.1.0", "sha256": "92b2f3aca1b6e5a1a5ba628eb0a4d18c477012327a900b519afe48b8c7596c67", "status": "active" }
 	]
 }

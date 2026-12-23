@@ -9,7 +9,8 @@ import { compareLibraryVersions, ILibraryImplements, isLibraryId, LibraryRelease
 /**
  * Library Release Registry = the current version of every Contract and Library, what each Library implements and depends on,
  * and which Core sources its Release Artifact carries. Authority: Primitive App Editor Core (this file). The language /
- * framework Registries keep their own Authority; `symbols` and `environments` are read from them.
+ * framework and Host / Storage Registries keep their own Authority; `symbols`, `environments` and `external_dependencies` are read
+ * from them.
  */
 
 export interface IReleaseContractEntry {
@@ -50,6 +51,9 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 		// The Runtime Contract has no contract.ts: its data are the Runtime Conformance Vectors.
 		contract('runtime-contract', '1.0.0', ['runtimeLibrary/vectors/']),
 		contract('renderer-contract', '1.0.0', ['rendererLibrary/contract.json', 'rendererLibrary/vectors/']),
+		// The Persistence Host Conformance Vectors are part of host-contract (Host Storage Library 4.).
+		contract('host-contract', '1.0.0', ['hostLibrary/contract.json', 'hostLibrary/vectors/', 'runtimeLibrary/persistence-vectors/']),
+		contract('storage-contract', '1.0.0', ['storageLibrary/contract.json', 'storageLibrary/vectors/']),
 	]),
 	libraries: Object.freeze([
 		library({
@@ -80,6 +84,22 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 			id: 'renderer-react', kind: 'renderer', framework: 'react', version: '1.0.0',
 			implements: { contract: 'renderer-contract', version: '1.0.0' }, depends_on: { 'renderer-projection-typescript': '^1.0.0' }, resource: 'rendererLibrary/presentation/react',
 		}),
+		library({
+			id: 'storage-port-csharp', kind: 'storage', language: 'csharp', version: '1.0.0',
+			implements: { contract: 'storage-contract', version: '1.0.0' }, depends_on: {}, resource: 'storageLibrary/port/csharp',
+		}),
+		library({
+			id: 'storage-postgresql-csharp', kind: 'storage', language: 'csharp', version: '1.0.0',
+			implements: { contract: 'storage-contract', version: '1.0.0' }, depends_on: { 'storage-port-csharp': '^1.0.0' }, resource: 'storageLibrary/postgresql/csharp',
+		}),
+		library({
+			id: 'host-aspnetcore-csharp', kind: 'host', language: 'csharp', version: '1.0.0',
+			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'runtime-csharp': '^1.0.0', 'storage-port-csharp': '^1.0.0' }, resource: 'hostLibrary/aspnetcore/csharp',
+		}),
+		library({
+			id: 'host-browser-typescript', kind: 'host', language: 'typescript', version: '1.0.0',
+			implements: { contract: 'host-contract', version: '1.0.0' }, depends_on: { 'runtime-typescript': '^1.0.0' }, resource: 'hostLibrary/web/typescript',
+		}),
 	]),
 });
 
@@ -89,8 +109,13 @@ export interface IReleaseLibraryIdentity {
 	readonly kind: string;
 	readonly language?: string;
 	readonly framework?: string;
-	readonly environments: readonly string[];
+	/** Absent when the Registry has none (Storage). */
+	readonly environments?: readonly string[];
 	readonly symbols: readonly IReleaseSymbol[];
+	/** The dependencies the Registry declares; absent when it declares none itself. */
+	readonly depends_on?: readonly string[];
+	/** Absent when there is none. */
+	readonly external_dependencies?: Readonly<Record<string, string>>;
 }
 
 /** A Library Resource or Contract data file; `path` is relative to common/. */
@@ -131,6 +156,7 @@ export function buildRegisteredArtifact(registry: ILibraryReleaseRegistry, id: s
 	const descriptor: IReleaseDescriptor = {
 		id, kind: entry.kind, version: entry.version, language: entry.language, framework: entry.framework,
 		environments: identity.environments, implements: entry.implements, depends_on: entry.depends_on, symbols: identity.symbols,
+		external_dependencies: identity.external_dependencies,
 	};
 	return buildReleaseArtifact(descriptor, sourcesOf(context.librarySources, `${entry.resource}/`).map(artifactFile), sha256);
 }
@@ -194,6 +220,11 @@ export function validateLibraryReleaseRegistry(registry: ILibraryReleaseRegistry
 				if (entry[key] !== identity[key]) {
 					report(id, `${key} '${entry[key]}' differs from the existing Registry value '${identity[key]}'`);
 				}
+			}
+			const declared = identity.depends_on && [...identity.depends_on].sort().join(', ');
+			const released = Object.keys(entry.depends_on).sort().join(', ');
+			if (declared !== undefined && declared !== released) {
+				report(id, `depends_on '${released}' differs from the existing Registry value '${declared}'`);
 			}
 		}
 

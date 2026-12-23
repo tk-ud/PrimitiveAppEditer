@@ -10,7 +10,9 @@ import { join, resolve } from '../../../../../base/common/path.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { releaseContractSources, releaseLedgerSource } from '../../common/libraryRelease/libraryReleaseResources.js';
 import { primitiveContracts } from '../../common/primitiveLibrary/contract.js';
+import { hostCapabilities, hostContract } from '../../common/hostLibrary/contract.js';
 import { rendererCanvas, rendererContractErrors, rendererContracts } from '../../common/rendererLibrary/contract.js';
+import { stateAddressMembers, storageCapabilities, storageContractRules, storageOperations, storedKeyLength } from '../../common/storageLibrary/contract.js';
 
 /** common/ in the source tree (the test may run from out/, where only compiled JavaScript exists). */
 const common = resolve(FileAccess.asFileUri('vs/workbench/contrib/primitiveAppEditor/common').fsPath).replaceAll('\\', '/').replace('/out/vs/', '/src/vs/');
@@ -24,6 +26,8 @@ suite('Primitive App Editor - Library Release: drift check', () => {
 		const checked: readonly (readonly [string, unknown])[] = [
 			['primitiveLibrary/contract.json', { executors: primitiveContracts }],
 			['rendererLibrary/contract.json', { canvas: rendererCanvas, errors: rendererContractErrors, executors: rendererContracts }],
+			['hostLibrary/contract.json', { capabilities: Object.entries(hostCapabilities).map(([capability, meaning]) => ({ capability, meaning })), ...hostContract }],
+			['storageLibrary/contract.json', { capabilities: storageCapabilities.map(capability => ({ capability })), operations: storageOperations, storedKeyLength, stateAddressMembers, rules: storageContractRules }],
 		];
 		for (const [path, expected] of checked) {
 			const text = read(path);
@@ -35,8 +39,8 @@ suite('Primitive App Editor - Library Release: drift check', () => {
 
 	test('the embedded Contract data and Ledger equal the files', () => {
 		const paths = [
-			'primitiveLibrary/contract.json', 'rendererLibrary/contract.json',
-			...['primitiveLibrary/vectors', 'runtimeLibrary/vectors', 'rendererLibrary/vectors'].flatMap(directory => readdirSync(join(common, directory)).map(file => `${directory}/${file}`)),
+			'primitiveLibrary/contract.json', 'rendererLibrary/contract.json', 'hostLibrary/contract.json', 'storageLibrary/contract.json',
+			...['primitiveLibrary/vectors', 'runtimeLibrary/vectors', 'runtimeLibrary/persistence-vectors', 'rendererLibrary/vectors', 'hostLibrary/vectors', 'storageLibrary/vectors'].flatMap(directory => readdirSync(join(common, directory)).map(file => `${directory}/${file}`)),
 		].sort();
 		assert.deepStrictEqual(releaseContractSources.map(source => ({ ...source })), paths.map(path => ({ path, content: read(path) })), regenerate);
 		assert.strictEqual(releaseLedgerSource, read('libraryRelease/ledger.json'), regenerate);

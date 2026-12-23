@@ -180,10 +180,10 @@ try {
 		writeFileSync(join(outDir, path), content);
 	}
 	const host = files['ui/lib/function-runtime.ts'] ?? '';
-	step('Frontend Persistence Host generated: ui/lib/runtime/persistence.ts + the transport of ui/lib/function-runtime.ts (POST /api/runtime/persistence)',
-		files['ui/lib/runtime/persistence.ts'] !== undefined && host.includes('persistence: persistenceTransport(options.init)') && host.includes(PERSISTENCE));
-	step('Backend Persistence Host generated (api/PersistenceHost/, api/RuntimePersistence.cs, POST /api/runtime/persistence in Program.cs)',
-		files['api/PersistenceHost/PostgresqlPersistenceHost.cs'] !== undefined && files['api/RuntimePersistence.cs'] !== undefined && (files['api/Program.cs'] ?? '').includes(`app.MapPost("${PERSISTENCE}"`));
+	step('Frontend Persistence Host generated: ui/lib/primitive-host/persistence.ts, bound by ui/lib/function-runtime.ts (POST /api/runtime/persistence)',
+		(files['ui/lib/primitive-host/persistence.ts'] ?? '').includes(PERSISTENCE) && host.includes('persistence: createPersistenceTransport(API_BASE, options.init)'));
+	step('Backend Persistence Host generated (api/PrimitiveHost/ with POST /api/runtime/persistence, api/PrimitiveStorage/, composed by api/Program.cs)',
+		files['api/PrimitiveStorage/PostgreSql/PostgreSqlStorage.cs'] !== undefined && (files['api/PrimitiveHost/PrimitiveHost.cs'] ?? '').includes(`MapPost("${PERSISTENCE}"`) && (files['api/Program.cs'] ?? '').includes('app.MapPrimitiveHost();'));
 	const applicationCode = Object.keys(files).filter(path => path.startsWith('ui/app/persistence-check/') || path.startsWith('ui/application/') || path.startsWith('api/Application/')).map(path => files[path]).join('\n');
 	step('Application code has no hand-written Core Storage / Persistence Host (no Save Data SQL, endpoint call or browser storage)',
 		applicationCode.length > 0 && !/savedata|registry|INSERT|UPSERT|runtime\/persistence|localStorage\.setItem|indexedDB|Npgsql/i.test(applicationCode));

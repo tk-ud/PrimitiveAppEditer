@@ -37,8 +37,8 @@ const now = () => new Date(NOW);
 const address = (column: string) => ({ table_uuid: TABLE, row_uuid: ROW, column_uuid: column });
 
 const RENDERER = ['renderer-projection-typescript', 'renderer-react'];
-const FRONTEND = ['primitive-typescript', 'runtime-typescript'];
-const BACKEND = ['primitive-csharp', 'runtime-csharp'];
+const FRONTEND = ['primitive-typescript', 'runtime-typescript', 'host-browser-typescript'];
+const BACKEND = ['primitive-csharp', 'runtime-csharp', 'host-aspnetcore-csharp', 'storage-port-csharp', 'storage-postgresql-csharp'];
 
 interface IProjectOptions {
 	readonly contexts?: readonly string[];
@@ -100,7 +100,7 @@ const releases = buildBundledReleases();
 /** The Lock of `ids` at the bundled versions, with `edit` applied to its JSON. */
 function lockOf(ids: readonly string[], edit: (lock: { contracts: Record<string, { version: string; sha256: string }>; libraries: Record<string, { version: string; sha256: string }> }) => void = () => { }): string {
 	const entry = (id: string) => [id, { version: releases.get(id)!.version, sha256: releases.get(id)!.sha256 }];
-	const lock = { schema: 1, contracts: Object.fromEntries(['function-contract', 'runtime-contract', 'renderer-contract'].map(entry)), libraries: Object.fromEntries(ids.map(entry)) };
+	const lock = { schema: 1, contracts: Object.fromEntries(['function-contract', 'runtime-contract', 'renderer-contract', 'host-contract', 'storage-contract'].map(entry)), libraries: Object.fromEntries(ids.map(entry)) };
 	edit(lock);
 	return JSON.stringify(lock);
 }
@@ -128,14 +128,14 @@ suite('Primitive App Editor - Library Version Integration (Library Release 7.1)'
 
 	test('no Lock: library.lock.json records the integrated Libraries and their Contracts at the bundled versions', () => {
 		const cases: [IProjectOptions, string[], string[]][] = [
-			[{}, ALL, ['function-contract', 'renderer-contract', 'runtime-contract']],
-			[{ contexts: ['backend'], renderer: false }, [...BACKEND, ...RENDERER], ['function-contract', 'renderer-contract', 'runtime-contract']],
-			[{ contexts: ['frontend'], renderer: false }, [...FRONTEND, ...RENDERER], ['function-contract', 'renderer-contract', 'runtime-contract']],
+			[{}, ALL, ['function-contract', 'host-contract', 'renderer-contract', 'runtime-contract', 'storage-contract']],
+			[{ contexts: ['backend'], renderer: false }, [...BACKEND, ...RENDERER], ['function-contract', 'host-contract', 'renderer-contract', 'runtime-contract', 'storage-contract']],
+			[{ contexts: ['frontend'], renderer: false }, [...FRONTEND, ...RENDERER], ['function-contract', 'host-contract', 'renderer-contract', 'runtime-contract']],
 			// The Frontend Runtime (empty Plan) of a Renderer Binding, and its dependency.
-			[{ contexts: [] }, [...FRONTEND, ...RENDERER], ['function-contract', 'renderer-contract', 'runtime-contract']],
+			[{ contexts: [] }, [...FRONTEND, ...RENDERER], ['function-contract', 'host-contract', 'renderer-contract', 'runtime-contract']],
 			[{ contexts: [], renderer: false }, RENDERER, ['renderer-contract']],
-			// The C# Persistence Host that serves a frontend Save is not a registered Library.
-			[{ contexts: ['frontend'], renderer: false, save: true }, [...FRONTEND, ...RENDERER], ['function-contract', 'renderer-contract', 'runtime-contract']],
+			// The backend Host and Storage perform a frontend Save.
+			[{ contexts: ['frontend'], renderer: false, save: true }, ALL, ['function-contract', 'host-contract', 'renderer-contract', 'runtime-contract', 'storage-contract']],
 		];
 		for (const [options, libraries, contracts] of cases) {
 			const lock = outputLock(project(options));
@@ -150,12 +150,14 @@ suite('Primitive App Editor - Library Version Integration (Library Release 7.1)'
 	});
 
 	test('the recorded Libraries are the ones whose sources the Output carries', () => {
-		for (const options of [{}, { contexts: ['backend'], renderer: false }, { contexts: ['frontend'], renderer: false }, { contexts: [], renderer: false }] satisfies IProjectOptions[]) {
+		for (const options of [{}, { contexts: ['backend'], renderer: false }, { contexts: ['frontend'], renderer: false }, { contexts: [], renderer: false }, { contexts: ['frontend'], renderer: false, save: true }] satisfies IProjectOptions[]) {
 			const result = project(options);
 			const has = (directory: string) => result.files.some(file => file.path.startsWith(directory));
 			const carried = [
 				['ui/lib/primitive-library/', 'primitive-typescript'], ['ui/lib/runtime/', 'runtime-typescript'], ['api/PrimitiveLibrary/', 'primitive-csharp'],
 				['api/RuntimeCore/', 'runtime-csharp'], ['ui/lib/renderer-library/projection/', 'renderer-projection-typescript'], ['ui/lib/renderer-library/react/', 'renderer-react'],
+				['ui/lib/primitive-host/', 'host-browser-typescript'], ['api/PrimitiveHost/', 'host-aspnetcore-csharp'],
+				['api/PrimitiveStorage/Port/', 'storage-port-csharp'], ['api/PrimitiveStorage/PostgreSql/', 'storage-postgresql-csharp'],
 			].filter(([directory]) => has(directory)).map(([, id]) => id);
 			assert.deepStrictEqual([...outputLock(result).libraries.keys()], carried.sort(), JSON.stringify(options));
 		}
@@ -238,6 +240,7 @@ suite('Primitive App Editor - Library Version Integration (Library Release 7.1)'
 	test('a Registry / Ledger diagnostic rejects', () => {
 		validateBundledLibraryVersions();
 		assert.match(String(thrown(() => validateBundledLibraryVersions([{ id: 'primitive-csharp', message: 'raise the version' }]))), /Library Release Registry \/ Ledger Validate: primitive-csharp: raise the version/);
+		assert.match(String(thrown(() => validateBundledLibraryVersions([], [{ id: 'host-x', message: 'dependency cycle' }]))), /Host \/ Storage Library Registry Validate: host-x: dependency cycle/);
 	});
 
 	test('an unresolvable Binding is still rejected by Function Executor Validate', () => {
@@ -261,7 +264,7 @@ suite('Primitive App Editor - Library Version Integration (Library Release 7.1)'
 		const node = state(model);
 		assert.strictEqual(node.attrs?.['data-pae-state'], 'lock-not-selected');
 		assert.match(node.children![0].text!, /not selected \(the bundled versions are used\)/);
-		assert.deepStrictEqual(node.children![1].children!.map(child => child.attrs?.['data-pae-item']).slice(0, 4), ['function-contract', 'runtime-contract', 'renderer-contract', 'primitive-typescript']);
+		assert.deepStrictEqual(node.children![1].children!.map(child => child.attrs?.['data-pae-item']).slice(0, 6), ['function-contract', 'runtime-contract', 'renderer-contract', 'host-contract', 'storage-contract', 'primitive-typescript']);
 
 		for (const withTemplate of [false, true]) {
 			const rejected = new BuildExportConfigurationModel(authoring({ lock: lockOf(ALL, lock => { lock.libraries['primitive-csharp'].version = '9.0.0'; }) }), createDeployTemplateRegistry([]));

@@ -436,14 +436,13 @@ suite('Primitive App Editor - Host Library: browser Host, sources', () => {
 		}
 	});
 
-	test('the Library keeps the contract of the Host the Build outputs until the Build uses this Library', () => {
+	test('the Library keeps the contract of the Host that runtime-typescript 1.0.0 publishes', () => {
 		const code = (path: string) => withoutComments(read(path)).split('\n').filter(line => !line.startsWith('import ')).join('\n');
 		const wait = '\t\twhile (this.inFlight) {\n\t\t\tawait this.inFlight;\n\t\t}\n\t\tconst persistence = this.takePersistence();';
 		const host = code(`${directory}/host.ts`);
 		assert.ok(host.includes(wait));
 		assert.strictEqual(host.replace(wait, '\t\tawait this.settled();\n\t\tconst persistence = this.takePersistence();'), code('runtimeLibrary/typescript/host.ts'));
 		assert.ok(code(`${directory}/persistence.ts`).startsWith(code('runtimeLibrary/typescript/persistence.ts')));
-		const generated = read('generatedFunctionRuntime.ts');
-		assert.ok(generated.includes(`RUNTIME_PERSISTENCE_ENDPOINT = '${PERSISTENCE_ENDPOINT}'`));
+		assert.strictEqual(PERSISTENCE_ENDPOINT, '/api/runtime/persistence');
 	});
 });

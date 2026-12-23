@@ -12,11 +12,13 @@ import { createAssetManifest, IAssetContextLayout, IAssetProjection, IApplicatio
 import { EnumRegistryIndex } from './enumRegistry.js';
 import { projectRelationDefinitions } from './relationRegistry.js';
 import { isEnumRegistryColumn, ITableRegistryColumn } from './tableRegistry.js';
-import { generatedPersistenceContexts, generatedRuntimeContexts, IGeneratedRuntimeContexts, projectGeneratedRuntimeFiles, RUNTIME_PERSISTENCE_ENDPOINT } from './generatedFunctionRuntime.js';
+import { backendHostProgram, IBackendHostProgram, projectGeneratedRuntimeFiles } from './generatedFunctionRuntime.js';
+import { executionContextsOf, integratedHostContexts, resolveBuildTarget } from './hostStorageIntegration.js';
 import { buildTargetRendererTargets, projectRendererLibraryFiles, rendererPresentationImports, serializeUiPage, serializeUiRenderers, usedCoreRendererExecutors, WEB_PROGRAM_UI_PAGE_FILE, WEB_PROGRAM_UI_RENDERERS_FILE } from './rendererLibraryIntegration.js';
+import { PrimitiveLibraryLanguage } from './primitiveLibrary/registry.js';
 import { rendererLibraryRegistry } from './rendererLibrary/registry.js';
 import { integratedLibraryVersions, LIBRARY_LOCK_OUTPUT_FILE, resolveIntegratedLibraries, serializeIntegratedLibraryLock } from './libraryVersionIntegration.js';
-import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, postgresqlWebApplicationExecutionContexts, projectPrimitiveLibraryFiles, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
+import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, projectPrimitiveLibraryFiles, projectPrimitiveLibrarySupport, resolvePrimitiveLibraryIntegration } from './primitiveLibraryIntegration.js';
 
 /**
  * ```text
@@ -1094,87 +1096,6 @@ public static class ApplicationModules
 }
 `;
 
-const BACKEND_RUNTIME_LOAD = `// Generated Function Runtime (backend): Load the default Runtime Instance (backend Plan + PostgreSQL Initial State) before any
-// endpoint is served. A Load reject stops the startup and logs the binding uuids and the reason.
-try
-{
-\tawait app.Services.GetRequiredService<BackendRuntimeHost>().LoadAsync(CancellationToken.None);
-}
-catch (Exception e)
-{
-\tvar bindings = e is RuntimeLibraryException reject ? string.Join(", ", reject.Bindings) : string.Empty;
-\tConsole.Error.WriteLine($"Generated Function Runtime (backend): Load rejected [bindings: {bindings}]: {e.Message}");
-\tEnvironment.ExitCode = 1;
-\treturn;
-}
-`;
-
-const BACKEND_RUNTIME_ENDPOINTS = `// Generated Function Runtime (backend): one frame of the default Runtime Instance per request (time is given by the Host).
-app.MapPost("/api/runtime/frame", async (HttpRequest request, BackendRuntimeHost runtime, CancellationToken cancellation) =>
-{
-\tJsonNode? body;
-\ttry
-\t{
-\t\tbody = await JsonNode.ParseAsync(request.Body, cancellationToken: cancellation);
-\t}
-\tcatch (JsonException e)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid frame request body.", detail: e.Message);
-\t}
-\tif (BackendRuntimeHost.ValidateFrameRequest(body) is { } invalid)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid frame request body.", detail: invalid);
-\t}
-\ttry
-\t{
-\t\treturn Results.Text(runtime.ExecuteFrame(body!.AsObject()).ToJson().ToJsonString(), "application/json");
-\t}
-\tcatch (RuntimeLibraryException e) when (e.Kind == RuntimeRejectKind.Frame)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Frame rejected.", detail: e.Message,
-\t\t\textensions: new Dictionary<string, object?> { ["bindings"] = e.Bindings });
-\t}
-});
-
-// Generated Function Runtime (backend): the Runtime State of the default Instance (never written back to PostgreSQL).
-app.MapGet("/api/runtime/state", (BackendRuntimeHost runtime) => Results.Text(runtime.Instance.State.ToJsonString(), "application/json"));
-
-`;
-
-/**
- * 31. Persistence Host: Frontend Persistence Host endpoint. The whole batch is validated before any Storage Operation (400,
- * Storage unchanged); the Persistence Scope comes only from the Application's IPersistenceScopeProvider (named mode without a
- * scope -> 403, Storage unchanged; a body / header scope is never read). No authorization metadata of its own: the Application
- * authorization policy applies. The Results are returned in Request order.
- */
-const PERSISTENCE_ENDPOINT = `// Frontend Persistence Host endpoint (31. Persistence Host): the frontend Runtime's Persistence Requests, performed in order.
-app.MapPost("${RUNTIME_PERSISTENCE_ENDPOINT}", async (HttpContext context, RuntimePersistence persistence, CancellationToken cancellation) =>
-{
-\tJsonNode? body;
-\ttry
-\t{
-\t\tbody = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: cancellation);
-\t}
-\tcatch (JsonException e)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid persistence request body.", detail: e.Message);
-\t}
-\tif (persistence.ValidateFrontendRequests(body, out var requests) is { } invalid)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid persistence request body.", detail: invalid);
-\t}
-\tvar scope = persistence.ScopeOf(context);
-\tif (!scope.IsResolved)
-\t{
-\t\treturn Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Persistence Scope is not available.",
-\t\t\tdetail: "The Application's IPersistenceScopeProvider gave no valid scope for this request; no Storage Operation was performed.");
-\t}
-\tvar outcome = persistence.Host.Perform(requests, scope);
-\treturn Results.Text(new JsonObject { ["results"] = new JsonArray(outcome.Results.Select(result => (JsonNode?)result).ToArray()) }.ToJsonString(), "application/json");
-});
-
-`;
-
 /**
  * `api/SchemaMigration.cs` (31. PostgreSQL Schema Migration): the Migration Runner (`migrate --plan | --apply | --adopt <seq>` through
  * the existing ENTRYPOINT) and the Schema Version Check of the serving API. It reads the releases this Output carries
@@ -1706,17 +1627,15 @@ public static class SchemaMigration
 `;
 
 /**
- * `api/Program.cs`. With a backend generated Function Runtime (31. Generated Function Runtime: Backend Runtime Host) the default
- * Runtime Instance is Loaded before any endpoint is served (a Load reject stops the startup) and the frame / state endpoints are
- * mapped; they carry no authorization metadata of their own, so the Application policy applies to them. With a Save / Load
- * Binding (31. Persistence Host) RuntimePersistence is registered (Persistence Scope Mode logged at startup) and, for the frontend
- * Context, POST /api/runtime/persistence is mapped under the same policy.
+ * `api/Program.cs`. When the backend Host runs (31. Generated Function Runtime, 31. Persistence Host) it is registered with its Storage,
+ * Loaded before any endpoint is served (a reject stops the startup), and its endpoints are mapped. They carry no authorization metadata
+ * of their own, so the Application policy applies to them.
  */
-const programCs = (backendRuntime: boolean, persistence: IGeneratedRuntimeContexts) => `using System.Reflection;
+const programCs = (host: IBackendHostProgram) => `using System.Reflection;
 using System.Text.Json;
-${backendRuntime || persistence.frontend ? 'using System.Text.Json.Nodes;\n' : ''}using ${API_NAMESPACE};
+using ${API_NAMESPACE};
 using Npgsql;
-${backendRuntime ? 'using PrimitiveAppEditor.RuntimeLibrary;\n' : ''}
+${host.usings}
 // 31. PostgreSQL Schema Migration: 'migrate --plan | --apply | --adopt <seq>' runs the Migration Runner instead of the server
 // (docker compose -f <compose file> run --rm api migrate ...). Nothing runs it automatically.
 if (args.Length > 0 && args[0] == "migrate")
@@ -1735,7 +1654,7 @@ builder.Services.AddSingleton<TableRuntime>();
 builder.Services.AddSingleton<FunctionRuntime>();
 // Asset Resource Integration: Asset UUID -> the Asset Resource in the publish output (no Asset HTTP endpoint is generated).
 builder.Services.AddSingleton<IAssetResolver>(services => new AssetResolver(AppContext.BaseDirectory, services.GetRequiredService<ApplicationDefinition>()));
-${persistence.frontend || persistence.backend ? '// Persistence Host (31.): PostgreSQL Save Data Storage; named Persistence Scope when an Application Module registers IPersistenceScopeProvider.\nbuilder.Services.AddSingleton<RuntimePersistence>();\n' : ''}${backendRuntime ? 'builder.Services.AddSingleton<BackendRuntimeHost>();\n' : ''}ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
+${host.services}ApplicationModules.AddApplicationFunctions(builder.Services, applicationAssembly);
 // Authentication / Authorization Extension: only the framework services the pipeline below needs. No scheme, default
 // or policy is chosen here; with no Application registration every endpoint stays anonymous.
 builder.Services.AddAuthentication();
@@ -1764,7 +1683,7 @@ if (await SchemaVersionCheck.RunAsync(app.Services.GetRequiredService<NpgsqlData
 \tEnvironment.ExitCode = 1;
 \treturn;
 }
-${persistence.frontend || persistence.backend ? '// Persistence Host (31.): the Persistence Scope Mode of this Deploy (decided by the Application Module registrations).\nConsole.WriteLine(app.Services.GetRequiredService<RuntimePersistence>().ModeNote);\n' : ''}${backendRuntime ? BACKEND_RUNTIME_LOAD : ''}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
+${host.load}// Middleware order: CORS -> authentication -> authorization -> endpoints. A CORS preflight (OPTIONS) is answered by
 // CORS before authorization; generated endpoints carry no AllowAnonymous / authorization metadata of their own, so the
 // Application policy applies to them and to Application endpoints alike.
 app.UseCors();
@@ -1839,7 +1758,7 @@ app.MapPost("/api/functions/{binding}", async (string binding, JsonElement input
 \t};
 });
 
-${backendRuntime ? BACKEND_RUNTIME_ENDPOINTS : ''}${persistence.frontend ? PERSISTENCE_ENDPOINT : ''}foreach (var module in applicationModules)
+${host.endpoints}foreach (var module in applicationModules)
 {
 \tmodule.MapEndpoints(app);
 }
@@ -2019,12 +1938,14 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 	const application = createApplicationCodeFiles(output);
 	// 31. Primitive Library Integration (already validated by Function Executor Validate): the Library implementations of the
 	// used executors per Execution Context, copied from the Library Resource.
-	const resolved = resolvePrimitiveLibraryIntegration(output.definition.binding.functions, output.definition.schema.functions, postgresqlWebApplicationExecutionContexts);
+	const { functions } = output.definition.schema;
+	const bindings = output.definition.binding.functions;
+	const target = resolveBuildTarget(POSTGRESQL_WEB_APPLICATION_OUTPUT);
+	const resolved = resolvePrimitiveLibraryIntegration(bindings, functions, executionContextsOf(target));
 	const library = [
 		...projectPrimitiveLibraryFiles(resolved, 'backend', PRIMITIVE_LIBRARY_API_DIRECTORY),
 		...projectPrimitiveLibraryFiles(resolved, 'frontend', PRIMITIVE_LIBRARY_UI_DIRECTORY),
 	];
-	// 31. Generated Function Runtime: the Runtime Library and the generated Runtime Host of each Context with a Binding in the Build.
 	const definition = serializeDefinition(output, schema);
 	// 31. Renderer Library Integration: the Renderer Bindings are frontend consumers of the Frontend Runtime Host state, so the UI
 	// carries the Runtime (an empty Plan when no Function Binding runs in the frontend) and the used Core executors' Library sources.
@@ -2034,12 +1955,15 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 	const hasRendererBindings = rendererBindings.length > 0;
 	const coreExecutors = usedCoreRendererExecutors(renderers, rendererBindings);
 	const rendererLibrary = projectRendererLibraryFiles(coreExecutors, rendererTarget);
-	const runtime = projectGeneratedRuntimeFiles(resolved, definition, hasRendererBindings);
+	// 31. Generated Function Runtime / 31. Persistence Host: the Runtime, Host and Storage Libraries of each Context whose Host runs.
+	const hosts = integratedHostContexts({ bindings, functions, rendererBindings, rendererEnvironment: rendererTarget.environment }, target);
+	const runtime = projectGeneratedRuntimeFiles(resolved, definition, hosts);
+	if (hosts.some(({ host }) => host.language === PrimitiveLibraryLanguage.CSharp) && !library.some(({ path }) => path.startsWith(PRIMITIVE_LIBRARY_API_DIRECTORY))) {
+		// The backend Host serves a frontend Save / Load only: its Runtime Library still needs the support source.
+		library.push(projectPrimitiveLibrarySupport(PrimitiveLibraryLanguage.CSharp, PRIMITIVE_LIBRARY_API_DIRECTORY));
+	}
 	// 31. Library Version Integration: the bundled versions of the Libraries integrated above and of their Contracts.
-	const integrated = resolveIntegratedLibraries({
-		bindings: output.definition.binding.functions, functions: output.definition.schema.functions, renderers, rendererBindings,
-		contexts: postgresqlWebApplicationExecutionContexts, rendererTarget,
-	});
+	const integrated = resolveIntegratedLibraries({ bindings, functions, renderers, rendererBindings, target, rendererTarget });
 	const files: IWebProgramFile[] = [
 		{ path: WEB_PROGRAM_DEFINITION_FILE, content: definition },
 		{ path: LIBRARY_LOCK_OUTPUT_FILE, content: serializeIntegratedLibraryLock(integratedLibraryVersions(integrated)) },
@@ -2051,7 +1975,7 @@ export const webProgramApplicationOutputProjection: ApplicationOutputProjection<
 		{ path: 'api/FunctionRuntime.cs', content: functionRuntimeCs(resolved) },
 		{ path: 'api/ApplicationModule.cs', content: APPLICATION_MODULE_CS },
 		{ path: WEB_PROGRAM_API_SCHEMA_MIGRATION_FILE, content: SCHEMA_MIGRATION_CS },
-		{ path: 'api/Program.cs', content: programCs(generatedRuntimeContexts(resolved).backend, generatedPersistenceContexts(resolved)) },
+		{ path: 'api/Program.cs', content: programCs(backendHostProgram(resolved, hosts)) },
 		{ path: 'ui/package.json', content: uiPackageJson(output.program.dependencies) },
 		{ path: 'ui/tsconfig.json', content: UI_TSCONFIG },
 		{ path: 'ui/next.config.mjs', content: UI_NEXT_CONFIG },

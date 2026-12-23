@@ -25,10 +25,10 @@ import { createRuntimeState, IRuntimeState, setRuntimeEntity } from '../../../sr
 import { createSchemaSnapshot, prepareSchemaRelease, SchemaReleaseRecordMode } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/schemaRelease.js';
 import { createTableRegistryEntry, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
 
-// Persistence Host Conformance Vectors through the generated endpoint (persistence-vectors-check.ts): the typescript Runtime Library
-// batch (the Frontend Persistence Host of ui/lib/runtime/) and the Host-independent comparison of the vectors.
+// Persistence Host Conformance Vectors through the generated endpoint (persistence-vectors-check.ts): the batch of the
+// browser Host Library (the Frontend Persistence Host of ui/lib/primitive-host/) and the Host-independent comparison of the vectors.
 export { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
-export { performPersistenceBatch } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/typescript/persistence.js';
+export { performPersistenceBatch } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/hostLibrary/web/typescript/persistence.js';
 export { checkPersistenceHostConformanceVectorFile, comparePersistenceHostConformanceResults, comparePersistenceHostConformanceStorage, uncoveredPersistenceHostConformanceCases } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/persistenceHostConformance.js';
 
 export const PLAYER = '00000000-0000-4000-8000-0000000000a1';
@@ -573,7 +573,7 @@ public sealed class UserScope : IPersistenceScopeProvider
 }
 `;
 
-function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding[] = [], workingDirectoryPaths: readonly string[] = []): IBuildAuthoringData {
+function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding[] = [], workingDirectoryPaths: readonly string[] = [], contexts: readonly string[] = ['backend', 'frontend']): IBuildAuthoringData {
 	const now = () => new Date(NOW);
 	const columns = [
 		[PERSISTENCE_DATA, 'data', TableColumnKind.Json], [PERSISTENCE_SAVED, 'saved', TableColumnKind.Bool], [PERSISTENCE_LOADED, 'loaded', TableColumnKind.Json],
@@ -600,7 +600,7 @@ function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding
 			...vectorBindings.map((vector, i) => vector.operation === 'save'
 				? binding(vector.binding_uuid, 4 + i, PERSISTENCE_SAVE_FN, 'input', ['frontend'], vector.key, { data: { source: 'state', address: at(PERSISTENCE_DATA) } }, PERSISTENCE_FRONTEND_SAVED)
 				: binding(vector.binding_uuid, 4 + i, PERSISTENCE_LOAD_FN, 'event', ['frontend'], vector.key, {}, PERSISTENCE_FRONTEND_LOADED)),
-		],
+		].filter(({ execution }) => execution.contexts!.some(context => contexts.includes(context))),
 		dependencies: [], renderers: [], rendererBindings: [], assets: [],
 		rawData: [{ table_uuid: PERSISTENCE_TABLE, rows: [{ uuid: PERSISTENCE_ROW, values: { [PERSISTENCE_DATA]: PERSISTENCE_SEED_DATA, [PERSISTENCE_SAVED]: false, [PERSISTENCE_FRONTEND_SAVED]: false } }] }],
 		workingDirectoryPaths: [...workingDirectoryPaths], executorCatalog: createFunctionPrimitiveExecutorCatalog(),
@@ -609,9 +609,10 @@ function persistenceAuthoring(vectorBindings: readonly IPersistenceVectorBinding
 
 /**
  * The Application Output (+ Deploy Scaffold) of the Save / Load fixture: Save / Load Bindings in the backend Context (bound to the
- * backend Runtime Instances) and in the frontend Context (served by POST /api/runtime/persistence). path -> content.
+ * backend Runtime Instances) and in the frontend Context (served by POST /api/runtime/persistence), or only those of `contexts`.
+ * path -> content.
  */
-export function buildPersistenceFiles(vectorBindings: readonly IPersistenceVectorBinding[] = [], applicationCode = false): Record<string, string> {
+export function buildPersistenceFiles(vectorBindings: readonly IPersistenceVectorBinding[] = [], applicationCode = false, contexts?: readonly string[]): Record<string, string> {
 	const sources = applicationCode ? persistenceWorkingDirectory() : {};
 	const configuration = {
 		build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
@@ -621,7 +622,7 @@ export function buildPersistenceFiles(vectorBindings: readonly IPersistenceVecto
 		output_path: 'build/out',
 		deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
 	};
-	const data = persistenceAuthoring(vectorBindings, Object.keys(sources).sort());
+	const data = persistenceAuthoring(vectorBindings, Object.keys(sources).sort(), contexts);
 	const baseline = prepareSchemaRelease(undefined, createSchemaSnapshot(data.tables, data.enums), { mode: SchemaReleaseRecordMode.Build }, { uuid: '00000000-0000-4000-8000-0000000005e1', createdAt: '2026-12-16T00:00:00.000Z' }).release;
 	const { result, scaffold } = projectDeployScaffold({ ...data, schemaReleases: [baseline], latestSchemaRelease: baseline }, configuration, createDeployTemplateRegistry(), []);
 	const files: Record<string, string> = {};

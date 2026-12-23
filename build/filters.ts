@@ -105,7 +105,7 @@ export const indentationFilter = Object.freeze<string[]>([
 	'!product.overrides.json',
 	'!src/vs/platform/endpoint/common/licenseAgreement.ts',
 	// generated Release Artifact contents: 2 space indent (docs/primitive-app-editor/Library Release.md 5.2)
-	'!src/vs/workbench/contrib/primitiveAppEditor/common/{primitiveLibrary,rendererLibrary}/contract.json',
+	'!src/vs/workbench/contrib/primitiveAppEditor/common/{primitiveLibrary,rendererLibrary,hostLibrary,storageLibrary}/contract.json',
 
 	// except specific folders
 	'!test/automation/out/**',

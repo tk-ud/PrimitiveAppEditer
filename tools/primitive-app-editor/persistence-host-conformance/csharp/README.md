@@ -1,8 +1,8 @@
 # Persistence Host Conformance - C# Host runner (build.persistence-host-backend)
 
 Runs every case of `src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLibrary/persistence-vectors/*.json` (§31 Persistence Host
-Conformance Vectors) against the PostgreSQL Persistence Host (`runtimeLibrary/csharpPersistenceHost/`, the file the Build copies to
-`api/PersistenceHost/`) on a **real PostgreSQL**, as specified by `docs/primitive-app-editor/App Editer.md` §31 Persistence Host.
+Conformance Vectors) against the PostgreSQL Persistence Host (`runtimeLibrary/csharpPersistenceHost/`, superseded by
+`storage-postgresql-csharp` + `host-aspnetcore-csharp`, which the Build outputs since library.host-storage-build-integration) on a **real PostgreSQL**, as specified by `docs/primitive-app-editor/App Editer.md` §31 Persistence Host.
 Cases are never rewritten or skipped and there are no Host-specific expectations (same comparison as the Editor Host runner
 `test/node/persistenceHostConformance.test.ts`).
 

@@ -203,8 +203,9 @@ suite('Primitive App Editor - Renderer Library Integration (31. Renderer Library
 		assert.ok(file(result, 'ui/application.definition.json').length > 0);
 		const host = file(result, 'ui/lib/function-runtime.ts');
 		assert.ok(!host.includes('./primitive-library/'), 'no frontend Primitive');
-		assert.ok(host.includes('for (const row of initialStateRows(definition)) {'));
-		assert.ok(host.includes('.bindings.renderers ?? [];') && host.includes('add(bound.address.table_uuid, bound.address.row_uuid, [binding.uuid]);'));
+		assert.ok(host.includes('return loadBrowserHost({'));
+		const load = file(result, 'ui/lib/primitive-host/load.ts');
+		assert.ok(load.includes('for (const row of initialStateRows(options.definition, definition)) {') && load.includes('for (const renderer of list(sections.renderers).filter(isRecord)) {'));
 		const page = file(result, 'ui/app/page.tsx');
 		assert.match(page, /^'use client';/);
 		assert.ok(page.includes('loadFrontendRuntime().then(') && page.includes('<RendererCanvas host={host} />') && page.includes('applicationRoutes.map'));

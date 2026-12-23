@@ -2,7 +2,7 @@
  *  Primitive App Editor - Persistence Host Conformance Vectors through the generated endpoint (build.persistence-host-frontend)
  *  Specification: App Editer.md 31. Persistence Host (Verification: Persistence Host Conformance Vectors, Frontend Persistence Host).
  *  The typescript runner: every case of runtimeLibrary/persistence-vectors/*.json is executed by the Frontend Persistence Host of the
- *  typescript Runtime Library (performPersistenceBatch, the batch the generated ui/lib/runtime/ sends) through POST
+ *  browser Host Library (performPersistenceBatch, the batch ui/lib/primitive-host/ sends) through POST
  *  /api/runtime/persistence of the generated api/ project on a real PostgreSQL. No case is rewritten or skipped and there is no
  *  Host-specific expectation:
  *    - each case runs on a fresh Storage (registry.current / logs.savedata emptied, then the case's initial rows inserted);

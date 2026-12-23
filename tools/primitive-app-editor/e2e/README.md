@@ -28,8 +28,8 @@ to the API. `PAE_E2E_CHROMIUM` may name a preinstalled Chromium executable (CI i
 
 The fixture adds the table `runtime_check` and, in `execution.contexts` `[frontend, backend]`, an input-triggered overlay binding
 (`input 'boost' -> base`) and a `function_output` chain (`3 x base -> chained` overwrite, `0.5 x chain -> accum` overlay, with its
-`function_dependency`). The Build emits the typescript / csharp Runtime Library (`ui/lib/runtime/`, `api/RuntimeCore/`) and the
-generated Hosts (`ui/lib/function-runtime.ts`, `api/BackendRuntime.cs`); the fixture's Application code (`/runtime-check`) only calls
+`function_dependency`). The Build emits the typescript / csharp Runtime Library (`ui/lib/runtime/`, `api/RuntimeCore/`), the
+Host / Storage Libraries (`ui/lib/primitive-host/`, `api/PrimitiveHost/`, `api/PrimitiveStorage/`) and their composition (`ui/lib/function-runtime.ts`, `api/Program.cs`); the fixture's Application code (`/runtime-check`) only calls
 `loadFrontendRuntime()` and the Host contract (`step` / `setInput` / `setProgress` / `start` / `stop` / `onFrame`), never a Plan,
 Source Resolve or Target Merge. With the Editor not running, the harness
 
@@ -81,7 +81,7 @@ only after the image's init phase (DDL / Seed) has finished.
 
 Persistence Host Conformance Vectors through the endpoint (build.persistence-host-frontend, `persistence-vectors-check.ts`): every case
 of `runtimeLibrary/persistence-vectors/*.json` runs through `POST /api/runtime/persistence` with the Frontend Persistence Host batch of the
-typescript Runtime Library (`performPersistenceBatch`, what the generated `ui/lib/runtime/` sends), on a fresh Storage per case, with the
+browser Host Library (`performPersistenceBatch`, what `ui/lib/primitive-host/` sends), on a fresh Storage per case, with the
 Build's Definition holding the frontend Save / Load Bindings the case's Requests name (the API restarts with the next Definition when a
 batch names a binding with another key; the Storage is kept). Named cases use the named-mode API (the scope is the Application's own `user`
 query parameter; a null scope sends none -> 403 -> failed). Results per batch and the Storage after the last batch are compared with
@@ -205,6 +205,13 @@ The generated `api/` project executes the Linear / Filter vector cases through `
 with the copied csharp Library, answers 404 ProblemDetails for the frontend-only binding, and a third copy with a test-only
 Application Function whose `Executor` is `Linear` must stop at startup (before listening) with the Core Primitive collision
 message.
+
+### Output and publication conditions of the backend Host (library.host-storage-build-integration, Issue #371)
+
+The Save / Load fixture is built with frontend-only, backend-only and mixed Bindings. All three carry `api/RuntimeCore/` and
+`api/PrimitiveLibrary/Support.cs`, because the backend Host Library depends on them. Each generated API is then run: frame / state are
+404 without a backend Binding, persistence is 404 without a frontend Save / Load. With the Initial State row deleted, the
+frontend-only API still starts and saves (no backend Plan is Loaded) and the backend-only API refuses to start.
 
 ## CI / diagnostics
 
