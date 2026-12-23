@@ -144,6 +144,8 @@ rows table (Application Row、§5.4。必須。参照 row が無い Application 
 公開登録 API
   = IServiceCollection.AddPrimitiveDynamoDbStorage()  (ISaveDataStorage / IStateReader / StorageDescriptor を登録)
   = StorageDescriptor.Capabilities = [savedata.save_load, state.initial_read] (3 Table すべての構成が前提。§8)
+  = 構成値の検証時点は Host Storage Library.md §5.3 と同じ Storage 生成時 (Issue #374)。3 Table 名のいずれかが不足、または
+    ServiceUrl が http(s) URL でない場合は Storage を生成せず例外とし、不足した環境変数名を示す (設定値は含めない)
 ```
 
 ### 5.2 型写像
@@ -339,7 +341,7 @@ library.storage-dynamodb-csharp
   = adapter 固有 test: canonical JSON round trip (数値境界 / Unicode / 入れ子)、stored_key 512 code point (4 byte 文字含む)、
     max_data_bytes 超過 -> failed かつ Storage 不変、ClientRequestToken による SDK 再試行で Save Event が1件、
     Table 不在 / 権限不足 (DynamoDB Local では Table 不在で代替し、権限不足は実 AWS で検証) / 通信失敗 -> failed、diagnostics に secret なし、
-    Table 構成値不足で登録時に失敗すること、Scan / Query を呼ばないこと
+    Table 構成値不足で Storage 生成時に失敗すること (§5.1)、Scan / Query を呼ばないこと
   = Release Registry Validate (id 集合の一致 / kind / depends_on / external_dependencies) と、Release dry run での DynamoDB runner の成功。
     Ledger は変更しない
 library.host-lambda-csharp
