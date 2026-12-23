@@ -177,6 +177,7 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 				['storage-postgresql-csharp', 'storage', 'csharp', 'storage-contract', 'storage-port-csharp'],
 				['storage-dynamodb-csharp', 'storage', 'csharp', 'storage-contract', 'storage-port-csharp'],
 				['host-aspnetcore-csharp', 'host', 'csharp', 'host-contract', 'runtime-csharp', 'storage-port-csharp'],
+				['host-lambda-csharp', 'host', 'csharp', 'host-contract', 'host-aspnetcore-csharp', 'storage-port-csharp'],
 				['host-browser-typescript', 'host', 'typescript', 'host-contract', 'runtime-typescript'],
 			]);
 	});
@@ -198,6 +199,7 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			'storage-postgresql-csharp': resource(storageLibraryResources, 'postgresql/csharp'),
 			'storage-dynamodb-csharp': resource(storageLibraryResources, 'dynamodb'),
 			'host-aspnetcore-csharp': resource(hostLibraryResources, 'aspnetcore/csharp'),
+			'host-lambda-csharp': resource(hostLibraryResources, 'lambda/csharp'),
 			'host-browser-typescript': resource(hostLibraryResources, 'web/typescript'),
 		};
 		for (const [id, files] of Object.entries(expected)) {
@@ -219,8 +221,9 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			['schema,id,kind,version,files', 5, 'contract.json', true],
 		]);
 		assert.deepStrictEqual(read('host-contract').files.map(({ path }) => path), ['contract.json', 'persistence-vectors/scope.json', 'persistence-vectors/storage.json', 'vectors/load.json']);
-		// Only a Library with a Storage SDK has external_dependencies; the others keep the manifest of the published versions.
-		assert.deepStrictEqual([...releases.keys()].filter(id => Object.hasOwn(read(id).manifest, 'external_dependencies')), ['storage-postgresql-csharp', 'storage-dynamodb-csharp']);
+		// Only a Library with an SDK has external_dependencies; the others keep the manifest of the published versions.
+		assert.deepStrictEqual([...releases.keys()].filter(id => Object.hasOwn(read(id).manifest, 'external_dependencies')), ['storage-postgresql-csharp', 'storage-dynamodb-csharp', 'host-lambda-csharp']);
+		assert.deepStrictEqual([read('host-lambda-csharp').manifest.external_dependencies, read('host-lambda-csharp').manifest.environments], [{ 'Amazon.Lambda.AspNetCoreServer.Hosting': '2.2.1' }, ['aws-lambda']]);
 		assert.deepStrictEqual(read('storage-dynamodb-csharp').manifest.external_dependencies, { 'AWSSDK.DynamoDBv2': '4.0.110' });
 		assert.ok(read('storage-dynamodb-csharp').files.some(({ path }) => path === 'dynamodb/tables.json'));
 		assert.deepStrictEqual([read('storage-postgresql-csharp').manifest.external_dependencies, read('storage-postgresql-csharp').manifest.environments], [{ Npgsql: '8.0.3' }, undefined]);
@@ -259,7 +262,7 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			['primitive-csharp: dependency cycle', 'runtime-csharp: dependency cycle']);
 		const withHost = (change: Partial<IReleaseLibraryEntry>) => diagnose({ libraries: libraries.map(entry => entry.id === 'host-aspnetcore-csharp' ? { ...entry, ...change } : entry) });
 		assert.deepStrictEqual(withHost({ depends_on: { 'runtime-csharp': '^1.0.0' } }), [`host-aspnetcore-csharp: depends_on 'runtime-csharp' differs from the existing Registry value 'runtime-csharp, storage-port-csharp'`]);
-		assert.deepStrictEqual(diagnose({ libraries: libraries.filter(({ id }) => id !== 'host-aspnetcore-csharp') }), ['host-aspnetcore-csharp: language / framework of the existing Registries has no Library']);
+		assert.deepStrictEqual(diagnose({ libraries: libraries.filter(({ id }) => id !== 'host-lambda-csharp') }), ['host-lambda-csharp: language / framework of the existing Registries has no Library']);
 		assert.match(diagnose({ library: { resource: 'runtimeLibrary/java' } }).join(), /resource 'runtimeLibrary\/java' does not exist/);
 		assert.match(diagnose({ contracts: [...contracts.slice(1), { ...contracts[0], sources: ['primitiveLibrary/none.json'] }] }).join(), /source 'primitiveLibrary\/none\.json' does not exist/);
 		assert.match(diagnose({ contracts: [...contracts.slice(1), { ...contracts[0], sources: [] }] }).join(), /no sources/);

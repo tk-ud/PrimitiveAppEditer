@@ -5,6 +5,7 @@
 
 using System;
 using System.Linq;
+using System.Threading;
 using Amazon.DynamoDBv2;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,11 +16,15 @@ namespace PrimitiveAppEditor.Storage.DynamoDb
 	{
 		private const string Section = "PrimitiveStorage:DynamoDb";
 
+		/// <summary>Within the INIT phase of AWS Lambda (10 seconds), so that the reason is still reported.</summary>
+		private static readonly TimeSpan VerificationTimeout = TimeSpan.FromSeconds(5);
+
 		/// <summary>
 		/// Registers <see cref="ISaveDataStorage"/>, <see cref="IStateReader"/> and <see cref="StorageDescriptor"/> on DynamoDB. The
 		/// Application supplies the table names as <c>PrimitiveStorage__DynamoDb__CurrentTable</c> / <c>__LogTable</c> / <c>__RowsTable</c>
 		/// and, for an emulator only, <c>__ServiceUrl</c>. The region and the credentials come from the default chain of the AWS SDK.
-		/// Without all three names the Storage cannot be created and there is no other Storage to use instead.
+		/// Without all three names, or when one of the tables does not exist with the key schema of <c>tables.json</c>, the Storage cannot
+		/// be created and there is no other Storage to use instead. The role needs <c>dynamodb:DescribeTable</c> on them for that check.
 		/// </summary>
 		public static IServiceCollection AddPrimitiveDynamoDbStorage(this IServiceCollection services)
 		{
@@ -45,13 +50,29 @@ namespace PrimitiveAppEditor.Storage.DynamoDb
 			var serviceUrl = configuration["ServiceUrl"];
 			if (string.IsNullOrWhiteSpace(serviceUrl))
 			{
-				return new DynamoDbStorage(CreateClient(new AmazonDynamoDBConfig()), tables);
+				return Verified(new DynamoDbStorage(CreateClient(new AmazonDynamoDBConfig()), tables));
 			}
 			if (!Uri.TryCreate(serviceUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
 			{
 				throw new InvalidOperationException("dynamodb: PrimitiveStorage__DynamoDb__ServiceUrl is not an http(s) URL");
 			}
-			return new DynamoDbStorage(CreateClient(new AmazonDynamoDBConfig { ServiceURL = serviceUrl }), tables);
+			return Verified(new DynamoDbStorage(CreateClient(new AmazonDynamoDBConfig { ServiceURL = serviceUrl }), tables));
+		}
+
+		/// <summary>Blocks: a service factory cannot await, and the Storage is created once, while the Host starts.</summary>
+		private static DynamoDbStorage Verified(DynamoDbStorage storage)
+		{
+			try
+			{
+				using var timeout = new CancellationTokenSource(VerificationTimeout);
+				storage.VerifyTablesAsync(timeout.Token).GetAwaiter().GetResult();
+				return storage;
+			}
+			catch
+			{
+				storage.Dispose();
+				throw;
+			}
 		}
 
 		private static AmazonDynamoDBClient CreateClient(AmazonDynamoDBConfig configuration)

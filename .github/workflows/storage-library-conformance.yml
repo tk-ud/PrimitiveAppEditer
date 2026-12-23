@@ -1,7 +1,7 @@
 name: Host / Storage Library Conformance
 
-# Host Storage Library.md §11 and AWS Lambda DynamoDB Library.md §11: the Storage and Host Conformance Vectors on a real PostgreSQL, and
-# the Storage Conformance Vectors on DynamoDB Local (an emulator, not AWS). Without its service a runner fails.
+# Host Storage Library.md §11 and AWS Lambda DynamoDB Library.md §11: the Storage and Host Conformance Vectors on a real PostgreSQL, on
+# DynamoDB Local and on the Lambda Runtime Interface Emulator (emulators, not AWS). Without its service or emulator a runner fails.
 on:
   pull_request:
     paths:
@@ -16,9 +16,12 @@ permissions:
 
 jobs:
   csharp:
-    name: Storage Port and Hosts (reference adapter, PostgreSQL, DynamoDB Local)
+    name: Storage Port and Hosts (reference adapter, PostgreSQL, DynamoDB Local, Lambda emulator)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      LAMBDA_RIE_VERSION: "1.38"
+      LAMBDA_RIE_SHA256: 5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616
     services:
       postgres:
         image: postgres:16.4 # the image of the generated Deploy Template
@@ -61,3 +64,13 @@ jobs:
         run: dotnet test tools/primitive-app-editor/host-library-conformance/csharp
         env:
           PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance
+      - name: Install the Lambda Runtime Interface Emulator
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/aws-lambda-rie" "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v$LAMBDA_RIE_VERSION/aws-lambda-rie"
+          echo "$LAMBDA_RIE_SHA256  $RUNNER_TEMP/aws-lambda-rie" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/aws-lambda-rie"
+          echo "PAE_LAMBDA_RIE=$RUNNER_TEMP/aws-lambda-rie" >> "$GITHUB_ENV"
+      - name: Run the Host vectors on the Lambda Runtime Interface Emulator, with the reference adapter and DynamoDB Local
+        run: dotnet test tools/primitive-app-editor/host-library-conformance/csharp-lambda
+        env:
+          PAE_DYNAMODB_ENDPOINT: http://127.0.0.1:8000

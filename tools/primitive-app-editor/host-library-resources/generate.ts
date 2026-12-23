@@ -18,7 +18,7 @@ const library = join(repository, 'src/vs/workbench/contrib/primitiveAppEditor/co
 const target = join(library, 'hostLibraryResources.ts');
 
 /** Library Resource directory, language, source extension. */
-const directories: readonly (readonly [string, string, string])[] = [['aspnetcore/csharp', 'csharp', '.cs'], ['web/typescript', 'typescript', '.ts']];
+const directories: readonly (readonly [string, string, string])[] = [['aspnetcore/csharp', 'csharp', '.cs'], ['lambda/csharp', 'csharp', '.cs'], ['web/typescript', 'typescript', '.ts']];
 
 export function render(): string {
 	return [

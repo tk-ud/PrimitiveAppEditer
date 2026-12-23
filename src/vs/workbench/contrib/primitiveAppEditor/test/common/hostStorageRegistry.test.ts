@@ -1,6 +1,7 @@
 /*---------------------------------------------------------------------------------------------
  *  Primitive App Editor - Host / Storage Library Registry tests (library.host-storage-contract)
- *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (2. Dependency direction, 4. - 7.)
+ *  Specification SSOT: docs/primitive-app-editor/Host Storage Library.md (2. Dependency direction, 4. - 7.),
+ *  AWS Lambda DynamoDB Library.md (7. Registry / External Composition)
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -8,7 +9,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { WEB_PROGRAM_GENERATED_DEPENDENCIES } from '../../common/applicationDependencies.js';
 import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from '../../common/buildTarget.js';
 import { hostCapabilities, hostContract } from '../../common/hostLibrary/contract.js';
-import { buildTargetResolution, bundledHostStorageRegistries, hostLibraryLanguageEnvironments, hostLibraryRegistry, IBuildTargetContext, IHostLibraryRegistryEntry, IHostStorageRegistries, librariesWithoutResource, validateHostStorageRegistries } from '../../common/hostLibrary/registry.js';
+import { buildTargetResolution, bundledHostStorageRegistries, externalCompositions, hostLibraryLanguageEnvironments, hostLibraryLanguageRuntimes, hostLibraryRegistry, IBuildTargetContext, IHostLibraryRegistryEntry, IHostStorageRegistries, librariesWithoutResource, validateHostStorageRegistries } from '../../common/hostLibrary/registry.js';
 import { primitiveLibraryLanguageEnvironments } from '../../common/primitiveLibrary/registry.js';
 import { reservedStorageCapabilities, storageCapabilities, storageOperations } from '../../common/storageLibrary/contract.js';
 import { IStorageLibraryRegistryEntry, storageLibraryRegistry } from '../../common/storageLibrary/registry.js';
@@ -16,8 +17,9 @@ import { IStorageLibraryRegistryEntry, storageLibraryRegistry } from '../../comm
 suite('Primitive App Editor - Host / Storage Library Registry', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const bundled = bundledHostStorageRegistries();
-	const [aspnetcore, browser] = hostLibraryRegistry;
+	const [aspnetcore, lambda, browser] = hostLibraryRegistry;
+	// The violations below change the Hosts of the Build Target; the tests of the Lambda Host add it and its composition.
+	const bundled: IHostStorageRegistries = { ...bundledHostStorageRegistries(), hosts: [aspnetcore, browser], externalCompositions: {} };
 	const [port, postgresql, dynamodb] = storageLibraryRegistry;
 	const validate = (change: Partial<IHostStorageRegistries>) => validateHostStorageRegistries({ ...bundled, ...change }).map(({ id, message }) => `${id}: ${message}`);
 	const withHost = (change: Partial<IHostLibraryRegistryEntry>) => validate({ hosts: [{ ...aspnetcore, ...change }, browser] });
@@ -27,12 +29,19 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 	const { frontend, backend } = buildTargetResolution['postgresql-web-application'].contexts;
 
 	test('the bundled Registries are valid and hold the entries of 7.', () => {
+		assert.deepStrictEqual(validateHostStorageRegistries(bundledHostStorageRegistries()), []);
 		assert.deepStrictEqual(validate({}), []);
 		assert.deepStrictEqual(hostLibraryRegistry, [
 			{
-				id: 'host-aspnetcore-csharp', language: 'csharp', environment: 'dotnet',
+				id: 'host-aspnetcore-csharp', language: 'csharp', environment: 'dotnet', instance_scope: 'process',
 				capabilities: ['runtime.http', 'runtime.in_process', 'persistence.host', 'persistence.endpoint', 'persistence.scope.named'],
 				requires_storage: ['savedata.save_load', 'state.initial_read'], depends_on: ['runtime-csharp', 'storage-port-csharp'], resource: 'aspnetcore/csharp',
+			},
+			{
+				id: 'host-lambda-csharp', language: 'csharp', environment: 'aws-lambda', language_runtime: 'dotnet', instance_scope: 'execution_environment',
+				capabilities: ['runtime.http', 'runtime.in_process', 'persistence.host', 'persistence.endpoint', 'persistence.scope.named'],
+				requires_storage: ['savedata.save_load', 'state.initial_read'], depends_on: ['host-aspnetcore-csharp', 'storage-port-csharp'],
+				external_dependencies: { 'Amazon.Lambda.AspNetCoreServer.Hosting': '2.2.1' }, resource: 'lambda/csharp',
 			},
 			{
 				id: 'host-browser-typescript', language: 'typescript', environment: 'browser',
@@ -62,8 +71,44 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		});
 	});
 
+	test('external_compositions name the Lambda Host and the DynamoDB adapter, which no Build Target uses', () => {
+		assert.deepStrictEqual(externalCompositions, {
+			'aws-lambda-dynamodb': {
+				frontend: { host: 'host-browser-typescript', persistence: 'remote', remote_context: 'backend' },
+				backend: { host: 'host-lambda-csharp', storage: 'storage-dynamodb-csharp' },
+			},
+		});
+		const used = Object.values(buildTargetResolution).flatMap(({ contexts }) => Object.values(contexts).flatMap(({ host, storage }) => [host, storage]));
+		assert.deepStrictEqual([lambda.id, dynamodb.id].filter(id => used.includes(id)), []);
+	});
+
+	test('external_compositions follow the rules of build_target_resolution', () => {
+		const hosts = [aspnetcore, lambda, browser];
+		const composition = externalCompositions['aws-lambda-dynamodb'];
+		const withComposition = (contexts: Readonly<Record<string, IBuildTargetContext>>, id = 'x') => validate({ hosts, externalCompositions: { [id]: contexts } });
+		assert.deepStrictEqual(withComposition(composition), []);
+		assert.deepStrictEqual(withComposition(composition, 'postgresql-web-application'), ['postgresql-web-application: external composition has the id of a Build Target']);
+		assert.deepStrictEqual(withComposition({ backend: { host: 'host-x', storage: 'storage-x' } }), [`x.backend: host 'host-x' is not registered`, `x.backend: storage 'storage-x' is not a registered adapter`]);
+		assert.deepStrictEqual(withComposition({ backend: { host: lambda.id } }), [`x.backend: host 'host-lambda-csharp' requires a storage`]);
+		assert.deepStrictEqual(withComposition({ frontend: { host: browser.id, storage: dynamodb.id } }), [`x.frontend: host language 'typescript' differs from storage language 'csharp'`]);
+		assert.deepStrictEqual(withComposition({ frontend: composition.frontend }), [`x.frontend: remote_context 'backend' is not a Context of the Build Target that provides persistence.endpoint`]);
+	});
+
+	test('the Lambda Host: environment, language runtime, instance scope, dependencies and external dependencies', () => {
+		const withLambda = (change: Partial<IHostLibraryRegistryEntry>) => validate({ hosts: [aspnetcore, { ...lambda, ...change }, browser] });
+		assert.deepStrictEqual(withLambda({}), []);
+		assert.deepStrictEqual(withLambda({ language_runtime: undefined }), [`host-lambda-csharp: language_runtime 'undefined' of environment 'aws-lambda' is not 'dotnet'`]);
+		assert.deepStrictEqual(withLambda({ language_runtime: 'browser' }), [`host-lambda-csharp: language_runtime 'browser' of environment 'aws-lambda' is not 'dotnet'`]);
+		assert.deepStrictEqual(withHost({ language_runtime: 'dotnet' }), [`host-aspnetcore-csharp: language_runtime 'dotnet' of environment 'dotnet' is not 'undefined'`]);
+		assert.deepStrictEqual(withLambda({ instance_scope: 'region' }), [`host-lambda-csharp: instance_scope 'region' is not one of process | execution_environment`]);
+		assert.deepStrictEqual(withLambda({ external_dependencies: { 'Amazon.Lambda.AspNetCoreServer.Hosting': '2.*' } }), [`host-lambda-csharp: external dependency Amazon.Lambda.AspNetCoreServer.Hosting '2.*' is not an exact version`]);
+		assert.deepStrictEqual(withLambda({ requires_storage: ['savedata.save_load'] }), [`host-lambda-csharp: requires_storage does not include that of the Host 'host-aspnetcore-csharp'`]);
+		assert.deepStrictEqual(withLambda({ depends_on: [...lambda.depends_on, 'storage-dynamodb-csharp'] }), [`host-lambda-csharp: a Host does not depend on the concrete Storage Library 'storage-dynamodb-csharp'`]);
+		assert.deepStrictEqual(validate({ hosts: [aspnetcore, { ...browser, environment: 'aws-lambda', language_runtime: 'dotnet' }] }), [`host-browser-typescript: environment 'aws-lambda' is not an environment of language 'typescript'`]);
+	});
+
 	test('every registered Library has a Resource', () => {
-		assert.deepStrictEqual(librariesWithoutResource(bundled), []);
+		assert.deepStrictEqual(librariesWithoutResource(bundledHostStorageRegistries()), []);
 		assert.deepStrictEqual(librariesWithoutResource({ hosts: [aspnetcore, { ...browser, resource: undefined }], storages: [port, postgresql] }), ['host-browser-typescript']);
 	});
 
@@ -78,7 +123,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		]);
 		assert.ok(hostContract.frame.entries.every(({ capability }) => Object.hasOwn(hostCapabilities, capability)));
 		for (const [language, environments] of Object.entries(hostLibraryLanguageEnvironments)) {
-			assert.ok(environments.every(environment => primitiveLibraryLanguageEnvironments[language].includes(environment)), language);
+			assert.ok(environments.every(environment => primitiveLibraryLanguageEnvironments[language].includes(hostLibraryLanguageRuntimes[environment] ?? environment)), language);
 		}
 		assert.strictEqual(postgresql.external_dependencies.Npgsql, WEB_PROGRAM_GENERATED_DEPENDENCIES.nuget.find(({ name }) => name === 'Npgsql')?.version);
 	});
@@ -110,10 +155,6 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		assert.deepStrictEqual(withLimits({ max_data_bytes: 1 }), []);
 		assert.deepStrictEqual(withLimits({ max_rows: 1 }), [`storage-dynamodb-csharp: limit 'max_rows' is not one of max_data_bytes`]);
 		assert.deepStrictEqual([0, 1.5, NaN].flatMap(value => withLimits({ max_data_bytes: value })), ['0', '1.5', 'NaN'].map(value => `storage-dynamodb-csharp: limit max_data_bytes '${value}' is not a positive integer`));
-	});
-
-	test('no Build Target uses the DynamoDB adapter: the Editor Build does not output it', () => {
-		assert.ok(Object.values(buildTargetResolution).every(({ contexts }) => Object.values(contexts).every(({ storage }) => storage !== dynamodb.id)));
 	});
 
 	test('requires_storage is provided by one adapter of the same language', () => {

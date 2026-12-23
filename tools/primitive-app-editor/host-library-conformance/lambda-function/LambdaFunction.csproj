@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Primitive App Editor - Host Conformance, the Lambda function under test (library.host-lambda-csharp)
+		An Application as AWS Lambda DynamoDB Library.md 4. describes it; ../csharp-lambda starts it on the Runtime Interface Emulator.
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net8.0</TargetFramework>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<AssemblyName>PrimitiveAppEditor.LambdaFunction</AssemblyName>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="../lambda/HostLambda.csproj" />
+		<ProjectReference Include="../../storage-library-conformance/dynamodb/StorageDynamoDb.csproj" />
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+</Project>
