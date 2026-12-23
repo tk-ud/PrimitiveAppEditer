@@ -57,9 +57,10 @@ export const conformanceRunners: readonly IConformanceRunner[] = [
 		commands: () => [[npm, 'ci'], [npm, 'test']],
 		report: parseNodeTest,
 	},
-	// The Storage Port is verified through the reference adapter; the other two need a real PostgreSQL and fail without one.
+	// The Storage Port is verified through the reference adapter; the others need a real PostgreSQL or DynamoDB Local and fail without it.
 	dotnet('storage-library-conformance/csharp', ['storageLibrary/vectors'], ['storage-port-csharp'], 'host-storage'),
 	dotnet('storage-library-conformance/csharp-postgresql', ['storageLibrary/vectors'], ['storage-postgresql-csharp'], 'host-storage'),
+	dotnet('storage-library-conformance/csharp-dynamodb', ['storageLibrary/vectors'], ['storage-dynamodb-csharp'], 'host-storage'),
 	dotnet('host-library-conformance/csharp', ['hostLibrary/vectors', 'runtimeLibrary/persistence-vectors'], ['host-aspnetcore-csharp', 'host-browser-typescript'], 'host-storage'),
 ];
 

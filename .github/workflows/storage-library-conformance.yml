@@ -1,6 +1,7 @@
 name: Host / Storage Library Conformance
 
-# Host Storage Library.md §11: the Storage and Host Conformance Vectors on a real PostgreSQL. Without the service the runner fails.
+# Host Storage Library.md §11 and AWS Lambda DynamoDB Library.md §11: the Storage and Host Conformance Vectors on a real PostgreSQL, and
+# the Storage Conformance Vectors on DynamoDB Local (an emulator, not AWS). Without its service a runner fails.
 on:
   pull_request:
     paths:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   csharp:
-    name: Storage Port and Hosts (reference adapter, PostgreSQL)
+    name: Storage Port and Hosts (reference adapter, PostgreSQL, DynamoDB Local)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -30,6 +31,11 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      dynamodb:
+        # DynamoDB Local. The image has no health command: the runner waits until it answers.
+        image: amazon/dynamodb-local:3.3.2
+        ports:
+          - 8000:8000
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +47,10 @@ jobs:
         run: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp-postgresql
         env:
           PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance
+      - name: Run the vectors and the adapter tests on DynamoDB Local
+        run: dotnet test tools/primitive-app-editor/storage-library-conformance/csharp-dynamodb
+        env:
+          PAE_DYNAMODB_ENDPOINT: http://127.0.0.1:8000
       - name: Setup Node.js for the browser Host
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

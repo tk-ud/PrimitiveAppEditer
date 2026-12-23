@@ -175,6 +175,7 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 				['renderer-react', 'renderer', 'react', 'renderer-contract', 'renderer-projection-typescript'],
 				['storage-port-csharp', 'storage', 'csharp', 'storage-contract'],
 				['storage-postgresql-csharp', 'storage', 'csharp', 'storage-contract', 'storage-port-csharp'],
+				['storage-dynamodb-csharp', 'storage', 'csharp', 'storage-contract', 'storage-port-csharp'],
 				['host-aspnetcore-csharp', 'host', 'csharp', 'host-contract', 'runtime-csharp', 'storage-port-csharp'],
 				['host-browser-typescript', 'host', 'typescript', 'host-contract', 'runtime-typescript'],
 			]);
@@ -195,6 +196,7 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 			'renderer-react': resource(rendererLibraryResources, 'presentation/react'),
 			'storage-port-csharp': resource(storageLibraryResources, 'port/csharp'),
 			'storage-postgresql-csharp': resource(storageLibraryResources, 'postgresql/csharp'),
+			'storage-dynamodb-csharp': resource(storageLibraryResources, 'dynamodb'),
 			'host-aspnetcore-csharp': resource(hostLibraryResources, 'aspnetcore/csharp'),
 			'host-browser-typescript': resource(hostLibraryResources, 'web/typescript'),
 		};
@@ -218,7 +220,9 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 		]);
 		assert.deepStrictEqual(read('host-contract').files.map(({ path }) => path), ['contract.json', 'persistence-vectors/scope.json', 'persistence-vectors/storage.json', 'vectors/load.json']);
 		// Only a Library with a Storage SDK has external_dependencies; the others keep the manifest of the published versions.
-		assert.deepStrictEqual([...releases.keys()].filter(id => Object.hasOwn(read(id).manifest, 'external_dependencies')), ['storage-postgresql-csharp']);
+		assert.deepStrictEqual([...releases.keys()].filter(id => Object.hasOwn(read(id).manifest, 'external_dependencies')), ['storage-postgresql-csharp', 'storage-dynamodb-csharp']);
+		assert.deepStrictEqual(read('storage-dynamodb-csharp').manifest.external_dependencies, { 'AWSSDK.DynamoDBv2': '4.0.110' });
+		assert.ok(read('storage-dynamodb-csharp').files.some(({ path }) => path === 'dynamodb/tables.json'));
 		assert.deepStrictEqual([read('storage-postgresql-csharp').manifest.external_dependencies, read('storage-postgresql-csharp').manifest.environments], [{ Npgsql: '8.0.3' }, undefined]);
 		assert.deepStrictEqual([read('host-browser-typescript').manifest.environments, read('host-browser-typescript').manifest.symbols], [['browser'], []]);
 		assert.strictEqual(read('primitive-dart').manifest.symbols!.length, 32);

@@ -18,7 +18,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 
 	const bundled = bundledHostStorageRegistries();
 	const [aspnetcore, browser] = hostLibraryRegistry;
-	const [port, postgresql] = storageLibraryRegistry;
+	const [port, postgresql, dynamodb] = storageLibraryRegistry;
 	const validate = (change: Partial<IHostStorageRegistries>) => validateHostStorageRegistries({ ...bundled, ...change }).map(({ id, message }) => `${id}: ${message}`);
 	const withHost = (change: Partial<IHostLibraryRegistryEntry>) => validate({ hosts: [{ ...aspnetcore, ...change }, browser] });
 	const withPort = (change: Partial<IStorageLibraryRegistryEntry>) => validate({ storages: [{ ...port, ...change }, postgresql] });
@@ -44,6 +44,11 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 			{
 				id: 'storage-postgresql-csharp', role: 'adapter', language: 'csharp', storage: 'postgresql',
 				capabilities: ['savedata.save_load', 'state.initial_read'], depends_on: ['storage-port-csharp'], external_dependencies: { Npgsql: '8.0.3' }, resource: 'postgresql/csharp',
+			},
+			{
+				id: 'storage-dynamodb-csharp', role: 'adapter', language: 'csharp', storage: 'dynamodb',
+				capabilities: ['savedata.save_load', 'state.initial_read'], limits: { max_data_bytes: 407463 },
+				depends_on: ['storage-port-csharp'], external_dependencies: { 'AWSSDK.DynamoDBv2': '4.0.110' }, resource: 'dynamodb',
 			},
 		]);
 		assert.deepStrictEqual(buildTargetResolution, {
@@ -90,7 +95,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		assert.deepStrictEqual(withHost({ environment: 'browser' }), [`host-aspnetcore-csharp: environment 'browser' is not an environment of language 'csharp'`]);
 		assert.deepStrictEqual(withHost({ capabilities: ['runtime.http', 'runtime.http', 'persistence.endpoint'] }), ['host-aspnetcore-csharp: capabilities / depends_on has a duplicate']);
 		assert.deepStrictEqual(withHost({ capabilities: ['persistence.endpoint', 'runtime.unknown'] }), [`host-aspnetcore-csharp: capability 'runtime.unknown' is not a Host capability`]);
-		assert.deepStrictEqual(withAdapter({ storage: 'dynamodb' }), [`storage-postgresql-csharp: storage 'dynamodb' is not one of postgresql`]);
+		assert.deepStrictEqual(withAdapter({ storage: 'mysql' }), [`storage-postgresql-csharp: storage 'mysql' is not one of postgresql | dynamodb`]);
 		assert.deepStrictEqual(withAdapter({ capabilities: [...storageCapabilities, 'table.crud'] }), [`storage-postgresql-csharp: capability 'table.crud' is not a Storage capability`]);
 		assert.deepStrictEqual(withAdapter({ external_dependencies: { Npgsql: '^8.0.3' } }), [`storage-postgresql-csharp: external dependency Npgsql '^8.0.3' is not an exact version`]);
 		assert.deepStrictEqual(withAdapter({ role: 'driver' }), [
@@ -98,6 +103,17 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 			'host-aspnetcore-csharp: no csharp adapter provides requires_storage savedata.save_load, state.initial_read',
 			`postgresql-web-application.backend: storage 'storage-postgresql-csharp' is not a registered adapter`,
 		]);
+	});
+
+	test('limits are known names with a positive integer', () => {
+		const withLimits = (limits: Readonly<Record<string, number>>) => validate({ storages: [port, postgresql, { ...dynamodb, limits }] });
+		assert.deepStrictEqual(withLimits({ max_data_bytes: 1 }), []);
+		assert.deepStrictEqual(withLimits({ max_rows: 1 }), [`storage-dynamodb-csharp: limit 'max_rows' is not one of max_data_bytes`]);
+		assert.deepStrictEqual([0, 1.5, NaN].flatMap(value => withLimits({ max_data_bytes: value })), ['0', '1.5', 'NaN'].map(value => `storage-dynamodb-csharp: limit max_data_bytes '${value}' is not a positive integer`));
+	});
+
+	test('no Build Target uses the DynamoDB adapter: the Editor Build does not output it', () => {
+		assert.ok(Object.values(buildTargetResolution).every(({ contexts }) => Object.values(contexts).every(({ storage }) => storage !== dynamodb.id)));
 	});
 
 	test('requires_storage is provided by one adapter of the same language', () => {
@@ -122,7 +138,8 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		assert.deepStrictEqual(withHost({ depends_on: ['storage-port-csharp', 'runtime-typescript', 'runtime-go'] }), [
 			`host-aspnetcore-csharp: dependency 'runtime-typescript' has language 'typescript', not 'csharp'`, `host-aspnetcore-csharp: dependency 'runtime-go' does not exist`,
 		]);
-		assert.deepStrictEqual(withPort({ depends_on: ['runtime-csharp'] }), ['storage-port-csharp: a Storage Port has no storage, capabilities or dependencies']);
+		assert.deepStrictEqual(withPort({ depends_on: ['runtime-csharp'] }), ['storage-port-csharp: a Storage Port has no storage, capabilities, limits or dependencies']);
+		assert.deepStrictEqual(withPort({ limits: { max_data_bytes: 1 } }), ['storage-port-csharp: a Storage Port has no storage, capabilities, limits or dependencies']);
 		assert.deepStrictEqual(withAdapter({ depends_on: ['storage-port-csharp', 'runtime-csharp', 'host-aspnetcore-csharp', 'storage-x'] }), [
 			`storage-postgresql-csharp: dependency 'runtime-csharp' is not a Storage Port`,
 			`storage-postgresql-csharp: dependency 'host-aspnetcore-csharp' is not a Storage Port`,
@@ -144,6 +161,7 @@ suite('Primitive App Editor - Host / Storage Library Registry', () => {
 		assert.deepStrictEqual(validate({ storageResources: [] }), [
 			`storage-port-csharp: resource 'port/csharp' does not exist in the Library Resource`,
 			`storage-postgresql-csharp: resource 'postgresql/csharp' does not exist in the Library Resource`,
+			`storage-dynamodb-csharp: resource 'dynamodb' does not exist in the Library Resource`,
 		]);
 		assert.deepStrictEqual(validate({ hostResources: [] }), [
 			`host-aspnetcore-csharp: resource 'aspnetcore/csharp' does not exist in the Library Resource`,

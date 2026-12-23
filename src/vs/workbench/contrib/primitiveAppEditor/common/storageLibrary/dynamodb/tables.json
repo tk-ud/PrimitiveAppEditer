@@ -1,0 +1,55 @@
+{
+	"version": 1,
+	"tables": [
+		{
+			"table": "current",
+			"model": "registry.current",
+			"configuration": "PrimitiveStorage__DynamoDb__CurrentTable",
+			"KeySchema": [
+				{ "AttributeName": "key", "KeyType": "HASH" }
+			],
+			"AttributeDefinitions": [
+				{ "AttributeName": "key", "AttributeType": "S" }
+			],
+			"attributes": {
+				"key": "S: the stored key, unchanged",
+				"uuid": "S: UUID, kept by every save of the key",
+				"saveId": "S: UUID of the Save Event of the last save",
+				"data": "S: canonical JSON text"
+			}
+		},
+		{
+			"table": "log",
+			"model": "logs.savedata",
+			"configuration": "PrimitiveStorage__DynamoDb__LogTable",
+			"KeySchema": [
+				{ "AttributeName": "uuid", "KeyType": "HASH" }
+			],
+			"AttributeDefinitions": [
+				{ "AttributeName": "uuid", "AttributeType": "S" }
+			],
+			"attributes": {
+				"uuid": "S: UUID of the Save Event",
+				"timestamptz": "S: RFC 3339 UTC with 6 fraction digits, YYYY-MM-DDThh:mm:ss.ffffffZ"
+			}
+		},
+		{
+			"table": "rows",
+			"model": "Application Table rows read by state.initial_read; written by the Application only",
+			"configuration": "PrimitiveStorage__DynamoDb__RowsTable",
+			"KeySchema": [
+				{ "AttributeName": "t", "KeyType": "HASH" },
+				{ "AttributeName": "r", "KeyType": "RANGE" }
+			],
+			"AttributeDefinitions": [
+				{ "AttributeName": "t", "AttributeType": "S" },
+				{ "AttributeName": "r", "AttributeType": "S" }
+			],
+			"attributes": {
+				"t": "S: Machine Identity of the Application Table",
+				"r": "S: row uuid",
+				"<column Machine Identity>": "S: canonical JSON text of the column value"
+			}
+		}
+	]
+}

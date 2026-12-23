@@ -15,7 +15,7 @@ npm test --prefix tools/primitive-app-editor/library-release
 node --experimental-strip-types tools/primitive-app-editor/library-release/build.ts <out file>                    # build library-fetch
 node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts digests                 # current versions as Ledger entries
 node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts check --out <dir>       # needs GITHUB_REPOSITORY and GITHUB_TOKEN
-node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts conformance             # needs dotnet 8, dart, PostgreSQL and `npm run transpile-client`
+node --experimental-strip-types tools/primitive-app-editor/library-release/release/run.ts conformance             # needs dotnet 8, dart, PostgreSQL, DynamoDB Local (PAE_DYNAMODB_ENDPOINT) and `npm run transpile-client`
 node --experimental-strip-types tools/primitive-app-editor/library-release/external-build/run.ts <dir of check>   # needs dotnet 8, openssl, curl
 ```
 

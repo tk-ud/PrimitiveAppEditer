@@ -7,7 +7,7 @@ import { POSTGRESQL_WEB_APPLICATION_OUTPUT } from '../buildTarget.js';
 import { PrimitiveLibraryLanguage, primitiveLibraryLanguageEnvironments } from '../primitiveLibrary/registry.js';
 import { runtimeLibraryResources } from '../runtimeLibrary/runtimeLibraryResources.js';
 import { StorageCapability, storageCapabilities } from '../storageLibrary/contract.js';
-import { IStorageLibraryRegistryEntry, StorageLibraryRole, storageLibraryRegistry, storageLibraryStorages } from '../storageLibrary/registry.js';
+import { IStorageLibraryRegistryEntry, storageLibraryLimits, StorageLibraryRole, storageLibraryRegistry, storageLibraryStorages } from '../storageLibrary/registry.js';
 import { storageLibraryResources } from '../storageLibrary/storageLibraryResources.js';
 import { HostCapability, hostCapabilities } from './contract.js';
 import { hostLibraryResources } from './hostLibraryResources.js';
@@ -160,7 +160,7 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 
 	const portLanguages = new Set<string>();
 	for (const entry of storages) {
-		const { id, role, language, storage, capabilities, depends_on, external_dependencies } = entry;
+		const { id, role, language, storage, capabilities, limits, depends_on, external_dependencies } = entry;
 		checkResource(id, entry.resource, registries.storageResources);
 		checkStorageCapabilities(id, 'capability', capabilities);
 		if (role === StorageLibraryRole.Port) {
@@ -168,8 +168,8 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 				report(id, `language '${language}' already has a Storage Port`);
 			}
 			portLanguages.add(language);
-			if (storage !== undefined || capabilities.length > 0 || depends_on.length > 0 || Object.keys(external_dependencies).length > 0) {
-				report(id, 'a Storage Port has no storage, capabilities or dependencies');
+			if (storage !== undefined || capabilities.length > 0 || limits !== undefined || depends_on.length > 0 || Object.keys(external_dependencies).length > 0) {
+				report(id, 'a Storage Port has no storage, capabilities, limits or dependencies');
 			}
 			continue;
 		}
@@ -181,6 +181,13 @@ export function validateHostStorageRegistries(registries: IHostStorageRegistries
 		}
 		if (capabilities.length === 0) {
 			report(id, 'an adapter provides no Storage capability');
+		}
+		for (const [name, value] of Object.entries(limits ?? {})) {
+			if (!storageLibraryLimits.includes(name)) {
+				report(id, `limit '${name}' is not one of ${storageLibraryLimits.join(' | ')}`);
+			} else if (!Number.isSafeInteger(value) || value <= 0) {
+				report(id, `limit ${name} '${value}' is not a positive integer`);
+			}
 		}
 		for (const [name, version] of Object.entries(external_dependencies)) {
 			if (!EXACT_VERSION.test(version)) {

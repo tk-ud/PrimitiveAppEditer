@@ -66,7 +66,7 @@ jobs:
           if-no-files-found: error
 
   conformance:
-    name: Conformance runners (typescript, csharp, dart, react, PostgreSQL)
+    name: Conformance runners (typescript, csharp, dart, react, PostgreSQL, DynamoDB Local)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -81,8 +81,14 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      dynamodb:
+        # DynamoDB Local. The image has no health command: the runner waits until it answers.
+        image: amazon/dynamodb-local:3.3.2
+        ports:
+          - 8000:8000
     env:
       PAE_PG_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=conformance
+      PAE_DYNAMODB_ENDPOINT: http://127.0.0.1:8000
       DART_VERSION: 3.14.4
       DART_SHA256: 182f6749b1e8c5e3dd7befbed531e0ef99b63f6880b4caba99f6719b503d5070
     steps:
