@@ -6378,9 +6378,13 @@ section:
               - "§12 Decisions"
         depends_on:
           - "library.aws-lambda-dynamodb-release-fixture"
-        status: "not started"
-        evidence: []
-        remaining: []
+        status: "partial"
+        evidence:
+          - "Real AWS: not executed. Checked on 2026-12-23 on main fda1c8f5: the repository (workflows, tools, docs) and Issue #309 name no Owner-permitted AWS verification environment (account, region, GitHub OIDC role, cost limit, cleanup policy). No AWS resource was created and no AWS API was called"
+          - "The emulator results of library.aws-lambda-dynamodb-release-fixture (PR #379) are not counted as a result of this bundle"
+        remaining:
+          - "実 AWS 検証環境未提供: Owner が account / region / GitHub OIDC role / 費用上限 / 後片付け方針を指定し、実行を許可する必要がある (AWS Lambda DynamoDB Library.md §11)"
+          - "環境の提供後: 実 Lambda (Function URL または HTTP API) + 実 DynamoDB へ fixture を Deploy し、Host / Storage Conformance Vectors、frontend 経由の Save -> Load、named scope 分離、IAM 権限不足時の failed を実行し、作成した resource を削除する (検証用 workflow の作成を含む)"
 
 future:
   excluded_from_current_loop:
