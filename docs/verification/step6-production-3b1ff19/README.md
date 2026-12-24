@@ -125,6 +125,7 @@ JSON Contract の 136 件との対応は [contract-coverage.json](evidence/contr
 - テストは、日付の経過、在庫の不一致、障害を作るために検証用 DB を直接変更している。Registry、生成物、Project の状態は直接変更していない
 - F-03 と N-01 の確認は、完成した Project のコピーで行った
 - `21-before-export-2.png` と `22-exported-2.png` は 3 回目の Export で上書きされた。`export-2.sha256` は 2 回目のもの
+- `application-source/functions/ui/` の `.js` / `.ts` / `.tsx` (30 files) は、この repository の hygiene / ESLint の対象にならないよう、末尾に `.txt` を付けて保存した。内容は変更していない。元の file 名は `.txt` を除いたもので、`evidence/logs/export-*.sha256` と `automation/author-list.txt` には元の名前で載っている
 - 検証用の秘密情報は repository の外に置いた。3 つの値が evidence に含まれないことを確認した
 
 ## 7. 監査で確認してほしい点
