@@ -1,0 +1,105 @@
+{
+ "target": "http://localhost:8080",
+ "run": "bf1ef6",
+ "results": [
+  {
+   "tc": "TC-BA-19-01",
+   "title": "login flow",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "/ -> /search -> /auth without a session",
+     "observed": "http://localhost:3000/auth",
+     "ok": true
+    },
+    {
+     "check": "redirect to /search",
+     "observed": "http://localhost:3000/search",
+     "ok": true
+    },
+    {
+     "check": "no token in Web Storage / document.cookie",
+     "observed": "[{},{},\"\"]",
+     "ok": true
+    },
+    {
+     "check": "reload restores the session",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "sign out ends the session",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-21-01",
+   "title": "restore from the UI",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "unrecorded values are shown empty",
+     "observed": "State at the selected change\nEmployees\nUser:\nName: Old bf1ef6\nKana:\nOthers:\nCurrent Status: Active\nui_1d3dc9:\nRESTORE",
+     "ok": true
+    },
+    {
+     "check": "values updated, crud.restore entry, both tabs kept their session",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-24-01",
+   "title": "dashboard Markdown",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "Markdown rendered; raw HTML and other schemes not",
+     "observed": "<h1>Title bf1ef6 <strong>bold</strong> &lt;img src=x onerror=alert(1)&gt; <a href=\"https://example.com\">ok</a> <a href=\"\">bad</a> &lt;script&gt;x&lt;/script&gt;</h1><span class=\"MuiTypography-root MuiTypography-caption css-htqc2z\">admin - 2026/12/24 20:46:17</span>",
+     "ok": true
+    },
+    {
+     "check": "no Post for a normal user",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-08-01",
+   "title": "reserve from the UI (after register, purchase, receive from the UI)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "registered, ordered and received",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "two reserved",
+     "observed": "['Reserved', 'Reserved', 'Buyed']",
+     "ok": true
+    },
+    {
+     "check": "Reserve disabled for a reserved item",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "released",
+     "observed": "['Buyed', 'Reserved', 'Buyed']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "PAGE-ERRORS",
+   "title": "no uncaught page error",
+   "status": "pass",
+   "observations": []
+  }
+ ]
+}

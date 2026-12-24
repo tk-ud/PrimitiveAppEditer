@@ -1,0 +1,8 @@
+         at BusinessApp.DeployService.DeployAsync(NpgsqlConnection connection) in /src/api/Application/BusinessApp/Deploy.cs:line 90
+         at BusinessApp.DeployService.DeployAsync(NpgsqlConnection connection) in /src/api/Application/BusinessApp/Deploy.cs:line 90
+         at BusinessApp.DeployService.StartAsync(CancellationToken cancellation) in /src/api/Application/BusinessApp/Deploy.cs:line 40
+         at BusinessApp.DeployService.StartAsync(CancellationToken cancellation) in /src/api/Application/BusinessApp/Deploy.cs:line 44
+         at BusinessApp.DeployService.StartAsync(CancellationToken cancellation) in /src/api/Application/BusinessApp/Deploy.cs:line 44
+         at Microsoft.Extensions.Hosting.Internal.Host.<StartAsync>b__15_1(IHostedService service, CancellationToken token)
+         at Microsoft.Extensions.Hosting.Internal.Host.ForeachService[T](IEnumerable`1 services, CancellationToken token, Boolean concurrent, Boolean abortOnFirstException, List`1 exceptions, Func`3 operation)
+Unhandled exception. System.InvalidOperationException: The Deploy failed: {"errors":[{"entity":"table \u0027stock_databank\u0027","field":"sold_count","reason":"the existing column has another type"}]}

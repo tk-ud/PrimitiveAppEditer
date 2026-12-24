@@ -1,0 +1,297 @@
+{
+ "target": "http://127.0.0.1:8090",
+ "run": "686383",
+ "results": [
+  {
+   "tc": "TC-BA-02-01",
+   "title": "unknown metadata key",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('foo',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"app_metadata.foo\", \"entity\": \"table \\'users\\'\", \"reason\": \"Unknown key.\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-02",
+   "title": "roles kind mismatch",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('period_start',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"app_metadata.roles.period_start\", \"entity\": \"table \\'employees\\'\", \"reason\": \"A column of kind text cannot have this role.\"}, {\"field\": \"app_metadata.roles\", \"entity\": \"table \\'employees\\'\", \"reason\": \"period_start and period_end are required together.\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-03",
+   "title": "valid metadata merged",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "app_metadata equals the file",
+     "observed": "(True, None)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-04 / TC-BA-04-06",
+   "title": "registry subtree is the input (fixture)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "started",
+     "observed": "((True, None), 'rization failed. These requirements were not met:\\n      DenyAnonymousAuthorizationRequirement: Requires an authenticated user.\\n      Handler assertion should evaluate to true.\\ninfo: Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler[12]\\n      AuthenticationScheme: Bearer was challenged.\\n')",
+     "ok": true
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "definition stores registry + metadata",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "definition_hash is a SHA-256",
+     "observed": "00e1e507ffa9",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-05",
+   "title": "missing registry key",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('registry',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('enums',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry.enums\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('writable',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry.tables[0].columns[0].writable\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-01..04",
+   "title": "trigger on table_registry",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "03-01 table created",
+     "observed": "{'uuid': ('uuid', 'NO'), 'a': ('text', 'NO'), 'b': ('integer', 'YES'), 'c': ('ARRAY', 'YES')}",
+     "ok": true
+    },
+    {
+     "check": "03-01 PK / UNIQUE / INDEX",
+     "observed": "['CREATE UNIQUE INDEX t1_pkey ON items.t1 USING btree (uuid)', 'CREATE UNIQUE INDEX reg_uq_94fdf0caa45848ca9f29dfeb0ead1358 ON items.t1 USING btree (a)', 'CREATE INDEX reg_ix_ea4f0ef92f214c6e917316a9588268f1 ON items.t1 USING btree (b)']",
+     "ok": true
+    },
+    {
+     "check": "03-02 adopted",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "03-03 exception, rolled back",
+     "observed": "the existing column has another type\nCONTEXT:  PL/pgSQL function reg.fail(text,text) line 3 at RAISE\nSQL statement \"SELECT reg.fail(c->>'name', 'the existing column has another type')\"\nPL/pgSQL function reg.verify_table(regclass,jsonb) line 11 at PERFORM\nSQL statement \"SELECT reg.verify_table(rel, NEW.columns)\"\nPL/pgSQL function reg.apply_table_registry() line 11 at PERFORM\n",
+     "ok": true
+    },
+    {
+     "check": "03-04 rename and type change",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "03-04 not_null with nulls rolled back",
+     "observed": "existing rows have no value\nCONTEXT:  PL/pgSQL function reg.fail(text,text) line 3 at RAISE\nSQL statement \"SELECT reg.fail(c->>'name', reg.reason(SQLSTATE))\"\nPL/pgSQL function reg.change_column(regclass,jsonb,jsonb) line 17 at PERFORM\nSQL statement \"SELECT reg.change_column(rel, o, c)\"\nPL/pgSQL function reg.apply_table_registry() line 47 at PERFORM\n",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-01 / TC-BA-05-01",
+   "title": "first deploy with the Core schema",
+   "status": "fail",
+   "observations": [
+    {
+     "check": "started",
+     "observed": "((False, 3762504530), 'gAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)\\n   at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.Run(IHost host)\\n   at Program.<Main>$(String[] args) in E:\\\\User\\\\AppEditer\\\\pae-step6-r3\\\\tests\\\\gen\\\\api\\\\Program.cs:line 133\\n   at Program.<Main>(String[] args)\\n')",
+     "ok": false
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": false
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": false
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": false
+    },
+    {
+     "check": "succeeded on the tables of 001",
+     "observed": "None",
+     "ok": false
+    },
+    {
+     "check": "05-01 one admin (staff)",
+     "observed": "[]",
+     "ok": false
+    },
+    {
+     "check": "04-05 unchanged definition: succeeded, no change",
+     "observed": "{'errors': [{'field': 'sold_count', 'entity': \"table 'stock_databank'\", 'reason': 'the existing column has another type'}]}",
+     "ok": false
+    },
+    {
+     "check": "05-02 settings ignored",
+     "observed": "None",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-02",
+   "title": "redeploy applies the diff only",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "column and table added, admin table kept",
+     "observed": "[{'action': 'update', 'entity': \"table 'employees'\", 'fields': ['columns.extra']}, {'action': 'insert', 'entity': \"table 'second'\", 'fields': []}]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-03",
+   "title": "redeploy failure",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('employees',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"kana\", \"entity\": \"table \\'employees\\'\", \"reason\": \"existing rows have no value\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "rolled back",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "baseline unchanged (last succeeded)",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-04",
+   "title": "conflict with a runtime change",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('employees', 'name')",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"columns.kana_editor.name\", \"entity\": \"table \\'employees\\'\", \"reason\": \"the field was changed at runtime\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "runtime state kept",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-07",
+   "title": "diff from the registry subtree only",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "label / writable applied",
+     "observed": "[{'action': 'update', 'entity': \"table 'users'\", 'fields': ['label']}, {'action': 'update', 'entity': \"table 'employees'\", 'fields': ['columns.name.writable']}]",
+     "ok": true
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "projection-only change: no diff",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-08",
+   "title": "redeploy without registry",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('registry',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "reg unchanged",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-05-03",
+   "title": "no bootstrap settings",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "succeeds with a warning",
+     "observed": "(True, None)",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

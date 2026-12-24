@@ -1,0 +1,6 @@
+PASS  TC-BA-19-01 login flow
+PASS  TC-BA-21-01 restore from the UI
+PASS  TC-BA-24-01 dashboard Markdown
+PASS  TC-INV-08-01 reserve from the UI (after register, purchase, receive from the UI)
+page errors []
+5 pass / 5 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\ui_test.0.json

@@ -1,0 +1,65 @@
+PASS  TC-BA-07-01 sign up
+PASS  TC-BA-07-02 duplicate name
+PASS  TC-BA-07-03 password mismatch
+PASS  TC-BA-07-04 sign in success
+PASS  TC-BA-07-05 sign in failure
+PASS  TC-BA-08-02 expired token
+PASS  TC-BA-08-03 role change applied per request
+PASS  TC-BA-09-01 session lifecycle (refresh / sign out part)
+PASS  TC-BA-09-02 reuse detection
+PASS  TC-BA-09-04 concurrent refresh
+PASS  TC-BA-10-01 cookie attributes
+PASS  TC-BA-10-02 origin mismatch
+PASS  TC-BA-10-03 missing header
+PASS  TC-BA-10-04 preflight
+PASS  TC-BA-11-01 permission matrix
+PASS  TC-BA-11-02 generated endpoints denied
+PASS  TC-BA-15-03 delete user
+PASS  TC-BA-11-03 deleted user token
+PASS  TC-BA-11-04 last admin
+PASS  TC-BA-15-01 grant manager
+PASS  TC-BA-15-02 self change
+PASS  TC-BA-12-01 group_tags AND
+PASS  TC-BA-12-02 exposure filter
+PASS  TC-BA-12-03 admin view
+PASS  TC-BA-13-01 add table and column
+PASS  TC-BA-13-02 invalid name
+PASS  TC-BA-13-03 unique with duplicates
+PASS  TC-BA-13-04 drop with rows
+PASS  TC-BA-13-05 non admin
+PASS  TC-BA-14-01 insert employees
+PASS  TC-BA-14-02 writable false column
+PASS  TC-BA-14-03 delete then update
+PASS  TC-BA-14-04 crud none table
+PASS  TC-BA-14-05 details of a deleted row
+PASS  TC-BA-16-01 replay
+PASS  TC-BA-16-02 conflict
+PASS  TC-BA-16-03 concurrency
+PASS  TC-BA-16-04 retry after failure
+PASS  TC-BA-16-05 concurrent first execution
+PASS  TC-BA-16-06 claim timeout
+PASS  TC-BA-16-07 failure versus concurrent retry (fault injected by a test-only trigger: the first insert waits 1 s and fails)
+PASS  TC-BA-16-08 conflicting hash in parallel
+PASS  TC-BA-16-09 key used by another user
+PASS  TC-BA-17-01 reconstruct and restore
+PASS  TC-BA-17-02 typed values
+PASS  TC-BA-17-03 restore a deleted row
+FAIL  OBS-9.2-ORDER order of a retried mutation (§8.1 updates the failure row, §9.2 orders by mutations.created_at)
+      - state at the last mutation equals the row => state=between row=retried
+PASS  TC-BA-18-01 mode resolution
+PASS  TC-BA-18-02 text OR
+PASS  TC-BA-18-03 period overlap
+PASS  TC-BA-18-04 created period by a normal user
+PASS  TC-BA-18-05 deleted excluded / admin include
+PASS  SPEC-10.2-DTO DTO search
+PASS  TC-BA-24-01 post and show (API part)
+PASS  TC-BA-24-02 non admin post
+PASS  TC-BA-25-01 announcement and read
+PASS  TC-BA-25-02 notification of another user
+PASS  TC-BA-26-01 registered and ad-hoc equal
+PASS  TC-BA-26-02 invalid measure
+PASS  TC-BA-26-03 recompute
+PASS  TC-BA-27-02 invalid transition
+PASS  TC-BA-27-03 staff transition
+PASS  TC-BA-27-01 full lifecycle
+62 pass / 63 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\api_test.json

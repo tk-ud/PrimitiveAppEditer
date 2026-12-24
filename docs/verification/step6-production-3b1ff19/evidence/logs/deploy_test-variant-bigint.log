@@ -1,0 +1,14 @@
+PASS  TC-BA-05-03 no bootstrap settings
+PASS  TC-BA-02-03 valid metadata merged
+PASS  TC-BA-03-01..04 trigger on table_registry
+PASS  TC-BA-02-01 unknown metadata key
+PASS  TC-BA-02-02 roles kind mismatch
+PASS  TC-BA-02-04 / TC-BA-04-06 registry subtree is the input (fixture)
+PASS  TC-BA-04-02 redeploy applies the diff only
+PASS  TC-BA-04-04 conflict with a runtime change
+PASS  TC-BA-04-01 / TC-BA-05-01 first deploy with the Core schema
+PASS  TC-BA-04-08 redeploy without registry
+PASS  TC-BA-04-03 redeploy failure
+PASS  TC-BA-02-05 missing registry key
+PASS  TC-BA-04-07 diff from the registry subtree only
+13 pass / 13 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\deploy_test.json

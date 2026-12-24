@@ -1,0 +1,3 @@
+diagnostics {'resolved': 19, 'wontfix': 7}
+bundles 175 {'implemented': 174, 'partial': 1}
+not implemented [('library.aws-lambda-dynamodb-real-environment', 'partial', True)]

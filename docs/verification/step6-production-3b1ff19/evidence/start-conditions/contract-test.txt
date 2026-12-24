@@ -1,0 +1,3 @@
+requirements 133, units 38, test cases 136, decisions 23
+PASS (structural only: not a verification of implementation or runtime behavior)
+exit 0

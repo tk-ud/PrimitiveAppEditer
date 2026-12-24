@@ -1,0 +1,27 @@
+PASS  TC-INV-01-02 generic CRUD forbidden
+PASS  TC-INV-02-01 mode change
+PASS  TC-INV-02-02 duplicate product_id
+PASS  TC-INV-03-01 tracked order and receipt
+PASS  TC-INV-03-02 quantity managed
+PASS  TC-INV-03-03 receive twice
+PASS  TC-INV-04-01 FIFO and explicit
+PASS  TC-INV-04-02 shortage
+PASS  TC-INV-04-03 maintenance
+PASS  TC-INV-05-01 decrease approve
+PASS  TC-INV-05-02 reject / pending
+PASS  TC-INV-05-03 await stock loss
+PASS  TC-INV-05-04 book changed
+PASS  TC-INV-05-05 request selection validation
+PASS  TC-INV-05-06 self-approval
+PASS  TC-INV-05-07 stored selection no longer usable
+PASS  TC-INV-05-08 notifications
+PASS  TC-INV-07-01 reserve and release
+PASS  TC-INV-07-02 invalid transition
+PASS  TC-INV-07-03 quantity managed product
+PASS  TC-INV-07-04 item validation
+PASS  TC-INV-07-05 concurrent reserve
+PASS  TC-INV-07-06 reserved items stay usable
+PASS  OBS-INV-LOCK parallel sales of one product
+PASS  TC-INV-06-01 cleanup
+PASS  TC-INV-06-02 integrity failure (the mismatch is made directly in the test database)
+26 pass / 26 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\inv_test.json

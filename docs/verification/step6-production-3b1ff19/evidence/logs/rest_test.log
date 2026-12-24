@@ -1,0 +1,8 @@
+PASS  TC-BA-06-01 flags match 3.3
+PASS  TC-INV-01-01 inventory flags match inv 1
+PASS  TC-BA-06-02 enum values match 4
+PASS  TC-BA-06-03 / TC-BA-29-01 Core build / dependencies
+PASS  TC-BA-01-01 reg schema of the migration
+PASS  TC-BA-01-02 / TC-BA-02-06 / TC-BA-20-03 static scans
+PASS  TC-BA-05-04 no secret in output
+7 pass / 7 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\rest_test.json
