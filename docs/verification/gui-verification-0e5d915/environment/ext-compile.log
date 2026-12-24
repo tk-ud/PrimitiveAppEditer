@@ -1,0 +1,19 @@
+npm warn Unknown project config "disturl". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "target". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "ms_build_id". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "runtime". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "build_from_source". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown project config "timeout". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> code-oss-dev@1.141.0 gulp
+> node --experimental-strip-types --max-old-space-size=8192 ./node_modules/gulp/bin/gulp.js compile-extension:markdown-language-features
+
+[[90m15:33:09[39m] Using gulpfile E:\User\AppEditer\PrimitiveAppEditer\gulpfile.mjs
+[[90m15:33:09[39m] Starting 'compile-extension:markdown-language-features'...
+[[90m15:33:09[39m] Starting [36mclean-extension-markdown-language-features[39m ...
+[[90m15:33:09[39m] Finished [36mclean-extension-markdown-language-features[39m after [35m64 ms[39m
+[[90m15:33:09[39m] Starting [36mcompile-extension:markdown-language-features[39m ...
+[[90m15:33:10[39m] Finished [32mextensions[39m E:\User\AppEditer\PrimitiveAppEditer\extensions\markdown-language-features\tsconfig.json with 0 errors.
+[[90m15:33:10[39m] Finished [36mcompile-extension:markdown-language-features[39m after [35m953 ms[39m
+[[90m15:33:10[39m] Finished 'compile-extension:markdown-language-features' after 1.02 s
+ext exit 0

@@ -1,0 +1,4 @@
+npm warn Unknown project config "timeout". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+added 186 packages in 2m
+npm ci exit 0

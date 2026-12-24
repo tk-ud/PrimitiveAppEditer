@@ -1,0 +1,40 @@
+connected 127.0.0.1:9330
+regression cp.build.application-dependencies: passed
+regression cp.build.deploy-template-registrar: passed
+regression cp.build.export-checklists: passed
+regression cp.build.export-configuration: passed
+regression cp.build.export-scaffold: passed
+regression cp.build.export-selection-persistence: passed
+regression cp.build.github-actions-scaffold: precondition_failed (connected Workbench user-data-dir 'E:\\tmp\\pae-gui-verify-0e5d915-run1\\empty-project+invalid-template.user-data' is not the 'clean' profile E:\tmp\pae-gui-verify-0e5d915-run1\empty-project+clean.user-data (start the Workbench with --user-data-dir E:\tmp\pae-gui-verify-0e5d915-run1\empty-project+clean.user-data))
+regression cp.build.github-actions-template-registrar: precondition_failed (connected Workbench user-data-dir 'E:\\tmp\\pae-gui-verify-0e5d915-run1\\empty-project+invalid-template.user-data' is not the 'invalid-github-actions-template' profile E:\tmp\pae-gui-verify-0e5d915-run1\empty-project+invalid-github-actions-template.user-data (start the Workbench with --user-data-dir E:\tmp\pae-gui-verify-0e5d915-run1\empty-project+invalid-github-actions-template.user-data))
+regression cp.completion.authoring-flow: passed
+regression cp.data.grid-selection: passed
+regression cp.data.grid-structural-edit: passed
+regression cp.data.uuid-column-input: passed
+regression cp.data.value-display: precondition_failed (connected Workbench user-data-dir 'E:\\tmp\\pae-gui-verify-0e5d915-run1\\empty-project+invalid-template.user-data' is not the 'timezone-tokyo' profile E:\tmp\pae-gui-verify-0e5d915-run1\seeded-project+timezone-tokyo.user-data (start the Workbench with --user-data-dir E:\tmp\pae-gui-verify-0e5d915-run1\seeded-project+timezone-tokyo.user-data))
+regression cp.debug-viewer.canvas-preview: passed
+regression cp.editor.surfaces-content: passed
+regression cp.editor.surfaces: passed
+regression cp.function-graph.edge-edit: passed
+regression cp.function.declaration-registration: passed
+regression cp.inspector.binding-section: passed
+regression cp.inspector.function-binding-component: passed
+regression cp.inspector.function-binding-constructor: passed
+regression cp.inspector.property-edit: passed
+regression cp.inspector.registry-name-validation: passed
+regression cp.inspector.save-pointer: passed
+regression cp.registry.column-unique-array: passed
+regression cp.registry.definition-edit: passed
+regression cp.registry.duplicate-name-selection: passed
+regression cp.registry.enum-value-display: passed
+regression cp.registry.json-import: passed
+regression cp.registry.relation-identity: passed
+regression cp.registry.relation-join-validation: passed
+regression cp.registry.table-namespace: passed
+regression cp.renderer.asset-navigation: passed
+regression cp.workbench.app-explorer-programs: passed
+regression cp.workbench.project-open: passed
+regression cp.workbench.project-switch: passed
+regression cp.workbench.status-bar: passed
+regression cp.workbench.tab-title-rename: passed
+regression cp.workbench.views: passed

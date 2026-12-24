@@ -1,0 +1,18 @@
+== gen run2 2026-12-24T06:46:10Z HEAD 0e5d9156a97df2abc7023d2b979959663610434f
+E:\tmp\pae-gui-verify-0e5d915-run2\empty-project+clean.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-gui-verify-0e5d915-run2\empty-project+invalid-github-actions-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-gui-verify-0e5d915-run2\empty-project+invalid-template.user-data\User\settings.json {"files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+E:\tmp\pae-gui-verify-0e5d915-run2\seeded-project+timezone-tokyo.user-data\User\settings.json {"primitiveAppEditor.timestamp.timeZone": "Asia/Tokyo", "files.simpleDialog.enable": true, "window.dialogStyle": "custom"}
+== run2 phase a port 9340 2026-12-24T06:46:35Z
+ready 9340
+drive a exit 0
+== run2 phase b port 9341 2026-12-24T06:56:27Z
+ready 9341
+drive b exit 0
+== run2 phase c port 9342 2026-12-24T06:57:01Z
+ready 9342
+drive c exit 0
+== run2 phase d port 9343 2026-12-24T06:57:35Z
+ready 9343
+drive d exit 0
+== done run2 2026-12-24T06:58:10Z

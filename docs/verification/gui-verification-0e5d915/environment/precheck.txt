@@ -1,0 +1,10 @@
+target_commit: 0e5d9156a97df2abc7023d2b979959663610434f (= origin/main at the start of the verification)
+main CI at target: Code OSS / Monaco Editor checks / Component Fixtures / CodeQL all success
+open_pr: 2 (#385 .github/workflows/codeql.yml, #386 .github/workflows/library-release.yml; Dependabot). Owner approved starting with them open.
+open_issue: 2 (#310, #311; both state in their body that they are not blocking)
+roadmap: 175 bundles, 174 implemented, 1 partial (library.aws-lambda-dynamodb-real-environment, the only one with deferral)
+roadmap.next: deferred (roadmap-next.json)
+diagnostics.gui_debug before the runs: 26 records (16 resolved / 7 wontfix / 3 planned / 0 open)
+gui_maps: 39 files, all regression: true, 611 steps
+host: Windows 10 Home 10.0.19045, Python 3.12.0, PySide6 6.8.1, Playwright 1.49.1, Node.js v24.18.0
+origin/main after the runs: bfc328181fc00b6c09a25ee5ae73909293be43d2 (#386 merged 06:34:35Z, #385 merged 06:35:04Z; only the 2 workflow files differ from the target)
