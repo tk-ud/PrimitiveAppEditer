@@ -79,15 +79,14 @@ suite('Primitive App Editor - Inspector property Edit Value', () => {
 	});
 
 	test('edit state and the aggregate save state exposed to the Save action', () => {
-		const control = { columnUuid: 'c', value: 1, readOnly: false, explanation: { tooltip: 't', details: [] } } as unknown as IEditorControl;
+		const control = { columnUuid: 'c', value: 1, explanation: { tooltip: 't', details: [] } } as unknown as IEditorControl;
 		const stored = createInspectorPropertyState(control, undefined);
 		assert.deepStrictEqual(stored, { value: 1, dirty: false, invalid: false });
 		const same = createInspectorPropertyState(control, { value: 1 });
 		const invalid = createInspectorPropertyState(control, { value: 'x', message: 'Not a valid int value.' });
 		const valid = createInspectorPropertyState(control, { value: 2 });
-		assert.deepStrictEqual(createInspectorPropertiesSaveState([{ readOnly: false, state: same }]), { dirty: false, invalid: false, enabled: false });
-		assert.deepStrictEqual(createInspectorPropertiesSaveState([{ readOnly: false, state: valid }]), { dirty: true, invalid: false, enabled: true });
-		assert.deepStrictEqual(createInspectorPropertiesSaveState([{ readOnly: false, state: valid }, { readOnly: false, state: invalid }]), { dirty: true, invalid: true, enabled: false });
-		assert.deepStrictEqual(createInspectorPropertiesSaveState([{ readOnly: true, state: valid }]), { dirty: false, invalid: false, enabled: false });
+		assert.deepStrictEqual(createInspectorPropertiesSaveState([same]), { dirty: false, invalid: false, enabled: false });
+		assert.deepStrictEqual(createInspectorPropertiesSaveState([valid]), { dirty: true, invalid: false, enabled: true });
+		assert.deepStrictEqual(createInspectorPropertiesSaveState([valid, invalid]), { dirty: true, invalid: true, enabled: false });
 	});
 });

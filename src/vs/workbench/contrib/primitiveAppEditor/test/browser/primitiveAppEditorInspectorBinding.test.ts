@@ -177,6 +177,30 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		view.model.dispose();
 	});
 
+	test('writable=false: edited and saved as Raw Data, but never a write target candidate of a Function Binding (editor.raw-data-runtime-readonly-authoring)', async () => {
+		const LOCKED = '00000000-0000-4000-8000-0000000000c6';
+		const view = createView({ columns: [{ uuid: LOCKED, index: 3, name: 'locked', label: 'Locked', kind: TableColumnKind.Int, not_null: false, writable: false, searchable: false, unique: false, enum: null, element_kind: null }] });
+		await view.show(ROW, PLAYER);
+		const save = view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!;
+		const locked = view.marker<HTMLInputElement>(INSPECTOR_PROPERTY_CONTROL_MARKER, LOCKED)!;
+		const edit = (value: string) => {
+			locked.value = value;
+			locked.dispatchEvent(new Event('input'));
+			return save.disabled;
+		};
+		assert.deepStrictEqual([locked.disabled, save.disabled, edit('1.5'), edit('7')], [false, true, true, false], 'Save follows the validated Edit Value');
+		save.click();
+		await view.settle();
+		assert.strictEqual(view.project.values[LOCKED], 7);
+
+		view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!.click();
+		view.choose(view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!, `function:${FN}`);
+		const label = [...view.container.querySelectorAll('.pae-binding-definition label')].find(element => element.textContent === 'Target')!;
+		const target = view.container.querySelector<HTMLSelectElement>(`#${label.getAttribute('for')}`)!;
+		assert.deepStrictEqual([...target.options].map(option => option.textContent), ['name', 'Fatigue', 'hp']);
+		view.model.dispose();
+	});
+
 	test('Binding Section: Add -> candidate -> Initial Binding Definition -> Save = INSERT (Function / Renderer), destructive Delete = DELETE', async () => {
 		const view = createView();
 		await view.show(ROW, PLAYER);

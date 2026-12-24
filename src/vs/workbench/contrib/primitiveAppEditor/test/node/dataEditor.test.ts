@@ -347,4 +347,74 @@ suite('Primitive App Editor - Data Editor on project.sqlite', () => {
 		assert.deepStrictEqual(await rawRows(), [R1]);
 		inspector.dispose();
 	});
+
+	test('writable=false + not_null columns are authored through the Row Draft (INSERT) and the saved Row (UPDATE) with unchanged Validation (editor.raw-data-runtime-readonly-authoring)', async () => {
+		const { storage, resolver } = await open();
+		const OPENED = '00000000-0000-4000-8000-0000000000ca';
+		const TAGS = '00000000-0000-4000-8000-0000000000cb';
+		const DRAFT = '00000000-0000-4000-8000-0000000000d1';
+		const SECOND = '00000000-0000-4000-8000-0000000000d2';
+		const locked = { not_null: true, writable: false };
+		await resolver.create({ target: { kind: 'enum' }, payload: { uuid: ELEMENT, index: 0, name: 'element', values: [{ value: 'fire', label: 'Fire' }, { value: 'water' }] } });
+		await resolver.create({
+			target: { kind: 'table' }, payload: {
+				uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', label: 'Enemy', columns: [
+					col(NAME, 0, 'name', TableColumnKind.Text),
+					col(ELEM_COL, 1, 'element', TableColumnKind.Enum, { ...locked, enum: ELEMENT }),
+					col(OPENED, 2, 'opened_on', TableColumnKind.Date, locked),
+					col(PID, 3, 'pid', TableColumnKind.Uuid, { ...locked, unique: true }),
+					col(TAGS, 4, 'tags', TableColumnKind.Array, { ...locked, element_kind: TableColumnKind.Int, searchable: false }),
+				],
+			},
+		});
+		const loadContext = async (): Promise<IDynamicResolveContext> => {
+			const enumEntries = await readEnumRegistry(storage.database);
+			return {
+				tables: await readTableRegistry(storage.database), enums: new EnumRegistryIndex(enumEntries), enumEntries, relations: await readRelationRegistry(storage.database),
+				functions: [], renderers: [], assets: [], functionBindings: [], rendererBindings: [],
+			};
+		};
+		const context = await loadContext();
+		const grid = new DataGridModel(resolver, context.tables.find(table => table.uuid === ENEMY)!, context.enums);
+		await grid.load();
+		const selection = new DataEditorSelection();
+		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
+		const rows = async () => (await resolver.select({ target: { kind: 'raw', uuid: ENEMY }, payload: {} })).result as readonly { readonly uuid: string; readonly values: Record<string, unknown> }[];
+		const edit = (columnUuid: string, input: string | readonly string[]) => {
+			const view = inspector.editProperty(columnUuid, input) as IInspectorViewContent;
+			return [view.properties!.components.find(component => component.control.columnUuid === columnUuid)!.state.message, view.header.actions[0].disabled === true];
+		};
+
+		// Draft: no default value; Save stays disabled until every required column has a valid value
+		grid.addRow(selection, () => DRAFT);
+		const draft = await inspector.refresh() as IInspectorViewContent;
+		assert.deepStrictEqual(draft.properties!.components.map(component => [component.state.value, component.state.message]), [
+			[null, undefined], [null, 'A value is required.'], [null, 'A value is required.'], [null, 'A value is required.'], [null, 'A value is required.'],
+		]);
+		assert.ok(!draft.properties!.components.some(component => component.control.columnUuid === DRAFT || component.control.label === 'uuid'), 'the Row Identity has no Control');
+		assert.deepStrictEqual([
+			edit(NAME, 'Orc'), edit(ELEM_COL, 'fire'), edit(OPENED, '2026-12-25'), edit(PID, 'xyz'), edit(TAGS, ['1', 'x']), edit(TAGS, ['1', '2']),
+		].map(([, disabled]) => disabled), [true, true, true, true, true, true]);
+		await assert.rejects(inspector.insertRowDraft(), /pid.*Not a valid UUID/);
+		assert.deepStrictEqual(await rows(), []);
+		assert.deepStrictEqual(edit(PID, PK1), [undefined, false]);
+		await inspector.save();
+		const inserted = { [NAME]: 'Orc', [ELEM_COL]: 'fire', [OPENED]: '2026-12-25', [PID]: PK1, [TAGS]: [1, 2] };
+		assert.deepStrictEqual((await rows()).map(row => [row.uuid, row.values]), [[DRAFT, inserted]]);
+
+		// Saved Row: UPDATE; cleared required value and a value outside the enum are rejected and Raw Data is unchanged
+		assert.deepStrictEqual([edit(ELEM_COL, ''), edit(ELEM_COL, 'earth')[1]], [['A value is required.', true], true]);
+		await assert.rejects(inspector.saveProperties(), /invalid/);
+		await assert.rejects(inspector.saveProperty(OPENED, '2026-02-30'), /Not a valid date value/);
+		assert.deepStrictEqual((await rows())[0].values, inserted);
+		assert.deepStrictEqual([edit(ELEM_COL, 'water'), edit(TAGS, ['2', '1', '3'])], [[undefined, false], [undefined, false]]);
+		await inspector.save();
+		assert.deepStrictEqual((await rows())[0].values, { ...inserted, [ELEM_COL]: 'water', [TAGS]: [2, 1, 3] });
+
+		// unique applies to a writable=false column as well
+		grid.addRow(selection, () => SECOND);
+		await inspector.refresh();
+		assert.deepStrictEqual(edit(PID, PK1), ['Another row already has this value (unique).', true]);
+		inspector.dispose();
+	});
 });

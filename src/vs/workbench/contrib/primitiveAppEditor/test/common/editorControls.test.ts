@@ -67,7 +67,6 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.strictEqual(controls[2].integer, undefined);
 		assert.strictEqual(controls[6].displayValue, 'Fire');
 		assert.deepStrictEqual(controls[6].options, [{ value: 'fire', label: 'Fire' }, { value: 'water', label: 'water' }]);
-		assert.strictEqual(controls[8].readOnly, true);
 		assert.ok(!JSON.stringify(controls.map(control => control.label)).includes('0000'));
 	});
 
@@ -80,7 +79,30 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.strictEqual(missing.explanation.message, 'A value is required.');
 		const invalid = await createEditorControl(column(0xc9), 'earth', enums);
 		assert.strictEqual(invalid.explanation.message, 'Not a valid enum value.');
-		assert.strictEqual((await createEditorControl(column(0xcb), true, enums)).explanation.tooltip, 'locked: bool (read-only)');
+		assert.strictEqual((await createEditorControl(column(0xcb), true, enums)).explanation.tooltip, 'locked: bool (read-only at runtime)');
+	});
+
+	test('writable=false: the same Component model as writable=true for every kind; only the explanation says read-only at runtime (editor.raw-data-runtime-readonly-authoring)', async () => {
+		const kinds: readonly [TableColumnKind, unknown, object][] = [
+			[TableColumnKind.Int, 5, {}], [TableColumnKind.Double, 1.5, {}], [TableColumnKind.Bool, true, {}], [TableColumnKind.Date, '2026-12-25', {}],
+			[TableColumnKind.Timestamp, '2026-12-25T01:00:00Z', {}], [TableColumnKind.Text, 'a', {}], [TableColumnKind.Enum, 'fire', { enum: ELEMENT }],
+			[TableColumnKind.Uuid, PK1, {}], [TableColumnKind.Json, { a: 1 }, {}], [TableColumnKind.Array, [1, 2], { element_kind: TableColumnKind.Int }],
+		];
+		const update = { update: async () => ({ operation: ResolverOperation.Update, kind: 'raw', result: 'ok' }) };
+		for (const [kind, value, extra] of kinds) {
+			const [locked, open] = [false, true].map(writable => createTableRegistryEntry({ uuid: ENEMY, index: 0, schema: 'items', name: 'enemy', columns: [col(0xcc, 0, 'value', kind, { not_null: true, writable, ...extra })] }).columns[0]);
+			const [lockedControl, openControl] = await Promise.all([createEditorControl(locked, value, enums), createEditorControl(open, value, enums)]);
+			const { explanation, ...model } = lockedControl;
+			const { explanation: openExplanation, ...openModel } = openControl;
+			assert.deepStrictEqual(model, openModel, kind);
+			assert.strictEqual(explanation.tooltip, openExplanation.tooltip.replace('(required)', '(required, read-only at runtime)'), kind);
+			assert.deepStrictEqual(explanation.details.filter(detail => !openExplanation.details.includes(detail)), ['This column is read-only at runtime: the running application does not change it. Its initial value is edited here.'], kind);
+			assert.ok(openExplanation.details.every(detail => explanation.details.includes(detail)) && !openExplanation.details.some(detail => /runtime/.test(detail)), kind);
+			// the same Validation: a required value and the Semantic Type of the kind
+			assert.strictEqual(validateEditorValue(locked, null, enums), 'A value is required.', kind);
+			assert.strictEqual(validateEditorValue(locked, value, enums), undefined, kind);
+			assert.strictEqual(await saveEditorValue(update, { tableUuid: ENEMY, rowUuid: R1 }, locked, value, enums), 'ok', kind);
+		}
 	});
 
 	test('Empty Selection yields no component and no Mutation Target', async () => {
@@ -171,7 +193,7 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.deepStrictEqual(controls.filter(control => control.kind === TableColumnKind.Uuid).map(control => control.control), [EditorControlType.UuidField]);
 	});
 
-	test('Save is one generic update request; invalid and non-writable values are not dispatched', async () => {
+	test('Save is one generic update request; an invalid value is not dispatched, a writable=false column is', async () => {
 		const requests: IResolverOperationRequest[] = [];
 		const api = { update: async (request: IResolverOperationRequest) => { requests.push(request); return { operation: ResolverOperation.Update, kind: 'raw', result: 'ok' }; } };
 		const address = { tableUuid: ENEMY, rowUuid: R1 };
@@ -180,7 +202,9 @@ suite('Primitive App Editor - Registry-driven generic editor controls', () => {
 		assert.deepStrictEqual(createEditorUpdateRequest(address, column(0xc2), undefined).payload, { [id(0xc2)]: null });
 		await assert.rejects(saveEditorValue(api, address, column(0xc1), 'x', enums), /Not a valid int value/);
 		await assert.rejects(saveEditorValue(api, address, column(0xc1), null, enums), /A value is required/);
-		await assert.rejects(saveEditorValue(api, address, column(0xcb), true, enums), /not writable/);
+		await assert.rejects(saveEditorValue(api, address, column(0xcb), 'x', enums), /Not a valid bool value/);
 		assert.strictEqual(requests.length, 1);
+		assert.strictEqual(await saveEditorValue(api, address, column(0xcb), true, enums), 'ok');
+		assert.deepStrictEqual(requests[1].payload, { [id(0xcb)]: true });
 	});
 });

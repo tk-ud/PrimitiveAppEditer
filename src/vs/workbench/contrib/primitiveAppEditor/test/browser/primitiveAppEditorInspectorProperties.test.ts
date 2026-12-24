@@ -24,14 +24,14 @@ const ALICE = '00000000-0000-4000-8000-0000000000b1';
 
 function control(columnUuid: string, kind: TableColumnKind, type: EditorControlType, label: string, value: unknown, extra: Partial<IEditorControl> = {}): IEditorControl {
 	return {
-		columnUuid, kind, control: type, label, required: false, readOnly: false, value,
+		columnUuid, kind, control: type, label, required: false, value,
 		explanation: { tooltip: `${label}: ${kind}`, details: [`Kind '${kind}' is defined by the Registry; this control is derived from it.`] },
 		...extra,
 	};
 }
 
 function component(value: IEditorControl, draft?: IInspectorPropertyDraft): IInspectorPropertyComponent {
-	return { control: value, state: createInspectorPropertyState(value, draft), ...(value.readOnly ? {} : { save: { command: InspectorCommand.Save, icon: 'save', tooltip: `Save ${value.label}`, destructive: false } }) };
+	return { control: value, state: createInspectorPropertyState(value, draft), save: { command: InspectorCommand.Save, icon: 'save', tooltip: `Save ${value.label}`, destructive: false } };
 }
 
 suite('PrimitiveAppEditor Inspector property Components', () => {
@@ -41,7 +41,7 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		control(HP, TableColumnKind.Int, EditorControlType.NumberField, 'HP', 50, { integer: true }),
 		control(TYPE, TableColumnKind.Enum, EditorControlType.Select, 'Type', 'goblin', { options: [{ value: 'goblin', label: 'Goblin' }, { value: 'orc', label: 'Orc' }], displayValue: 'Goblin' }),
 		control(OWNER, TableColumnKind.Uuid, EditorControlType.RelationSelect, 'Owner', ALICE, { options: [{ value: ALICE, label: 'Alice' }], displayValue: 'Alice' }),
-		control(LOCKED, TableColumnKind.Bool, EditorControlType.Checkbox, 'Locked', true, { readOnly: true, explanation: { tooltip: 'Locked: bool (read-only)', details: ['This column is not writable in the Registry; the value cannot be changed here.'] } }),
+		control(LOCKED, TableColumnKind.Bool, EditorControlType.Checkbox, 'Locked', true, { explanation: { tooltip: 'Locked: bool (read-only at runtime)', details: ['This column is read-only at runtime: the running application does not change it. Its initial value is edited here.'] } }),
 		control(DATA, TableColumnKind.Json, EditorControlType.JsonEditor, 'Data', { a: 1 }),
 	];
 
@@ -189,28 +189,45 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		assert.deepStrictEqual(edits, [[AT, '2026-12-01T11:30']]);
 	});
 
-	test('a read-only array column presents disabled elements without add / remove / reorder', () => {
+	test('writable=false: the array editor edits, adds, removes and reorders elements like any other column (editor.raw-data-runtime-readonly-authoring)', () => {
 		const SCORES = '00000000-0000-4000-8000-0000000000c8';
-		const scores = control(SCORES, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Scores', [1, 2], { readOnly: true, element: { kind: TableColumnKind.Int, control: EditorControlType.NumberField, integer: true } });
+		const scores = control(SCORES, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Scores', [1, 2], { explanation: { tooltip: 'Scores: array of int (read-only at runtime)', details: [] }, element: { kind: TableColumnKind.Int, control: EditorControlType.NumberField, integer: true } });
 		const parent = document.createElement('div');
-		appendInspectorProperties(parent, [component(scores)], () => assert.fail('a read-only column is not edited'));
-		const inputs = [...parent.querySelectorAll<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_ARRAY_MARKERS.elementControl}"]`)];
-		assert.deepStrictEqual(inputs.map(input => [input.type, input.value, input.step, input.disabled]), [['number', '1', '1', true], ['number', '2', '1', true]]);
-		assert.strictEqual(parent.querySelectorAll('button.pae-icon-button').length, 0);
-		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, SCORES)!.getAttribute('aria-readonly'), 'true');
+		const edits: InspectorPropertyInput[] = [];
+		appendInspectorProperties(parent, [component(scores)], (_columnUuid, input) => {
+			edits.push(input);
+			const parsed = parseInspectorPropertyInput(scores, input);
+			return component(scores, hasKey(parsed, { message: true }) ? { value: input, message: parsed.message } : { value: parsed.value });
+		});
+		const all = <T extends HTMLElement>(marker: string) => [...parent.querySelectorAll<T>(`[data-pae-marker="${marker}"]`)];
+		const inputs = () => all<HTMLInputElement>(INSPECTOR_ARRAY_MARKERS.elementControl);
+		assert.deepStrictEqual(inputs().map(input => [input.type, input.value, input.step, input.disabled]), [['number', '1', '1', false], ['number', '2', '1', false]]);
+		const group = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, SCORES)!;
+		assert.deepStrictEqual([group.hasAttribute('aria-readonly'), group.title], [false, 'Scores: array of int (read-only at runtime)']);
+		inputs()[0].value = '5';
+		inputs()[0].dispatchEvent(new Event('input'));
+		all<HTMLButtonElement>(INSPECTOR_ARRAY_MARKERS.moveDown)[0].click();
+		all<HTMLButtonElement>(INSPECTOR_ARRAY_MARKERS.add)[0].click();
+		all<HTMLButtonElement>(INSPECTOR_ARRAY_MARKERS.remove)[2].click();
+		assert.deepStrictEqual(edits, [['5', '2'], ['2', '5'], ['2', '5', ''], ['2', '5']]);
 	});
 
-	test('writable=false is disabled and its explanation stays reachable from the help Icon Button', () => {
-		const parent = render();
+	test('writable=false: the Control is enabled and requests an Edit Value; Tooltip / Accessible Label / details say read-only at runtime', () => {
+		const edits: [string, InspectorPropertyInput][] = [];
+		const parent = render(edits);
 		const locked = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, LOCKED) as HTMLInputElement;
-		assert.deepStrictEqual([locked.type, locked.checked, locked.disabled, locked.title], ['checkbox', true, true, 'Locked: bool (read-only)']);
+		assert.deepStrictEqual([locked.type, locked.checked, locked.disabled, locked.hasAttribute('aria-readonly'), locked.title], ['checkbox', true, false, false, 'Locked: bool (read-only at runtime)']);
+		locked.checked = false;
+		locked.dispatchEvent(new Event('change'));
+		assert.deepStrictEqual(edits, [[LOCKED, false]]);
+		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MARKER, LOCKED)!.getAttribute('data-pae-draft'), 'unsaved');
 		const help = marked(parent, INSPECTOR_PROPERTY_HELP_MARKER, LOCKED) as HTMLButtonElement;
-		assert.ok(!help.disabled && help.getAttribute('aria-label')!.startsWith('Locked: bool (read-only)') && help.title === 'Locked: bool (read-only)');
+		assert.deepStrictEqual([help.disabled, help.getAttribute('aria-label'), help.title], [false, 'Locked: bool (read-only at runtime). Show details', 'Locked: bool (read-only at runtime)']);
 		const details = parent.querySelector<HTMLElement>(`#${help.getAttribute('aria-controls')}`)!;
 		assert.ok(details.hidden);
 		help.click();
 		assert.ok(!details.hidden && help.getAttribute('aria-expanded') === 'true');
-		assert.match(details.textContent!, /not writable/);
+		assert.match(details.textContent!, /read-only at runtime/);
 	});
 
 	test('an invalid Edit Value shows the Inline Message next to the control; correction removes it', () => {
@@ -227,8 +244,5 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		hp.dispatchEvent(new Event('change'));
 		assert.strictEqual(marked(parent, INSPECTOR_PROPERTY_MESSAGE_MARKER, HP), null);
 		assert.deepStrictEqual([hp.getAttribute('data-pae-state'), hp.hasAttribute('aria-invalid')], ['valid', false]);
-		const locked = marked(parent, INSPECTOR_PROPERTY_CONTROL_MARKER, LOCKED) as HTMLInputElement;
-		locked.dispatchEvent(new Event('change'));
-		assert.strictEqual(edits.length, 2, 'a read-only control requests no Edit Value');
 	});
 });

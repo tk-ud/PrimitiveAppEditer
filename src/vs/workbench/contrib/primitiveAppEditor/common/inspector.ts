@@ -102,8 +102,8 @@ export interface IInspectorPropertyComponent {
 	readonly control: IEditorControl;
 	/** Edit Value state: draft / stored value, Inline Message and invalid state (editor.registry-ui-surface). */
 	readonly state: IInspectorPropertyState;
-	/** Save Icon Button; absent for a read-only column, disabled while the draft is invalid. */
-	readonly save?: IInspectorAction;
+	/** Save Icon Button; disabled while the draft is invalid. */
+	readonly save: IInspectorAction;
 }
 
 export interface IInspectorBindingEntry {
@@ -740,18 +740,18 @@ export class RegistryDrivenInspector {
 
 	private present(inspector: IDynamicInspector, context: IDynamicResolveContext): IInspectorViewContent {
 		const isBinding = inspector.kind === 'function_binding' || inspector.kind === 'renderer_binding';
-		const known = new Set(inspector.properties?.components.filter(control => !control.readOnly).map(control => control.columnUuid) ?? []);
+		const known = new Set(inspector.properties?.components.map(control => control.columnUuid) ?? []);
 		for (const columnUuid of [...this.drafts.keys()]) {
 			if (!known.has(columnUuid)) {
 				this.drafts.delete(columnUuid);
 			}
 		}
 		const components = inspector.properties ? inspector.properties.components.map((control): IInspectorPropertyComponent => {
-			const state = createInspectorPropertyState(control, control.readOnly ? undefined : this.drafts.get(control.columnUuid));
+			const state = createInspectorPropertyState(control, this.drafts.get(control.columnUuid));
 			return Object.freeze({
 				control,
 				state,
-				...(control.readOnly ? {} : { save: action(InspectorCommand.Save, `Save ${control.label}`, state.invalid) }),
+				save: action(InspectorCommand.Save, `Save ${control.label}`, state.invalid),
 			});
 		}) : [];
 		const functionBinding = inspector.properties && inspector.kind === 'function_binding' ? this.functionBindingComponent(inspector, context) : undefined;
@@ -759,7 +759,7 @@ export class RegistryDrivenInspector {
 			surface: inspector.properties.surface,
 			components: Object.freeze(components),
 			definition: inspector.properties.definition,
-			save: inspector.draft ? rowDraftSaveState(components) : createInspectorPropertiesSaveState(components.map(component => ({ readOnly: component.control.readOnly, state: component.state }))),
+			save: inspector.draft ? rowDraftSaveState(components) : createInspectorPropertiesSaveState(components.map(component => component.state)),
 			...(functionBinding ? { functionBinding } : {}),
 		});
 		const binding = inspector.binding && Object.freeze({
@@ -796,7 +796,7 @@ export class RegistryDrivenInspector {
 			header: Object.freeze({
 				label: inspector.label,
 				actions: Object.freeze([
-					...(components.some(component => !component.control.readOnly) || functionBinding ? [this.saveAction(properties?.save, functionBinding)] : []),
+					...(components.length > 0 || functionBinding ? [this.saveAction(properties?.save, functionBinding)] : []),
 					...(isBinding ? [action(InspectorCommand.Delete, `Delete ${inspector.label}`)] : []),
 				]),
 			}),
@@ -954,9 +954,6 @@ export class RegistryDrivenInspector {
 			throw new InspectorError(`'${inspector.label}' has no property component '${columnUuid}'`);
 		}
 		const control = component.control;
-		if (control.readOnly) {
-			throw new InspectorError(`property '${control.label}' is not writable`);
-		}
 		const parsed = parseInspectorPropertyInput(control, input, this.timeZone);
 		let draft: IInspectorPropertyDraft;
 		if (hasKey(parsed, { message: true })) {
@@ -1000,7 +997,7 @@ export class RegistryDrivenInspector {
 		if (save?.invalid) {
 			throw new InspectorError('a property is invalid: correct it before Save');
 		}
-		const edited = (this.current.properties?.components ?? []).filter(component => !component.control.readOnly && component.state.dirty);
+		const edited = (this.current.properties?.components ?? []).filter(component => component.state.dirty);
 		if (!save?.enabled || edited.length === 0) {
 			throw new InspectorError('nothing to save');
 		}
@@ -1039,7 +1036,7 @@ export class RegistryDrivenInspector {
 			if (message !== undefined) {
 				throw new InspectorError(`property '${control.label}': ${message}`);
 			}
-			if (!control.readOnly && value !== null) {
+			if (value !== null) {
 				values[control.columnUuid] = value;
 			}
 		}
@@ -1127,9 +1124,6 @@ export class RegistryDrivenInspector {
 		const control = inspector.properties?.components.find(candidate => candidate.columnUuid === columnUuid.toLowerCase());
 		if (!control) {
 			throw new InspectorError(`'${inspector.label}' has no property component '${columnUuid}'`);
-		}
-		if (control.readOnly) {
-			throw new InspectorError(`property '${control.label}' is not writable`);
 		}
 		const column = context.tables.find(candidate => candidate.uuid === inspector.address!.tableUuid)?.columns.find(candidate => candidate.uuid === control.columnUuid);
 		const message = column ? this.validateRowValue(column, value, context) : `column '${control.label}' is not in the Registry`;

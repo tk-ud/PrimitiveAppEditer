@@ -128,8 +128,6 @@ export interface IEditorControl {
 	/** Human display text (label, else name). Never the UUID. */
 	readonly label: string;
 	readonly required: boolean;
-	/** `columns[].writable` is false: the component presents the value and offers no Save. */
-	readonly readOnly: boolean;
 	/** Stored value (`null` = absent). */
 	readonly value: unknown;
 	/** Human-facing text of the value: the option label for `enum` / `uuid`, else undefined (the presentation formats the value). */
@@ -162,14 +160,14 @@ function describeKind(column: ITableRegistryColumn, control: EditorControlType):
 }
 
 function explain(column: ITableRegistryColumn, control: EditorControlType, label: string, message: string | undefined): IEditorControlExplanation {
-	const flags = [column.not_null ? 'required' : undefined, column.unique ? 'unique' : undefined, column.writable ? undefined : 'read-only'].filter(Boolean).join(', ');
+	const flags = [column.not_null ? 'required' : undefined, column.unique ? 'unique' : undefined, column.writable ? undefined : 'read-only at runtime'].filter(Boolean).join(', ');
 	return Object.freeze({
 		tooltip: `${label}: ${describeKind(column, control)}${flags ? ` (${flags})` : ''}`,
 		details: Object.freeze([
 			`Kind '${column.kind}' is defined by the Registry; this control is derived from it.`,
-			column.writable
-				? 'Save updates the Raw Data value only; the Registry Definition is not changed.'
-				: 'This column is not writable in the Registry; the value cannot be changed here.',
+			'Save updates the Raw Data value only; the Registry Definition is not changed.',
+			// 8. Writable is a runtime restriction, never an Authoring one: the value is edited here like any other column.
+			...column.writable ? [] : ['This column is read-only at runtime: the running application does not change it. Its initial value is edited here.'],
 			column.not_null ? 'The value is required and cannot be cleared.' : 'The value may be cleared (absent).',
 			...column.unique ? ['The value must not be held by another row of the table (unique); an absent value is never a duplicate.'] : [],
 			...column.kind === TableColumnKind.Array ? ['Every element is a value of the element kind; elements cannot be empty. An empty list is a value.'] : [],
@@ -327,7 +325,6 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		control,
 		label,
 		required: column.not_null,
-		readOnly: !column.writable,
 		value: stored,
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(control === EditorControlType.NumberField ? { integer: column.kind === TableColumnKind.Int } : {}),
@@ -472,9 +469,10 @@ export function createEditorUpdateRequest(address: { readonly tableUuid: string;
 }
 
 /**
- * Save an edited value: reject a non-writable column or an invalid value before dispatch (Inline
- * Message in the thrown error), then request `update`. The Registry Definition is never altered and
- * the component keeps no value of its own: the caller re-reads Raw Data after Save.
+ * Save an edited value: reject an invalid value before dispatch (Inline Message in the thrown error),
+ * then request `update`. `writable` restricts the runtime only (8. Writable), so it is not checked here.
+ * The Registry Definition is never altered and the component keeps no value of its own: the caller re-reads
+ * Raw Data after Save.
  */
 export async function saveEditorValue(
 	api: Pick<IAppEditorApi, 'update'>,
@@ -484,9 +482,6 @@ export async function saveEditorValue(
 	enums: EnumRegistryIndex,
 ): Promise<unknown> {
 	assertBoundaryFlow(BoundaryNode.Registry, BoundaryNode.PhysicalSchema);
-	if (!column.writable) {
-		throw new EditorControlError(`column '${getRegistryDisplayText(column)}' is not writable`);
-	}
 	const message = validateEditorValue(column, value, enums);
 	if (message !== undefined) {
 		throw new EditorControlError(`column '${getRegistryDisplayText(column)}': ${message}`);

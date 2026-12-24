@@ -116,7 +116,8 @@ function onEditValueInput(element: HTMLInputElement | HTMLSelectElement | HTMLTe
 /**
  * Appends one property row: label, the Component Kind Dispatch chose, a help Icon Button whose Tooltip /
  * Accessible Label give the short explanation and whose popover gives the details, and the Inline Message of
- * an invalid value. A `writable=false` column is a disabled control whose explanation stays reachable.
+ * an invalid value. A `writable=false` column is edited like any other column; its explanation says that it is
+ * read-only at runtime (Editor UI 6 Read-only at Runtime Column).
  */
 function appendInspectorProperty(parent: HTMLElement, component: IInspectorPropertyComponent, timeZone: string, edit: InspectorPropertyEdit): void {
 	const { control } = component;
@@ -135,12 +136,6 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 	element.setAttribute('data-pae-marker', INSPECTOR_PROPERTY_CONTROL_MARKER);
 	element.setAttribute('data-pae-item', item);
 	element.title = control.explanation.tooltip;
-	if (control.readOnly) {
-		if (!array) {
-			(element as HTMLInputElement).disabled = true;
-		}
-		element.setAttribute('aria-readonly', 'true');
-	}
 
 	const helpLabel = localize('primitiveAppEditor.inspector.property.help', "{0}. Show details", control.explanation.tooltip);
 	const help = append(row, $('button.pae-property-help.codicon.codicon-info', {
@@ -200,7 +195,7 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 	update(component);
 	if (array) {
 		array.onDidEdit = update;
-	} else if (!control.readOnly) {
+	} else {
 		const scalar = element as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 		onEditValueInput(scalar, value => {
 			const next = edit(item, value);
@@ -226,7 +221,7 @@ interface IArrayEditor {
  * array editor (Editor UI 6 Component Dispatch, App Editer 8 Array): an ordered List of element Components, each
  * the Kind Dispatch of `element_kind`, with Move Up / Move Down / Remove per element and Add Element. Every edit
  * reports the inputs of all elements as one Edit Value of the property; the List is validated element by element
- * and an invalid element is the Inline Message of the property. A read-only column presents disabled elements only.
+ * and an invalid element is the Inline Message of the property.
  */
 function createArrayEditor(component: IInspectorPropertyComponent, labelId: string, timeZone: string, edit: InspectorPropertyEdit): IArrayEditor {
 	const { control } = component;
@@ -264,10 +259,6 @@ function createArrayEditor(component: IInspectorPropertyComponent, labelId: stri
 			element.setAttribute('data-pae-item', item);
 			element.setAttribute('aria-label', elementLabel);
 			element.title = elementLabel;
-			if (control.readOnly) {
-				element.disabled = true;
-				return;
-			}
 			onEditValueInput(element, value => {
 				inputs[position] = value;
 				commit();
@@ -284,11 +275,9 @@ function createArrayEditor(component: IInspectorPropertyComponent, labelId: stri
 		});
 	};
 	render();
-	if (!control.readOnly) {
-		button(group, 'add', localize('primitiveAppEditor.inspector.array.add', "Add {0} element", control.label), INSPECTOR_ARRAY_MARKERS.add, false, () => {
-			inputs.push(newElementInput(elementControl.control));
-		});
-	}
+	button(group, 'add', localize('primitiveAppEditor.inspector.array.add', "Add {0} element", control.label), INSPECTOR_ARRAY_MARKERS.add, false, () => {
+		inputs.push(newElementInput(elementControl.control));
+	});
 	return editor;
 }
 
