@@ -30,12 +30,22 @@ export interface IReferenceConflict {
 	readonly heading: string;
 }
 
+export interface IDeferredBundleOutput {
+	readonly id: string;
+	readonly status: Exclude<BundleStatus, 'implemented'>;
+	readonly issue: string;
+	readonly reason: string;
+	readonly resume_condition: string;
+}
+
 export type NextOutput =
 	| { readonly id: string; readonly prompt: string; readonly bundle: INextBundle; readonly specifications: readonly ISpecification[] }
 	| { readonly status: 'completed'; readonly message: string }
+	| { readonly status: 'deferred'; readonly message: string; readonly deferred: readonly IDeferredBundleOutput[] }
 	| { readonly status: 'blocked'; readonly message: string; readonly id?: string; readonly conflicts?: readonly IReferenceConflict[] };
 
 export const noCandidateMessage = 'All executable roadmap bundles are implemented.';
+export const deferredMessage = 'No executable roadmap bundle remains, but deferred bundles are still unimplemented.';
 export const blockedMessage = 'Unimplemented roadmap bundles exist, but none currently satisfy their dependencies.';
 export const conflictMessage = 'Referenced specifications conflict; implementation was not started.';
 
@@ -47,10 +57,23 @@ export function roadmapNext(roadmapPath: string): NextOutput {
 }
 
 export function nextFromRoadmap(roadmap: IRoadmap): NextOutput {
-	// collect_candidates / resolve_dependencies / select_bundle
+	// collect_candidates / exclude_deferred / resolve_dependencies / select_bundle
 	const selection = selectBundle(roadmap);
 	if (selection.kind === 'completed') {
 		return { status: 'completed', message: noCandidateMessage };
+	}
+	if (selection.kind === 'deferred') {
+		return {
+			status: 'deferred',
+			message: deferredMessage,
+			deferred: selection.bundles.map(({ id, status, deferral }) => ({
+				id,
+				status: status as IDeferredBundleOutput['status'],
+				issue: deferral.issue,
+				reason: deferral.reason,
+				resume_condition: deferral.resume_condition,
+			})),
+		};
 	}
 	if (selection.kind === 'blocked') {
 		return { status: 'blocked', message: blockedMessage };

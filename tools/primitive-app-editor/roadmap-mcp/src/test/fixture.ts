@@ -63,8 +63,12 @@ export interface IFixtureBundle {
 	depends_on?: string[];
 	evidence?: string[];
 	remaining?: string[];
+	/** Rendered as is (JSON is YAML flow syntax), so malformed deferrals can be written too. */
+	deferral?: unknown;
 	reference?: { source: string; role: string; sections: string[] }[];
 }
+
+export const deferral = { issue: '#1', reason: 'Owner decision', resume_condition: 'Owner permits it' };
 
 /**
  * Build roadmap.yaml text in the same layout as docs/primitive-app-editor/roadmap.yaml.
@@ -96,6 +100,7 @@ export function roadmapYaml(sections: { name: string; bundle: IFixtureBundle[] }
 					`            sections:${list('              ', item.sections)}`,
 				]),
 				`        depends_on:${list('          ', bundle.depends_on)}`,
+				...(Object.hasOwn(bundle, 'deferral') ? [`        deferral: ${JSON.stringify(bundle.deferral)}`] : []),
 				`        status: ${JSON.stringify(bundle.status ?? 'not started')}`,
 				`        evidence:${list('          ', bundle.evidence)}`,
 				`        remaining:${list('          ', bundle.remaining)}`,

@@ -10,7 +10,7 @@ import { describe, test } from 'node:test';
 import { CompleteValidationError, roadmapComplete } from '../complete';
 import { roadmapNext } from '../next';
 import { loadRoadmap, selectBundle } from '../roadmap';
-import { isSelected, realRoadmapWithToolingReset, roadmapYaml, writeFixture } from './fixture';
+import { deferral, isSelected, realRoadmapWithToolingReset, roadmapYaml, writeFixture } from './fixture';
 
 const fixture = () => roadmapYaml([
 	{ name: 'A', bundle: [{ id: 'a.done', status: 'implemented', evidence: ['old evidence'] }, { id: 'a.work', depends_on: ['a.done'] }] },
@@ -160,22 +160,40 @@ describe('roadmap.complete', () => {
 		], ['completed', 'blocked']);
 	});
 
+	test('rejects a deferred bundle until its deferral is removed', () => {
+		const bundle = { id: 'x', status: 'partial', evidence: ['e'], remaining: ['r'] };
+		const input = { id: 'x', status: 'implemented', evidence: ['e2'], remaining: [] };
+		assert.deepStrictEqual({
+			deferred: violations(writeFixture(roadmapYaml([{ name: 'A', bundle: [{ ...bundle, deferral }] }])), input),
+			removed: violations(writeFixture(roadmapYaml([{ name: 'A', bundle: [bundle] }])), input),
+		}, { deferred: ['bundle_is_not_deferred'], removed: [] });
+	});
+
+	test('reports next_action deferred and preserves the deferral', () => {
+		const roadmapPath = writeFixture(roadmapYaml([{ name: 'A', bundle: [{ id: 'a' }, { id: 'x', status: 'partial', evidence: ['e'], remaining: ['r'], deferral }] }]));
+		const original = fs.readFileSync(roadmapPath, 'utf8');
+		const result = roadmapComplete(roadmapPath, { id: 'a', status: 'implemented', evidence: ['done'], remaining: [] });
+		assert.deepStrictEqual({ result, changed: changedRegion(original, fs.readFileSync(roadmapPath, 'utf8')) }, {
+			result: {
+				id: 'a', status: 'implemented', next_action: 'deferred',
+				message: 'Bundle \'a\' recorded as implemented. No executable roadmap bundle remains, but deferred bundles are still unimplemented. Deferred: \'x\'.',
+			},
+			changed: {
+				removed: ['        status: "not started"', '        evidence: []'],
+				added: ['        status: "implemented"', '        evidence:', '          - "done"'],
+			},
+		});
+	});
+
 	test('does not reformat, reorder or compress unrelated content of the real roadmap', () => {
 		const original = realRoadmapWithToolingReset();
 		const roadmapPath = writeFixture(original);
 		const result = roadmapComplete(roadmapPath, { id: 'tooling.roadmap-agent', status: 'implemented', evidence: ['tools/primitive-app-editor/roadmap-mcp'], remaining: [] });
-		// The next executable bundle depends on the current roadmap progress, so derive it from the
-		// updated roadmap instead of hard-coding it; this test only guards the unrelated content.
+		// The next action depends on the current roadmap progress (executable, deferred only, ...), so derive
+		// it from the updated roadmap instead of hard-coding it; this test only guards the unrelated content.
 		const selection = selectBundle(loadRoadmap(roadmapPath));
-		if (selection.kind !== 'selected') {
-			assert.fail(`expected an executable bundle after completion, got ${selection.kind}`);
-		}
-		assert.notStrictEqual(selection.bundle.id, 'tooling.roadmap-agent');
-		assert.deepStrictEqual({ result, changed: changedRegion(original, fs.readFileSync(roadmapPath, 'utf8')) }, {
-			result: {
-				id: 'tooling.roadmap-agent', status: 'implemented', next_action: 'restart',
-				message: `Bundle 'tooling.roadmap-agent' recorded as implemented. Call roadmap.next again (next executable bundle: '${selection.bundle.id}').`,
-			},
+		assert.deepStrictEqual({ result: { ...result, message: undefined }, changed: changedRegion(original, fs.readFileSync(roadmapPath, 'utf8')) }, {
+			result: { id: 'tooling.roadmap-agent', status: 'implemented', next_action: selection.kind === 'selected' ? 'restart' : selection.kind, message: undefined },
 			changed: {
 				removed: ['        status: "not started"', '        evidence: []'],
 				added: ['        status: "implemented"', '        evidence:', '          - "tools/primitive-app-editor/roadmap-mcp"'],

@@ -9,7 +9,8 @@ import * as path from 'path';
 import { isDeepStrictEqual } from 'util';
 import { isMap, isScalar, isSeq, parseDocument, YAMLMap } from 'yaml';
 import { z } from 'zod/v4';
-import { BundleStatus, dependenciesImplemented, findBundle, IBundle, IRoadmap, isRecord, loadRoadmap, parseRoadmap, RoadmapError, selectBundle } from './roadmap';
+import { blockedMessage, deferredMessage, noCandidateMessage } from './next';
+import { BundleStatus, dependenciesImplemented, findBundle, IBundle, IRoadmap, isDeferred, isRecord, loadRoadmap, parseRoadmap, RoadmapError, selectBundle, SelectionResult } from './roadmap';
 
 /**
  * roadmap.complete input (additional_properties: false).
@@ -26,7 +27,7 @@ export type CompleteInput = z.infer<typeof completeInputSchema>;
 export interface ICompleteOutput {
 	readonly id: string;
 	readonly status: 'partial' | 'implemented';
-	readonly next_action: 'restart' | 'completed' | 'blocked';
+	readonly next_action: 'restart' | 'completed' | 'deferred' | 'blocked';
 	readonly message: string;
 }
 
@@ -76,23 +77,30 @@ export function roadmapComplete(roadmapPath: string, rawInput: unknown): IComple
 	atomicWrite(roadmap.path, roadmap.text, updatedText);
 
 	const selection = selectBundle(updated);
-	const nextAction = selection.kind === 'selected' ? 'restart' : selection.kind;
 	return {
 		id: input.id,
 		status: input.status,
-		next_action: nextAction,
-		message: nextAction === 'restart'
-			? `Bundle '${input.id}' recorded as ${input.status}. Call roadmap.next again (next executable bundle: '${(selection as { bundle: IBundle }).bundle.id}').`
-			: nextAction === 'completed'
-				? `Bundle '${input.id}' recorded as ${input.status}. All executable roadmap bundles are implemented.`
-				: `Bundle '${input.id}' recorded as ${input.status}. Unimplemented roadmap bundles exist, but none currently satisfy their dependencies.`,
+		next_action: selection.kind === 'selected' ? 'restart' : selection.kind,
+		message: `Bundle '${input.id}' recorded as ${input.status}. ${nextActionMessage(selection)}`,
 	};
+}
+
+function nextActionMessage(selection: SelectionResult): string {
+	switch (selection.kind) {
+		case 'selected': return `Call roadmap.next again (next executable bundle: '${selection.bundle.id}').`;
+		case 'completed': return noCandidateMessage;
+		case 'deferred': return `${deferredMessage} Deferred: ${selection.bundles.map(bundle => `'${bundle.id}'`).join(', ')}.`;
+		case 'blocked': return blockedMessage;
+	}
 }
 
 function validate(roadmap: IRoadmap, bundle: IBundle, input: CompleteInput): IViolation[] {
 	const violations: IViolation[] = [];
 	if (bundle.status === 'implemented') {
 		violations.push({ rule: 'current_status_is_not_implemented', message: `bundle '${bundle.id}' is already implemented` });
+	}
+	if (isDeferred(bundle)) {
+		violations.push({ rule: 'bundle_is_not_deferred', message: `bundle '${bundle.id}' is deferred (${bundle.deferral.issue}); an Owner-approved design_change PR must remove the deferral first` });
 	}
 	// depends_on_unchanged: the input cannot carry depends_on (strict input schema) and the
 	// written roadmap is re-verified so that depends_on (and every other field) is unchanged.

@@ -16,6 +16,15 @@ export interface IBundleReference {
 	readonly sections: readonly string[];
 }
 
+/**
+ * Owner decision to postpone an unimplemented bundle. Not a status: the bundle stays unimplemented.
+ */
+export interface IBundleDeferral {
+	readonly issue: string;
+	readonly reason: string;
+	readonly resume_condition: string;
+}
+
 export interface IBundle {
 	readonly id: string;
 	readonly title: string;
@@ -24,6 +33,7 @@ export interface IBundle {
 	readonly status: BundleStatus;
 	readonly evidence: readonly string[];
 	readonly remaining: readonly string[];
+	readonly deferral?: IBundleDeferral;
 }
 
 /**
@@ -45,6 +55,7 @@ export class RoadmapError extends Error {
 
 const statusValues: readonly BundleStatus[] = ['not started', 'partial', 'implemented'];
 const roleValues: readonly ReferenceRole[] = ['implementation', 'boundary'];
+const deferralKeys = ['issue', 'reason', 'resume_condition'] as const;
 
 /**
  * Default roadmap location: docs/primitive-app-editor/roadmap.yaml in the repository
@@ -145,6 +156,10 @@ function toBundle(value: unknown, where: string, problems: string[]): IBundle | 
 			reference.push({ source: item.source, role: item.role as ReferenceRole, sections: item.sections });
 		});
 	}
+	const deferral = Object.hasOwn(value, 'deferral') ? toDeferral(value.deferral, `${where}.deferral`, problems) : undefined;
+	if (Object.hasOwn(value, 'deferral') && status === 'implemented') {
+		problems.push(`${where}.deferral is not allowed on an implemented bundle`);
+	}
 	if (problems.length !== before) {
 		return undefined;
 	}
@@ -156,27 +171,62 @@ function toBundle(value: unknown, where: string, problems: string[]): IBundle | 
 		status: status as BundleStatus,
 		evidence: value.evidence as string[],
 		remaining: value.remaining as string[],
+		...(deferral ? { deferral } : {}),
 	};
 }
+
+function toDeferral(value: unknown, where: string, problems: string[]): IBundleDeferral | undefined {
+	if (!isRecord(value)) {
+		problems.push(`${where} must be a mapping with ${deferralKeys.map(key => `'${key}'`).join(', ')}`);
+		return undefined;
+	}
+	const before = problems.length;
+	for (const key of deferralKeys) {
+		const item = value[key];
+		if (typeof item !== 'string' || !item.trim()) {
+			problems.push(`${where}.${key} must be a non-empty string`);
+		}
+	}
+	for (const key of Object.keys(value)) {
+		if (!(deferralKeys as readonly string[]).includes(key)) {
+			problems.push(`${where} has unknown key '${key}'`);
+		}
+	}
+	if (problems.length !== before) {
+		return undefined;
+	}
+	return { issue: value.issue as string, reason: value.reason as string, resume_condition: value.resume_condition as string };
+}
+
+export type DeferredBundle = IBundle & { readonly deferral: IBundleDeferral };
 
 export type SelectionResult =
 	| { readonly kind: 'selected'; readonly bundle: IBundle }
 	| { readonly kind: 'completed' }
+	| { readonly kind: 'deferred'; readonly bundles: readonly DeferredBundle[] }
 	| { readonly kind: 'blocked' };
 
 /**
- * collect_candidates -> resolve_dependencies -> select_first (section order, bundle order).
+ * collect_candidates -> exclude_deferred -> resolve_dependencies -> select_first (section order, bundle order).
  */
 export function selectBundle(roadmap: IRoadmap): SelectionResult {
 	const candidates = roadmap.bundles.filter(bundle => bundle.status !== 'implemented');
 	if (!candidates.length) {
 		return { kind: 'completed' };
 	}
-	const executable = candidates.filter(bundle => dependenciesImplemented(roadmap, bundle));
+	const active = candidates.filter(bundle => !isDeferred(bundle));
+	if (!active.length) {
+		return { kind: 'deferred', bundles: candidates.filter(isDeferred) };
+	}
+	const executable = active.filter(bundle => dependenciesImplemented(roadmap, bundle));
 	if (!executable.length) {
 		return { kind: 'blocked' };
 	}
 	return { kind: 'selected', bundle: executable[0] };
+}
+
+export function isDeferred(bundle: IBundle): bundle is DeferredBundle {
+	return bundle.deferral !== undefined;
 }
 
 export function findBundle(roadmap: IRoadmap, id: string): IBundle | undefined {
