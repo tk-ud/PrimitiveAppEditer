@@ -6417,6 +6417,140 @@ section:
           - "実 AWS 検証環境未提供: Owner が account / region / GitHub OIDC role / 費用上限 / 後片付け方針を指定し、実行を許可する必要がある (AWS Lambda DynamoDB Library.md §11)"
           - "環境の提供後: 実 Lambda (Function URL または HTTP API) + 実 DynamoDB へ fixture を Deploy し、Host / Storage Conformance Vectors、frontend 経由の Save -> Load、named scope 分離、IAM 権限不足時の failed を実行し、作成した resource を削除する (検証用 workflow の作成を含む)"
 
+  - name: "Step 6 Production Verification Fixes (3b1ff19)"
+    # GUI Verification Cycle step 7 (owner_triage) after the Step 6 production verification on main 3b1ff19
+    # (docs/verification/step6-production-3b1ff19, PR #389; Issue #390 Owner decisions F-01..F-06). Added by design_change.
+    # F-01 / F-02 / F-04 are specification changes only (business Application specification, App Editer.md §31 Kind map) and have no Bundle.
+    bundle:
+      - id: "build.application-migration-check"
+        title: "Application Migration Check (App Editer.md §31 Application Migration Check): the generated IApplicationModule gains one optional member with a default implementation (no conflict), so existing Application Modules compile and behave unchanged; it receives the connection and transaction, the Migration Runner configuration, the applied seq and the target seq and returns reject reasons; migrate --plan and --apply run it for every discovered Application Module in FullName order, only when a Release is pending, after the catalog check of the applied Release succeeded and before any Migration SQL, --apply inside the same transaction and advisory lock; not run for nothing pending, --adopt or the API start; no Application service registration, endpoint or Host is started; a database write by the check fails and nothing the check does persists, while the Migration afterwards can write; any reason or an exception makes --plan report and exit non-zero and --apply ROLLBACK and exit non-zero with the database at its previous Release; reasons are printed with the Module name and not interpreted, an exception is printed as its type and the PostgreSQL MessageText only (never Detail); no option skips the check; no Application-specific registry, table name or business rule in Core. Tests: unit (generated API source: contract member, order, call sites), integration with PostgreSQL (no Module / no reason = unchanged behavior; reason -> no DDL, data and schema_history unchanged, a Table Remove keeps a column outside the Snapshot; several Modules; an exception; a write attempt; success after the reason is resolved; --adopt and nothing pending do not call it), Deploy E2E step 12 extended (Deploy Configuration.md 7.2). Updates business-app-contract (CORE-F03 prerequisite state, BA-04 implementability, README.md, traceability.md) to the recorded status so that tests/contract_test.py passes"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§31 Application Migration Check"
+          - source: "./Deploy Configuration.md"
+            role: "implementation"
+            sections:
+              - "§7 Build Validation / E2E / 7.2 E2E"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§31 PostgreSQL Schema Migration"
+              - "§31 Application Code Integration"
+              - "§39 Application Code Boundary"
+          - source: "./Deploy Configuration.md"
+            role: "boundary"
+            sections:
+              - "§5 Docker Projection / Scaffold"
+        depends_on:
+          - "build.schema-migration-runtime"
+          - "build.application-code-integration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.raw-data-runtime-readonly-authoring"
+        title: "Raw Data authoring of columns that are read-only at runtime (App Editer.md §8 Writable, Editor UI.md §6 Read-only at Runtime Column): in the Inspector the Raw Data Row and Row Draft Components of a writable=false column are enabled and follow the same Edit Value / Validation / Save path as other columns (INSERT of a Row Draft and UPDATE of an existing Row, array elements included); kind / not_null / unique / enum / UUID validation unchanged; tooltip, accessible label and details state 'read-only at runtime' instead of claiming that the value cannot be changed here; Data Grid cells stay display only; Row Identity stays generated and not editable; runtime restrictions unchanged and covered by regression tests: Function Binding write target candidates and Debug Viewer Direct Manipulation keep excluding writable=false columns; Registry definition properties that are read-only for other reasons unchanged; no Table-specific rule and no automatic default value. Tests: unit (control model and explanation per kind), integration with project.sqlite (a Table with not_null + writable=false columns: Draft Save disabled until they have values, INSERT, UPDATE, invalid value rejected), browser Component tests (enabled Control, array editor, Save state); existing tests that expect the disabled Control follow the new contract"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§8 Writable"
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Read-only at Runtime Column"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Edit Value Commit"
+              - "§6 Inline Validation"
+              - "§6 Data Grid Row Draft"
+              - "§11 Binding Section Authoring"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§7 Row Identity"
+              - "§39 Debug Viewer"
+        depends_on:
+          - "editor.data-grid-structural"
+          - "editor.inspector-inline-validation"
+          - "editor.column-unique-array-ui"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.registry-editor-column-display"
+        title: "Column list display in the Registry Editor Tab (Editor UI.md §9 Column): each column shows its display name and its kind / attributes (not null / unique / read only) as distinguishable elements, apart visually and separated when read as text, never as one concatenated word such as 'Useruuid'; markers editor.registry.column.label / editor.registry.column.kind (+item column uuid); the displayed attributes, column order, selection and the add / move / remove actions unchanged; Scaffold numbering and the no-overwrite rule out of scope (Owner decision F-06). Tests: browser (separate elements, separated text content, markers, selection and actions unchanged)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§9 Registry Definition Creation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "editor.registry-editor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-fixtures-step6-production-fixes"
+        title: "Verification Fixture for cp.data.runtime-readonly-column-authoring (GUI Debug Tool.md §17 Verification Fixture): runtime-readonly-column-project (empty-project + enum 'ticket_status' + table 'ticket' with title / status / opened_on, status and opened_on not_null and writable=false, no Raw Data Row), generated only through existing Services with fixed UUIDs; gui_debugger FIXTURE_NAMES extended; existing fixtures unchanged; generator tests (content, determinism, Fixture Plan)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§8 Writable"
+        depends_on:
+          - "tooling.gui-fixtures"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-step6-production-fixes"
+        title: "GUI Map YAML for the Step 6 production verification designed_pending Checkpoints (GUI Debug Tool.md §17 設計済み・GUI Map未作成 (designed_pending, Step 6 再制作検証)): cp.data.runtime-readonly-column-authoring and cp.registry.column-display, moved into the §17 designed block once their maps exist, with markers as implemented by their bundles; cp.inspector.property-edit changed to the §17 expectation of the writable=false column (enabled Control, 'read-only at runtime' explanation), its other steps unchanged; maps valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended, the pending block emptied); GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending, Step 6 再制作検証)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "editor.raw-data-runtime-readonly-authoring"
+          - "editor.registry-editor-column-display"
+          - "tooling.gui-fixtures-step6-production-fixes"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -6456,7 +6590,8 @@ sample_application_verification:
       - "Implement the Application-specific processing required by the sample specifications (e.g. inventory movement, stocktaking) as Application content produced with the App Editor, not as Core code."
       - "Application-specific processing and Web UI may be written directly as Application code (C# / Next.js) in the Working Directory with the Code Editor and integrated by Build (./App Editer.md §31 Application Code Integration / §39 Application Code Boundary); Preview / generated Web UI visual parity is not required."
     runtime:
-      - "Runtime Preview: confirm the produced Application in Runtime Preview."
+      - "Runtime Preview: confirm the elements the Preview projects (Registry / Raw Data / Function Binding / Renderer Binding). Hand-written Application code (C# / Next.js) is outside the Preview (./App Editer.md §31 Application Code Integration); its screens and processing are confirmed on the deployed Application."
+      - "Record the range the Preview covered and what stays unconfirmed in the Preview (e.g. an Application without Bindings has no element to preview); never record an unconfirmed item as success."
       - "Build: build the produced Application."
       - "Deploy: deploy the build through the Deploy configuration."
       - "Actual operation: confirm the deployed Application performs the sample specification's business operations."

@@ -400,6 +400,7 @@ Dockerfile / Compose / setup scriptは**Deploy TemplateからScaffoldされる�
 | Next.js UI | Renderer | APIの公開アドレスはTemplateの`services.api.host_port`から解決。Editor APIを直接呼ばない |
 
 - 機密値（DBパスワード、秘密鍵など）はテンプレートの定数やGit管理ファイルへ書き込まない。`.env.example`には値の説明・プレースホルダーのみを入れる。
+- Application固有の設定・機密値・設定fileは生成Composeに含めない。運用者がCompose override（`docker compose -f <採用したYAML> -f <override>`）の環境変数・mountで渡す。`migrate`を含む全ての`docker compose`操作で同じ`-f`の組を指定する。
 - Image/Dependency Versionは明示または固定化して再現性を確保する。バージョンの具体値は既存生成Applicationと互換性を確認して決定する。
 - DB初期化の多重実行・再デプロイ時のデータ保全は、Validation・E2Eで確認する。既存のVolumeを無条件に削除しない。
 
@@ -417,6 +418,7 @@ Dockerfile / Compose / setup scriptは**Deploy TemplateからScaffoldされる�
 7. docker compose -f <採用したYAML> up -d                # Schema Version Check を通過した新Applicationが起動
 ```
 
+- 手順5 / 6は、ApplicationがApplication Migration Check（App Editer.md §31）を実装している場合にその検査を含む。rejectされた場合、DBは変更されていない。旧Applicationを起動して競合を解消してから手順4以降をやり直す。
 - EditorとSetup ScriptはMigrationを自動実行しない。Migration失敗時はTransaction ROLLBACKによりDBは実行前のReleaseのまま残り、新APIはSchema Version Checkで起動を拒否する（旧Applicationを戻して継続できる）。
 - 既存Volumeの削除・初期化、Seedの再投入でMigrationを代替しない。
 
@@ -485,7 +487,7 @@ Continue             Explain prerequisites
 9. 停止・再起動後も指定の永続化データが保持されることを確認する。
 10. Function Bindingを含むApplicationでは、生成Runtime（App Editer.md §31 Generated Function Runtime）のFrontend / Backend frame結果が同じDefinition / Initial State / Frame Input系列のEditor Runtimeの結果と一致することを確認する（Editor停止状態で実行する）。
 11. Assetを選択したApplicationでは、Editor停止状態で生成UIの`resolveAsset(uuid)`のURL / 生成APIの`IAssetResolver`から取得したAssetの実体がAsset ManifestのSHA-256およびWorking Directoryのsourceと一致し、選択されないAssetがOutputに存在しないことを確認する（App Editer.md §31 Asset Resource Integration）。
-12. Schema更新（App Editer.md §31 PostgreSQL Schema Migration）: 初回Deploy → データ投入 → Registryで列追加・Rename（Table / Column）等のSafe変更とConditional変更（`accept`）を行い再Build → §5 Update Deployの手順で更新し、既存データが保持され新SchemaでCRUDが正常に動作することを確認する。あわせて、同じ`migrate --apply`の再実行がno-opであること、Conditional違反（例: NULLを含む列へのnot_null）でMigration全体がROLLBACKされ既存データと`schema_history`が変わらないこと、Rejected / Decision未記録のDestructive変更がSchema Release記録・Buildで拒否されること、旧APIと新Schema・新APIと旧Schemaの組合せがSchema Version Checkで起動拒否されることを確認する。既存Volumeを初期化して成功扱いしない。
+12. Schema更新（App Editer.md §31 PostgreSQL Schema Migration）: 初回Deploy → データ投入 → Registryで列追加・Rename（Table / Column）等のSafe変更とConditional変更（`accept`）を行い再Build → §5 Update Deployの手順で更新し、既存データが保持され新SchemaでCRUDが正常に動作することを確認する。あわせて、同じ`migrate --apply`の再実行がno-opであること、Conditional違反（例: NULLを含む列へのnot_null）でMigration全体がROLLBACKされ既存データと`schema_history`が変わらないこと、Rejected / Decision未記録のDestructive変更がSchema Release記録・Buildで拒否されること、旧APIと新Schema・新APIと旧Schemaの組合せがSchema Version Checkで起動拒否されることを確認する。既存Volumeを初期化して成功扱いしない。Application Migration Check（App Editer.md §31）を実装したApplication Moduleでは、理由を返す場合に`migrate --plan` / `--apply`が非0終了し、DDLが実行されず既存データ・`schema_history`が変わらないこと、理由が無くなった後の`--apply`が成功することを確認する。
 13. Save / Load（App Editer.md §31 Persistence Host）: Save / Load Bindingを含むApplicationをEditor停止状態で実行し、手書きのCore Storage / Host実装なしにFrontend（生成UIの`step` / `start`）とBackend（`POST /api/runtime/frame`）でSave → Loadが成立すること、`docker compose -f <YAML> restart`（API・PostgreSQL）後も同じkeyのLoadが保存値を返すことを確認する。あわせて、同一keyの再SaveでUUIDが維持されること、未保存keyのLoadが`not_found`となること、`POST /api/runtime/persistence`がDefinitionに無いkey / Binding・Application認可policyを満たさない要求を拒否しStorageを変更しないこと、named modeで利用者ごとのkeyが分離されること、Seed・`project.sqlite`のSave DataがPostgreSQLへ複製されていないことを確認する。Volume再作成やEditor DBの参照で成功扱いしない。
 14. Renderer（App Editer.md §31 Renderer Library Integration）: Gauge / Sprite / Text のRenderer Bindingを含むApplicationをEditor停止状態で実行し、手書きのCore Renderer実装なしに生成UIのRenderer Canvasが同一Renderer Binding・入力値・AssetについてEditor PreviewのApplication Canvasと同じRenderer Contractの結果（Gaugeの充填率・数値表示、Text表示、Spriteの画像SHA-256がAsset Manifestと一致・位置・scale・visible）を表示し、frame実行・`setInput`によるRuntime State変化後に再描画されることを確認する。あわせて、Asset欠落・kind不適合・executor不適合のBuild reject、Core executorと同名のApplication Renderer登録・未登録executorが生成UIで拒否されJSON表示にならないこと、Core以外のApplication Rendererが既存経路で描画されることを確認する。pixel単位の一致は要求しない。Editor Previewの成功・生成ファイルの存在のみで成功扱いしない。
 

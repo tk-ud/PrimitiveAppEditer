@@ -1,6 +1,6 @@
 {
 	"version": 2,
-	"note": "Implementation contract of the Sample Application, derived from 業務管理アプリ.md / 業務管理アプリ-在庫管理.md after the Owner decisions OQ-02..OQ-19. Supersedes docs/verification/step6-reverification-51165eb/contract (unapproved draft, kept as a historical record).",
+	"note": "Implementation contract of the Sample Application, derived from 業務管理アプリ.md / 業務管理アプリ-在庫管理.md after the Owner decisions OQ-02..OQ-19, PR264-D1..D5 and ISSUE390-F01..F04. Supersedes docs/verification/step6-reverification-51165eb/contract (unapproved draft, kept as a historical record).",
 	"status_model": {
 		"status": {
 			"issued": "every requirement of the unit is approved by the Owner and finalized in the spec; open_decisions is empty",
@@ -54,6 +54,13 @@
 			"ref": "build.application-definition-registry-projection",
 			"state": "implemented",
 			"reason": "application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg"
+		},
+		{
+			"id": "CORE-F03",
+			"kind": "core_bundle",
+			"ref": "build.application-migration-check",
+			"state": "not started",
+			"reason": "Application Migration Check (App Editer.md §31) needed to detect runtime conflicts before the Migration Runner changes the database"
 		}
 	],
 	"units": [
@@ -261,7 +268,10 @@
 				"R-008",
 				"R-009",
 				"R-010",
-				"R-002"
+				"R-002",
+				"R-139",
+				"R-140",
+				"R-141"
 			],
 			"authority": "app §2.4",
 			"target": "reg.apply_table_registry() trigger (PL/pgSQL)",
@@ -269,9 +279,11 @@
 				"reg.table_registry INSERT / UPDATE / DELETE"
 			],
 			"outputs": [
-				"CREATE / ALTER / DROP of items / logs tables"
+				"change source admin: CREATE / ALTER / DROP of items / logs tables",
+				"change source deploy: verification of the physical table, no DDL"
 			],
 			"required_variables": [
+				"reg.change_source (admin | deploy, SET LOCAL)",
 				"kind -> type map",
 				"column uuid pairing"
 			],
@@ -283,29 +295,40 @@
 			],
 			"conditions": [
 				"same rules as App Editer.md §6",
-				"existing table verified, not recreated"
+				"kind -> type map of App Editer.md §31 PostgreSQL DDL (int -> BIGINT)",
+				"deploy: the physical table already matches the new definition (DDL applied by the Core)"
 			],
 			"prohibitions": [
-				"reverse generation of the Registry from the physical schema"
+				"reverse generation of the Registry from the physical schema",
+				"DDL for a change of source deploy",
+				"running with an undeclared change source"
 			],
 			"expected": [
 				"items.<name> with uuid PK and the 3 columns, NOT NULL / UNIQUE / INDEX per flags",
 				"no error, table unchanged",
 				"exception, transaction rolled back",
-				"RENAME and type change applied; not_null with nulls raises and rolls back"
+				"RENAME and type change applied; not_null with nulls raises and rolls back",
+				"identical PostgreSQL types; int is BIGINT and array of int is BIGINT[]",
+				"absent -> exception and rollback, physical schema unchanged; present -> succeeds without DDL; delete with the table present -> exception; dropped -> succeeds",
+				"exception, transaction rolled back"
 			],
 			"test_cases": [
 				"TC-BA-03-01",
 				"TC-BA-03-02",
 				"TC-BA-03-03",
-				"TC-BA-03-04"
+				"TC-BA-03-04",
+				"TC-BA-03-05",
+				"TC-BA-03-06",
+				"TC-BA-03-07"
 			],
 			"depends_on": [
 				"BA-01"
 			],
 			"decisions": [
 				"OQ-02",
-				"OQ-03"
+				"OQ-03",
+				"ISSUE390-F02",
+				"ISSUE390-F03"
 			],
 			"open_decisions": [],
 			"implementability": {
@@ -324,20 +347,27 @@
 				"R-014",
 				"R-015",
 				"R-016",
-				"R-095"
+				"R-095",
+				"R-142",
+				"R-143",
+				"R-144",
+				"R-145",
+				"R-146"
 			],
 			"authority": "app §2.5",
-			"target": "Application hosted service (deploy apply)",
+			"target": "Application hosted service (deploy apply) and Application Migration Check (App Editer.md §31)",
 			"inputs": [
 				"application.definition.json registry subtree",
 				"config/application.registry-metadata.json",
-				"reg.deploy_state"
+				"reg.deploy_state",
+				"operator settings of app §2.7"
 			],
 			"outputs": [
 				"reg entries",
-				"physical schema",
+				"verified physical schema",
 				"deploy_state",
-				"registry_history"
+				"registry_history",
+				"Migration Check reject reasons"
 			],
 			"required_variables": [
 				"base",
@@ -349,29 +379,42 @@
 				"diff key": "entity uuid / column uuid"
 			},
 			"references": [
-				"app §2.5"
+				"app §2.5",
+				"app §2.7"
 			],
 			"conditions": [
 				"runs before HTTP serving",
 				"advisory lock",
 				"single transaction",
 				"three-way check current == base",
-				"Deploy:AllowDropTables for table drop"
+				"Deploy:AllowDropTables for table drop",
+				"Editor schema changes are applied by the Core (001 / Migration Runner) before the Deploy",
+				"Migration Check evaluates the same difference and rules as the Deploy, read-only, before any DDL"
 			],
 			"prohibitions": [
 				"deleting origin application entities",
 				"updating the baseline on failure",
-				"serving requests after a failed deploy"
+				"serving requests after a failed deploy",
+				"DDL by the Application for an Editor change",
+				"bypassing the Schema Version Check or changing schema_history",
+				"overwriting a runtime change implicitly",
+				"secrets in the Working Directory / Build Output / repository / logs"
 			],
 			"expected": [
 				"reg populated with origin editor, deploy_state succeeded, tables adopted (AT-01)",
-				"only the column / table added; admin table kept; succeeded (AT-02)",
-				"rollback, deploy_state failed, baseline unchanged, process exits non-zero (AT-03)",
-				"deploy fails, summary names the field",
+				"migrate --apply runs the DDL once; the Deploy adds only the column / table to reg; admin table and its rows kept; succeeded (AT-02)",
+				"migrate --apply rolls back and exits non-zero; physical schema, reg, schema_history and baseline unchanged; the new API refuses to start and the old API starts (AT-03)",
+				"the Migration Check rejects before any DDL (non-zero exit) and names the entity and field; database unchanged; the old API starts",
 				"no registry change, succeeded recorded",
 				"reg equals the registry subtree (origin editor); definition stores { registry, metadata } and definition_hash is its SHA-256",
 				"diff applies the label / writable change; a change only in the top-level projection yields no diff",
-				"deploy fails, baseline unchanged, no fallback to the top-level projection"
+				"deploy fails, baseline unchanged, no fallback to the top-level projection",
+				"rejected before DROP TABLE; the table, the added column and its data are kept",
+				"first: rejected by the Core catalog check, nothing changed; second: succeeds with the data kept",
+				"rejected before any DDL naming the column; the admin column and its data are kept",
+				"rejected before any DDL naming the column; no value is printed",
+				"deploy_state failed naming the field, process exits non-zero, reg unchanged; the old API starts",
+				"without: the process stops and names the missing setting; with: starts without editing a generated file; no secret value in the Output, logs or deploy_state"
 			],
 			"test_cases": [
 				"TC-BA-04-01",
@@ -381,19 +424,29 @@
 				"TC-BA-04-05",
 				"TC-BA-04-06",
 				"TC-BA-04-07",
-				"TC-BA-04-08"
+				"TC-BA-04-08",
+				"TC-BA-04-09",
+				"TC-BA-04-10",
+				"TC-BA-04-11",
+				"TC-BA-04-12",
+				"TC-BA-04-13",
+				"TC-BA-04-14"
 			],
 			"depends_on": [
 				"BA-02",
 				"BA-03"
 			],
 			"decisions": [
-				"OQ-02"
+				"OQ-02",
+				"ISSUE390-F01",
+				"ISSUE390-F03"
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "executable",
-				"blocked_by": []
+				"state": "blocked",
+				"blocked_by": [
+					"CORE-F03"
+				]
 			}
 		},
 		{
@@ -1104,7 +1157,8 @@
 				"R-084",
 				"R-085",
 				"R-086",
-				"R-087"
+				"R-087",
+				"R-147"
 			],
 			"authority": "app §8",
 			"target": "logs.mutations handling for every mutating endpoint",
@@ -1120,7 +1174,8 @@
 				"request_hash",
 				"status",
 				"response",
-				"error_code"
+				"error_code",
+				"applied_order"
 			],
 			"types": {
 				"status": "success | failure",
@@ -1135,7 +1190,9 @@
 				"key claimed with pg_advisory_xact_lock before any business change, mutations re-read after the claim",
 				"business change and success record in one transaction",
 				"failure recorded in a separate transaction under the same claim, only on a missing row or a failure row with the same request_hash",
-				"unique constraint kept as a safety net"
+				"unique constraint kept as a safety net",
+				"applied_order from reg.mutation_order after every business change, under the row locks; only success rows have it",
+				"created_at (first reception) is kept by a retry"
 			],
 			"prohibitions": [
 				"executing a request twice",
@@ -1152,7 +1209,8 @@
 				"409 idempotency_in_progress, no business change by the second",
 				"mutations row stays success; A failure recording does nothing; business change once",
 				"one executes, the other 409 idempotency_key_conflict; the executed record unchanged",
-				"409 idempotency_key_conflict; A record unchanged; no failure row written for B"
+				"409 idempotency_key_conflict; A record unchanged; no failure row written for B",
+				"failure row has applied_order null; after the retry the same row has status success, a new applied_order and an unchanged created_at"
 			],
 			"test_cases": [
 				"TC-BA-16-01",
@@ -1163,13 +1221,15 @@
 				"TC-BA-16-06",
 				"TC-BA-16-07",
 				"TC-BA-16-08",
-				"TC-BA-16-09"
+				"TC-BA-16-09",
+				"TC-BA-16-10"
 			],
 			"depends_on": [
 				"BA-06"
 			],
 			"decisions": [
-				"OQ-10"
+				"OQ-10",
+				"ISSUE390-F04"
 			],
 			"open_decisions": [],
 			"implementability": {
@@ -1184,7 +1244,8 @@
 			"requirements": [
 				"R-053",
 				"R-054",
-				"R-055"
+				"R-055",
+				"R-148"
 			],
 			"authority": "app §9",
 			"target": "logs.items_data, GET history / state, POST restore",
@@ -1208,29 +1269,35 @@
 				"app §9"
 			],
 			"conditions": [
-				"ordering by mutations.created_at then uuid",
+				"ordering by mutations.applied_order (confirmed order of the business changes)",
 				"restore only writable columns",
 				"restore is a new UPDATE"
 			],
 			"prohibitions": [
 				"modifying past history",
-				"recording hidden columns"
+				"recording hidden columns",
+				"ordering by the reception time of the request"
 			],
 			"expected": [
 				"state equals the values after the first update; restore records operation crud.restore with only the changed columns; history untouched (AT-09)",
 				"value keeps kind and JSON representation and round-trips",
-				"409 row_deleted"
+				"409 row_deleted",
+				"history order is B, A; the state at A equals the actual row; the state at B equals the row after B",
+				"the state at the last mutation of the history equals the actual row in every run; idempotent replay returns the stored response and adds no history"
 			],
 			"test_cases": [
 				"TC-BA-17-01",
 				"TC-BA-17-02",
-				"TC-BA-17-03"
+				"TC-BA-17-03",
+				"TC-BA-17-04",
+				"TC-BA-17-05"
 			],
 			"depends_on": [
 				"BA-14"
 			],
 			"decisions": [
-				"OQ-11"
+				"OQ-11",
+				"ISSUE390-F04"
 			],
 			"open_decisions": [],
 			"implementability": {

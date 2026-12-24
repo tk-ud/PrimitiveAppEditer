@@ -400,6 +400,19 @@ date
   = YYYY-MM-DD をそのまま入力・保存・表示する (変換なし)
 ```
 
+### Read-only at Runtime Column
+
+`writable: false`の列 (App Editer.md §8 Writable) は、Raw Dataの制作では他の列と同じComponentで編集できる。
+
+```text
+Raw Data行 / Row Draft の writable: false 列
+  = Control は enabled。入力 -> Edit Value -> Validation -> Save は他の列と同じ (§6 Edit Value Commit / Inline Validation)
+  = Tooltip / Accessible Label / 説明で "read-only at runtime" を示す (Runtime では変更できず、Editor では初期値を編集できること)
+  = array editor も要素の追加・削除・並べ替えを他の列と同じに扱う
+Function Binding の書込target候補 / Debug Viewer の Direct Manipulation
+  = writable: false の列を対象にしない (既存。変更しない)
+```
+
 ### Structural / Property Responsibility
 
 Editor AreaのGrid / Registry Editor / Graphは構造的編集、Registry Driven Inspectorは選択した1件の個別Property編集を担当し、同じ値の編集Controlを両方に置かない。
@@ -560,6 +573,8 @@ Table
 Column (Registry Editor の Add Column / Inspector)
   = kind (array の場合は element_kind、enum / enum要素の場合は enum)
   = not_null / unique / writable / searchable
+  = Registry Editor の列一覧: 列の表示名と、kind・属性 (not null / unique / read only) を区別できる表示にする
+      (表示名と kind を連結した1語に見せない。視覚的な間隔と、text として取得したときの区切りの両方を持つ)
 
 Relation
   = Inspector Property: name / label (App Editer.md §10 Human Identity)

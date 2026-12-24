@@ -692,6 +692,22 @@ Validation
   生成API               -> 一意制約違反を 409 ProblemDetails で返す (§31 Request Validation)
 ```
 
+### Writable
+
+`writable`は、Runtimeでその列の値を変更できるかを定義するRegistry Metadataとする。Authoring (Editorでの初期Raw Data制作) の編集可否ではない。
+
+```text
+Authoring (Data Grid / Registry Driven Inspector の Raw Data 行)
+  = writable の値に関わらず、全 Registry Column の値を入力・保存できる (Row Draft の INSERT、既存行の UPDATE)
+  = kind / not_null / unique / enum / UUID形式等の Validation は writable に関わらず同じ規則で適用する
+  = Row Identity (§7) は自動生成であり、writable に関わらず編集対象にしない
+
+Runtime
+  = writable: false の列を変更対象にしない既存の制限を維持する
+      Function Binding の書込target候補 (Editor UI.md §11)、Debug Viewer の Direct Manipulation (§39)
+  = Application 固有の書込権限 (利用者の役割等) は Application の責務 (§39)
+```
+
 ### Semantic Type
 
 ```text
@@ -4116,6 +4132,7 @@ Extension Point (生成コードが提供する安定Contract)
     = IApplicationFunction (executor名で解決する Application Function。Core Primitive の executor と同名は起動時 reject、§31 Primitive Library Integration)
     = Application Module: 手書きコードが service 登録 / endpoint 追加を行う型を
       生成 Program.cs が起動時に発見して呼び出す (assembly scan 等)
+    = Application Migration Check (§31 PostgreSQL Schema Migration。省略可能。Migration の適用前検査)
     = 生成 Program.cs を編集せずに Application Function / 独自API を追加できる
   Next.js UI
     = Application 領域の page / component を生成UIのroutingへ組み込む
@@ -4891,6 +4908,13 @@ Required Runtime Schema
 
 ```text
 Kind -> PostgreSQL
+  uuid      -> UUID
+  text      -> TEXT
+  int       -> BIGINT
+  double    -> DOUBLE PRECISION
+  bool      -> BOOLEAN
+  enum      -> TEXT
+  json      -> JSONB
   date      -> DATE
   timestamp -> TIMESTAMPTZ (UTC基準、§8 Date / Timestamp)
   array     -> <element_kind の型>[] (enum要素は TEXT[])
@@ -5057,6 +5081,8 @@ primitive_app.schema_history (Required Runtime Schema。Logical Namespace と衝
 ```
 
 ```text
+Application の適用前検査
+  = --plan / --apply は、未適用 Release がある場合に Application Migration Check (本節) を手順 3 の後、手順 4 の前に実行する
 権限
   = migrate は ConnectionStrings__Migration (未設定なら ConnectionStrings__Application) で接続し、
     Registry Projection の schema / table の所有 role を要求する
@@ -5067,6 +5093,34 @@ primitive_app.schema_history (Required Runtime Schema。Logical Namespace と衝
   = 適用前のバックアップ (例: pg_dump) は Application の DB 管理責務。Runner はバックアップを取得・削除しない
   = 失敗時は Transaction ROLLBACK で実行前の状態を保つ。成功した Migration の取り消し (Down Migration) は生成しない
     -> 運用者のバックアップから復旧する
+```
+
+#### Application Migration Check
+
+Applicationが自身の管理情報 (稼働後の定義変更、DB Object等) とMigrationの競合を、DBを変更する前に検出するための汎用Extension Point (Issue #390 Owner判断 F-03)。Migrationのcommit後にApplicationが競合を検出しても、Destructive操作で失われたデータは戻らず、新旧どちらのAPIもSchema Version Check等で起動できないため、検査は適用前に行う。
+
+```text
+Contract (生成コード。Application Module、§31 Application Code Integration)
+  Application Module に、省略可能な検査を1つ追加する (実装しない Module は「競合なし」。既存 Module の変更を要求しない)
+  入力 = DB 接続と Transaction、Configuration (Migration Runner と同じもの)、適用済み seq、適用後の seq
+  結果 = reject 理由の一覧 (空 = 競合なし)
+
+実行
+  = migrate --plan / --apply で未適用 Release がある場合だけ、整合性確認 (適用前) に成功した後、Migration SQL の前に実行する
+      未適用なし / --adopt / API 起動時 -> 実行しない
+  = --apply では、Migration と同じ Transaction・同じ排他の中で実行する
+  = 発見した全 Application Module を FullName 順に実行し、理由をまとめて報告する
+  = Application の service 登録・endpoint・Host は起動しない
+
+読み取り専用
+  = 検査中の DB 書込みは失敗させ、検査による変更を残さない。検査後の Migration の書込みは妨げない
+
+reject
+  = 理由が1件以上、または検査の例外 -> --plan は理由を表示して非0終了、--apply は ROLLBACK して非0終了 (DB は実行前の Release のまま)
+  = Core は理由を解釈せず、Module 名とともにそのまま表示する。理由に値・秘密情報を含めないのは Application の責務
+    例外は種類と、PostgreSQL の MessageText (Detail は行の値を含み得るため出力しない) だけを表示する
+  -X-> 検査を省略する option を設けない
+  -X-> Core が Application の管理情報・業務上の競合を判定する
 ```
 
 #### Schema Version Check
@@ -5086,6 +5140,8 @@ primitive_app.schema_history (Required Runtime Schema。Logical Namespace と衝
 Registry                 = Authority (Schema Release は Registry の Projection を凍結した履歴)
 PostgreSQL Physical Schema = Build Projection (逆生成しない)
 Application 固有 DB Object = Application の責務 (Core の Migration は作成・変更・削除しない)
+                           Table Remove はその Table に Application が追加した Column も失わせるため、
+                           Application は Application Migration Check で検出して reject する
 Deploy Scaffold          = 非上書き (§5)。Migration のために Compose / Dockerfile を再生成しない
 Non-Goals                = Down Migration、Seed の差分適用、オンライン (無停止) Migration、Rejected 変更の自動データ変換、
                            Application 固有 Object の Migration 管理

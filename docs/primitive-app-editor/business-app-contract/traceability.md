@@ -29,6 +29,10 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | PR264-D3 | app §16, App Editer.md §6 Registry JSON Import | BA-06 |
 | PR264-D4 | app §16, App Editer.md §31 Application Definition Registry Projection | BA-02 |
 | PR264-D5 | app §16, App Editer.md §6 Registry Validate | BA-13 |
+| ISSUE390-F01 | app §2.7 | BA-04 |
+| ISSUE390-F02 | app §2.4, App Editer.md §31 PostgreSQL DDL | BA-03 |
+| ISSUE390-F03 | app §2.4, app §2.5, app §7.4, app §16, App Editer.md §31 PostgreSQL Schema Migration | BA-03, BA-04 |
+| ISSUE390-F04 | app §8.1, app §9.2 | BA-16, BA-17 |
 
 ## Units
 
@@ -37,8 +41,8 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | BA-00 | JSON contract and test process | R-001, R-082, R-088, R-089 | 3 | - |
 | BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | - |
 | BA-02 | Application Registry Metadata and Definition registry input | R-006, R-007, R-081, R-090, R-091, R-092, R-093, R-094 | 6 | - |
-| BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002 | 4 | - |
-| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095 | 8 | - |
+| BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002, R-139, R-140, R-141 | 7 | - |
+| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095, R-142, R-143, R-144, R-145, R-146 | 14 | CORE-F03 |
 | BA-05 | Initial admin bootstrap | R-017, R-018 | 4 | - |
 | BA-06 | Editor Registry definition of the Application tables | R-019, R-020, R-023, R-024, R-025, R-075, R-074 | 3 | - |
 | BA-07 | Sign in / sign up / me | R-026, R-027, R-033, R-083 | 5 | - |
@@ -50,8 +54,8 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | BA-13 | Registry admin API | R-042, R-043, R-044 | 5 | - |
 | BA-14 | Generic CRUD (details / insert / update / delete) | R-045, R-046, R-021 | 5 | - |
 | BA-15 | User management API | R-038, R-047 | 3 | - |
-| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052, R-084, R-085, R-086, R-087 | 9 | - |
-| BA-17 | History, state reconstruction and restore | R-053, R-054, R-055 | 3 | - |
+| BA-16 | Mutation and idempotency | R-048, R-049, R-050, R-051, R-052, R-084, R-085, R-086, R-087, R-147 | 10 | - |
+| BA-17 | History, state reconstruction and restore | R-053, R-054, R-055, R-148 | 5 | - |
 | BA-18 | Search API | R-056, R-057, R-058, R-059, R-060, R-022 | 5 | - |
 | BA-19 | UI: auth and session | R-030, R-034, R-078 | 2 | - |
 | BA-20 | UI: search, card list, add, edit, delete | R-062, R-079, R-080, R-061 | 3 | - |
@@ -80,6 +84,7 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | CORE-B04 | core_bundle | build.application-dependency-declaration | implemented | NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind) |
 | CORE-B05 | core_bundle | build.application-auth-extension-contract | implemented | authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order |
 | CORE-G2 | core_bundle | build.application-definition-registry-projection | implemented | application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg |
+| CORE-F03 | core_bundle | build.application-migration-check | not started | Application Migration Check (App Editer.md §31) needed to detect runtime conflicts before the Migration Runner changes the database |
 
 ## Test cases by stage
 
@@ -89,4 +94,4 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | build_static | 3 |
 | implementation_consistency | 5 |
 | json_contract | 5 |
-| runtime | 77 |
+| runtime | 89 |
