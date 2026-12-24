@@ -6509,8 +6509,13 @@ section:
               - "§19 UI Marker Regulation"
         depends_on:
           - "editor.registry-editor"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "browser/primitiveAppEditorRegistryEditor.ts: the display name (marker editor.registry.column.label) and the kind / attributes (marker editor.registry.column.kind) of a column are separate elements, both with data-pae-item = column uuid, separated by a space when the item is read as text ('User text · not null · unique · read only'); displayed attributes, column order, selection and add / move / remove unchanged"
+          - "browser/media/primitiveAppEditor.css: flex gap of 8px between the two elements, kind / attributes smaller and dimmed"
+          - "test/browser/primitiveAppEditorRegistryEditor.test.ts (new test, with the Editor stylesheet loaded): separate elements, markers and Item Identity, separated text content, measured visual gap, selection by a click on either element, move / remove on their own column with the Selection unchanged; fails with 'Usertext' when the text separator is removed; the existing Table test is unchanged and passing"
+          - "Verification: Chromium test/browser 67 passing and test/common 665 passing; primitiveAppEditor node suite (test/common + test/node) 1127 passing on Node 24.18.0; eslint on the changed files, hygiene and layersChecker passed; typecheck-client and layersTypeCheck report no error in primitiveAppEditor (the local container has no Electron types, so both exit with errors in Electron sources; left to CI)"
+          - "Operation manual 02-registry.md / 11-findings.md updated (GUI not re-verified, stated in 02). GUI Map cp.registry.column-display belongs to tooling.gui-maps-step6-production-fixes. No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "tooling.gui-fixtures-step6-production-fixes"

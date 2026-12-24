@@ -17,6 +17,9 @@ import { TableColumnElementKind, tableColumnElementKinds, TableColumnKind, table
 export const REGISTRY_EDITOR_MARKERS = Object.freeze({
 	columns: 'editor.registry.columns',
 	column: 'editor.registry.column',
+	/** The display name / the kind and attributes of one column as separate elements (Editor UI 9 Column); `data-pae-item` is the column UUID. */
+	columnLabel: 'editor.registry.column.label',
+	columnKind: 'editor.registry.column.kind',
 	addColumn: 'editor.registry.add-column',
 	removeColumn: 'editor.registry.remove-column',
 	moveColumn: 'editor.registry.move-column',
@@ -102,10 +105,13 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 			const items: HTMLElement[] = [];
 			for (const column of view.columns) {
 				const selected = host.selection.selection?.uuid === column.uuid && host.selection.selection.table_uuid === undefined;
-				const item = append(list, $(`li${selected ? '.selected' : ''}`, { tabIndex: 0, 'data-pae-marker': REGISTRY_EDITOR_MARKERS.column, 'data-pae-item': column.uuid, ...(selected ? { 'aria-selected': 'true' } : {}) }));
+				const item = append(list, $(`li.pae-registry-column${selected ? '.selected' : ''}`, { tabIndex: 0, 'data-pae-marker': REGISTRY_EDITOR_MARKERS.column, 'data-pae-item': column.uuid, ...(selected ? { 'aria-selected': 'true' } : {}) }));
 				items.push(item);
-				append(item, $('span.pae-label', undefined, column.label));
-				append(item, $('span.pae-description', undefined, column.description));
+				// Display name and kind / attributes are distinguishable elements, never one concatenated word (Editor UI 9 Column):
+				// the space separates them when the item is read as text, the flex gap separates them visually.
+				append(item, $('span.pae-label', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.columnLabel, 'data-pae-item': column.uuid }, column.label));
+				item.append(' ');
+				append(item, $('span.pae-description.pae-registry-column-kind', { 'data-pae-marker': REGISTRY_EDITOR_MARKERS.columnKind, 'data-pae-item': column.uuid }, column.description));
 				item.addEventListener('click', () => {
 					for (const other of items) {
 						other.classList.remove('selected');
