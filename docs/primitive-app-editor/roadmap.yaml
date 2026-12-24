@@ -7370,7 +7370,7 @@ diagnostics:
         "occurrences": 5
       - "id": "gd-20261210T043251Z-cp.build.deploy-template-registrar-s18"
         "fingerprint": "cp.build.deploy-template-registrar|s18|expectation_failed|inspector.template"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "build.deploy-inspector-configuration-sync"
@@ -7411,7 +7411,7 @@ diagnostics:
         "occurrences": 3
       - "id": "gd-20261210T043314Z-cp.build.export-checklists-s14"
         "fingerprint": "cp.build.export-checklists|s14|expectation_failed|validation"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-maps-reverification-b3aee53"
@@ -7455,7 +7455,7 @@ diagnostics:
         "occurrences": 3
       - "id": "gd-20261210T043402Z-cp.build.export-selection-persistence-s08"
         "fingerprint": "cp.build.export-selection-persistence|s08|operation_error|"
-        "state": "planned"
+        "state": "resolved"
         "resolution":
           "bundle_ids":
             - "tooling.gui-debugger-command-focus"
