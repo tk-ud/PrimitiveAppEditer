@@ -295,6 +295,7 @@ export interface IDataGridColumn {
 	/** Kind Dispatch of the cell Editor Component. */
 	readonly control: EditorControlType;
 	readonly required: boolean;
+	/** `columns[].writable` is false: read-only at runtime (8. Writable). The value is still authored in the Inspector. */
 	readonly readOnly: boolean;
 }
 

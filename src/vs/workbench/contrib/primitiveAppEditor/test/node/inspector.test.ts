@@ -148,7 +148,7 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		assert.deepStrictEqual(row.properties!.components.map(c => [c.control.label, c.control.value, c.save?.command, c.save?.icon, c.save?.tooltip]), [
 			['name', 'Alice', InspectorCommand.Save, 'save', 'Save name'],
 			['Fatigue', 1.5, InspectorCommand.Save, 'save', 'Save Fatigue'],
-			['locked', null, undefined, undefined, undefined],
+			['locked', null, InspectorCommand.Save, 'save', 'Save locked'],
 		]);
 		assert.deepStrictEqual(row.binding!.candidates.functions, [{ uuid: FN, label: 'Identity', inputs: [{ name: 'x', kind: 'double' }], parameters: [{ name: 'a', kind: 'double', default: 1 }] }]);
 		assert.deepStrictEqual(row.binding!.candidates.renderers, [{ uuid: REND, label: 'Sprite', inputs: [{ name: 'x', kind: 'double' }, { name: 'image', kind: 'asset' }] }]);
@@ -158,11 +158,11 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		assert.strictEqual(row.navigation!.open[0].target, DataEditorTarget.DataGrid);
 		assert.ok(!JSON.stringify(row.header).includes(ROW), 'UUID is not a Primary UI value');
 
-		// Properties Save = update; invalid / read-only / unknown are rejected and Raw Data is unchanged
+		// Properties Save = update; invalid / unknown are rejected and Raw Data is unchanged
 		await inspector.saveProperty(FATIGUE, 2.5);
 		assert.strictEqual(content(inspector.view).properties!.components[1].control.value, 2.5);
 		await assert.rejects(inspector.saveProperty(FATIGUE, 'abc'), /Fatigue/);
-		await assert.rejects(inspector.saveProperty(LOCKED, true), /not writable/);
+		await assert.rejects(inspector.saveProperty(LOCKED, 'x'), /locked.*Not a valid bool value/);
 		await assert.rejects(inspector.saveProperty('00000000-0000-4000-8000-0000000000ff', 1), /no property component/);
 		assert.strictEqual(content(await inspector.refresh()).properties!.components[1].control.value, 2.5);
 
@@ -232,17 +232,17 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		inspector.dispose();
 	});
 
-	test('Registry-driven property Components: Kind-dispatched Edit Value, Inline Message and invalid state disable Save, writable=false is read-only (editor.registry-ui-surface)', async () => {
+	test('Registry-driven property Components: Kind-dispatched Edit Value, Inline Message and invalid state disable Save, writable=false is edited like any other column (editor.registry-ui-surface, editor.raw-data-runtime-readonly-authoring)', async () => {
 		const { storage, inspector, selection } = await open();
 		assert.throws(() => inspector.editProperty(FATIGUE, '2'), /no Selection/);
 		await assert.rejects(inspector.saveProperties(), /no Selection/);
 
 		selection.select({ uuid: ROW, table_uuid: PLAYER });
 		const row = content(await inspector.refresh());
-		assert.deepStrictEqual(row.properties!.components.map(c => [c.control.label, c.control.control, c.control.readOnly, c.state.dirty, c.state.invalid]), [
-			['name', 'text_field', false, false, false],
-			['Fatigue', 'number_field', false, false, false],
-			['locked', 'checkbox', true, false, false],
+		assert.deepStrictEqual(row.properties!.components.map(c => [c.control.label, c.control.control, c.control.explanation.tooltip, c.state.dirty, c.state.invalid]), [
+			['name', 'text_field', 'name: text', false, false],
+			['Fatigue', 'number_field', 'Fatigue: double', false, false],
+			['locked', 'checkbox', 'locked: bool (read-only at runtime)', false, false],
 		]);
 		assert.deepStrictEqual(row.properties!.save, { dirty: false, invalid: false, enabled: false });
 		await assert.rejects(inspector.saveProperties(), /nothing to save/);
@@ -253,11 +253,12 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		assert.deepStrictEqual([fatigue.state.invalid, fatigue.state.message, fatigue.save?.disabled], [true, 'Not a number.', true]);
 		assert.deepStrictEqual(invalid.properties!.save, { dirty: true, invalid: true, enabled: false });
 		await assert.rejects(inspector.saveProperties(), /invalid/);
-		const raw = async () => (await new RawDataService(storage.database).select(PLAYER))[0].values[FATIGUE];
+		const raw = async (columnUuid = FATIGUE) => (await new RawDataService(storage.database).select(PLAYER))[0].values[columnUuid];
 		assert.strictEqual(await raw(), 1.5);
 
-		// Read-only column: no Edit Value
-		assert.throws(() => inspector.editProperty(LOCKED, true), /not writable/);
+		// writable=false column (read-only at runtime): an Edit Value like any other column
+		const locked = content(inspector.editProperty(LOCKED, true)).properties!.components[2];
+		assert.deepStrictEqual([locked.state.value, locked.state.dirty, locked.state.invalid, locked.save.disabled === true], [true, true, false, false]);
 		assert.throws(() => inspector.editProperty('00000000-0000-4000-8000-0000000000ff', '1'), /no property component/);
 
 		// Correction: valid draft enables Save; a draft survives a refresh of the same Selection
@@ -266,7 +267,7 @@ suite('Primitive App Editor - Registry Driven Inspector on project.sqlite', () =
 		assert.strictEqual(content(await inspector.refresh()).properties!.components[1].state.value, 3.25);
 		assert.strictEqual(await raw(), 1.5, 'Edit Value is not a Mutation');
 		await inspector.saveProperties();
-		assert.strictEqual(await raw(), 3.25);
+		assert.deepStrictEqual([await raw(), await raw(LOCKED)], [3.25, true]);
 		const saved = content(inspector.view);
 		assert.deepStrictEqual([saved.properties!.components[1].control.value, saved.properties!.components[1].state.dirty, saved.properties!.save.enabled], [3.25, false, false]);
 

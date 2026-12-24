@@ -104,7 +104,7 @@ Raw Data の行を選択したとき、列の kind ごとに次の Control が�
 | json | テキストエリア |
 | enum | select (Enum 値のラベル、例 `Warrior` / `Mage`) |
 | uuid (Relation 参照) | select (関連 Table の行ラベル、例 `Red` / `Blue`) |
-| writable=false の列 | 無効化された入力 (読み取り専用) |
+| writable=false の列 | kind と同じ Control (入力・保存できる)。Tooltip と ⓘ の説明に `read-only at runtime` (Runtime では変更できない) が表示される (Bundle `editor.raw-data-runtime-readonly-authoring`。GUI 実機では未確認) |
 
 | 項目 | 内容 |
 | --- | --- |

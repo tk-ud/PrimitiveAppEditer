@@ -134,7 +134,7 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 		assert.strictEqual(controls[2].label, 'Owner');
 		assert.strictEqual(controls[2].displayValue, 'Alice');
 		assert.deepStrictEqual(controls[2].options, [{ value: PK1, label: 'Alice' }]);
-		assert.strictEqual(controls[3].readOnly, true);
+		assert.strictEqual(controls[3].explanation.tooltip, 'locked: bool (read-only at runtime)');
 
 		// Save -> update(request); the component is re-derived from Raw Data
 		const address = { tableUuid: ENEMY, rowUuid: R1 };
@@ -145,11 +145,15 @@ suite('Primitive App Editor - generic Resolver primitives on project.sqlite', ()
 		assert.strictEqual(saved[0].value, 45);
 		assert.strictEqual(saved[1].displayValue, 'water');
 
-		// invalid / read-only values are rejected, Raw Data is unchanged
+		// a writable=false column is read-only at runtime only: its value is saved like any other
+		await saveEditorValue(resolver, address, column(LOCKED), true, enums);
+		assert.strictEqual((await load())[3].value, true);
+
+		// invalid values are rejected, Raw Data is unchanged
 		await assert.rejects(saveEditorValue(resolver, address, column(HP), 'x', enums), /Not a valid int value/);
 		await assert.rejects(saveEditorValue(resolver, address, column(ELEM_COL), 'earth', enums), /Not a valid enum value/);
-		await assert.rejects(saveEditorValue(resolver, address, column(LOCKED), true, enums), /not writable/);
-		assert.strictEqual((await load())[0].value, 45);
+		await assert.rejects(saveEditorValue(resolver, address, column(LOCKED), 'x', enums), /Not a valid bool value/);
+		assert.deepStrictEqual((await load()).map(control => control.value), [45, 'water', PK1, true]);
 
 		// Empty Selection: no row, no Mutation Target
 		assert.deepStrictEqual(await createEditorControls(enemy, undefined, enums, source), []);

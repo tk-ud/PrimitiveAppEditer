@@ -199,7 +199,7 @@ export function createInspectorPropertyState(control: IEditorControl, draft: IIn
 
 /** Aggregate edit state of the Properties Section, exposed to the Inspector Save action. */
 export interface IInspectorPropertiesSaveState {
-	/** At least one writable property has an unsaved draft. */
+	/** At least one property has an unsaved draft. */
 	readonly dirty: boolean;
 	/** At least one edited property is invalid: Save is disabled until it is corrected. */
 	readonly invalid: boolean;
@@ -207,9 +207,9 @@ export interface IInspectorPropertiesSaveState {
 	readonly enabled: boolean;
 }
 
-export function createInspectorPropertiesSaveState(states: readonly { readonly readOnly: boolean; readonly state: IInspectorPropertyState }[]): IInspectorPropertiesSaveState {
-	const edited = states.filter(entry => !entry.readOnly && entry.state.dirty);
+export function createInspectorPropertiesSaveState(states: readonly IInspectorPropertyState[]): IInspectorPropertiesSaveState {
+	const edited = states.filter(state => state.dirty);
 	const dirty = edited.length > 0;
-	const invalid = states.some(entry => !entry.readOnly && entry.state.dirty && entry.state.invalid);
+	const invalid = edited.some(state => state.invalid);
 	return Object.freeze({ dirty, invalid, enabled: dirty && !invalid });
 }

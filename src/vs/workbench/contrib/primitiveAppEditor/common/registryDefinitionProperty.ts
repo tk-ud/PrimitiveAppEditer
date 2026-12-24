@@ -90,7 +90,6 @@ function control(key: string, label: string, type: EditorControlType, value: unk
 		control: type,
 		label,
 		required: options.required ?? false,
-		readOnly: false,
 		value: value === undefined ? null : value,
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(options.choices ? { options: Object.freeze(options.choices.map(choice => Object.freeze({ ...choice }))) } : {}),
@@ -214,7 +213,7 @@ export function createRegistryDefinitionControls(target: IRegistryDefinitionTarg
 					details: ['An absent value is never a duplicate. Turning it on is rejected while two rows hold the same value.', 'json and array columns cannot be unique.'],
 				}),
 				control(RegistryDefinitionProperty.Writable, 'Writable', EditorControlType.Checkbox, column.writable, {
-					tooltip: 'The value can be edited in the Editor.',
+					tooltip: 'The value can be changed at runtime.',
 				}),
 				control(RegistryDefinitionProperty.Searchable, 'Searchable', EditorControlType.Checkbox, column.searchable, {
 					tooltip: 'The column can be used to search rows.',

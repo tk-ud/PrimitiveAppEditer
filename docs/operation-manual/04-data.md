@@ -66,7 +66,7 @@ Data View は Table 定義から展開された Physical Table の構造と、�
 | --- | --- |
 | 操作手順 | 1. Data Grid の行をクリック。2. Inspector で値を変更 (Control は [I-05](03-inspector.md#i-05-kind-別の入力-control))。3. Save。 |
 | 操作結果・状態変化 | 保存すると Data Grid に反映される (例 Alice の Level が 1 → 13)。Inspector 下部にはその行の `Bindings` (例 `linear → Player > Fatigue`、`gauge`) が表示される。 |
-| 操作上の制約 | 不正値 (例 int 列に `1.5`) は `Not a valid int value.` で Save 不可。writable=false の列は編集不可。 |
+| 操作上の制約 | 不正値 (例 int 列に `1.5`) は `Not a valid int value.` で Save 不可。writable=false の列も入力・保存できる (Runtime では変更できない列であることを Tooltip と ⓘ の説明に表示。Bundle `editor.raw-data-runtime-readonly-authoring`。GUI 実機では未確認)。 |
 | 設計資料 | DOC `Editor UI.md` §4, §6 |
 | 実装 | SRC `common/rawData.ts`, `browser/primitiveAppEditorInspectorProperties.ts` |
 
