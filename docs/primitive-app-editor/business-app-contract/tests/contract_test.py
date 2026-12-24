@@ -111,10 +111,10 @@ for u in units.values():
 		check(tid in tcs and tcs[tid]['unit'] == u['id'], f"{u['id']}: test case {tid} missing or owned by another unit")
 check(len(tcs) == sum(len(u['test_cases']) for u in units.values()), 'test cases not referenced by a unit')
 
-# 5. decisions OQ-02..OQ-19 are applied and used
+# 5. decisions are applied and used
 dec_ids = [d['id'] for d in decisions['decisions']]
-expected_ids = [f'OQ-{n:02d}' for n in range(2, 20)] + [f'PR264-D{n}' for n in range(1, 6)]
-check(dec_ids == expected_ids, f'decisions are not exactly OQ-02..OQ-19, PR264-D1..D5: {dec_ids}')
+expected_ids = [f'OQ-{n:02d}' for n in range(2, 20)] + [f'PR264-D{n}' for n in range(1, 6)] + [f'ISSUE390-F{n:02d}' for n in range(1, 5)]
+check(dec_ids == expected_ids, f'decisions are not exactly OQ-02..OQ-19, PR264-D1..D5, ISSUE390-F01..F04: {dec_ids}')
 used = {d for u in units.values() for d in u['decisions']}
 for d in dec_ids:
 	check(d in used, f'{d}: not referenced by any unit')
@@ -182,6 +182,18 @@ if full_path.is_file() and legacy_path.is_file():
 	check(any(j['join_column'] == {'row_identity': True} or j['main_column'] == {'row_identity': True} for r in reg.get('relations', []) for j in r['relations']), 'fixture lacks a row_identity join')
 	legacy_cols = [c for t in legacy['tables'] for c in t['columns']]
 	check(all('writable' not in c and 'label' not in c and 'index' not in c for c in legacy_cols), 'legacy fixture columns must keep the lossy projection shape')
+
+# 8. the Kind -> PostgreSQL map of app §2.4 equals App Editer.md §31 PostgreSQL DDL
+def kind_map(text, start, end):
+	block = text.split(start, 1)[1].split(end, 1)[0]
+	return dict(re.findall(r'\b(uuid|text|int|double|bool|date|timestamp|enum|json)\s*-> (DOUBLE PRECISION|[A-Z]+)', block))
+
+
+core_text = (REPO / 'docs/primitive-app-editor/App Editer.md').read_text(encoding='utf-8')
+app_kinds = kind_map(app_text, 'Kind -> PostgreSQL (App Editer.md §31 PostgreSQL DDL と同じ)', '物理Table')
+core_kinds = kind_map(core_text, 'Kind -> PostgreSQL\n', '```')
+check(len(core_kinds) == 9, f'App Editer.md §31 Kind map is incomplete: {core_kinds}')
+check(app_kinds == core_kinds, f'app §2.4 Kind map {app_kinds} != App Editer.md §31 {core_kinds}')
 
 print(f'requirements {len(reqs)}, units {len(units)}, test cases {len(tcs)}, decisions {len(dec_ids)}')
 if failures:

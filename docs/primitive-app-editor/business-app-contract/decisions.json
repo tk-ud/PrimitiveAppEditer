@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"note": "Owner decisions on PR #264 (Step 6 re-verification OQ-02..OQ-19, then PR264-D1..D5 after the audit of head 8cd04c7f) and where they are applied. OQ-01 is resolved by the Core Bundle build.application-dependency-declaration.",
+	"note": "Owner decisions on PR #264 (Step 6 re-verification OQ-02..OQ-19, then PR264-D1..D5 after the audit of head 8cd04c7f) and where they are applied. OQ-01 is resolved by the Core Bundle build.application-dependency-declaration. ISSUE390-F01..F04 are the Owner decisions on Issue #390 (Step 6 production verification on main 3b1ff19) that change the Application specification; F-05 / F-06 concern the Core only.",
 	"decisions": [
 		{
 			"id": "OQ-02",
@@ -180,6 +180,40 @@
 			"applied_in": [
 				"app §16",
 				"App Editer.md §6 Registry Validate"
+			]
+		},
+		{
+			"id": "ISSUE390-F01",
+			"summary": "Application settings, secrets and metadata are passed by the operator through a Compose override; nothing Application-specific in the Core or the Scaffold",
+			"applied_in": [
+				"app §2.7"
+			]
+		},
+		{
+			"id": "ISSUE390-F02",
+			"summary": "int stays BIGINT; the Application type map equals the Core projection",
+			"applied_in": [
+				"app §2.4",
+				"App Editer.md §31 PostgreSQL DDL"
+			]
+		},
+		{
+			"id": "ISSUE390-F03",
+			"summary": "The Core Migration Runner is the only executor of DDL for Editor changes; the Application applies the reg difference, verifies the physical schema and rejects conflicts before the migration; runtime changes are kept or rejected, never overwritten",
+			"applied_in": [
+				"app §2.4",
+				"app §2.5",
+				"app §7.4",
+				"app §16",
+				"App Editer.md §31 PostgreSQL Schema Migration"
+			]
+		},
+		{
+			"id": "ISSUE390-F04",
+			"summary": "History is ordered by the confirmed order of the business changes, not by the reception time; idempotency unchanged",
+			"applied_in": [
+				"app §8.1",
+				"app §9.2"
 			]
 		}
 	]

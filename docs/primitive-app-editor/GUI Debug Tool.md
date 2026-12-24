@@ -1630,7 +1630,7 @@ designed:
       - "Grid行選択 -> 列ごとにKind対応Control"
       - "int列変更 -> Save (Icon Button、title / aria-label) -> Grid表示更新"
       - "不正値 -> Inline Message、Save disabled、Grid表示不変"
-      - "writable=false列はdisabled、説明に到達可能"
+      - "writable=false列もenabledで編集・保存でき、Runtimeでは変更できないことの説明に到達可能 (Editor UI.md §6 Read-only at Runtime Column)"
     markers_to_add: ["inspector.property (+item column uuid)", "inspector.property.control (+item)", "inspector.property.message (+item)", "inspector.property.help (+item)", "inspector.empty", "inspector.action.save", "inspector.action.delete"]
 
   - id: "cp.inspector.binding-section"
@@ -2059,6 +2059,38 @@ tooling.gui-maps-github-actions-template で cp.build.github-actions-template-re
 designed_pending_github_actions_template: []
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Step 6 再制作検証)
+
+GUI Verification Cycle step 7 (Step 6 再制作検証 main 3b1ff19、Issue #390 Owner判断 F-05 / F-06) で設計したCheckpointの待機block。`planned:`は roadmap.yaml section "Step 6 Production Verification Fixes (3b1ff19)" の未実装Bundle。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-step6-production-fixes) の後に tooling.gui-maps-step6-production-fixes が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す。
+
+既存 cp.inspector.property-edit の writable=false 列 (Serial) の期待は、disabled から enabled + "read-only at runtime" の説明へ変更した。GUI Map YAMLの変更も tooling.gui-maps-step6-production-fixes が行う。
+
+GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2E の責務): Validation規則の網羅、Function Binding の書込target候補と Debug Viewer の制限、Application Migration Check (build.application-migration-check は GUI を持たない)、手書きApplication画面の表示・業務処理。
+
+```yaml
+designed_pending_step6_production:
+  - id: "cp.data.runtime-readonly-column-authoring"
+    writes: "working-directory"
+    bundles: ["planned:editor.raw-data-runtime-readonly-authoring", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-fixes"]
+    spec: "App Editer.md §8 Writable、Editor UI.md §6 Read-only at Runtime Column / Data Grid Row Draft / Inline Validation"
+    fixture: "runtime-readonly-column-project"
+    steps:
+      - "Table 'Ticket' の Data Grid -> Add Row -> Row Draft。'Status' (enum、not_null、writable=false) / 'Opened On' (date、not_null、writable=false) の Control が enabled、説明に read-only at runtime"
+      - "'Title' だけを入力 -> 'Status' / 'Opened On' に値が必須の Inline Message、Save disabled"
+      - "'Status' = open、'Opened On' を入力 -> Save -> Grid に1行追加され、両列の値が表示される"
+      - "保存した行を選択 -> 'Status' を closed へ変更 -> Save -> Grid の表示が更新される"
+    markers_to_add: []
+
+  - id: "cp.registry.column-display"
+    bundles: ["planned:editor.registry-editor-column-display", "editor.registry-editor"]
+    spec: "Editor UI.md §9 Column"
+    fixture: "seeded-project"
+    steps:
+      - "Table 'Player' の Registry Editor Tab -> 列 'Level' の表示名と kind・属性が別要素で表示され、列の項目の text に連結した1語 'Levelint' が現れない"
+      - "writable=false の列 'Serial' に read only が表示される"
+    markers_to_add: ["editor.registry.column.label (+item)", "editor.registry.column.kind (+item)"]
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -2106,6 +2138,7 @@ fixtures:
   declared-function-project: "empty-project + table 'item' (text name、行1件) + files functions/linear.function.json (executor Linear の Function Definition Declaration、App Editer.md §30) と functions/notes.ts (Declarationでない Program)。function_registry は空 (Fixtureは登録しない。登録はFunction Scan)"
   dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前で、生成依存と同じ名前を含まない、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
   registry-import-project: "empty-project + files config/registry-import.json (format primitive-app-editor.registry version 1: enum 'priority' (low / high)、table 'task' (items、title text / priority enum priority / owner uuid)、table 'owner' (items、name text)、relation 'task_owner' (task.owner = owner の Row Identity)。参照される entry / column は固定 uuid) と config/registry-import-invalid.json (有効な enum 1件 + table_registry[0].columns[1].name が 'Bad Name')。Registry は空 (Fixture は Import しない)"
+  runtime-readonly-column-project: "empty-project + enum 'ticket_status' (open / closed) + table 'ticket' (items、label 'Ticket': title text not_null / status enum ticket_status not_null writable=false / opened_on date not_null writable=false、label 'Title' / 'Status' / 'Opened On')、行なし"
   uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"

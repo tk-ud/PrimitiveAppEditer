@@ -95,7 +95,7 @@
 			"unit": "BA-03",
 			"stage": "runtime",
 			"title": "insert creates table",
-			"input": "insert a table_registry row (schema items, 3 columns)",
+			"input": "change source admin: insert a table_registry row (schema items, 3 columns)",
 			"expected": "items.<name> with uuid PK and the 3 columns, NOT NULL / UNIQUE / INDEX per flags"
 		},
 		{
@@ -103,7 +103,7 @@
 			"unit": "BA-03",
 			"stage": "runtime",
 			"title": "existing matching table adopted",
-			"input": "table created by 001_init_postgresql.sql, then insert the row",
+			"input": "change source deploy: table created by 001_init_postgresql.sql, then insert the row",
 			"expected": "no error, table unchanged"
 		},
 		{
@@ -111,7 +111,7 @@
 			"unit": "BA-03",
 			"stage": "runtime",
 			"title": "existing mismatching table rejected",
-			"input": "a physical column type differs",
+			"input": "change source deploy: a physical column type differs",
 			"expected": "exception, transaction rolled back"
 		},
 		{
@@ -119,8 +119,32 @@
 			"unit": "BA-03",
 			"stage": "runtime",
 			"title": "rename / kind change / not null",
-			"input": "update row: rename a column, int -> double, set not_null with nulls present",
+			"input": "change source admin: update row: rename a column, int -> double, set not_null with nulls present",
 			"expected": "RENAME and type change applied; not_null with nulls raises and rolls back"
+		},
+		{
+			"id": "TC-BA-03-05",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "kind map equals the Core projection",
+			"input": "change source admin: a table with one column of every kind and array element_kind; compare with the Core 001_init_postgresql.sql types",
+			"expected": "identical PostgreSQL types; int is BIGINT and array of int is BIGINT[]"
+		},
+		{
+			"id": "TC-BA-03-06",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "deploy source runs no DDL",
+			"input": "change source deploy: add a column to the row while the physical column is absent; the same while it is present; delete the row while the table exists; the same after it was dropped",
+			"expected": "absent -> exception and rollback, physical schema unchanged; present -> succeeds without DDL; delete with the table present -> exception; dropped -> succeeds"
+		},
+		{
+			"id": "TC-BA-03-07",
+			"unit": "BA-03",
+			"stage": "runtime",
+			"title": "undeclared change source",
+			"input": "update table_registry without SET LOCAL reg.change_source",
+			"expected": "exception, transaction rolled back"
 		},
 		{
 			"id": "TC-BA-04-01",
@@ -135,24 +159,24 @@
 			"unit": "BA-04",
 			"stage": "acceptance",
 			"title": "redeploy applies the diff only",
-			"input": "Editor adds a column and a table; admin added a table at runtime",
-			"expected": "only the column / table added; admin table kept; succeeded (AT-02)"
+			"input": "Editor adds a column and a table; admin added a table at runtime; update by Deploy Configuration.md §5 Update Deploy through a new Export",
+			"expected": "migrate --apply runs the DDL once; the Deploy adds only the column / table to reg; admin table and its rows kept; succeeded (AT-02)"
 		},
 		{
 			"id": "TC-BA-04-03",
 			"unit": "BA-04",
 			"stage": "acceptance",
 			"title": "redeploy failure",
-			"input": "Editor sets not_null on a column with null rows",
-			"expected": "rollback, deploy_state failed, baseline unchanged, process exits non-zero (AT-03)"
+			"input": "Editor sets not_null on a column with null rows; migrate --apply",
+			"expected": "migrate --apply rolls back and exits non-zero; physical schema, reg, schema_history and baseline unchanged; the new API refuses to start and the old API starts (AT-03)"
 		},
 		{
 			"id": "TC-BA-04-04",
 			"unit": "BA-04",
 			"stage": "runtime",
 			"title": "conflict with a runtime change",
-			"input": "admin renamed a column that the Editor also changed",
-			"expected": "deploy fails, summary names the field"
+			"input": "admin changed the label of a column whose label the Editor also changed, with another Editor change that adds a column; migrate --plan / --apply",
+			"expected": "the Migration Check rejects before any DDL (non-zero exit) and names the entity and field; database unchanged; the old API starts"
 		},
 		{
 			"id": "TC-BA-04-05",
@@ -185,6 +209,54 @@
 			"title": "redeploy without registry",
 			"input": "redeploy with fixtures/application.definition.legacy-only.json",
 			"expected": "deploy fails, baseline unchanged, no fallback to the top-level projection"
+		},
+		{
+			"id": "TC-BA-04-09",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "removal of a table changed at runtime",
+			"input": "admin added a column with data to an Editor table; the Editor removes that table; migrate --apply with Deploy:AllowDropTables true",
+			"expected": "rejected before DROP TABLE; the table, the added column and its data are kept"
+		},
+		{
+			"id": "TC-BA-04-10",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "physical runtime change of an Editor column",
+			"input": "admin renamed an Editor column; the Editor changes another table; migrate --apply; then admin renames it back through the Registry API on the old API and the update is repeated",
+			"expected": "first: rejected by the Core catalog check, nothing changed; second: succeeds with the data kept"
+		},
+		{
+			"id": "TC-BA-04-11",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "same name added on both sides",
+			"input": "admin and the Editor both add a column with the same name to one table (different uuids); migrate --apply",
+			"expected": "rejected before any DDL naming the column; the admin column and its data are kept"
+		},
+		{
+			"id": "TC-BA-04-12",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "enum value removal used by a runtime column",
+			"input": "admin added a column that references an Editor enum and holds value v; the Editor removes v; migrate --apply",
+			"expected": "rejected before any DDL naming the column; no value is printed"
+		},
+		{
+			"id": "TC-BA-04-13",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "conflict without a schema change",
+			"input": "admin and the Editor changed the same label, no Schema Release added; start the new API",
+			"expected": "deploy_state failed naming the field, process exits non-zero, reg unchanged; the old API starts"
+		},
+		{
+			"id": "TC-BA-04-14",
+			"unit": "BA-04",
+			"stage": "runtime",
+			"title": "operator settings",
+			"input": "up without an override; up with an override that gives the settings of app §2.7",
+			"expected": "without: the process stops and names the missing setting; with: starts without editing a generated file; no secret value in the Output, logs or deploy_state"
 		},
 		{
 			"id": "TC-BA-05-01",
@@ -603,6 +675,14 @@
 			"expected": "409 idempotency_key_conflict; A record unchanged; no failure row written for B"
 		},
 		{
+			"id": "TC-BA-16-10",
+			"unit": "BA-16",
+			"stage": "runtime",
+			"title": "applied_order on success only",
+			"input": "a failed request, then its retry with the same key",
+			"expected": "failure row has applied_order null; after the retry the same row has status success, a new applied_order and an unchanged created_at"
+		},
+		{
 			"id": "TC-BA-17-01",
 			"unit": "BA-17",
 			"stage": "acceptance",
@@ -625,6 +705,22 @@
 			"title": "restore a deleted row",
 			"input": "restore after delete",
 			"expected": "409 row_deleted"
+		},
+		{
+			"id": "TC-BA-17-04",
+			"unit": "BA-17",
+			"stage": "runtime",
+			"title": "retry after an interleaved request",
+			"input": "update A fails (failure recorded); update B with another key succeeds; A is retried with the same key and succeeds",
+			"expected": "history order is B, A; the state at A equals the actual row; the state at B equals the row after B"
+		},
+		{
+			"id": "TC-BA-17-05",
+			"unit": "BA-17",
+			"stage": "runtime",
+			"title": "concurrent updates of one row",
+			"input": "two or more updates with different keys on the same row at the same time, repeated",
+			"expected": "the state at the last mutation of the history equals the actual row in every run; idempotent replay returns the stored response and adds no history"
 		},
 		{
 			"id": "TC-BA-18-01",
