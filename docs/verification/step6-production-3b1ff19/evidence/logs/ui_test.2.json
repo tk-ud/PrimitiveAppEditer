@@ -1,0 +1,90 @@
+{
+ "target": "http://localhost:8080",
+ "run": "cda28d",
+ "results": [
+  {
+   "tc": "TC-BA-20-01",
+   "title": "search UI follows the Registry",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "targets",
+     "observed": "['EMPLOYEES', 'STOCK CONFIG', 'DASHBOARD', 'AGGREGATED', 'PURCHASE', 'SALES', 'MAINTENANCE', 'STOCKS VERIFICATION', 'TRADE UNIQUE ITEM', 'STOCK DATABANK']",
+     "ok": true
+    },
+    {
+     "check": "normal user: no radio",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "admin: created radio and include deleted",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-22-02",
+   "title": "non admin",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "redirect to /search, no navigation item",
+     "observed": "http://localhost:3000/search",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-26/27-UI",
+   "title": "aggregate",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "result",
+     "observed": "Pending\t2",
+     "ok": true
+    },
+    {
+     "check": "Apply -> Send -> Complete",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-08-03",
+   "title": "role-based actions",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "staff: page and rows right after the click (before the navigation ended)",
+     "observed": "('http://localhost:3000/search', 0)",
+     "ok": true
+    },
+    {
+     "check": "manager: page and rows right after the click (before the navigation ended)",
+     "observed": "('http://localhost:3000/inventory', 0)",
+     "ok": true
+    },
+    {
+     "check": "admin: page and rows right after the click (before the navigation ended)",
+     "observed": "('http://localhost:3000/search', 0)",
+     "ok": true
+    },
+    {
+     "check": "register / tracking / cleanup / decide",
+     "observed": "{'staff': [False, False, False, False], 'manager': [True, True, False, True], 'admin': [False, False, True, False]}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "PAGE-ERRORS",
+   "title": "no uncaught page error",
+   "status": "pass",
+   "observations": []
+  }
+ ]
+}

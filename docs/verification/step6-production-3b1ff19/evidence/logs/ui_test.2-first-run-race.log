@@ -1,0 +1,7 @@
+PASS  TC-BA-20-01 search UI follows the Registry
+PASS  TC-BA-22-02 non admin
+PASS  TC-BA-26/27-UI aggregate
+FAIL  TC-INV-08-03 role-based actions
+      - register / tracking / cleanup / decide => {'staff': [False, False, False, False], 'manager': [False, False, False, True], 'admin': [False, False, True, False]}
+page errors []
+4 pass / 5 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\ui_test.2.json

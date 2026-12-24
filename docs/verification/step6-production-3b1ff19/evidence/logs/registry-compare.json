@@ -1,0 +1,8 @@
+{
+ "compared": "src registry JSON vs exported application.definition.json registry",
+ "tables": 18,
+ "columns": 150,
+ "enums": 9,
+ "relations": 1,
+ "differences": []
+}

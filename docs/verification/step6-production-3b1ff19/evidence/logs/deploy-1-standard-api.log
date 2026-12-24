@@ -1,0 +1,5 @@
+Unhandled exception. System.InvalidOperationException: Auth:SigningKey must be set to at least 32 bytes (base64).
+   at BusinessApp.AuthSettings..ctor(IConfiguration configuration) in /src/api/Application/BusinessApp/Auth.cs:line 36
+   at BusinessApp.BusinessModule.ConfigureServices(IServiceCollection services, IConfiguration configuration) in /src/api/Application/BusinessApp/Module.cs:line 14
+   at Program.<Main>$(String[] args) in /src/api/Program.cs:line 33
+   at Program.<Main>(String[] args)

@@ -1,0 +1,5 @@
+PASS  TC-BA-20-02 inline validation and CRUD
+PASS  TC-BA-23-01 / TC-BA-23-02 calendar and todo from roles
+PASS  ADMIN-USERS-UI users view
+page errors []
+4 pass / 4 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\ui_test.3.json

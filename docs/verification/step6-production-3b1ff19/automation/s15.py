@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read())
+view('Build'); page.locator('.part.sidebar').get_by_text('Build / Export Configuration', exact=True).last.click(); time.sleep(1.5)
+ed = page.locator('.editor-group-container.active .editor-container'); x = ed.inner_text(); i = x.index('Schema Migration Plan'); print(x[i:i+500]); print([s.evaluate('e => e.value') for s in ed.locator('select').all()])
+print('excluded:', [l for l in x.split(chr(10)) if 'Excluded' in l]); shot('21-before-export-2')
+page.locator('.editor-group-container.active').get_by_text('Build / Export / Scaffold', exact=True).first.click(); time.sleep(6); print(status()); print(notifications()[:1000]); shot('22-exported-2')

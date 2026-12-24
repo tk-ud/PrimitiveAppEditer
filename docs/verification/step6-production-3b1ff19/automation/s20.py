@@ -1,0 +1,7 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+def cfg(): view('Build'); page.locator('.part.sidebar').get_by_text('Build / Export Configuration', exact=True).last.click(); time.sleep(1.5); return page.locator('.editor-group-container.active .editor-container')
+ed = cfg(); t = ed.locator('[data-pae-marker="build.export.raw-data.toggle"]').first; t.click(); time.sleep(1); f = lambda: [l for l in ed.inner_text().split(chr(10)) if 'Excluded' in l]; print('after toggle', f())
+exec(open('lib3.py', encoding='utf-8').read()); open_quick('config/application.dependencies.json'); page.keyboard.press('Control+End'); page.keyboard.type(' '); page.keyboard.press('Control+s'); time.sleep(2); ed = cfg(); print('after file save', f()); shot('35-exclusion-after-save')
+if f(): ed.locator('[data-pae-marker="build.export.raw-data.toggle"]').first.click(); time.sleep(.5)
+view('Registry'); page.locator('.part.sidebar').get_by_text('Auth Role', exact=True).last.click(); time.sleep(1.2); print(editor_text()[:300]); shot('36-enum-editor')
+view('App Explorer'); time.sleep(1); print(buttons()[:300]); shot('37-app-explorer')

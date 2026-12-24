@@ -1,0 +1,5 @@
+ status |                                                           summary                                                           
+--------+-----------------------------------------------------------------------------------------------------------------------------
+ failed | {"errors": [{"field": "sold_count", "entity": "table 'stock_databank'", "reason": "the existing column has another type"}]}
+(1 row)
+

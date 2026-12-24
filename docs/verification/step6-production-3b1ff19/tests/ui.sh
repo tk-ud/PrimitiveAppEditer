@@ -1,0 +1,1 @@
+cd /e/User/AppEditer/pae-step6-r3/tests; for i in 0 1 2 3; do SHARD=$i/4 timeout 100 /e/User/AppEditer/PrimitiveAppEditer/.venv312/Scripts/python.exe -X utf8 ui_test.py ${1:-E:/User/AppEditer/pae-step6-r3/tests/shots} > ui.$i.out 2>&1 & done; wait; cat ui.[0-3].out | grep -vE '^\s+\^+$|^  File|^    ' | cut -c1-1100

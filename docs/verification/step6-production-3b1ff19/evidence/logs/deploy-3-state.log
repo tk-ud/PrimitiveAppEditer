@@ -1,0 +1,10 @@
+  status   |                                                                                                   left                                                                                                   
+-----------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ succeeded | {"changes": [{"action": "insert", "entity": "enum 'notification_kind'", "fields": []}, {"action": "insert", "entity": "enum 'auth_role'", "fields": []}, {"action": "insert", "entity": "enum 'mutation_
+(1 row)
+
+ name  | auth_role 
+-------+-----------
+ admin | admin
+(1 row)
+

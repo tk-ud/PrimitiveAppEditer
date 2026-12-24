@@ -1,0 +1,65 @@
+{
+ "target": "http://localhost:8080",
+ "run": "1d3dc9",
+ "results": [
+  {
+   "tc": "TC-BA-19-02",
+   "title": "auto refresh",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one refresh and one replay (the 401 token_expired answer is injected by the browser test)",
+     "observed": "[('GET', 'crud/search?table_id=9'), ('POST', 'auth/refresh'), ('GET', 'crud/search?table_id=9')]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-22-01",
+   "title": "admin edits the registry",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "column in the /search add modal",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "history, deploys, group tag AND",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-25-UI",
+   "title": "notifications view and announcement",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "badge decreases",
+     "observed": "1",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-08-02",
+   "title": "stale request closed from the UI",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "message, then reject from the same view",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "PAGE-ERRORS",
+   "title": "no uncaught page error",
+   "status": "pass",
+   "observations": []
+  }
+ ]
+}

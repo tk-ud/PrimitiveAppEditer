@@ -1,0 +1,47 @@
+## start without migrate
+Schema Version Check: the database is at release 1; this Application needs release 2. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+exit 1
+## migrate --plan
+migrate --plan: the database is at release 1; this Application needs release 2.
+--- release 2 (de0c44d9-a849-4b14-a8c7-d587d15162ad) 2.sql sha256 d7cd0392df8c4f0a4cddadf3fc1db13b79b5771972faab3cff5fd6778837b63e
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 1 snapshot 9f84717d8cf64c763f3a12ae565b7d5dd8138afcb593ca48907a05df2734f5ac
+-- to snapshot 654de5b285b7d26169538636b3c22211529a0be68fd6ad3278c330c3c5ee9469
+
+ALTER TABLE "items"."employees" ADD COLUMN "department" TEXT;
+The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.
+exit 0
+## migrate --apply
+migrate --apply: release 2 (de0c44d9-a849-4b14-a8c7-d587d15162ad) 2.sql
+migrate --apply: the database is at release 2.
+exit 0
+## start after migrate
+warn: Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository[60]
+      Storing keys in a directory '/root/.aspnet/DataProtection-Keys' that may not be persisted outside of the container. Protected data will be unavailable when container is destroyed. For more information go to https://aka.ms/aspnet/dataprotectionwarning
+info: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[62]
+      User profile is available. Using '/root/.aspnet/DataProtection-Keys' as key repository; keys will not be encrypted at rest.
+info: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[58]
+      Creating key {9463f3b7-0cd3-46bd-8c77-dd8d585d227f} with creation date 2026-12-24 11:42:59Z, activation date 2026-12-24 11:42:59Z, and expiration date 2027-03-24 11:42:59Z.
+warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]
+      No XML encryptor configured. Key {9463f3b7-0cd3-46bd-8c77-dd8d585d227f} may be persisted to storage in unencrypted form.
+info: Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository[39]
+      Writing data to file '/root/.aspnet/DataProtection-Keys/key-9463f3b7-0cd3-46bd-8c77-dd8d585d227f.xml'.
+crit: BusinessApp.DeployService[0]
+      Deploy 3baa0684-7071-4898-9aef-d5f63f53df91 failed: {"errors":[{"entity":"table \u0027employees\u0027","field":"department","reason":"the physical column already exists"}]}
+fail: Microsoft.Extensions.Hosting.Internal.Host[11]
+      Hosting failed to start
+      System.InvalidOperationException: The Deploy failed: {"errors":[{"entity":"table \u0027employees\u0027","field":"department","reason":"the physical column already exists"}]}
+Unhandled exception. System.InvalidOperationException: The Deploy failed: {"errors":[{"entity":"table \u0027employees\u0027","field":"department","reason":"the physical column already exists"}]}
+exit 139
+  status   |                                                       summary                                                        
+-----------+----------------------------------------------------------------------------------------------------------------------
+ failed    | {"errors": [{"field": "department", "entity": "table 'employees'", "reason": "the physical column already exists"}]}
+ succeeded | {"changes": []}
+(2 rows)
+
+ seq |  mode   
+-----+---------
+   1 | init
+   2 | migrate
+(2 rows)
+

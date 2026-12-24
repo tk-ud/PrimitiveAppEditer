@@ -1,0 +1,6 @@
+PASS  TC-BA-19-02 auto refresh
+PASS  TC-BA-22-01 admin edits the registry
+PASS  TC-BA-25-UI notifications view and announcement
+PASS  TC-INV-08-02 stale request closed from the UI
+page errors []
+5 pass / 5 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\ui_test.1.json

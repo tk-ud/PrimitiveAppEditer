@@ -1,0 +1,4 @@
+PASS  TC-BA-28-02 database outage
+PASS  OPS-RESTART container removal and recreation keeps the data, redeploy of the same definition
+PASS  TC-BA-08-01 missing signing key
+3 pass / 3 -> E:\User\AppEditer\pae-step6-r3\evidence\logs\ops_test.json
