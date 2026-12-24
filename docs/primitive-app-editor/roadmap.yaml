@@ -6483,8 +6483,17 @@ section:
           - "editor.data-grid-structural"
           - "editor.inspector-inline-validation"
           - "editor.column-unique-array-ui"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/editorControls.ts: IEditorControl.readOnly removed (it was only ever true for writable=false); the control model of a writable=false column equals that of a writable=true column for every kind; explanation tooltip flag 'read-only at runtime' and one details line (the running application does not change it, its initial value is edited here); saveEditorValue no longer rejects writable=false; kind / not_null / unique / enum / UUID validation unchanged"
+          - "common/inspector.ts, common/inspectorProperty.ts: editProperty / saveProperty / saveProperties / insertRowDraft and the Save state treat writable=false columns like the others; no default value is filled in, Row Identity still has no Control"
+          - "browser/primitiveAppEditorInspectorProperties.ts: Control and array editor (edit / add / remove / reorder) enabled for writable=false; title, help aria-label and details carry the explanation"
+          - "common/registryDefinitionProperty.ts: tooltip of the Writable property corrected to 'The value can be changed at runtime.' (it claimed the value can be edited in the Editor); Data Grid cells, Function Binding candidates and Debug Viewer code unchanged"
+          - "test/common/editorControls.test.ts: control model, explanation, required / valid value and Save per kind (10 kinds)"
+          - "test/node/dataEditor.test.ts on project.sqlite: Table with not_null + writable=false enum / date / unique uuid / array columns; Draft Save disabled until all have valid values, INSERT, UPDATE, cleared / non-enum / invalid date / invalid uuid / duplicate unique values rejected with Raw Data unchanged; test/node/inspector.test.ts, editorControls.test.ts and inspectorProperty.test.ts follow the new contract"
+          - "test/browser/primitiveAppEditorInspectorProperties.test.ts (enabled Control, array editor, explanation) and primitiveAppEditorInspectorBinding.test.ts (Save state, writable=false saved but not a Function Binding Target candidate); Debug Viewer Direct Manipulation exclusion covered by the existing debugViewerSurface.test.ts and primitiveAppEditorDebugViewer.test.ts, unchanged and passing"
+          - "Verification: typecheck-client 0 errors; primitiveAppEditor node suite (test/common + test/node) 1127 passing; Chromium test/browser 66 passing and test/common 665 passing; eslint on the changed files and valid-layers-check passed"
+          - "Operation manual 03-inspector.md / 04-data.md updated (GUI not re-verified, stated there). GUI Map cp.inspector.property-edit still expects the old disabled Control; its change belongs to tooling.gui-maps-step6-production-fixes. No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "editor.registry-editor-column-display"
