@@ -6446,8 +6446,14 @@ section:
         depends_on:
           - "build.schema-migration-runtime"
           - "build.application-code-integration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/webProgramProjection.ts (generated api/ApplicationModule.cs, api/SchemaMigration.cs): IApplicationModule.CheckMigrationAsync(ApplicationMigrationContext, CancellationToken) with a default implementation that returns no reason; the context has the connection, the transaction, the Migration Runner configuration, the applied seq and the target seq. migrate --plan / --apply call every Module in FullName order after the catalog check of the applied Release and before any Migration SQL; Program.cs, --adopt and the API start are unchanged"
+          - "Read-only: each Module runs in its own savepoint with SET TRANSACTION READ ONLY, which PostgreSQL does not allow to leave inside a savepoint; the rollback to the savepoint discards what the check did and makes the transaction writable for the Migration. A check that ends the transaction is rejected. Only the supplied connection is controlled: a Module that opens its own connection or writes after it ended the transaction is outside this guarantee, and the contract forbids both"
+          - "tools/primitive-app-editor/e2e/migration-check.ts (new, run by deploy-e2e.yml; host PostgreSQL and .NET 8, a fresh database per deploy, Release 2 is a Table Remove): 38 checks passed locally on PostgreSQL 16: no Module / no reason, call order, inputs, advisory lock, no service / endpoint / Host, nothing pending, --adopt, API start, reasons of several Modules, exceptions without message or Detail, refused row / DDL writes and read-write mode, commit / rollback by the check, Table Remove keeping a column outside the Snapshot, success after the reason is resolved"
+          - "Deploy E2E step 12 (tools/primitive-app-editor/e2e/migration.ts) extended: an Application Module selected by include.functions rejects --plan / --apply with data, columns and schema_history unchanged, and --apply succeeds after the conflict is resolved; passed locally with docker compose (NuGet packages preloaded into the local SDK image, because containers have no direct network access here)"
+          - "Unit: schemaMigrationRuntime.test.ts checks the contract member, the order and the call sites; mocha primitiveAppEditor test/common 665 passing. e2e/contract.ts passed (startPostgres / freePort moved unchanged to e2e/postgres-host.ts), aws-lambda-dynamodb-fixture --check, eslint of the changed files and hygiene passed"
+          - "business-app-contract: CORE-F03 implemented, BA-04 executable (contract.json, README.md, traceability.md); operation manual 12 describes the member. No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "editor.raw-data-runtime-readonly-authoring"
