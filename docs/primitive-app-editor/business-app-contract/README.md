@@ -22,7 +22,7 @@
 | implementability | executable | 未実装の Core 前提が無い。実装に着手できる |
 | implementability | blocked | 未実装の Core 前提 (`blocked_by`) に依存する。前提が実装されるまで着手しない |
 
-現時点: 全 38 単位が issued (仕様書 §18 に Owner 判断の未確定事項なし)。Core 前提 CORE-B04 / CORE-B05 / CORE-G2 は implemented。CORE-F03 (Issue #390) は未実装のため、直接依存する BA-04 (Deploy) が blocked、他の 37 単位は executable。CORE-F03 の Bundle 実装時に `prerequisites` の state、BA-04 の `implementability`、本書の記述を更新する。
+現時点: 全 38 単位が issued (仕様書 §18 に Owner 判断の未確定事項なし)。Core 前提 CORE-B04 / CORE-B05 / CORE-G2 / CORE-F03 は implemented で、全 38 単位が executable。
 
 ## Core 前提条件 (`prerequisites`)
 
@@ -31,7 +31,7 @@
 | CORE-B04 | build.application-dependency-declaration | implemented |
 | CORE-B05 | build.application-auth-extension-contract | implemented |
 | CORE-G2 | build.application-definition-registry-projection | implemented |
-| CORE-F03 | build.application-migration-check | not started |
+| CORE-F03 | build.application-migration-check | implemented |
 
 - G-1 (editor.registry-json-import) は採用・roadmap 登録済みだが、手入力の経路があるため Application の前提にしない。
 - G-3 は App Editer.md §6 Registry Validate への明記 (文書整合のみ) で完了しており、前提にしない。

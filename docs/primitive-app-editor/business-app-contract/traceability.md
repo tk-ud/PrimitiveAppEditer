@@ -42,7 +42,7 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | BA-01 | reg schema (EF Core) | R-004, R-005, R-003 | 2 | - |
 | BA-02 | Application Registry Metadata and Definition registry input | R-006, R-007, R-081, R-090, R-091, R-092, R-093, R-094 | 6 | - |
 | BA-03 | Physical schema trigger | R-008, R-009, R-010, R-002, R-139, R-140, R-141 | 7 | - |
-| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095, R-142, R-143, R-144, R-145, R-146 | 14 | CORE-F03 |
+| BA-04 | Deploy (first / redeploy) | R-011, R-012, R-013, R-014, R-015, R-016, R-095, R-142, R-143, R-144, R-145, R-146 | 14 | - |
 | BA-05 | Initial admin bootstrap | R-017, R-018 | 4 | - |
 | BA-06 | Editor Registry definition of the Application tables | R-019, R-020, R-023, R-024, R-025, R-075, R-074 | 3 | - |
 | BA-07 | Sign in / sign up / me | R-026, R-027, R-033, R-083 | 5 | - |
@@ -84,7 +84,7 @@ Generated from contract.json / testcases.json / decisions.json. Do not edit by h
 | CORE-B04 | core_bundle | build.application-dependency-declaration | implemented | NuGet / npm dependencies of the stack (EF Core, bcrypt, JwtBearer, MUI, tailwind) |
 | CORE-B05 | core_bundle | build.application-auth-extension-contract | implemented | authentication / authorization extension, FallbackPolicy on generated endpoints, CORS -> auth order |
 | CORE-G2 | core_bundle | build.application-definition-registry-projection | implemented | application.definition.json registry key (App Editer.md §31 Application Definition Registry Projection) needed to project reg |
-| CORE-F03 | core_bundle | build.application-migration-check | not started | Application Migration Check (App Editer.md §31) needed to detect runtime conflicts before the Migration Runner changes the database |
+| CORE-F03 | core_bundle | build.application-migration-check | implemented | Application Migration Check (App Editer.md §31) needed to detect runtime conflicts before the Migration Runner changes the database |
 
 ## Test cases by stage
 

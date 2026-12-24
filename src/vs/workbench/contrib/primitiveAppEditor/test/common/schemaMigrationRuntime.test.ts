@@ -2,7 +2,7 @@
  *  Primitive App Editor - Generated Migration Runner and Schema Version Check (build.schema-migration-runtime)
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (31. PostgreSQL Schema Migration),
  *  Deploy Configuration.md (5. Update Deploy, 7.2 E2E step 12). The real docker compose verification is
- *  tools/primitive-app-editor/e2e/migration.ts.
+ *  tools/primitive-app-editor/e2e/migration.ts; the Application Migration Check on PostgreSQL is e2e/migration-check.ts.
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
@@ -155,6 +155,31 @@ suite('Primitive App Editor - Generated Migration Runner and Schema Version Chec
 		assert.ok(runner.includes(`public const string Ddl = @"${SCHEMA_HISTORY_DDL.replaceAll('"', '""')}";`));
 		// Detail can carry row values: only MessageText is written.
 		assert.ok(!runner.includes('.Detail'));
+	});
+
+	test('Application Migration Check: an optional Module member, run after the catalog check and before any Migration SQL by --plan / --apply only', () => {
+		const { result } = projectWebProgramApplicationOutput(authoring(true, releases(2)), configuration());
+		const module = content(result.files, 'api/ApplicationModule.cs')!;
+		// A default implementation without a reason: Modules written before the member existed compile and never reject.
+		assert.match(module, /Task<IReadOnlyList<string>> CheckMigrationAsync\(ApplicationMigrationContext context, CancellationToken cancellation\) =>\s+Task\.FromResult<IReadOnlyList<string>>\(Array\.Empty<string>\(\)\);/);
+		assert.ok(module.includes('record ApplicationMigrationContext(NpgsqlConnection Connection, NpgsqlTransaction Transaction, IConfiguration Configuration, int AppliedSeq, int TargetSeq);'));
+
+		const runner = content(result.files, WEB_PROGRAM_API_SCHEMA_MIGRATION_FILE)!;
+		const body = (from: string, to: string) => runner.slice(runner.indexOf(from), runner.indexOf(to));
+		const inOrder = (text: string, fragments: string[]) => {
+			let at = -1;
+			for (const fragment of fragments) {
+				const next = text.indexOf(fragment, at + 1);
+				assert.ok(next > at, `'${fragment}' follows in order`);
+				at = next;
+			}
+		};
+		const call = 'await CheckApplicationAsync(connection, transaction, configuration, applied, ';
+		inOrder(body('static async Task<int> PlanAsync(', 'static async Task<int> ApplyAsync('), ['SET TRANSACTION READ ONLY', 'case SchemaHistoryState.Current:', 'VerifyCatalogAsync(', call, 'release.MigrationSql', 'if (conflicts.Count > 0)', 'return 1;', 'return 0;']);
+		inOrder(body('static async Task<int> ApplyAsync(', 'static async Task<int> AdoptAsync('), ['LockAsync(', 'case SchemaHistoryState.Current:', 'VerifyCatalogAsync(', call, 'if (conflicts.Count > 0)', 'throw new SchemaMigrationException(', 'Execute(connection, transaction, release.MigrationSql)', 'CommitAsync()']);
+		assert.strictEqual(runner.split(call).length - 1, 2, 'only --plan and --apply call it');
+		inOrder(body('static async Task<IReadOnlyList<string>> CheckApplicationAsync(', 'static string Describe('), ['ApplicationModules.Discover(', '$"SAVEPOINT {Savepoint}"', '"SET TRANSACTION READ ONLY"', 'module.CheckMigrationAsync(', '$"ROLLBACK TO SAVEPOINT {Savepoint}"']);
+		assert.ok(!content(result.files, 'api/Program.cs')!.includes('CheckMigrationAsync'), 'the API start does not call it');
 	});
 
 	test('Program.cs: migrate runs before the server is built; the Schema Version Check refuses the start before anything reads PostgreSQL', () => {

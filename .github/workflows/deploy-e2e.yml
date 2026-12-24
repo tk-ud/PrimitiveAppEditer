@@ -33,6 +33,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run generated C# contract test (runner's preinstalled .NET 8 SDK)
         run: node --experimental-strip-types tools/primitive-app-editor/e2e/contract.ts
+      - name: Run Application Migration Check integration test (generated Migration Runner on the runner's PostgreSQL)
+        run: node --experimental-strip-types tools/primitive-app-editor/e2e/migration-check.ts
       - name: Run Deploy E2E harness
         run: node --experimental-strip-types tools/primitive-app-editor/e2e/run.ts
       - name: Run Schema Migration E2E (Deploy Configuration.md 7.2 step 12)
