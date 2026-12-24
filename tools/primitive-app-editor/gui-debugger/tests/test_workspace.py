@@ -388,6 +388,6 @@ class FixtureNamesMirrorGenerator(unittest.TestCase):
 		self.assertEqual(workspace.FIXTURE_NAMES, self._enum_values(source, "FixtureName"))
 		self.assertEqual(workspace.PROFILE_NAMES, self._enum_values(source, "ProfileName"))
 		for name in ("declared-function-project", "uuid-relation-project", "dependency-declaration-project",
-					 "registry-import-project"):
+					 "registry-import-project", "runtime-readonly-column-project"):
 			self.assertIn(name, workspace.FIXTURE_NAMES)
 		self.assertIn("timezone-tokyo", workspace.PROFILE_NAMES)

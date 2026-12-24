@@ -91,6 +91,7 @@ export const enum FixtureName {
 	UuidRelationProject = 'uuid-relation-project',
 	DependencyDeclarationProject = 'dependency-declaration-project',
 	RegistryImportProject = 'registry-import-project',
+	RuntimeReadonlyColumnProject = 'runtime-readonly-column-project',
 }
 
 export const fixtureNames: readonly FixtureName[] = Object.freeze([
@@ -104,6 +105,7 @@ export const fixtureNames: readonly FixtureName[] = Object.freeze([
 	FixtureName.UuidRelationProject,
 	FixtureName.DependencyDeclarationProject,
 	FixtureName.RegistryImportProject,
+	FixtureName.RuntimeReadonlyColumnProject,
 ]);
 
 export const enum ProfileName {
@@ -738,6 +740,32 @@ async function seedRegistryImport(writer: IFixtureWriter): Promise<void> {
 	await writeFile(writer, REGISTRY_IMPORT_INVALID_FILE, VSBuffer.fromString(invalid));
 }
 
+/** runtime-readonly-column-project identities. */
+const R = Object.freeze({
+	ticketStatus: fixed(0x1000),
+	ticket: fixed(0x1010), ticketTitle: fixed(0x1011), ticketStatusColumn: fixed(0x1012), ticketOpenedOn: fixed(0x1013),
+});
+
+/**
+ * empty-project + enum 'ticket_status' (open / closed) + table 'ticket' (items, label 'Ticket'): title text, status
+ * enum ticket_status and opened_on date, all not_null; status and opened_on are writable=false (read-only at Runtime,
+ * editable in Authoring; App Editer.md §8 Writable). No Raw Data Row: adding it is the Checkpoint's GUI operation.
+ */
+async function seedRuntimeReadonlyColumn(writer: IFixtureWriter): Promise<void> {
+	const registry = new RegistryService(writer.storage.database, { generateUuid: noGeneratedUuid, now });
+	await registry.createEnum({ uuid: R.ticketStatus, index: 0, name: 'ticket_status', label: 'Ticket Status', values: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }], created_at: FIXTURE_TIMESTAMP });
+	writer.manifest.enums.ticket_status = { uuid: R.ticketStatus, values: ['open', 'closed'] };
+	await registry.create({
+		uuid: R.ticket, index: 0, schema: LogicalNamespace.Items, name: 'ticket', label: 'Ticket', created_at: FIXTURE_TIMESTAMP,
+		columns: [
+			column(R.ticketTitle, 0, 'title', 'Title', TableColumnKind.Text, { not_null: true }),
+			column(R.ticketStatusColumn, 1, 'status', 'Status', TableColumnKind.Enum, { enum: R.ticketStatus, not_null: true, writable: false }),
+			column(R.ticketOpenedOn, 2, 'opened_on', 'Opened On', TableColumnKind.Date, { not_null: true, writable: false }),
+		],
+	});
+	writer.manifest.tables.ticket = { uuid: R.ticket, name: 'ticket', label: 'Ticket', columns: { title: R.ticketTitle, status: R.ticketStatusColumn, opened_on: R.ticketOpenedOn }, rows: [] };
+}
+
 // #endregion
 
 // #region Profile (Editor-wide Template Registry, Workbench user settings)
@@ -930,6 +958,9 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 				case FixtureName.RegistryImportProject:
 					await seedRegistryImport(writer);
 					break;
+				case FixtureName.RuntimeReadonlyColumnProject:
+					await seedRuntimeReadonlyColumn(writer);
+					break;
 			}
 		} finally {
 			await project.storage.close();
@@ -957,7 +988,7 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 export interface IFixtureInspection {
 	readonly manifest: IFixtureManifest;
 	readonly openMode: string;
-	readonly tables: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly columns: readonly { readonly name: string; readonly kind: string; readonly writable: boolean }[]; readonly rows: readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[] }[];
+	readonly tables: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly columns: readonly { readonly name: string; readonly label: string | undefined; readonly kind: string; readonly enum: string | null; readonly not_null: boolean; readonly writable: boolean }[]; readonly rows: readonly { readonly uuid: string; readonly values: Readonly<Record<string, unknown>> }[] }[];
 	readonly enums: readonly { readonly uuid: string; readonly name: string; readonly values: readonly string[] }[];
 	readonly relations: readonly string[];
 	/** Each Relation as registered: identity and its joins (`{ column_uuid }` or `{ row_identity: true }` per side). */
@@ -1104,7 +1135,7 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				const rows = await rawData.select(table.uuid, { orderBy: ['uuid'] });
 				tables.push({
 					uuid: table.uuid, name: table.name, label: table.label,
-					columns: table.columns.map(c => ({ name: c.name, kind: c.kind, writable: c.writable })),
+					columns: table.columns.map(c => ({ name: c.name, label: c.label, kind: c.kind, enum: c.enum, not_null: c.not_null, writable: c.writable })),
 					rows: rows.map(row => ({ uuid: row.uuid, values: row.values })),
 				});
 			}

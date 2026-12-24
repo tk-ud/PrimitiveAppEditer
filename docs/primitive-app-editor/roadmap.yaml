@@ -6536,8 +6536,14 @@ section:
               - "§8 Writable"
         depends_on:
           - "tooling.gui-fixtures"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: fixture runtime-readonly-column-project (empty-project + enum 'ticket_status' open / closed + table 'ticket' (items, label 'Ticket'): title text not_null / status enum ticket_status not_null writable=false / opened_on date not_null writable=false, no Raw Data Row), created only through openProjectDirectory and RegistryService with fixed UUIDs (00000000-0000-4000-8000-0000000010..) recorded in fixture.manifest.json; the inspection now also reads back each column's label / enum / not_null"
+          - "tools/primitive-app-editor/gui-debugger/gui_debugger/workspace.py: FIXTURE_NAMES extended; tests/test_workspace.py checks that it mirrors the generator's names"
+          - "gui-fixtures/test/generate.test.ts: content and manifest UUIDs, ticket / ticket_status absent from every other fixture, determinism (all fixtures generated twice), Fixture Plan for cp.data.runtime-readonly-column-authoring"
+          - "Existing fixtures unchanged: the 10 existing fixtures generated before and after the change have the same file list, the same hash for every non-SQLite file (fixture.manifest.json included) and the same project.sqlite content as read back through the Services"
+          - "Verification on Node 24.24.0: gui-fixtures tests 35 passing; gui-debugger unittest 195 run, OK with 37 skipped (Python Playwright / PySide6 not installed locally); eslint on the changed TypeScript files passed; no type error in gui-fixtures or primitiveAppEditor sources"
+          - "gui-fixtures/README.md updated. GUI Map cp.data.runtime-readonly-column-authoring belongs to tooling.gui-maps-step6-production-fixes. No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "tooling.gui-maps-step6-production-fixes"
