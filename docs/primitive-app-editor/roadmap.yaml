@@ -6573,8 +6573,15 @@ section:
           - "editor.raw-data-runtime-readonly-authoring"
           - "editor.registry-editor-column-display"
           - "tooling.gui-fixtures-step6-production-fixes"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.data.runtime-readonly-column-authoring.yaml (new): Row Draft of table 'Ticket' with enabled 'Status' / 'Opened On' Controls explained as read-only at runtime, required Inline Messages with Save disabled, INSERT with both values shown in the Grid, UPDATE of 'Status' to closed; Fixture runtime-readonly-column-project, writes working-directory"
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.registry.column-display.yaml (new): name and kind / attributes of 'Level' and 'Serial' resolved as separate elements by editor.registry.column.label / editor.registry.column.kind and the column uuid, no item with the text 'Levelint', 'text · read only' for the writable=false column; Fixture seeded-project, read-only"
+          - "maps/cp.inspector.property-edit.yaml: s21 expects the enabled 'Serial' Control without aria-readonly and the 'read-only at runtime' explanation; s22 report and comments follow; the operations and expectations of the other steps are unchanged. maps/cp.data.grid-structural-edit.yaml: one header comment corrected (enabled Control), no step changed"
+          - "GUI Debug Tool.md §17: both Checkpoints moved from designed_pending_step6_production (now empty) to designed, with markers_as_implemented"
+          - "tests/test_designed_maps.py: designed count 35 -> 37, pending block empty, new tests for the two maps and the property-edit expectation; existing tests check bundles / writes / Fixture against the design and every Marker against the UI code"
+          - "Verification: gui-debugger unittest 199 run, OK with 37 skipped (Python Playwright / PySide6 / compiled roadmap Agent Tool not available locally). Additional check in Chromium outside the Workbench: with the Editor stylesheet a hand-written copy of the column item markup reads 'Level' and 'int' on separate lines, and the pressed date keys give 2026-12-24 in a date input under en-US"
+          - "GUI execution of the maps on the Workbench was not performed (README GUI Verification Cycle step 4, not a completion condition). No earlier producer bundle needed an integration fix"
         remaining: []
 
 future:

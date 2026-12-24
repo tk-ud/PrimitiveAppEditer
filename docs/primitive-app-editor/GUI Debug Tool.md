@@ -1998,6 +1998,31 @@ designed:
     marker_note: "生成成功の Log は Build Log view (panel.build_log) の entry で観測する"
     operation_note: "Tool は clipboard を直接読まないため、Copy の結果は file名入力欄への貼り付け (改行は入力欄が除く) で readme_example の見出しを照合する。README を書かないことは Code OSS Explorer に README.md が無いこと (fixture は README.md を持たない) で観測する"
 
+  # --- GUI Verification Cycle step 7 (Step 6 再制作検証 3b1ff19、Issue #390) の Bundle。designed_pending_step6_productionから移動 (tooling.gui-maps-step6-production-fixes) ---
+  - id: "cp.data.runtime-readonly-column-authoring"
+    writes: "working-directory"
+    bundles: ["planned:editor.raw-data-runtime-readonly-authoring", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-fixes"]
+    spec: "App Editer.md §8 Writable、Editor UI.md §6 Read-only at Runtime Column / Data Grid Row Draft / Inline Validation"
+    fixture: "runtime-readonly-column-project"
+    steps:
+      - "Table 'Ticket' の Data Grid -> Add Row -> Row Draft。'Status' (enum、not_null、writable=false) / 'Opened On' (date、not_null、writable=false) の Control が enabled、説明に read-only at runtime"
+      - "'Title' だけを入力 -> 'Status' / 'Opened On' に値が必須の Inline Message、Save disabled"
+      - "'Status' = open、'Opened On' を入力 -> Save -> Grid に1行追加され、両列の値が表示される"
+      - "保存した行を選択 -> 'Status' を closed へ変更 -> Save -> Grid の表示が更新される"
+    markers_to_add: []
+    markers_as_implemented: []
+    operation_note: "選択とGrid表示はenum値のlabel ('Open' / 'Closed')。日付はsegment入力のため1 keyずつpressする (cp.data.value-displayと同じ操作)"
+
+  - id: "cp.registry.column-display"
+    bundles: ["planned:editor.registry-editor-column-display", "editor.registry-editor"]
+    spec: "Editor UI.md §9 Column"
+    fixture: "seeded-project"
+    steps:
+      - "Table 'Player' の Registry Editor Tab -> 列 'Level' の表示名と kind・属性が別要素で表示され、列の項目の text に連結した1語 'Levelint' が現れない"
+      - "writable=false の列 'Serial' に read only が表示される"
+    markers_to_add: ["editor.registry.column.label (+item)", "editor.registry.column.kind (+item)"]
+    markers_as_implemented: ["editor.registry.column.label (+item column uuid)", "editor.registry.column.kind (+item column uuid、kindと属性を ' · ' で区切る)"]
+
 ```
 
 ```text
@@ -2067,28 +2092,10 @@ GUI Verification Cycle step 7 (Step 6 再制作検証 main 3b1ff19、Issue #390 
 
 GUI検証対象外 (単体 / 統合 / 契約テスト / Deploy E2E の責務): Validation規則の網羅、Function Binding の書込target候補と Debug Viewer の制限、Application Migration Check (build.application-migration-check は GUI を持たない)、手書きApplication画面の表示・業務処理。
 
-```yaml
-designed_pending_step6_production:
-  - id: "cp.data.runtime-readonly-column-authoring"
-    writes: "working-directory"
-    bundles: ["planned:editor.raw-data-runtime-readonly-authoring", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-fixes"]
-    spec: "App Editer.md §8 Writable、Editor UI.md §6 Read-only at Runtime Column / Data Grid Row Draft / Inline Validation"
-    fixture: "runtime-readonly-column-project"
-    steps:
-      - "Table 'Ticket' の Data Grid -> Add Row -> Row Draft。'Status' (enum、not_null、writable=false) / 'Opened On' (date、not_null、writable=false) の Control が enabled、説明に read-only at runtime"
-      - "'Title' だけを入力 -> 'Status' / 'Opened On' に値が必須の Inline Message、Save disabled"
-      - "'Status' = open、'Opened On' を入力 -> Save -> Grid に1行追加され、両列の値が表示される"
-      - "保存した行を選択 -> 'Status' を closed へ変更 -> Save -> Grid の表示が更新される"
-    markers_to_add: []
+tooling.gui-maps-step6-production-fixes で全2件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 37)。cp.inspector.property-edit のGUI Mapも上記の期待へ変更した。
 
-  - id: "cp.registry.column-display"
-    bundles: ["planned:editor.registry-editor-column-display", "editor.registry-editor"]
-    spec: "Editor UI.md §9 Column"
-    fixture: "seeded-project"
-    steps:
-      - "Table 'Player' の Registry Editor Tab -> 列 'Level' の表示名と kind・属性が別要素で表示され、列の項目の text に連結した1語 'Levelint' が現れない"
-      - "writable=false の列 'Serial' に read only が表示される"
-    markers_to_add: ["editor.registry.column.label (+item)", "editor.registry.column.kind (+item)"]
+```yaml
+designed_pending_step6_production: []
 ```
 
 ### Verification Fixture

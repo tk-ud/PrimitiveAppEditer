@@ -78,6 +78,12 @@ GITHUB_ACTIONS_TEMPLATE_CHECKPOINTS = (
 )
 
 
+STEP6_PRODUCTION_CHECKPOINTS = (
+	"cp.data.runtime-readonly-column-authoring",
+	"cp.registry.column-display",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -105,6 +111,11 @@ def designed_pending_sample_application_prerequisites_checkpoints() -> list[dict
 def designed_pending_github_actions_template_checkpoints() -> list[dict]:
 	"""The `designed_pending_github_actions_template:` block (Issue #293 Checkpoints, tooling.gui-maps-github-actions-template)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, GitHub Actions Template)", "designed_pending_github_actions_template")
+
+
+def designed_pending_step6_production_checkpoints() -> list[dict]:
+	"""The `designed_pending_step6_production:` block (Issue #390 Checkpoints, tooling.gui-maps-step6-production-fixes)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再制作検証)", "designed_pending_step6_production")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -156,8 +167,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 35)
-		self.assertEqual(len({d["id"] for d in self.designed}), 35)
+		self.assertEqual(len(self.designed), 37)
+		self.assertEqual(len({d["id"] for d in self.designed}), 37)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -195,6 +206,69 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_step6_production_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-step6-production-fixes: the Issue #390 Checkpoints are designed (with GUI Maps) and none stays pending."""
+		self.assertEqual(designed_pending_step6_production_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in STEP6_PRODUCTION_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_runtime_readonly_columns_are_authored_validated_and_saved(self):
+		"""Editor UI.md §6 Read-only at Runtime Column: the writable=false Controls are enabled and explained, their missing
+		required values block Save, and their values are INSERTed and UPDATEd."""
+		gm = self.load("cp.data.runtime-readonly-column-authoring")
+		steps = {s["id"]: s for s in gm.steps}
+		for column, explanation in (("col_status", "status_explanation"), ("col_opened_on", "opened_on_explanation")):
+			item = {"identity": f"{{{{ inputs.{column} }}}}"}
+			self.assertIn("read-only at runtime", gm.inputs[explanation])
+			self.assertIn({"assert": "enabled", "target": "property.control", "item": item}, steps["s03"]["expect"])
+			for target in ("property.control", "property.help"):
+				self.assertIn({"assert": "attribute", "target": target, "item": item, "name": "title", "op": "equals", "value": f"{{{{ inputs.{explanation} }}}}"}, steps["s03"]["expect"])
+			self.assertIn({"assert": "text_equals", "target": "property.message", "item": item, "value": "{{ inputs.required_message }}"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "disabled", "target": "inspector.save"}, steps["s05"]["expect"])
+		self.assertEqual([s["id"] for s in gm.steps if s["action"] == "click" and s["target"] == "inspector.save"], ["s09", "s13"])
+		self.assertEqual(steps["s09"]["capture"], {"name": "new_row", "mode": "new_item", "target": "grid.row"})
+		row = {"identity": "{{ captures.new_row }}"}
+		for step_id, value in (("s10", "row_open"), ("s13", "row_closed")):
+			self.assertIn({"assert": "text_contains", "target": "grid.row", "item": row, "value": f"{{{{ inputs.{value} }}}}"}, steps[step_id]["expect"])
+		# The pressed keys are the date the Grid shows (mm / dd / yyyy segments, year last).
+		year, month, day = gm.inputs["opened_on"].split("-")
+		ids = [s["id"] for s in gm.steps]
+		keys = "".join(s["value"] for s in gm.steps[ids.index("s07") + 1:ids.index("s08")])
+		self.assertEqual(keys, month + day + year)
+		for status in ("open", "closed"):
+			self.assertEqual(gm.inputs[f"row_{status}"], f"{gm.inputs['new_title']} {gm.inputs[f'status_{status}']} {gm.inputs['opened_on']}")
+
+	def test_column_display_observes_name_and_kind_as_separate_elements(self):
+		"""Editor UI.md §9 Column (editor.registry-editor-column-display): name and kind / attributes are resolved as their own
+		elements by the column UUID, never as the concatenated word; writable=false shows read only."""
+		gm = self.load("cp.registry.column-display")
+		self.assertIsNone(gm.writes)
+		self.assertEqual(gm.markers["registry.column.label"]["value"], "editor.registry.column.label")
+		self.assertEqual(gm.markers["registry.column.kind"]["value"], "editor.registry.column.kind")
+		steps = {s["id"]: s for s in gm.steps}
+		for step_id, column in (("s03", "level"), ("s04", "serial")):
+			for part in ("label", "kind"):
+				self.assertIn({"assert": "text_equals", "target": f"registry.column.{part}", "item": {"identity": f"{{{{ inputs.col_{column} }}}}"}, "value": f"{{{{ inputs.{column}_{part} }}}}"}, steps[step_id]["expect"])
+		self.assertEqual(gm.inputs["concatenated"], gm.inputs["level_label"] + gm.inputs["level_kind"])
+		self.assertIn({"assert": "count", "target": "registry.column", "item": {"text": "{{ inputs.concatenated }}"}, "op": "eq", "value": 0}, steps["s03"]["expect"])
+		self.assertEqual(gm.inputs["serial_kind"], "text · read only")
+
+	def test_property_edit_expects_the_enabled_runtime_readonly_control(self):
+		"""Editor UI.md §6 Read-only at Runtime Column: the writable=false column 'Serial' is enabled with its explanation."""
+		gm = self.load("cp.inspector.property-edit")
+		s21 = next(s for s in gm.steps if s["id"] == "s21")
+		serial = {"identity": "{{ inputs.col_serial }}"}
+		self.assertEqual(s21["expect"], [
+			{"assert": "enabled", "target": "property.control", "item": serial},
+			{"assert": "attribute", "target": "property.control", "item": serial, "name": "aria-readonly", "op": "absent"},
+			{"assert": "enabled", "target": "property.help", "item": serial},
+			{"assert": "attribute", "target": "property.help", "item": serial, "name": "title", "op": "equals", "value": "Serial: text (read-only at runtime)"},
+			{"assert": "attribute", "target": "property.help", "item": serial, "name": "aria-label", "op": "equals", "value": "Serial: text (read-only at runtime). Show details"},
+		])
 
 	def test_github_actions_template_registrar_rejects_missing_permissions_and_hides_the_invalid_template(self):
 		"""GitHub Actions Template.md §3.2 / §4 / §5: removing only `permissions` disables Save with its Key Path; the Invalid

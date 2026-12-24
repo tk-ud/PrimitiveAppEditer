@@ -1,0 +1,113 @@
+# Checkpoint: the Registry Editor Tab of a Table shows each column's display name and its kind / attributes as
+# distinguishable elements, never as one concatenated word (Editor UI.md §9 Column; GUI Debug Tool.md §17 designed
+# cp.registry.column-display).
+# Read-only: the run opens the Table and observes its column list; nothing is saved.
+# Fixture seeded-project: table player (label 'Player', 10 columns); level is int without attributes, serial is text with
+# writable=false. UUIDs are transcribed from gui-fixtures/fixtures.ts `S` (fixture.manifest.json tables.player).
+# Notes on the implemented UI (primitiveAppEditorRegistryEditor.ts, editor.registry-editor-column-display):
+#   - Each column is an item editor.registry.column holding the display name element editor.registry.column.label and the
+#     element editor.registry.column.kind with the kind and the attributes joined by ' · ' ('text · read only'). All three
+#     carry the column UUID as Item Identity.
+#   - The item is a flex container, so its text has a separator between the two elements ('Level int'); item.text compares
+#     the whole normalized text, so the concatenated word is counted as 0 items.
+#   - Clicking the Table node in the Registry view selects it and opens its Registry Editor Tab (pinned, title 'Player').
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.column-display"
+    title: "Table columns show their name and their kind / attributes as distinguishable elements in the Registry Editor Tab"
+    bundles:
+      - "editor.registry-editor-column-display"
+      - "editor.registry-editor"
+    condition:
+      require:
+        - { bundle: "editor.registry-editor-column-display", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (table player: 10 columns; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    # Registry Editor Tab of the Table (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.columns: { kind: "marker", value: "editor.registry.columns", within: "surface.registry" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "registry.columns" }
+    registry.column.label: { kind: "marker", value: "editor.registry.column.label", within: "registry.columns" }
+    registry.column.kind: { kind: "marker", value: "editor.registry.column.kind", within: "registry.columns" }
+
+  inputs:
+    player_table: "00000000-0000-4000-8000-000000000200"  # manifest tables.player.uuid
+    player_label: "Player"
+    col_level: "00000000-0000-4000-8000-000000000202"     # player.level (int)
+    col_serial: "00000000-0000-4000-8000-00000000020a"    # player.serial (text, writable=false)
+    level_label: "Level"
+    level_kind: "int"
+    level_text: "Level int"
+    concatenated: "Levelint"
+    serial_label: "Serial"
+    serial_kind: "text · read only"
+
+  steps:
+    - id: "s01"
+      title: "Open the Registry view; Table 'Player' is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.player_table }}" }, value: "{{ inputs.player_label }}" }
+    - id: "s02"
+      title: "Open Table 'Player': its Registry Editor Tab lists the 10 columns"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.player_table }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 10 }
+      report:
+        summary: "Opening the Table does not show its Registry Editor Tab with its columns"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor"]
+    # --- Designed step 1: name 'Level' and kind 'int' are separate elements, not the word 'Levelint' ---
+    - id: "s03"
+      title: "Column 'Level' shows its name and its kind 'int' as two separate elements"
+      action: "wait"
+      expect:
+        - { assert: "visible", target: "registry.column.label", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "visible", target: "registry.column.kind", item: { identity: "{{ inputs.col_level }}" } }
+        - { assert: "text_equals", target: "registry.column.label", item: { identity: "{{ inputs.col_level }}" }, value: "{{ inputs.level_label }}" }
+        - { assert: "text_equals", target: "registry.column.kind", item: { identity: "{{ inputs.col_level }}" }, value: "{{ inputs.level_kind }}" }
+        - { assert: "text_contains", target: "registry.column", item: { identity: "{{ inputs.col_level }}" }, value: "{{ inputs.level_text }}" }
+        - { assert: "count", target: "registry.column", item: { text: "{{ inputs.concatenated }}" }, op: "eq", value: 0 }
+      report:
+        summary: "The column name and kind are not shown as distinguishable elements (concatenated into one word)"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor-column-display"]
+    # --- Designed step 2: the writable=false column 'Serial' shows read only ---
+    - id: "s04"
+      title: "Column 'Serial' (writable=false) shows read only"
+      action: "wait"
+      expect:
+        - { assert: "text_equals", target: "registry.column.label", item: { identity: "{{ inputs.col_serial }}" }, value: "{{ inputs.serial_label }}" }
+        - { assert: "text_equals", target: "registry.column.kind", item: { identity: "{{ inputs.col_serial }}" }, value: "{{ inputs.serial_kind }}" }
+      report:
+        summary: "The writable=false column does not show read only"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor-column-display"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Column name / kind / attribute display check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-editor-column-display", "editor.registry-editor"]
