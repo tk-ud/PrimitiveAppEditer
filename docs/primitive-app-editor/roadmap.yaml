@@ -114,8 +114,16 @@ section:
               - "GUI Verification Cycle"
         depends_on:
           - "tooling.roadmap-agent"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/roadmap-mcp/src/roadmap.ts: optional bundle key deferral {issue, reason, resume_condition} is parsed and validated (mapping, three non-blank strings, no other key, not on an implemented bundle); selectBundle excludes deferred bundles and returns deferred only when every unimplemented bundle is deferred, completed only when every bundle is implemented, blocked when a non-deferred unimplemented bundle is not selectable"
+          - "tools/primitive-app-editor/roadmap-mcp/src/next.ts: roadmap.next returns {status: deferred, message, deferred: [{id, status, issue, reason, resume_condition}]} in section order, then bundle order"
+          - "tools/primitive-app-editor/roadmap-mcp/src/complete.ts: roadmap.complete rejects a deferred bundle with bundle_is_not_deferred, returns next_action deferred and leaves the deferral text unchanged"
+          - "tools/primitive-app-editor/roadmap-mcp/src/test (next / complete / stdio): deferred only, deferred with an executable bundle, deferred with a blocked bundle, a bundle depending on a deferred bundle, malformed deferral (null / text / list / missing key / wrong type / blank / unknown key), deferral on an implemented bundle, removal of the deferral, preservation by roadmap.complete, stdio server; the existing selection tests of roadmaps without deferral are unchanged and pass"
+          - "tools/primitive-app-editor/roadmap-mcp/src/test/complete.test.ts and fixture.ts: the real-roadmap tests no longer depend on recorded progress (an executable bundle being left, and the bundle placed before Repository Baseline being not started)"
+          - "Command: npm test in tools/primitive-app-editor/roadmap-mcp: 21 tests, 21 pass, 0 fail, run both before and after this progress record"
+          - "Real roadmap: roadmap.complete of the new build over stdio rejected library.aws-lambda-dynamodb-real-environment with bundle_is_not_deferred without writing, then recorded this bundle; roadmap.next then returned deferred with that bundle only"
+          - "tools/primitive-app-editor/roadmap-mcp/README.md: output of roadmap.next, next_action and the Deferred bundles section updated; no earlier producer bundle required an integration fix"
         remaining: []
 
   - name: "Repository Baseline"
