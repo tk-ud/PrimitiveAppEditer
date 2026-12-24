@@ -6,6 +6,7 @@
 import assert from 'assert';
 import { getComputedStyle } from '../../../../../base/browser/dom.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import '../../browser/media/primitiveAppEditor.css';
 import { appendRegistryEditor, REGISTRY_EDITOR_MARKERS } from '../../browser/primitiveAppEditorRegistryEditor.js';
 import { DataEditorSelection } from '../../common/dataEditor.js';
 import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
@@ -45,8 +46,8 @@ function context(): IDynamicResolveContext {
 suite('PrimitiveAppEditor Registry Editor Tab', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean; readonly reject?: Error } = {}) {
-		const ctx = context();
+	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean; readonly reject?: Error; readonly context?: IDynamicResolveContext } = {}) {
+		const ctx = options.context ?? context();
 		const requests: { readonly operation: string; readonly request: IResolverOperationRequest }[] = [];
 		const record = (operation: ResolverOperation) => async (request: IResolverOperationRequest) => {
 			requests.push({ operation, request });
@@ -119,6 +120,52 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 		await tab.settle();
 		assert.deepStrictEqual([tab.requests[2].operation, tab.requests[2].request.target, tab.requests[2].request.address], ['drop', { kind: 'column', uuid: NAME }, { table_uuid: PLAYER }]);
 		assert.strictEqual(tab.changes.length, 3);
+	});
+
+	test('Table column list shows the display name and the kind / attributes as separate elements, apart visually and when read as text (Editor UI 9 Column)', async () => {
+		const base = context();
+		const columns = [
+			{ ...col(NAME, 0, 'name', TableColumnKind.Text, 'User'), not_null: true, unique: true, writable: false },
+			col(HP, 1, 'level', TableColumnKind.Int, 'Level'),
+			{ ...col(TEAM_ID, 2, 'element', TableColumnKind.Enum), enum: ELEMENT },
+		];
+		const tab = render(PLAYER, { context: { ...base, tables: [createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', columns }, undefined, now)], relations: [] } });
+		tab.container.classList.add('pae-editor');
+		document.body.appendChild(tab.container);
+		try {
+			const items = tab.all(REGISTRY_EDITOR_MARKERS.column);
+			// the order and the displayed kind / attributes; read as text, the name and the kind are separate words
+			assert.deepStrictEqual(items.map(item => [item.getAttribute('data-pae-item'), item.textContent]), [
+				[NAME, 'User text · not null · unique · read only'],
+				[HP, 'Level int'],
+				[TEAM_ID, 'element enum element'],
+			]);
+			for (const [index, uuid, label, kind] of [[0, NAME, 'User', 'text · not null · unique · read only'], [1, HP, 'Level', 'int'], [2, TEAM_ID, 'element', 'enum element']] as const) {
+				const labels = tab.all('editor.registry.column.label', uuid);
+				const kinds = tab.all('editor.registry.column.kind', uuid);
+				assert.deepStrictEqual([labels.map(element => element.textContent), kinds.map(element => element.textContent)], [[label], [kind]]);
+				assert.ok(labels[0].parentElement === items[index] && kinds[0].parentElement === items[index]);
+				// visual separation, with the stylesheet of the Editor
+				const gap = kinds[0].getBoundingClientRect().left - labels[0].getBoundingClientRect().right;
+				assert.ok(gap >= 7, `the kind is apart from the display name (${gap}px)`);
+				assert.ok(Number(getComputedStyle(kinds[0]).opacity) < Number(getComputedStyle(labels[0]).opacity), 'the kind is styled differently from the display name');
+			}
+			// a click on either element selects the column, exactly one at a time
+			for (const [marker, uuid] of [['editor.registry.column.label', HP], ['editor.registry.column.kind', NAME]]) {
+				tab.all(marker, uuid)[0].click();
+				assert.deepStrictEqual(tab.selection.selection, { uuid });
+				assert.deepStrictEqual(items.filter(item => item.getAttribute('aria-selected') === 'true').map(item => item.getAttribute('data-pae-item')), [uuid]);
+			}
+			// the actions keep their markers and act on their own column without changing the Selection
+			tab.all(REGISTRY_EDITOR_MARKERS.moveColumn, HP)[1].click();
+			await tab.settle();
+			tab.all(REGISTRY_EDITOR_MARKERS.removeColumn, HP)[0].click();
+			await tab.settle();
+			assert.deepStrictEqual(tab.requests.map(entry => [entry.operation, entry.request.target]), [['alter', { kind: 'table', uuid: PLAYER }], ['drop', { kind: 'column', uuid: HP }]]);
+			assert.deepStrictEqual(tab.selection.selection, { uuid: NAME });
+		} finally {
+			tab.container.remove();
+		}
 	});
 
 	test('Delete asks for the destructive confirmation; cancel deletes nothing, confirm drops and clears an owned Selection', async () => {

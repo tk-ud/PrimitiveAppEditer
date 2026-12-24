@@ -95,7 +95,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | 入力項目・選択肢 | kind: `uuid` / `text` / `int` / `double` / `bool` / `date` / `timestamp` / `enum` / `json` |
 | 操作結果・状態変化 | `column_1` のような名前で列が追加され、選択されて Inspector に Property が表示される。並べ替え・削除は即時保存。Physical Table も更新される。 |
 | 他機能との関係 | 列の Property は [I-02](03-inspector.md#i-02-property-の編集と-save)。Raw Data の入力 Control は kind で決まる ([I-05](03-inspector.md#i-05-kind-別の入力-control))。 |
-| 操作上の制約 | 列の行表示は label と kind が区切り無く連結されて見える (例 `Levelint`。[11 §1 #5](11-findings.md#1-不具合仕様不整合))。 |
+| 列の行表示 | 表示名と、kind・属性 (`not null` / `unique` / `read only`) を間隔を空けて別々に表示する (例 `Level` と `int`。Bundle `editor.registry-editor-column-display`。GUI 実機では未確認。上の画像は変更前の表示)。 |
 | 設計資料 | DOC `App Editer.md` §8, §9, §39 Registry Editor Tab / `Editor UI.md` §10 |
 | 実装 | SRC `browser/primitiveAppEditorRegistryEditor.ts`, `common/registryEditor.ts` |
 
