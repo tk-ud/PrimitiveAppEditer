@@ -9,10 +9,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, test } from 'node:test';
 import { parse } from 'yaml';
-import { blockedMessage, conflictMessage, noCandidateMessage, roadmapNext } from '../next';
+import { blockedMessage, conflictMessage, deferredMessage, noCandidateMessage, roadmapNext } from '../next';
 import { nextPromptTemplate } from '../promptTemplate';
 import { RoadmapError } from '../roadmap';
-import { isSelected, realRoadmapPath, realRoadmapWithToolingReset, repositoryRoot, roadmapYaml, writeFixture } from './fixture';
+import { deferral, IFixtureBundle, isSelected, realRoadmapPath, realRoadmapWithToolingReset, repositoryRoot, roadmapYaml, writeFixture } from './fixture';
 
 function selectedId(roadmap: string): string | undefined {
 	const result = roadmapNext(writeFixture(roadmap));
@@ -60,6 +60,60 @@ describe('roadmap.next', () => {
 			{ status: 'completed', message: noCandidateMessage },
 			{ status: 'blocked', message: blockedMessage },
 		]);
+	});
+
+	test('skips deferred bundles and reports deferred only when nothing else is unimplemented', () => {
+		const next = (bundle: IFixtureBundle[]) => {
+			const result = roadmapNext(writeFixture(roadmapYaml([{ name: 'A', bundle }])));
+			return isSelected(result) ? result.id : result;
+		};
+		const blocked = { status: 'blocked', message: blockedMessage };
+		assert.deepStrictEqual({
+			deferredOnly: next([{ id: 'done', status: 'implemented' }, { id: 'x', status: 'partial', evidence: ['e'], remaining: ['r'], deferral }, { id: 'y', depends_on: ['x'], deferral: { ...deferral, issue: '#2' } }]),
+			withExecutable: next([{ id: 'x', deferral }, { id: 'a' }]),
+			withBlocked: next([{ id: 'x', deferral }, { id: 'b', depends_on: ['c'] }, { id: 'c', depends_on: ['b'] }]),
+			dependsOnDeferred: next([{ id: 'x', deferral }, { id: 'b', depends_on: ['x'] }]),
+			deferralRemoved: next([{ id: 'x', status: 'partial', evidence: ['e'], remaining: ['r'] }]),
+		}, {
+			deferredOnly: { status: 'deferred', message: deferredMessage, deferred: [{ id: 'x', status: 'partial', ...deferral }, { id: 'y', status: 'not started', ...deferral, issue: '#2' }] },
+			withExecutable: 'a',
+			withBlocked: blocked,
+			dependsOnDeferred: blocked,
+			deferralRemoved: 'x',
+		});
+	});
+
+	test('rejects a malformed deferral and a deferral on an implemented bundle', () => {
+		const problems = (bundle: IFixtureBundle) => {
+			try {
+				roadmapNext(writeFixture(roadmapYaml([{ name: 'A', bundle: [bundle] }])));
+			} catch (error) {
+				assert.ok(error instanceof RoadmapError, String(error));
+				return error.details;
+			}
+			return [];
+		};
+		const where = 'section[0].bundle[0].deferral';
+		const notMapping = [`${where} must be a mapping with 'issue', 'reason', 'resume_condition'`];
+		assert.deepStrictEqual({
+			nullValue: problems({ id: 'a', deferral: null }),
+			text: problems({ id: 'a', deferral: 'later' }),
+			list: problems({ id: 'a', deferral: [] }),
+			missing: problems({ id: 'a', deferral: { issue: '#1', reason: 'r' } }),
+			wrongType: problems({ id: 'a', deferral: { ...deferral, issue: 1 } }),
+			blank: problems({ id: 'a', deferral: { ...deferral, reason: ' ' } }),
+			unknownKey: problems({ id: 'a', deferral: { ...deferral, until: 'x' } }),
+			implemented: problems({ id: 'a', status: 'implemented', deferral }),
+		}, {
+			nullValue: notMapping,
+			text: notMapping,
+			list: notMapping,
+			missing: [`${where}.resume_condition must be a non-empty string`],
+			wrongType: [`${where}.issue must be a non-empty string`],
+			blank: [`${where}.reason must be a non-empty string`],
+			unknownKey: [`${where} has unknown key 'until'`],
+			implemented: [`${where} is not allowed on an implemented bundle`],
+		});
 	});
 
 	test('extracts referenced sections only and separates implementation from boundary', () => {
