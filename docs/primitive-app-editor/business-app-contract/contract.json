@@ -59,7 +59,7 @@
 			"id": "CORE-F03",
 			"kind": "core_bundle",
 			"ref": "build.application-migration-check",
-			"state": "not started",
+			"state": "implemented",
 			"reason": "Application Migration Check (App Editer.md §31) needed to detect runtime conflicts before the Migration Runner changes the database"
 		}
 	],
@@ -443,10 +443,8 @@
 			],
 			"open_decisions": [],
 			"implementability": {
-				"state": "blocked",
-				"blocked_by": [
-					"CORE-F03"
-				]
+				"state": "executable",
+				"blocked_by": []
 			}
 		},
 		{

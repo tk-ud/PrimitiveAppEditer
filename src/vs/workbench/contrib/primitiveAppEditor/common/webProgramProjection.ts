@@ -46,7 +46,8 @@ import { bindingsInContext, corePrimitiveExecutors, IResolvedBindingExecution, p
  * ```text
  * C# API      IApplicationFunction  every implementation in the assembly is registered and resolved by executor
  *             IApplicationModule    discovered by the generated Program.cs (assembly scan, FullName order):
- *                                   ConfigureServices(services, configuration) / MapEndpoints(endpoints)
+ *                                   ConfigureServices(services, configuration) / MapEndpoints(endpoints);
+ *                                   CheckMigrationAsync(context, cancellation) is run by the Migration Runner before it applies a release
  *             Authentication / Authorization: the Module's registration (incl. a FallbackPolicy) applies to generated
  *                                   and Application endpoints; pipeline CORS -> authentication -> authorization -> endpoints
  * Next.js UI  ui/app/<route>/page.tsx                     Application pages, routed by the App Router
@@ -1059,6 +1060,7 @@ ${executors.length > 0 ? `\t\tif (CorePrimitives.Bindings[bindingUuid] is not Js
 }
 
 const APPLICATION_MODULE_CS = `using System.Reflection;
+using Npgsql;
 
 namespace ${API_NAMESPACE};
 
@@ -1072,7 +1074,27 @@ public interface IApplicationModule
 \tvoid ConfigureServices(IServiceCollection services, IConfiguration configuration) { }
 
 \tvoid MapEndpoints(IEndpointRouteBuilder endpoints) { }
+
+\t/// <summary>
+\t/// Application Migration Check (App Editer.md 31. PostgreSQL Schema Migration): called by <c>migrate --plan | --apply</c> when a release
+\t/// is pending, before any Migration SQL. Returns the reject reasons (empty = no conflict); a reason or an exception rejects the
+\t/// Migration and the database stays at its release. Only the constructor and this method run: no service, endpoint or Host exists.
+\t/// Reasons are printed as they are, so they must not contain row values or secrets.
+\t/// </summary>
+\tTask<IReadOnlyList<string>> CheckMigrationAsync(ApplicationMigrationContext context, CancellationToken cancellation) =>
+\t\tTask.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
 }
+
+/// <summary>
+/// Input of the Application Migration Check. Read the database through <paramref name="Connection"/> / <paramref name="Transaction"/>
+/// only: they are read-only during the check and hold the lock of the Migration Runner. The check must not end the transaction.
+/// </summary>
+/// <param name="Connection">The connection of the Migration Runner.</param>
+/// <param name="Transaction">The transaction the Migration is applied in.</param>
+/// <param name="Configuration">The configuration of the Migration Runner.</param>
+/// <param name="AppliedSeq">The Schema Release the database is at.</param>
+/// <param name="TargetSeq">The Schema Release the database is at after the Migration.</param>
+public sealed record ApplicationMigrationContext(NpgsqlConnection Connection, NpgsqlTransaction Transaction, IConfiguration Configuration, int AppliedSeq, int TargetSeq);
 
 /// <summary>Assembly scan of the Application extension contract, in FullName order (deterministic).</summary>
 public static class ApplicationModules
@@ -1101,7 +1123,8 @@ public static class ApplicationModules
  * the existing ENTRYPOINT) and the Schema Version Check of the serving API. It reads the releases this Output carries
  * (`Migrations/manifest.json`, copied to the publish output) and `primitive_app.schema_history`; the serving API never runs DDL.
  */
-const SCHEMA_MIGRATION_CS = `using System.Security.Cryptography;
+const SCHEMA_MIGRATION_CS = `using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Npgsql;
@@ -1475,8 +1498,8 @@ public static class SchemaMigration
 \t\t\tawait using var connection = await SchemaHistory.OpenAsync(dataSource, TimeSpan.FromSeconds(60), CancellationToken.None);
 \t\t\treturn command switch
 \t\t\t{
-\t\t\t\t"--plan" => await PlanAsync(connection, manifest),
-\t\t\t\t"--apply" => await ApplyAsync(connection, manifest),
+\t\t\t\t"--plan" => await PlanAsync(connection, manifest, configuration),
+\t\t\t\t"--apply" => await ApplyAsync(connection, manifest, configuration),
 \t\t\t\t_ => await AdoptAsync(connection, manifest, adoptSeq!.Value),
 \t\t\t};
 \t\t}
@@ -1507,7 +1530,74 @@ public static class SchemaMigration
 \t\tawait command.ExecuteNonQueryAsync();
 \t}
 
-\tstatic async Task<int> PlanAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest)
+\t/// <summary>
+\t/// Application Migration Check: every Application Module in FullName order, each inside a read-only savepoint. PostgreSQL refuses to
+\t/// leave read-only mode inside a savepoint, and rolling back to it discards what the check did and makes the transaction writable
+\t/// again for the Migration. Returns the reject reasons with the Module name; they are not interpreted.
+\t/// </summary>
+\tstatic async Task<IReadOnlyList<string>> CheckApplicationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IConfiguration configuration, int applied, int target)
+\t{
+\t\tconst string Savepoint = "primitive_app_migration_check";
+\t\tvar conflicts = new List<string>();
+\t\tIReadOnlyList<IApplicationModule> modules;
+\t\ttry
+\t\t{
+\t\t\tmodules = ApplicationModules.Discover(typeof(SchemaMigration).Assembly);
+\t\t}
+\t\tcatch (Exception error)
+\t\t{
+\t\t\treturn new[] { $"the Application Modules could not be created: {Describe(error)}" };
+\t\t}
+\t\tvar context = new ApplicationMigrationContext(connection, transaction, configuration, applied, target);
+\t\tforeach (var module in modules)
+\t\t{
+\t\t\tvar name = module.GetType().FullName;
+\t\t\tawait Execute(connection, transaction, $"SAVEPOINT {Savepoint}");
+\t\t\tawait Execute(connection, transaction, "SET TRANSACTION READ ONLY");
+\t\t\ttry
+\t\t\t{
+\t\t\t\tforeach (var reason in await module.CheckMigrationAsync(context, CancellationToken.None))
+\t\t\t\t{
+\t\t\t\t\tconflicts.Add($"{name}: {reason}");
+\t\t\t\t}
+\t\t\t}
+\t\t\tcatch (Exception error)
+\t\t\t{
+\t\t\t\tconflicts.Add($"{name}: the check failed: {Describe(error)}");
+\t\t\t}
+\t\t\ttry
+\t\t\t{
+\t\t\t\tawait Execute(connection, transaction, $"ROLLBACK TO SAVEPOINT {Savepoint}");
+\t\t\t\tawait Execute(connection, transaction, $"RELEASE SAVEPOINT {Savepoint}");
+\t\t\t}
+\t\t\tcatch (Exception error)
+\t\t\t{
+\t\t\t\t// The check ended the transaction (its lock is gone) or left the connection unusable: nothing can be applied safely.
+\t\t\t\tconflicts.Add($"{name}: the check did not leave the Migration transaction usable: {Describe(error)}");
+\t\t\t\tbreak;
+\t\t\t}
+\t\t}
+\t\treturn conflicts;
+\t}
+
+\t/// <summary>The exception type and, for a PostgreSQL error, its MessageText: other texts can carry row values or secrets.</summary>
+\tstatic string Describe(Exception error)
+\t{
+\t\tif (error is TargetInvocationException { InnerException: { } inner })
+\t\t{
+\t\t\terror = inner;
+\t\t}
+\t\tfor (Exception? cause = error; cause is not null; cause = cause.InnerException)
+\t\t{
+\t\t\tif (cause is PostgresException postgres)
+\t\t\t{
+\t\t\t\treturn $"{error.GetType().FullName}: {postgres.MessageText}";
+\t\t\t}
+\t\t}
+\t\treturn error.GetType().FullName!;
+\t}
+
+\tstatic async Task<int> PlanAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest, IConfiguration configuration)
 \t{
 \t\tawait using var transaction = await connection.BeginTransactionAsync();
 \t\tawait Execute(connection, transaction, "SET TRANSACTION READ ONLY");
@@ -1538,16 +1628,22 @@ public static class SchemaMigration
 \t\t\tConsole.WriteLine($"The database does not match release {applied}; --apply will refuse.");
 \t\t\treturn 1;
 \t\t}
+\t\tvar conflicts = await CheckApplicationAsync(connection, transaction, configuration, applied, manifest.Latest!.Seq);
 \t\tforeach (var release in manifest.Releases.Where(release => release.Seq > applied))
 \t\t{
 \t\t\tConsole.WriteLine($"--- release {release.Seq} ({release.Uuid}) {release.MigrationFile} sha256 {release.MigrationSha256}");
 \t\t\tConsole.WriteLine(release.MigrationSql.TrimEnd());
 \t\t}
+\t\tif (conflicts.Count > 0)
+\t\t{
+\t\t\tConsole.WriteLine($"The Application rejects this Migration; --apply will refuse. The database was not changed:\\n  {string.Join("\\n  ", conflicts)}");
+\t\t\treturn 1;
+\t\t}
 \t\tConsole.WriteLine("The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.");
 \t\treturn 0;
 \t}
 
-\tstatic async Task<int> ApplyAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest)
+\tstatic async Task<int> ApplyAsync(NpgsqlConnection connection, SchemaReleaseManifest manifest, IConfiguration configuration)
 \t{
 \t\tawait using var transaction = await connection.BeginTransactionAsync();
 \t\tawait LockAsync(connection, transaction);
@@ -1573,6 +1669,11 @@ public static class SchemaMigration
 \t\t\tthrow new SchemaMigrationException($"the database does not match release {applied}; nothing was changed:\\n  {string.Join("\\n  ", before)}");
 \t\t}
 \t\tvar latest = manifest.Latest!;
+\t\tvar conflicts = await CheckApplicationAsync(connection, transaction, configuration, applied, latest.Seq);
+\t\tif (conflicts.Count > 0)
+\t\t{
+\t\t\tthrow new SchemaMigrationException($"the Application rejects this Migration; nothing was changed:\\n  {string.Join("\\n  ", conflicts)}");
+\t\t}
 \t\tforeach (var release in manifest.Releases.Where(release => release.Seq > applied))
 \t\t{
 \t\t\tConsole.WriteLine($"migrate --apply: release {release.Seq} ({release.Uuid}) {release.MigrationFile}");

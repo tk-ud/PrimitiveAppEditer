@@ -159,10 +159,23 @@ volume for the whole run**, the harness
 - Destructive Column Remove without `drop` and a Rejected kind change are refused by the record and the Build;
 - v3 (Conditional `accept` NOT NULL) with a NULL row: `--apply` fails and rolls back (data, catalog and `schema_history` unchanged),
   the new API still refuses to start; after the operator fixes the data `--apply` succeeds;
+- Application Migration Check: v3 carries an Application Module that rejects while its conflict exists; `--plan` / `--apply` exit non-zero
+  with its reason and execute no DDL, and `--apply` succeeds after the conflict is resolved;
 - `--adopt`: a deploy whose `001` predates Schema Migration (DDL only) is refused by `--apply` / the API start, `--adopt 2` is refused
   (catalog does not satisfy release 2), `--adopt 1` registers it and `--apply` brings it to the latest release with its rows kept.
 
 Only the `database` and `api` services are started (the UI is not part of the Migration).
+
+### Application Migration Check (build.application-migration-check)
+
+```
+node --experimental-strip-types tools/primitive-app-editor/e2e/migration-check.ts
+```
+
+No Docker: it needs the same host tools as the contract test below. The generated `api/` project is built without a Module and with test
+Modules, and `migrate` runs against a fresh database per case, with a release that removes a Table: call order and inputs, no call for
+nothing pending / `--adopt` / the API start, reasons of several Modules, exceptions (no Detail, no exception message), refused writes,
+a check that ends the transaction, and success after the reason is resolved.
 
 ## Generated C# contract test (build.web-program-value-conformance)
 

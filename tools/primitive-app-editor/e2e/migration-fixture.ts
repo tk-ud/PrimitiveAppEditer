@@ -30,6 +30,8 @@ const NAME = '00000000-0000-4000-8000-000000000611';
 const SCORE = '00000000-0000-4000-8000-000000000612';
 const NOTE = '00000000-0000-4000-8000-000000000613';
 const LEVEL = '00000000-0000-4000-8000-000000000614';
+const ARCHIVE_TABLE = '00000000-0000-4000-8000-000000000602';
+const ARCHIVE_LABEL = '00000000-0000-4000-8000-000000000621';
 
 /** The Registry versions the E2E records and builds, in order. */
 export const enum RegistryVersion {
@@ -43,9 +45,15 @@ export const enum RegistryVersion {
 	DropNote = 'drop-note',
 	/** Rejected: points int -> text. */
 	PointsText = 'points-text',
+	/** Destructive (drop) from V1: Table Remove member, and Safe: Table Add archive (migration-check.ts). */
+	Archive = 'archive',
 }
 
 function registry(version: RegistryVersion): ITableRegistryEntry[] {
+	if (version === RegistryVersion.Archive) {
+		const label = { uuid: ARCHIVE_LABEL, index: 0, name: 'label', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: false };
+		return [createTableRegistryEntry({ uuid: ARCHIVE_TABLE, index: 0, schema: LogicalNamespace.Items, name: 'archive', columns: [label], created_at: NOW })];
+	}
 	const v1 = version === RegistryVersion.V1;
 	const columns = [
 		{ uuid: NAME, index: 0, name: 'name', kind: TableColumnKind.Text, not_null: true, writable: true, searchable: false, unique: !v1 },
@@ -56,21 +64,21 @@ function registry(version: RegistryVersion): ITableRegistryEntry[] {
 	return [createTableRegistryEntry({ uuid: TABLE, index: 0, schema: LogicalNamespace.Items, name: v1 ? 'member' : 'player', columns, created_at: NOW })];
 }
 
-function authoring(version: RegistryVersion, releases: readonly ISchemaRelease[]): IBuildAuthoringData {
+function authoring(version: RegistryVersion, releases: readonly ISchemaRelease[], workingDirectoryPaths: readonly string[]): IBuildAuthoringData {
 	return {
 		tables: registry(version), enums: [], relations: [], functions: [], bindings: [], dependencies: [], renderers: [], rendererBindings: [], assets: [], rawData: [],
-		workingDirectoryPaths: [], executorCatalog: createFunctionPrimitiveExecutorCatalog(), schemaReleases: releases, latestSchemaRelease: releases.at(-1),
+		workingDirectoryPaths, executorCatalog: createFunctionPrimitiveExecutorCatalog(), schemaReleases: releases, latestSchemaRelease: releases.at(-1),
 	};
 }
 
-const configuration = {
+const configuration = (functions: readonly string[] = []) => ({
 	build_target: POSTGRESQL_WEB_APPLICATION_OUTPUT,
 	runtime_storage_target: POSTGRESQL_WEB_APPLICATION_RUNTIME_STORAGE,
 	seed_data: { include: false, raw_data: { tables: [], exclude_rows: [] } },
-	include: { assets: [], functions: [], scripts: [], config: [] },
+	include: { assets: [], functions, scripts: [], config: [] },
 	output_path: 'build/out',
 	deploy: { template_id: BUILTIN_DEPLOY_TEMPLATE_ID, host: 'linux' },
-};
+});
 
 /**
  * A Project's Registry and append-only `schema_release` (the Registry Service's record: {@link prepareSchemaRelease} on the latest
@@ -80,6 +88,8 @@ export class MigrationProject implements ISchemaReleaseRecorder {
 	readonly releases: ISchemaRelease[] = [];
 	version = RegistryVersion.V1;
 	readonly log: string[] = [];
+	/** Hand-written Application code of the Working Directory (path -> content), selected by `include.functions`. */
+	applicationCode: Record<string, string> = {};
 
 	async recordSchemaRelease(request: ISchemaReleaseRecordRequest): Promise<ISchemaReleaseRecordResult> {
 		const tables = registry(this.version);
@@ -99,20 +109,30 @@ export class MigrationProject implements ISchemaReleaseRecorder {
 		return Object.fromEntries(plan.operations.filter(operation => operation.classification === SchemaOperationClass.Conditional).map(operation => [operation.id, { decision: SchemaDecision.Accept }]));
 	}
 
+	/** The Decision `drop` (with the target name) for every Destructive operation of the Plan. */
+	dropDestructives(): Record<string, ISchemaOperationDecision> {
+		const plan = planSchemaMigration(this.releases.at(-1)!, createSchemaSnapshot(registry(this.version), []));
+		return Object.fromEntries(plan.operations.filter(operation => operation.classification === SchemaOperationClass.Destructive).map(operation => [operation.id, { decision: SchemaDecision.Drop, confirm: operation.target }]));
+	}
+
 	/** The Build command: record (Build mode) then write. Throws (nothing written) when the record or the Build Validation refuses. */
 	async build(existingFiles: readonly string[] = []): Promise<{ files: Record<string, string>; compose: string }> {
-		await recordBuildSchemaRelease(this, configuration, (text, severity) => this.log.push(`${severity}: ${text}`));
-		const { result, scaffold } = projectDeployScaffold(authoring(this.version, this.releases), configuration, createDeployTemplateRegistry(), existingFiles);
+		const sources = Object.keys(this.applicationCode).sort();
+		await recordBuildSchemaRelease(this, configuration(sources), (text, severity) => this.log.push(`${severity}: ${text}`));
+		const { result, scaffold } = projectDeployScaffold(authoring(this.version, this.releases, sources), configuration(sources), createDeployTemplateRegistry(), existingFiles);
 		const files: Record<string, string> = {};
 		for (const file of [...result.webProgram.files, ...result.postgresql.files, ...scaffold.files]) {
 			files[file.path] = file.content;
+		}
+		for (const file of result.webProgram.application) {
+			files[file.path] = this.applicationCode[file.source];
 		}
 		return { files, compose: scaffold.files.find(file => file.requested === 'compose.yml')!.path };
 	}
 
 	/** Build Validation of the current Registry without the Build command's record (Schema Release Validate). */
 	validate(): void {
-		projectDeployScaffold(authoring(this.version, this.releases), configuration, createDeployTemplateRegistry(), []);
+		projectDeployScaffold(authoring(this.version, this.releases, []), configuration(), createDeployTemplateRegistry(), []);
 	}
 }
 

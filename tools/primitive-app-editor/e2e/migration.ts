@@ -16,6 +16,24 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const work = mkdtempSync(join(tmpdir(), 'pae-migration-'));
 const jsOut = join(work, 'js');
 const PASSWORD = 'e2e-password-not-secret';
+
+/** Application Migration Check (build.application-migration-check): rejects while the Application owned table items.app_conflict exists. */
+const CONFLICT_MODULE_CS = `using Npgsql;
+using PrimitiveApplication.Api;
+
+namespace MigrationE2E;
+
+public sealed class ConflictModule : IApplicationModule
+{
+	public async Task<IReadOnlyList<string>> CheckMigrationAsync(ApplicationMigrationContext context, CancellationToken cancellation)
+	{
+		await using var command = new NpgsqlCommand("SELECT to_regclass('items.app_conflict') IS NOT NULL", context.Connection, context.Transaction);
+		return (bool)(await command.ExecuteScalarAsync(cancellation))!
+			? new[] { $"items.app_conflict blocks release {context.AppliedSeq} -> {context.TargetSeq}" }
+			: Array.Empty<string>();
+	}
+}
+`;
 const logDir = process.env.PAE_E2E_LOG_DIR ? resolve(process.env.PAE_E2E_LOG_DIR, 'migration') : '';
 if (logDir) { mkdirSync(logDir, { recursive: true }); }
 const results: { name: string; ok: boolean }[] = [];
@@ -206,11 +224,24 @@ try {
 	// --- Release 3: Conditional accept (note NOT NULL) violated by an existing row -> whole Migration rolled back ---
 	project.version = 'v3';
 	const recorded3 = await project.recordSchemaRelease(decided(project.acceptConditionals()));
+	project.applicationCode = { 'functions/ConflictModule.cs': CONFLICT_MODULE_CS };
 	const v3 = await project.build(Object.keys({ ...v1.files, ...v2.files }));
 	step('Release 3 recorded (accept) and built', recorded3.release.seq === 3 && JSON.parse(v3.files['api/Migrations/manifest.json']).length === 3);
 	main.write(v3.files, v3.compose);
 	step('Update Deploy: build (v3) and stop api ui', main.compose(['build', 'api']).status === 0 && main.compose(['stop', 'api', 'ui']).status === 0);
 	const dataBefore = main.psql('SELECT string_agg(uuid || \'|\' || name || \'|\' || coalesce(note, \'NULL\') || \'|\' || coalesce(points::text, \'NULL\'), \',\' ORDER BY name) FROM items.player').out;
+	// Application Migration Check: the Application Module of v3 rejects while its conflict exists; nothing is executed.
+	const columns = () => main.psql('SELECT string_agg(attname || attnotnull, \',\' ORDER BY attnum) FROM pg_attribute WHERE attrelid = \'items.player\'::regclass AND attnum > 0').out;
+	const columnsBefore = columns();
+	step('The Application has a conflict (items.app_conflict)', main.psql('CREATE TABLE items.app_conflict (x int)').ok);
+	const reason = 'MigrationE2E.ConflictModule: items.app_conflict blocks release 2 -> 3';
+	const rejectedPlan = main.migrate('--plan');
+	const rejectedApply = main.migrate('--apply');
+	step('Application Migration Check: migrate --plan and --apply print the reason and exit non-zero; no DDL, data and schema_history unchanged',
+		rejectedPlan.status === 1 && rejectedPlan.out.includes(reason) && rejectedApply.status === 1 && rejectedApply.out.includes(reason) && !rejectedApply.out.includes('migrate --apply: release 3')
+		&& columns() === columnsBefore && main.history() === '1:init,2:migrate' && main.psql('SELECT string_agg(uuid || \'|\' || name || \'|\' || coalesce(note, \'NULL\') || \'|\' || coalesce(points::text, \'NULL\'), \',\' ORDER BY name) FROM items.player').out === dataBefore,
+		rejectedApply.out.split('\n').filter(line => line.includes('failed') || line.includes('ConflictModule')).join(' ').slice(0, 300));
+	step('The conflict is resolved: migrate --plan succeeds', main.psql('DROP TABLE items.app_conflict').ok && main.migrate('--plan').status === 0);
 	const violation = main.migrate('--apply');
 	const notNull = main.psql('SELECT attnotnull FROM pg_attribute WHERE attrelid = \'items.player\'::regclass AND attname = \'note\'').out;
 	step('Conditional violation (NULL note -> NOT NULL): migrate --apply fails and rolls back; data and schema_history unchanged',

@@ -59,6 +59,7 @@ Output パスが生成ファイル (大文字小文字を区別せず比較) ま
 | --- | --- | --- |
 | C# API | `IApplicationFunction` | `string Executor { get; }` と `Task<JsonElement> InvokeAsync(FunctionInvocation invocation, CancellationToken cancellation)` を実装する。API は全実装を登録し、Function Binding の function の executor 名で解決する。`POST /api/functions/<Function Binding UUID>` が呼び出す。 |
 | C# API | `IApplicationModule` | `ConfigureServices(IServiceCollection, IConfiguration)` (service 登録。`builder.Build()` の前に呼ばれる) と `MapEndpoints(IEndpointRouteBuilder)` (独自 endpoint の追加) を必要な方だけ実装する。public な引数なし constructor が必要。生成 `Program.cs` が起動時に assembly を走査し、型の FullName 順に呼ぶ。 |
+| C# API (`migrate`) | `IApplicationModule.CheckMigrationAsync` | 省略可能。`migrate --plan` / `--apply` が、未適用の Schema Release を適用する前に呼ぶ。`ApplicationMigrationContext` の `Connection` / `Transaction` (検査中は読み取り専用) で競合を調べ、reject する理由の一覧を返す (空 = 競合なし)。理由または例外があると migrate は非0終了し、DB は変わらない。理由はそのまま表示されるため、値・秘密情報を含めない。transaction を終了しない。service は登録されていないため、必要なものは `Configuration` から自分で作る。 |
 | Next.js UI | `functions/ui/app/<route>/page.tsx` | App Router の画面になる。静的 route は生成トップページ (`/`) にリンク一覧として表示される (動的 `[x]`・private `_x`・parallel `@x` の route は一覧に出ない。route group `(x)` は除いて表示)。 |
 | Next.js UI | `functions/ui/application/renderers.tsx` (または `.ts`) | `export const rendererComponents` (Renderer の executor → component) を登録すると、生成 UI の既定 component より優先して使われる。未登録の executor は汎用の JSON 表示。 |
 
