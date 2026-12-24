@@ -249,16 +249,17 @@ gui_map:
         category: "inspector-validation"
         suspected_bundles: ["editor.registry-ui-surface", "editor.inspector-surface"]
 
-    # --- Designed step 5: writable=false column is disabled, its explanation stays reachable ---
+    # --- Designed step 5: writable=false column is edited like any other column, its read-only at runtime explanation is reachable
+    #     (Editor UI.md §6 Read-only at Runtime Column; editing and saving it is cp.data.runtime-readonly-column-authoring) ---
     - id: "s21"
-      title: "The read-only Serial Control is disabled; its help Icon Button gives the explanation"
+      title: "The Serial Control (writable=false) is enabled; its help Icon Button explains that it is read-only at runtime"
       action: "wait"
       expect:
-        - { assert: "disabled", target: "property.control", item: { identity: "{{ inputs.col_serial }}" } }
-        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-readonly", op: "equals", value: "true" }
+        - { assert: "enabled", target: "property.control", item: { identity: "{{ inputs.col_serial }}" } }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-readonly", op: "absent" }
         - { assert: "enabled", target: "property.help", item: { identity: "{{ inputs.col_serial }}" } }
-        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "title", op: "equals", value: "Serial: text (read-only)" }
-        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-label", op: "equals", value: "Serial: text (read-only). Show details" }
+        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "title", op: "equals", value: "Serial: text (read-only at runtime)" }
+        - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-label", op: "equals", value: "Serial: text (read-only at runtime). Show details" }
     - id: "s22"
       title: "The help Icon Button opens the details"
       action: "click"
@@ -267,9 +268,9 @@ gui_map:
       expect:
         - { assert: "attribute", target: "property.help", item: { identity: "{{ inputs.col_serial }}" }, name: "aria-expanded", op: "equals", value: "true" }
       report:
-        summary: "Read-only column is editable or its explanation is not reachable"
+        summary: "Column that is read-only at runtime is not editable or its explanation is not reachable"
         category: "inspector-property"
-        suspected_bundles: ["editor.registry-ui-surface"]
+        suspected_bundles: ["editor.registry-ui-surface", "editor.raw-data-runtime-readonly-authoring"]
 
   report:
     destination: "roadmap.diagnostics"

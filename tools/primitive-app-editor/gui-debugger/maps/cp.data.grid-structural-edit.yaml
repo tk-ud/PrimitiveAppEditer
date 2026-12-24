@@ -3,7 +3,7 @@
 # GUI Debug Tool.md §17 designed cp.data.grid-structural-edit).
 # Writes the Working Directory (project.sqlite Raw Data of player): a fixture directory generated for this run only.
 # The row added in s04 is deleted again in s05, so the player table ends with its 3 fixture rows.
-# Fixture seeded-project: player has 3 rows; only name is not_null, serial is writable=false (disabled Control).
+# Fixture seeded-project: player has 3 rows; only name is not_null, serial is writable=false (read-only at runtime, enabled Control).
 # Workbench launch prerequisite (in addition to §17): Delete Row asks for confirmation with the Workbench dialog
 # (IDialogService.confirm). The default `window.dialogStyle: native` opens an OS dialog that CDP cannot operate, so the
 # user-data-dir settings must set `"window.dialogStyle": "custom"` (in-DOM dialog with a 'Delete' button).
