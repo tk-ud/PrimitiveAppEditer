@@ -356,6 +356,41 @@ describe('gui-fixtures: fixtures', () => {
 		}
 	});
 
+	test('runtime-readonly-column-project: enum ticket_status + table ticket (status / opened_on not_null, writable=false), no Raw Data Row', async () => {
+		const { inspection } = await generate('runtime-readonly-column-project');
+		const ticketStatus = '00000000-0000-4000-8000-000000001000';
+		const ticket = '00000000-0000-4000-8000-000000001010';
+		assert.deepEqual(inspection.enums, [{ uuid: ticketStatus, name: 'ticket_status', values: ['open', 'closed'] }]);
+		assert.deepEqual(inspection.tables, [{
+			uuid: ticket, name: 'ticket', label: 'Ticket',
+			columns: [
+				{ name: 'title', label: 'Title', kind: 'text', enum: null, not_null: true, writable: true },
+				{ name: 'status', label: 'Status', kind: 'enum', enum: ticketStatus, not_null: true, writable: false },
+				{ name: 'opened_on', label: 'Opened On', kind: 'date', enum: null, not_null: true, writable: false },
+			],
+			rows: [],
+		}]);
+		assert.deepEqual([inspection.relations, inspection.functions, inspection.bindings, inspection.renderers, inspection.assets, inspection.programs], [[], [], [], [], [], []]);
+
+		// manifest: the fixed UUIDs GUI Map inputs are transcribed from.
+		assert.deepEqual(inspection.manifest.enums, { ticket_status: { uuid: ticketStatus, values: ['open', 'closed'] } });
+		assert.deepEqual(inspection.manifest.tables, {
+			ticket: {
+				uuid: ticket, name: 'ticket', label: 'Ticket', rows: [],
+				columns: { title: '00000000-0000-4000-8000-000000001011', status: '00000000-0000-4000-8000-000000001012', opened_on: '00000000-0000-4000-8000-000000001013' },
+			},
+		});
+		assert.deepEqual(inspection.manifest.files, []);
+	});
+
+	test('existing fixtures are unchanged: no ticket table / ticket_status enum outside runtime-readonly-column-project', async () => {
+		for (const fixture of generator.fixtureNames.filter((name: string) => name !== 'runtime-readonly-column-project')) {
+			const { inspection } = await generate(fixture);
+			assert.ok(!inspection.tables.some((t: { name: string }) => t.name === 'ticket'), fixture);
+			assert.ok(!inspection.enums.some((e: { name: string }) => e.name === 'ticket_status'), fixture);
+		}
+	});
+
 	test('the same input yields the same fixture (fixed UUID / timestamp)', async () => {
 		for (const fixture of generator.fixtureNames) {
 			const first = await generate(fixture);
@@ -595,6 +630,22 @@ describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
 		assert.deepEqual([manifest.fixture, manifest.checkpoint], ['registry-import-project', 'cp.registry.json-import']);
 		assert.equal(readFileSync(join(directory, 'config', 'registry-import.json'), 'utf8'), generator.registryImportDocumentText());
 		assert.equal(readFileSync(join(directory, 'config', 'registry-import-invalid.json'), 'utf8'), generator.registryImportInvalidDocumentText());
+	});
+
+	test('the Step 6 production verification fixture (runtime-readonly-column-project) builds from a plan', async () => {
+		const root = fresh('plan-runtime-readonly');
+		const plan = {
+			version: 1,
+			generator: 'tooling.gui-fixtures',
+			fixtures: [
+				{ checkpoint: 'cp.data.runtime-readonly-column-authoring', fixture: 'runtime-readonly-column-project', path: 'cp.data.runtime-readonly-column-authoring/runtime-readonly-column-project' },
+			],
+			profiles: [],
+		};
+		assert.equal(await generator.main(['--plan', writePlan(plan), root], silent.log, silent.error), 0);
+		const inspection = await generator.inspectFixture(join(root, 'cp.data.runtime-readonly-column-authoring', 'runtime-readonly-column-project'));
+		assert.deepEqual([inspection.manifest.fixture, inspection.manifest.checkpoint], ['runtime-readonly-column-project', 'cp.data.runtime-readonly-column-authoring']);
+		assert.deepEqual(inspection.tables.map((t: { name: string; rows: unknown[] }) => [t.name, t.rows.length]), [['ticket', 0]]);
 	});
 
 	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {
