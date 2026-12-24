@@ -36,12 +36,16 @@ tool:
     - "Roadmap progress mutation (section[].bundle[] status / evidence / remaining) must be performed only by roadmap.complete"
     - "Progress mutation means recording an implementation result into status / evidence / remaining and is performed only by roadmap.complete"
     - "Owner-approved design_change PR is a design definition change, not a progress mutation: it may rewrite the contract / verification wording of an existing bundle remaining and add new bundles (status: not started / evidence: [] / remaining: []), and must not change status / evidence / depends_on of existing bundles (README.md GUI Verification Cycle)"
+    - "deferral is an optional bundle key {issue, reason, resume_condition} (all non-empty strings, no other key) recording an Owner decision to postpone an unimplemented bundle. It is not a status: status / evidence / remaining / reference / depends_on of the bundle stay as they are, and the bundle stays unimplemented"
+    - "deferral is set and removed only by an Owner-approved design_change PR that names the Owner decision; roadmap.next / roadmap.complete never write it. A malformed deferral, or a deferral on an implemented bundle, is an invalid roadmap"
+    - "A deferred bundle is never selected by roadmap.next and cannot be recorded by roadmap.complete until its deferral is removed"
+    - "deferral applies only to the bundle that carries it: it does not satisfy a depends_on and is not inherited, so a bundle depending on a deferred bundle stays a non-selectable candidate (blocked, not deferred)"
     - "Agent must not use the design_change exception to record implementation results or to alter progress; the exception requires an Owner decision (or an Issue resolution under the same Tool First design-change flow) and is scoped to the PR that states 設計変更"
     - "roadmap.yaml diagnostics records are generated and their observation fields (last_seen / occurrences / artifacts of an open record) updated only by GUI Debug Tool; an existing record's state / resolution.bundle_ids are changed only by an Owner-approved design_change PR (./GUI Debug Tool.md §12 State); neither is selection nor validation input of roadmap.next / roadmap.complete"
     - "roadmap.complete must preserve roadmap.yaml content outside the target bundle status / evidence / remaining, including diagnostics and bundle extension keys"
     - "depends_on is defined only by roadmap.yaml"
     - "implemented bundles must never be selected again"
-    - "partial bundles remain selectable"
+    - "partial bundles remain selectable unless deferred"
     - "A bundle is selectable only when all depends_on bundles are implemented"
 
   commands:
@@ -66,6 +70,12 @@ tool:
           condition:
             status:
               not_equals: "implemented"
+
+        - id: exclude_deferred
+          action: "filter"
+          condition:
+            deferral:
+              exists: false
 
         - id: resolve_dependencies
           action: "filter"
@@ -257,11 +267,22 @@ tool:
                   type: string
 
       no_candidate:
+        condition: "Every bundle is implemented"
         status: "completed"
         output:
           message: "All executable roadmap bundles are implemented."
 
+      deferred:
+        condition: "Every unimplemented bundle is deferred (at least one)"
+        status: "deferred"
+        output:
+          message: >
+            No executable roadmap bundle remains, but deferred bundles
+            are still unimplemented.
+          deferred: "list of {id, status, issue, reason, resume_condition} in section order, then bundle order"
+
       blocked:
+        condition: "An unimplemented bundle that is not deferred exists, but none of them is selectable"
         status: "blocked"
         output:
           message: >
@@ -318,6 +339,8 @@ tool:
           field: "id"
 
         - rule: "current_status_is_not_implemented"
+
+        - rule: "bundle_is_not_deferred"
 
         - rule: "depends_on_unchanged"
 
@@ -400,6 +423,7 @@ tool:
             enum:
               - "restart"
               - "completed"
+              - "deferred"
               - "blocked"
 
           message:

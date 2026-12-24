@@ -482,6 +482,8 @@ rules:
   - 開発Agentはremainingに含まれるGUI実機確認を前項で扱い、進捗はroadmap.completeで記録する (開発Agentはroadmap.yamlを直接編集しない)
   - GUI実機確認を完了条件として含む既存remainingの文言修正は、Owner判断の設計変更PR (design_change) でのみ行い、status / evidence / depends_onは変更しない
   - 進捗更新 (実装結果の記録) と設計定義変更 (design_change PRによるremainingの契約・検証条件文言の修正 / Bundle追加) は区別する。前者はroadmap.completeのみ、後者はdesign_change PRのみが行い、適用境界はAgent tool.md rulesを正とする
+  - Ownerが延期したBundle (roadmap.yaml deferral、Agent tool.md) は未完了のまま維持し、step 4 / step 6の開始を妨げない。未完了Bundleが延期Bundleのみの状態 (roadmap.next = deferred) でstep 3を終えてstep 4へ進む。全Bundle実装済み (completed) とは扱わない
+  - 延期はstep 4 / step 6の検証条件と、延期していない未完了Bundleの扱いを変更しない。延期の設定・解除はOwner判断のdesign_change PRでのみ行う
   - depends_onは実装上の依存関係のみを表し、GUI MapのCheckpoint conditionを依存条件に流用しない
   - 既存roadmap / UI Map未作成の移行時も、過去のimplementedを偽装・巻き戻さない。UI Mapは設計工程で追加し、既存status / evidence / depends_onは変更しない
   - GUI Debug Toolはtooling.gui-debugger implemented後に実行でき、Bundle完了を待つ実行条件はCheckpoint condition (GUI Map) のみが定義する

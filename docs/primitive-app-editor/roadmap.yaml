@@ -33,7 +33,7 @@ roadmap:
   loop:
     selection:
       - "Read this roadmap before each implementation cycle."
-      - "Select the first bundle whose status is not 'implemented' and whose depends_on bundles are all 'implemented'."
+      - "Select the first bundle whose status is not 'implemented', which has no deferral (./Agent tool.md), and whose depends_on bundles are all 'implemented'."
       - "If the selected bundle already has partial implementation, inspect the existing implementation before changing it."
     execution:
       - "Implement the selected bundle as one coherent unit."
@@ -50,12 +50,13 @@ roadmap:
       - "Record evidence and remaining work before starting the next cycle."
       - "Re-read this roadmap and repeat."
     stop_conditions:
-      - "All bundles are 'implemented'."
+      - "All bundles are 'implemented' (roadmap.next = completed)."
+      - "Every bundle that is not 'implemented' is deferred by an Owner decision (roadmap.next = deferred). The deferred bundles stay unimplemented; this is not completion of all bundles."
       - "A reference conflict prevents a deterministic implementation decision."
       - "A destructive or authority-violating change would be required."
       - "Required dependency cannot be implemented within the current repository scope."
     gui_verification:
-      - "The UI Map (GUI Map) is designed before the corresponding roadmap bundles are created; GUI verification runs after this loop completes (roadmap.next = completed) and is not a stop condition or a completion condition of any bundle (../../README.md GUI Verification Cycle)."
+      - "The UI Map (GUI Map) is designed before the corresponding roadmap bundles are created; GUI verification runs after this loop stops with no executable bundle left (roadmap.next = completed, or deferred when only Owner-deferred bundles are unimplemented) and is not a stop condition or a completion condition of any bundle (../../README.md GUI Verification Cycle)."
       - "GUI verification results are generated as records in diagnostics.gui_debug by the GUI Debug Tool; record state / resolution.bundle_ids change only by an Owner-approved design_change (./GUI Debug Tool.md §12 Roadmap Diagnostics / State)."
       - "A fix derived from GUI verification or human quality test results is added to this roadmap as a bundle only by an Owner decision through design_change; it then re-enters this loop and GUI verification / human quality test are repeated as needed."
       - "depends_on expresses implementation dependency only; GUI Map Checkpoint conditions are never used as depends_on."
@@ -97,6 +98,24 @@ section:
           - "Real roadmap reference sweep (src/test/markdown.test.ts): all App Editer.md, Resolver.md, Function Graph.md, README.md and Agent tool.md section references resolve (e.g. §3 Open, §22 Function Runtime / Load, §23 Runtime Addressing / Editor, §30 Function / Program Scan); Editor UI.md references whose number and title disagree are rejected instead of guessed."
           - "Tool First bootstrap: roadmap.next via the .mcp.json server selected tooling.roadmap-agent (./Agent tool.md implementation, ../../README.md boundary), and this completion was recorded by roadmap.complete through the same MCP server."
           - "No earlier producer bundle required an integration fix."
+        remaining: []
+
+      - id: "tooling.roadmap-agent-deferral"
+        title: "Deferred bundles in the roadmap Agent Tool (Issue #382, Agent tool.md deferral rules): parse and validate the optional bundle key deferral {issue, reason, resume_condition}; roadmap.next skips deferred bundles and returns status deferred with the deferred bundle list when every unimplemented bundle is deferred (completed only when every bundle is implemented, blocked when a non-deferred unimplemented bundle is not selectable); roadmap.complete rejects a deferred bundle (bundle_is_not_deferred), returns next_action deferred and preserves deferral. Verification: roadmap-mcp unit / stdio tests for deferred only, deferred with an executable bundle, deferred with a blocked bundle, a bundle depending on a deferred bundle, malformed deferral, deferral on an implemented bundle and removal of the deferral, plus the unchanged selection of roadmaps without deferral; README.md of the Tool updated."
+        reference:
+          - source: "./Agent tool.md"
+            role: "implementation"
+            sections:
+              - "roadmap Tool"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+              - "GUI Verification Cycle"
+        depends_on:
+          - "tooling.roadmap-agent"
+        status: "not started"
+        evidence: []
         remaining: []
 
   - name: "Repository Baseline"
@@ -6378,6 +6397,10 @@ section:
               - "§12 Decisions"
         depends_on:
           - "library.aws-lambda-dynamodb-release-fixture"
+        deferral:
+          issue: "#382"
+          reason: "Owner decision: GUI re-verification (GUI Verification Cycle step 4) and Application production verification (step 6) take priority over the real AWS verification; no AWS verification environment is prepared or used for now."
+          resume_condition: "The Owner designates the AWS verification environment (account / region / GitHub OIDC role / cost limit / cleanup policy, AWS Lambda DynamoDB Library.md §11) and permits the execution; the deferral is then removed by a design_change PR."
         status: "partial"
         evidence:
           - "Real AWS: not executed. Checked on 2026-12-23 on main fda1c8f5: the repository (workflows, tools, docs) and Issue #309 name no Owner-permitted AWS verification environment (account, region, GitHub OIDC role, cost limit, cleanup policy). No AWS resource was created and no AWS API was called"
