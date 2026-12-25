@@ -33,7 +33,8 @@ import { BottomPanelSeverity, BottomPanelView } from './workbenchViews.js';
  * Bottom Panel views own no producer; they only show what is appended here (Views State Consistency).
  *
  * Text is human display only (Human Display Authority = name / label): tables, columns and functions are shown by
- * their Registry name / label, a Row by its first non-empty text property (else its table), never by UUID.
+ * their Registry name / label, a Row by its first non-empty text property (else its table), never by UUID. Only a
+ * frame reject keeps the UUIDs of its error text, followed by their display names (Diagnostic Target Display).
  */
 
 /** Where the producer writes: the Bottom Panel output (append-only, transient). */
@@ -82,6 +83,17 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** Display text of a Row: its first non-empty text property, else its Table. */
+export function runtimeRowText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string {
+	for (const column of table.columns) {
+		const value = valueOf(column.uuid);
+		if (column.kind === TableColumnKind.Text && typeof value === 'string' && value !== '') {
+			return value;
+		}
+	}
+	return getRegistryDisplayText(table);
+}
+
 /** Resolves the human display text of Runtime State addresses from the Registry snapshot. */
 class RuntimeDisplay {
 
@@ -101,23 +113,16 @@ class RuntimeDisplay {
 
 	private row(rowUuid: string, table: ITableRegistryEntry | undefined): string {
 		const entity = this.state.entities.get(normalizeRegistryUuid(rowUuid));
-		if (entity && table) {
-			for (const column of table.columns) {
-				const value = entity.properties.get(column.uuid);
-				if (column.kind === TableColumnKind.Text && typeof value === 'string' && value !== '') {
-					return value;
-				}
-			}
-		}
-		return table ? getRegistryDisplayText(table) : localize('primitiveAppEditor.runtimeOutput.missingRow', "Missing row");
+		return table ? runtimeRowText(table, columnUuid => entity?.properties.get(columnUuid)) : localize('primitiveAppEditor.runtimeOutput.missingRow', "Missing row");
 	}
 }
 
 /**
  * The Bottom Panel lines of one Runtime Loop frame. Pure: reads the loop's plan and Runtime State (the Next
  * State after a committed frame, the unchanged Current State after a rejection) and returns the lines.
+ * `describeDiagnostic` adds the display names to a frame reject (Editor UI 14. Diagnostic Target Display).
  */
-export function runtimeFrameOutput(loop: Pick<RuntimeLoop, 'state' | 'plan'>, tables: readonly ITableRegistryEntry[], event: IRuntimeFrameEvent): readonly IRuntimeOutputLine[] {
+export function runtimeFrameOutput(loop: Pick<RuntimeLoop, 'state' | 'plan'>, tables: readonly ITableRegistryEntry[], event: IRuntimeFrameEvent, describeDiagnostic: (text: string) => string = text => text): readonly IRuntimeOutputLine[] {
 	const lines: IRuntimeOutputLine[] = [];
 	const line = (view: BottomPanelView, text: string, severity: BottomPanelSeverity = BottomPanelSeverity.Info) => lines.push(Object.freeze({ view, severity, text }));
 	const display = new RuntimeDisplay(loop.state, tables);
@@ -148,7 +153,7 @@ export function runtimeFrameOutput(loop: Pick<RuntimeLoop, 'state' | 'plan'>, ta
 	if (!event.result) {
 		// Rejected: the frame is atomic, nothing was executed or committed.
 		line(BottomPanelView.RuntimeState, localize('primitiveAppEditor.runtimeOutput.rejected', "Frame {0} rejected; Runtime State unchanged", frame), BottomPanelSeverity.Error);
-		line(BottomPanelView.Diagnostics, errorText(event.error), BottomPanelSeverity.Error);
+		line(BottomPanelView.Diagnostics, describeDiagnostic(errorText(event.error)), BottomPanelSeverity.Error);
 		return Object.freeze(lines);
 	}
 	const result = event.result;
@@ -197,8 +202,9 @@ export class RuntimeOutputProducer {
 		private readonly tables: readonly ITableRegistryEntry[],
 		private readonly sink: IRuntimeOutputSink,
 		private readonly onDidDispose?: () => void,
+		describeDiagnostic?: (text: string) => string,
 	) {
-		this.disconnect = loop.onDidStep(event => this.write(runtimeFrameOutput(this.loop, this.tables, event)));
+		this.disconnect = loop.onDidStep(event => this.write(runtimeFrameOutput(this.loop, this.tables, event, describeDiagnostic)));
 	}
 
 	get connected(): boolean {

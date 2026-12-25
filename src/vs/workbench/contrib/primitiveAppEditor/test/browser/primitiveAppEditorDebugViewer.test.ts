@@ -53,7 +53,7 @@ suite('PrimitiveAppEditor Debug Viewer Workbench Surface', () => {
 			output: { manipulated: (address, value) => { manipulated.push([address, value]); } },
 		}, selection);
 		const parent = document.createElement('div');
-		appendDebugViewer(parent, viewer, { rendererLabel: uuid => uuid === GAUGE ? 'Gauge' : 'Missing', diagnostics: options.diagnostics ?? [], report: message => reports.push(message) });
+		appendDebugViewer(parent, viewer, { rendererLabel: uuid => uuid === GAUGE ? 'Gauge' : 'Missing', diagnostics: options.diagnostics ?? [], describeDiagnostic: message => message, report: message => reports.push(message) });
 		const marker = (name: string) => [...parent.querySelectorAll<HTMLElement>(`[data-pae-marker="${name}"]`)];
 		return { parent, state, selection, viewer, manipulated, reports, marker };
 	}
@@ -145,7 +145,7 @@ suite('PrimitiveAppEditor Debug Viewer Workbench Surface', () => {
 		const draw = (rendering: RendererRuntime) => {
 			const parent = document.createElement('div');
 			const viewer = new DebugViewer({ state, tables: [table], enums: new EnumRegistryIndex([]), rendering }, new DataEditorSelection());
-			appendDebugViewer(parent, viewer, { rendererLabel: () => 'Hero Sprite', diagnostics: [], report: () => { } });
+			appendDebugViewer(parent, viewer, { rendererLabel: () => 'Hero Sprite', diagnostics: [], describeDiagnostic: message => message, report: () => { } });
 			return parent;
 		};
 

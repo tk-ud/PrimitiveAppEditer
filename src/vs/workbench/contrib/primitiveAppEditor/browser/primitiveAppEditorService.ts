@@ -28,6 +28,7 @@ import { LIBRARY_LOCK_FILE } from '../common/libraryRelease/lock.js';
 import { createBuildConfiguration, IBuildAuthoringData, IBuildRawDataTable, normalizeWorkingDirectoryPath } from '../common/buildValidation.js';
 import { ISchemaRelease, ISchemaReleaseRecordResult, readSchemaReleases, recordBuildSchemaRelease } from '../common/schemaRelease.js';
 import { ISchemaPlanView, recordSchemaReleaseDecisions, SchemaReleaseDecisionDraft } from '../common/schemaReleaseSurface.js';
+import { buildDiagnosticTargets, describeDiagnosticTargets, IDiagnosticTargetSource } from '../common/diagnosticTargets.js';
 import { DeployHost, DeployTemplateOrigin, DeployValidationError, IDeployTemplateRegistry } from '../common/deployProjection.js';
 import { DeployTemplateService, NEW_DEPLOY_TEMPLATE_TAB, findDeployTemplateTabEntry, deployTemplateTabUuid } from '../common/deployTemplateService.js';
 import { DataEditorTarget } from '../common/dataEditor.js';
@@ -108,6 +109,8 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 	readonly buildConfiguration: BuildConfigurationStore;
 	/** Watches `build.configuration.json` (correlated) and functions/ / scripts/ / config/ of the Ready Project. */
 	private readonly buildConfigurationWatcher = this._register(new MutableDisposable<DisposableStore>());
+	/** Names of the Build Log failures: the Authoring Data of the open Project as last read for the Build. */
+	private buildLogTargets: IDiagnosticTargetSource | undefined;
 	private functionBindings: readonly IFunctionBindingEntry[] = [];
 	private readonly runtimeOutputs = new Set<RuntimeOutputProducer>();
 	/** Status Bar projections (workbench.status-bar-runtime-build): Runtime / Build results only, never their Authority. */
@@ -139,7 +142,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				this._onDidChangeTimeZone.fire();
 			}
 		}));
-		this.buildConfiguration = this._register(new BuildConfigurationStore((text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : BottomPanelSeverity.Info)));
+		this.buildConfiguration = this._register(new BuildConfigurationStore((text, severity) => this.appendBuildLog(text, severity === 'error' ? BottomPanelSeverity.Error : BottomPanelSeverity.Info)));
 		this._register(this.buildConfiguration.onDidChange(() => this._onDidChangeBuildConfiguration.fire()));
 		const store = new DeployTemplateFileStore(fileService, joinPath(userDataProfilesService.defaultProfile.globalStorageHome, 'primitive-app-editor', 'deploy-templates'));
 		this.deployTemplates = new DeployTemplateService(store, id => this.buildConfiguration.isReferenced(id));
@@ -156,12 +159,21 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this._register({ dispose: () => this.disconnectRuntimeOutputs() });
 	}
 
-	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[]): RuntimeOutputProducer {
+	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[], describeDiagnostic?: (text: string) => string): RuntimeOutputProducer {
 		// The Runtime Status follows the connected (Debug Viewer owned) loop until its producer is disconnected.
 		const detachStatus = this.runtimeStatus.attach(loop);
-		const producer: RuntimeOutputProducer = new RuntimeOutputProducer(loop, tables, this.output, () => { this.runtimeOutputs.delete(producer); detachStatus(); });
+		const producer: RuntimeOutputProducer = new RuntimeOutputProducer(loop, tables, this.output, () => { this.runtimeOutputs.delete(producer); detachStatus(); }, describeDiagnostic);
 		this.runtimeOutputs.add(producer);
 		return producer;
+	}
+
+	/**
+	 * Build Log line of a Build action. A failure keeps its text and adds the display names of the objects its UUIDs
+	 * identify (Editor UI 14. Diagnostic Target Display), resolved from the Authoring Data the Build was given.
+	 */
+	private appendBuildLog(text: string, severity?: BottomPanelSeverity): void {
+		const targets = severity === BottomPanelSeverity.Error ? this.buildLogTargets : undefined;
+		this.output.append(BottomPanelView.BuildLog, targets ? describeDiagnosticTargets(text, targets) : text, severity);
 	}
 
 	/** The previous Project's Runtime Loops never write to the Bottom Panel again. */
@@ -185,6 +197,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this.buildStatus.reset();
 		this.schemaReleaseDecisions.reset();
 		this.output.clear();
+		this.buildLogTargets = undefined;
 		this.functionBindings = [];
 		this.functionWatcher.clear();
 		this.assetWatcher.clear();
@@ -809,7 +822,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		// only read here; recorded by the Build command.
 		const schemaReleases = await services.database.transaction(statements => readSchemaReleases(statements));
 		const latestSchemaRelease = schemaReleases.at(-1);
-		return {
+		const authoring: IBuildAuthoringData = {
 			tables: context.tables,
 			enums: context.enumEntries,
 			relations: context.relations,
@@ -829,6 +842,10 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 			latestSchemaRelease,
 			schemaReleases,
 		};
+		if (this.session.database === services.database) {
+			this.buildLogTargets = buildDiagnosticTargets(authoring);
+		}
+		return authoring;
 	}
 
 	/** A Working Directory text file through IFileService; `undefined` when it does not exist. */
@@ -910,7 +927,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 					throw new Error(localize('primitiveAppEditor.noProject', "No project is open."));
 				}
 				const recorded = await recordBuildSchemaRelease(services.registry, createBuildConfiguration(configuration), (text, severity) =>
-					this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info));
+					this.appendBuildLog(text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info));
 				// The Output carries every recorded release (001 Schema History baseline, api/Migrations/): it is planned again from the
 				// releases as recorded now, so a release appended by this Build is included.
 				if (recorded && replan) {
@@ -924,7 +941,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				writeBytes: async (path, bytes) => { await this.fileService.writeFile(joinPath(root, path), VSBuffer.wrap(bytes)); },
 				// Application Code Integration: the Working Directory source is only read; the build/ copy is replaced.
 				copy: async (source, target) => { await this.fileService.copy(joinPath(root, source), joinPath(root, target), true); },
-			}, (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity), notes);
+			}, (text, severity) => this.appendBuildLog(text, severity), notes);
 		} catch (error) {
 			this.reportBuildAction(root, database, status => status.reportFailed(error));
 			throw error;
@@ -941,7 +958,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		const database = this.session.database;
 		return recordSchemaReleaseDecisions(services.registry, this.schemaReleaseDecisions, view, seededTables, {
 			isOpen: () => this.session.database === database,
-			log: (text, severity) => this.output.append(BottomPanelView.BuildLog, text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info),
+			log: (text, severity) => this.appendBuildLog(text, severity === 'error' ? BottomPanelSeverity.Error : severity === 'warning' ? BottomPanelSeverity.Warning : BottomPanelSeverity.Info),
 			changed: recorded => recorded ? this._onDidChangeAuthoringData.fire() : refresh(),
 		});
 	}

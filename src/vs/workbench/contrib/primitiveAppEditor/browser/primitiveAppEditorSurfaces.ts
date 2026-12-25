@@ -8,6 +8,7 @@ import { localize } from '../../../../nls.js';
 import { BuildExportConfigurationModel, BuildItemState, checklistSurfaceNodes, dependencySurfaceNodes, diagnosticSurfaceNodes, IBuildSurfaceNode, librarySurfaceNodes, targetSurfaceNodes } from '../common/buildExportConfiguration.js';
 import { DataEditorTarget, DataGridModel } from '../common/dataEditor.js';
 import { buildTargetRuntimeStorageTargets } from '../common/buildValidation.js';
+import { buildDiagnosticTargets, describeDiagnosticTargets, previewDiagnosticTargets } from '../common/diagnosticTargets.js';
 import { DeployHost, DeployTemplateOrigin } from '../common/deployProjection.js';
 import { DeployTemplateControlKind, DeployTemplateDraft, draftForNewTemplate, draftForTemplate, findDeployTemplateTabEntry, NEW_DEPLOY_TEMPLATE_TAB } from '../common/deployTemplateService.js';
 import { DebugViewer, DebugViewerOutputOwnership } from '../common/debugViewer.js';
@@ -243,14 +244,17 @@ export async function renderDebugViewer(
 	const context = await loadContext();
 	const loaded = await load(database, appEditor, context);
 	const { loop } = loaded;
+	const targets = previewDiagnosticTargets(context, loaded.state);
+	const describeDiagnostic = (message: string) => describeDiagnosticTargets(message, targets);
 	// No await between the check and the registration (App Editer.md 39 Debug Viewer Runtime Output Ownership).
-	const adoption = ownership.adopt(generation, () => appEditor.session.database === database, loop ? () => appEditor.connectRuntimeOutput(loop, context.tables) : undefined);
+	const adoption = ownership.adopt(generation, () => appEditor.session.database === database, loop ? () => appEditor.connectRuntimeOutput(loop, context.tables, describeDiagnostic) : undefined);
 	if (!adoption.adopted) {
 		return false;
 	}
 	const viewer = new DebugViewer({ state: loaded.state, tables: context.tables, enums: context.enums, loop, rendering: loaded.rendering, output: adoption.output }, appEditor.views.selection);
 	appendDebugViewer(parent, viewer, {
-		diagnostics: [...loaded.diagnostics],
+		diagnostics: loaded.diagnostics.map(describeDiagnostic),
+		describeDiagnostic,
 		rendererLabel: uuid => {
 			const renderer = context.renderers.find(candidate => candidate.uuid === uuid);
 			return renderer ? getRegistryDisplayText(renderer) : localize('primitiveAppEditor.missingDefinitionShort', "Missing definition");
@@ -307,6 +311,9 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 	const model = new BuildExportConfigurationModel(authoring, appEditor.getDeployTemplateRegistry(), undefined, undefined, store);
 	const root = append(parent, $('div', { 'data-pae-marker': 'build.export.configuration' }));
 	const project = appEditor.session.database;
+	// Diagnostic Target Display (Editor UI 14): the failure text with the display names of the Authoring Data it was validated from.
+	const targets = buildDiagnosticTargets(authoring);
+	const failureText = (error: unknown) => describeDiagnosticTargets(error instanceof Error ? error.message : String(error), targets);
 	let generation = 0;
 
 	const render = () => {
@@ -398,7 +405,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 						if (appEditor.session.database === project) {
 							renderPlan();
 						}
-					}).catch(error => appEditor.output.append(BottomPanelView.BuildLog, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error));
+					}).catch(error => appEditor.output.append(BottomPanelView.BuildLog, failureText(error), BottomPanelSeverity.Error));
 					return;
 				}
 				renderPlan();
@@ -428,7 +435,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 					append(status, $('code', { 'data-pae-marker': 'build.export.start-command' }, preview.startCommand));
 				}
 			} else {
-				mountSurfaceNodes(status, diagnosticSurfaceNodes(preview.report.diagnostics), () => { });
+				mountSurfaceNodes(status, diagnosticSurfaceNodes(preview.report.diagnostics.map(failureText)), () => { });
 			}
 			if (preview.report.dependencies) {
 				mountSurfaceNodes(status, dependencySurfaceNodes(preview.report.dependencies), () => { });
@@ -450,7 +457,7 @@ async function renderBuildExport(parent: HTMLElement, appEditor: IPrimitiveAppEd
 			button.addEventListener('click', () => {
 				button.disabled = true;
 				appEditor.exportBuild(preview.plan, model.configuration(), schemaReleases => model.planWithSchemaReleases(schemaReleases, existing), preview.buildLog).then(() => render(), error => {
-					appEditor.output.append(BottomPanelView.Diagnostics, error instanceof Error ? error.message : String(error), BottomPanelSeverity.Error);
+					appEditor.output.append(BottomPanelView.Diagnostics, failureText(error), BottomPanelSeverity.Error);
 					button.disabled = false;
 				});
 			});

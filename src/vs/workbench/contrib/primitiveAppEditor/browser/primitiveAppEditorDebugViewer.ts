@@ -20,6 +20,8 @@ export interface IDebugViewerHost {
 	rendererLabel(rendererUuid: string): string;
 	/** Load diagnostics shown on the Surface (e.g. a rejected Execution Plan: Preview is then unavailable). */
 	readonly diagnostics: readonly string[];
+	/** A frame / Renderer error text with the display names of its UUIDs (Editor UI 14. Diagnostic Target Display). */
+	describeDiagnostic(message: string): string;
 	/** A rejected Debug Viewer operation (diagnostic text, Bottom Panel Diagnostics). */
 	report(message: string): void;
 }
@@ -87,7 +89,7 @@ export function appendDebugViewer(parent: HTMLElement, viewer: DebugViewer, host
 		try {
 			projection = viewer.canvas();
 		} catch (error) {
-			append(canvas, $('.pae-error', undefined, messageOf(error)));
+			append(canvas, $('.pae-error', undefined, host.describeDiagnostic(messageOf(error))));
 			return;
 		}
 		camera.setAttribute('data-pae-state', cameraStateText(projection.camera));
@@ -176,7 +178,7 @@ export function appendDebugViewer(parent: HTMLElement, viewer: DebugViewer, host
 			viewer.previewStep();
 		} catch (error) {
 			// The rejected frame is also reported by the connected Bottom Panel producer; the state is unchanged.
-			frameMessage.textContent = messageOf(error);
+			frameMessage.textContent = host.describeDiagnostic(messageOf(error));
 		}
 		renderFrame();
 		renderCanvas();

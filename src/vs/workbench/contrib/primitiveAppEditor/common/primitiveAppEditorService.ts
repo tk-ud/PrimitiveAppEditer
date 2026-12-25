@@ -243,8 +243,9 @@ export interface IPrimitiveAppEditorService {
 	 * Connects the Bottom Panel Runtime State / Function Output / Event Log producers to a Runtime Loop of the open
 	 * Project: every frame it steps is written to {@link output}. Disconnected by `dispose()` and on every Project
 	 * Open state change (switch / Close), so a previous Project's loop never writes to the Bottom Panel.
+	 * `describeDiagnostic` adds the display names to a frame reject (Editor UI 14. Diagnostic Target Display).
 	 */
-	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[]): RuntimeOutputProducer;
+	connectRuntimeOutput(loop: RuntimeLoop, tables: readonly ITableRegistryEntry[], describeDiagnostic?: (text: string) => string): RuntimeOutputProducer;
 
 	/** Tree / List Select: Shared Selection Context + optional Editor Area / Bottom Panel Open. */
 	activate(node: ISideBarNode): Promise<void>;
