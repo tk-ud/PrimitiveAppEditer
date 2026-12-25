@@ -1,0 +1,17 @@
+s01 | Open the Build view | passed
+s02 | Open the Build Log so the Scaffold Log is visible | passed
+s03 | Scaffold Workflow opens the Surface without a Selection: the action is disabled | passed
+s04 | Selecting the built-in Template shows its target and validates | passed
+s05 | Scaffold logs the created Workflow without Error | passed
+s06 | Re-Validation reports the collision, disables the action and keeps the file name | passed
+s07 | Focus the Workflow file name | passed
+s08 | Select the file name text | passed
+s09 | Delete the file name text | passed
+s10 | Type a file name that leaves .github/workflows | passed
+s11 | The escaping file name is rejected and the action stays disabled | passed
+s12 | Copy is available for the shown README example | passed
+s13 | Focus the Workflow file name to read the clipboard back | passed
+s14 | Select the file name text to replace it | passed
+s15 | Delete the file name text before the paste | passed
+s16 | The clipboard has the README example | passed
+s17 | Copy wrote no README into the Working Directory | passed

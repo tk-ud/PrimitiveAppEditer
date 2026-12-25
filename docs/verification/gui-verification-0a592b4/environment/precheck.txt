@@ -1,0 +1,22 @@
+checked 2026-12-25T20:38:21Z
+origin/main 0a592b49d6187fbfa4b8f9ba1e8cb891a69e3e9d
+open PRs:
+[]
+open issues:
+[{"number":311,"title":"将来拡張候補（Owner起票承認）: その他クラウド・デスクトップ向けLibrary対応"},{"number":310,"title":"将来拡張候補（Owner起票承認）: Flutter / Dart・SQLite向けLibrary対応"}]
+main workflow runs:
+[{"conclusion":"success","name":"Component Fixtures","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51834469236"},{"conclusion":"success","name":"Code OSS","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51834469307"},{"conclusion":"success","name":"Monaco Editor checks","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51834469259"},{"conclusion":"success","name":"CodeQL","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51834469271"}]
+
+required check runs:
+completed success Screenshots & Tests
+completed success Linux / Electron
+completed success Linux / Electron-Smoke
+completed success Linux / Electron-Unit
+completed success Linux / Browser
+completed success Linux / Remote
+completed success Compile & Hygiene
+completed success Screenshots
+completed success Monaco Editor checks
+completed success Analyze (javascript-typescript)
+completed success Playwright Fixture Tests
+completed success Analyze (rust)

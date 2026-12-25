@@ -1,0 +1,392 @@
+...............ssssssssssEEEEEEEEEEEEEEEE.....................................................................ss.sssssssssssssssss.........................................ss...........................sssss
+======================================================================
+ERROR: test_interrupt_is_refused_when_not_running (tests.test_controller.ControlDuringRun.test_interrupt_is_refused_when_not_running)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 49, in test_interrupt_is_refused_when_not_running
+    ctl = self.make(FakeDriver(self.world()), [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_pause_during_run_takes_effect (tests.test_controller.ControlDuringRun.test_pause_during_run_takes_effect)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 57, in test_pause_during_run_takes_effect
+    ctl = self.make(d, [click("s01"), click("s02")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_stop_during_run_takes_effect_without_diagnostics (tests.test_controller.ControlDuringRun.test_stop_during_run_takes_effect_without_diagnostics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 67, in test_stop_during_run_takes_effect_without_diagnostics
+    ctl = self.make(d, [click("s01"), click("s02")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_stop_requested_during_failing_step_records_observed_failure (tests.test_controller.ControlDuringRun.test_stop_requested_during_failing_step_records_observed_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 77, in test_stop_requested_during_failing_step_records_observed_failure
+    ctl = self.make(d, [click("s01"), click("s02")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_failed_run_continues_only_with_continue_on_error (tests.test_controller.FailedTransitions.test_failed_run_continues_only_with_continue_on_error)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 87, in test_failed_run_continues_only_with_continue_on_error
+    ctl = self.make(d, [click("s01", continue_on_error=True), {"id": "s02", "action": "screenshot"}])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_failed_run_without_continue_on_error_stays_failed (tests.test_controller.FailedTransitions.test_failed_run_without_continue_on_error_stays_failed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 97, in test_failed_run_without_continue_on_error_stays_failed
+    ctl = self.make(FakeDriver({"status.x": []}), [click("s01"), {"id": "s02", "action": "screenshot"}])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_failed_then_stop_writes_observed_failure (tests.test_controller.FailedTransitions.test_failed_then_stop_writes_observed_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 116, in test_failed_then_stop_writes_observed_failure
+    ctl = self.make(FakeDriver({"status.x": []}), [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_final_result_is_written_once (tests.test_controller.FailedTransitions.test_final_result_is_written_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 136, in test_final_result_is_written_once
+    ctl = self.make(FakeDriver({"status.x": []}), [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_retry_failure_returns_to_failed_and_writes_nothing_until_final (tests.test_controller.FailedTransitions.test_retry_failure_returns_to_failed_and_writes_nothing_until_final)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 123, in test_retry_failure_returns_to_failed_and_writes_nothing_until_final
+    ctl = self.make(FakeDriver({"status.x": []}), [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_retry_re_resolves_marker_and_success_writes_no_diagnostics (tests.test_controller.FailedTransitions.test_retry_re_resolves_marker_and_success_writes_no_diagnostics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 105, in test_retry_re_resolves_marker_and_success_writes_no_diagnostics
+    ctl = self.make(d, [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_different_single_checkpoints_accumulate_in_one_result_yaml (tests.test_controller.ResultFiles.test_different_single_checkpoints_accumulate_in_one_result_yaml)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 166, in test_different_single_checkpoints_accumulate_in_one_result_yaml
+    self.make(FakeDriver({"status.x": [el()]}), [click("s01")])
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_regression_run_output_unchanged (tests.test_controller.ResultFiles.test_regression_run_output_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 230, in test_regression_run_output_unchanged
+    self.make(d, [click("s01")])
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_rerun_failed_to_passed_logs_old_result (tests.test_controller.ResultFiles.test_rerun_failed_to_passed_logs_old_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 224, in test_rerun_failed_to_passed_logs_old_result
+    old = self.assert_replaced_then_latest_only("failed", ["s01"], setup)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 195, in assert_replaced_then_latest_only
+    self.make(d, [click("s01")])
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_rerun_precondition_failed_to_passed_logs_old_result (tests.test_controller.ResultFiles.test_rerun_precondition_failed_to_passed_logs_old_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 217, in test_rerun_precondition_failed_to_passed_logs_old_result
+    old = self.assert_replaced_then_latest_only("precondition_failed", ["s01"], setup)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 195, in assert_replaced_then_latest_only
+    self.make(d, [click("s01")])
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_rerun_replaces_result_and_run_jsonl_keeps_both (tests.test_controller.ResultFiles.test_rerun_replaces_result_and_run_jsonl_keeps_both)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 174, in test_rerun_replaces_result_and_run_jsonl_keeps_both
+    self.make(FakeDriver({"status.x": [el()]}), [click("s01")])
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+======================================================================
+ERROR: test_single_checkpoint_run_writes_result_yaml (tests.test_controller.ResultFiles.test_single_checkpoint_run_writes_result_yaml)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 146, in test_single_checkpoint_run_writes_result_yaml
+    ctl = self.make(FakeDriver({"status.x": [el()]}), [click("s01")])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\tests\test_controller.py", line 31, in make
+    self.session.reload()
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\session.py", line 64, in reload
+    self.statuses = roadmap_io.read_statuses(self.config.roadmap)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 36, in read_statuses
+    return bundle_statuses(read_text(path))
+                           ^^^^^^^^^^^^^^^
+  File "E:\User\AppEditer\PrimitiveAppEditer\tools\primitive-app-editor\gui-debugger\gui_debugger\roadmap_io.py", line 22, in read_text
+    return Path(path).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\<user>\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1029, in read_text
+    return f.read()
+           ^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81 in position 401: invalid start byte
+
+----------------------------------------------------------------------
+Ran 205 tests in 35.064s
+
+FAILED (errors=16, skipped=36)
+fixture-plan: 2 fixture(s), 0 profile(s) -> C:\Users\<user>\AppData\Local\Temp\tmpcasv3x45\out\plan.json
+fixture-plan: 48 fixture(s), 4 profile(s) -> C:\Users\<user>\AppData\Local\Temp\tmpt5q5vbxk\plan.json
