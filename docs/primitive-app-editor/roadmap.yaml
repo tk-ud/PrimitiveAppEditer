@@ -6679,8 +6679,13 @@ section:
         depends_on:
           - "editor.inspector-surface"
           - "editor.function-binding-constructor"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "browser/primitiveAppEditorInspectorBinding.ts: the Initial Binding Definition form of a Function candidate shows the frontend / backend multi-select (markers inspector.binding.contexts with data-pae-state specified / unspecified, inspector.binding.context +item frontend / backend). Initially unspecified with the Inline Message that the Build rejects the binding; the message disappears on a selection and returns when every option is deselected. Save does not depend on it. The Control and the notice are shared with the Function Binding component, whose markers and behaviour are unchanged. A Renderer candidate has no Execution Context"
+          - "common/inspector.ts: IFunctionBindingInitial.contexts and candidates.executionContexts; insertFunctionBinding stores the selected contexts in the same INSERT, and absent or empty contexts create the binding without contexts (NULL): no default, no empty set. Function Binding Validate still rejects an unknown or duplicated value before any request"
+          - "Tests: test/node/functionBindingExecutionContext.test.ts (native SQLite: INSERT with one / both / empty / absent contexts, one INSERT and no UPDATE, rejected values), test/browser/primitiveAppEditorInspectorBinding.test.ts (notice, selection, deselecting all, Save condition, stored result, Renderer candidate)"
+          - "Verification: Chromium test/browser 72 passing; Node 24.18.0 test/node 474 passing and test/common 677 passing; eslint of the changed TypeScript files, hygiene and layersChecker reported no error; tsc reports no error in primitiveAppEditor (370 errors in other sources because the local container has no Electron types; left to CI)"
+          - "Operation manual 05 F-02 updated (GUI not re-verified, stated there). No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "editor.bool-unset-state"
