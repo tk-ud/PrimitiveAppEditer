@@ -1,0 +1,1143 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "564c4d",
+ "results": [
+  {
+   "tc": "TC-BA-07-01",
+   "title": "sign up",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "201 user_uuid",
+     "observed": "201",
+     "ok": true
+    },
+    {
+     "check": "normal/staff/active",
+     "observed": "normalstaff",
+     "ok": true
+    },
+    {
+     "check": "bcrypt work factor 12",
+     "observed": "$2a$12$",
+     "ok": true
+    },
+    {
+     "check": "logs.auth sign_up success",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "items_data without pass_hash",
+     "observed": "['name', 'auth_role', 'business_role', 'current_status', 'created_at']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-07-02",
+   "title": "duplicate name",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409 unique_violation",
+     "observed": "{'type': 'about:blank', 'status': 409, 'code': 'unique_violation', 'title': 'The value must be unique.', 'detail': 'The value is already used.', 'errors': {'name': ['The value is already used.']}, 'traceId': '1814e65d001d411f8d9a03d5d10bc337'}",
+     "ok": true
+    },
+    {
+     "check": "logs.auth failure",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-07-03",
+   "title": "password mismatch",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400 errors.pass_confirm",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'pass_confirm': ['The passwords do not match.']}, 'traceId': '1494030129e247e854b972d89e87b856'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-07-04",
+   "title": "sign in success",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "access token 15 min",
+     "observed": "0:14:59.709039",
+     "ok": true
+    },
+    {
+     "check": "Set-Cookie pae_refresh",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-07-05",
+   "title": "sign in failure",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "both 401 invalid_credentials, same detail",
+     "observed": "(401 invalid_credentials, 401 invalid_credentials)",
+     "ok": true
+    },
+    {
+     "check": "logs.auth failure x2",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-08-02",
+   "title": "expired token",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "401 token_expired",
+     "observed": "401 token_expired",
+     "ok": true
+    },
+    {
+     "check": "bad signature 401 unauthenticated",
+     "observed": "401 unauthenticated",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-08-03",
+   "title": "role change applied per request",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "granted",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "admin request with the old token",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "demoted",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "next admin request 403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-09-01",
+   "title": "session lifecycle (refresh / sign out part)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "refresh 200 with a new cookie",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "previous token revoked and replaced_by set",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "sign out 204, cookie removed",
+     "observed": "pae_refresh=; max-age=0; path=/api/auth; secure; samesite=strict; httponly",
+     "ok": true
+    },
+    {
+     "check": "401 refresh_invalid",
+     "observed": "401 refresh_invalid",
+     "ok": true
+    },
+    {
+     "check": "sign out without a cookie 204",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-09-02",
+   "title": "reuse detection",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "rotated token 401",
+     "observed": "401 refresh_invalid",
+     "ok": true
+    },
+    {
+     "check": "whole family revoked",
+     "observed": "401 refresh_invalid",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-09-04",
+   "title": "concurrent refresh",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one 200, the other 401",
+     "observed": "[200, 401 refresh_invalid]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-10-01",
+   "title": "cookie attributes",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "attributes",
+     "observed": " max-age=604799; path=/api/auth; secure; samesite=strict; httponly",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-10-02",
+   "title": "origin mismatch",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 csrf_rejected",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-10-03",
+   "title": "missing header",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 csrf_rejected",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-10-04",
+   "title": "preflight",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "204, credentials true",
+     "observed": "{'Date': 'Fri, 25 Dec 2026 01:43:37 GMT', 'Server': 'Kestrel', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'x-csrf-protection', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Origin': 'http://localhost:3000'}",
+     "ok": true
+    },
+    {
+     "check": "foreign origin not allowed",
+     "observed": "{'Date': 'Fri, 25 Dec 2026 01:43:37 GMT', 'Server': 'Kestrel'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-11-01",
+   "title": "permission matrix",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "staff -> admin endpoints 403",
+     "observed": "[403 forbidden, 403 forbidden, 403 forbidden, 403 forbidden, 403 forbidden]",
+     "ok": true
+    },
+    {
+     "check": "admin (staff) decision 403",
+     "observed": "403 forbidden",
+     "ok": true
+    },
+    {
+     "check": "own roles 403",
+     "observed": "403 self_role_change_forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-11-02",
+   "title": "generated endpoints denied",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "/api/definition 401 / 403",
+     "observed": "(401 unauthenticated, 403 forbidden)",
+     "ok": true
+    },
+    {
+     "check": "/api/tables/items/users 401 / 403",
+     "observed": "(401 unauthenticated, 403 forbidden)",
+     "ok": true
+    },
+    {
+     "check": "functions 401 / 403",
+     "observed": "(401 unauthenticated, 403 forbidden)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-15-03",
+   "title": "delete user",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "200",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "current_status deleted",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "all sessions revoked",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-11-03",
+   "title": "deleted user token",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "401 unauthenticated",
+     "observed": "401 unauthenticated",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-11-04",
+   "title": "last admin",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one active admin",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "demote 409 last_admin",
+     "observed": "409 last_admin",
+     "ok": true
+    },
+    {
+     "check": "delete 409 last_admin",
+     "observed": "409 last_admin",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-15-01",
+   "title": "grant manager",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "200",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "items_data records business_role",
+     "observed": "[{'column_name': 'business_role', 'value': {'kind': 'enum', 'value': 'manager', 'element_kind': None}}]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-15-02",
+   "title": "self change",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 self_role_change_forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-12-01",
+   "title": "group_tags AND",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "only auth_role",
+     "observed": "['auth_role']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-12-02",
+   "title": "exposure filter",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "users absent",
+     "observed": "['employees', 'stock_config', 'dashboard', 'aggregated', 'purchase', 'sales', 'maintenance', 'stocks_verification', 'trade_unique_item', 'stock_databank', 'departments', 'big_972137', 'plan_972137', 'typed_972137', 'runtime_notes', 'plan_f97d36', 'plan_b11c4c']",
+     "ok": true
+    },
+    {
+     "check": "no hidden column, no origin",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "users 404",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "a DTO with users exists and is not returned to staff",
+     "observed": "(['employee_user', 'dto_f97d36', 'dto_b11c4c'], ['dto_f97d36', 'dto_b11c4c'])",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-12-03",
+   "title": "admin view",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "all tables",
+     "observed": "26",
+     "ok": true
+    },
+    {
+     "check": "exposure admin included",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "hidden excluded",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "origin",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-13-01",
+   "title": "add table and column",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "physical table",
+     "observed": "{'uuid': ('uuid', 'NO'), 'title': ('text', 'NO')}",
+     "ok": true
+    },
+    {
+     "check": "physical column",
+     "observed": "(200, {'uuid': ('uuid', 'NO'), 'title': ('text', 'NO'), 'amount': ('double precision', 'YES')})",
+     "ok": true
+    },
+    {
+     "check": "registry_history 2 rows",
+     "observed": "2",
+     "ok": true
+    },
+    {
+     "check": "origin application",
+     "observed": "application",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-13-02",
+   "title": "invalid name",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400, nothing changed",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'name': ['Must match ^[a-z][a-z0-9]*(_[a-z0-9]+)*$.']}, 'traceId': '143dc616aa7911579c6579d86209fa2e'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-13-03",
+   "title": "unique with duplicates",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409 naming the column",
+     "observed": "{'type': 'about:blank', 'status': 409, 'code': 'registry_conflict', 'title': 'The registry change conflicts with the current state.', 'detail': 'The existing data does not allow the change (columns.v: existing rows have duplicate values).', 'errors': {'columns.v': ['existing rows have duplicate values']}, 'traceId': '7ba6661989bd3d059fcf9fba7a8b921c'}",
+     "ok": true
+    },
+    {
+     "check": "reg and physical schema unchanged",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-13-04",
+   "title": "drop with rows",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409 confirmation_required",
+     "observed": "409 confirmation_required",
+     "ok": true
+    },
+    {
+     "check": "dropped with the confirmation",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "a referenced table 409",
+     "observed": "{'type': 'about:blank', 'status': 409, 'code': 'registry_conflict', 'title': 'The registry change conflicts with the current state.', 'detail': 'The entry is still referenced by: employee_user, dto_f97d36, dto_b11c4c.', 'errors': {'main_table': ['The table does not exist.'], 'relations[0].join_table': ['The table does not exist.']}, 'traceId': '6b36d10c744c30e3d09ac285fc06aab1'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-13-05",
+   "title": "non admin",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-01",
+   "title": "insert employees",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "201",
+     "observed": "201",
+     "ok": true
+    },
+    {
+     "check": "active with created_at",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "items_status insert/active",
+     "observed": "[{'action': 'insert', 'status': 'active', 'mutation_uuid': 'f5e1e974-d2d1-4152-855a-94d163cc9b92'}]",
+     "ok": true
+    },
+    {
+     "check": "items_data per column",
+     "observed": "{'created_at', 'name', 'others', 'current_status', 'kana'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-02",
+   "title": "writable false column",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400 errors.current_status",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'current_status': ['The column cannot be written.']}, 'traceId': 'b0002cf9016b6a5f274706c67ed5a10d'}",
+     "ok": true
+    },
+    {
+     "check": "all violations reported",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'nope': ['The column does not exist.'], 'name': ['A value is required.'], 'kana': ['Must be a string.']}, 'traceId': '8f602c2382e0c66d8415d5d37396a531'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-03",
+   "title": "delete then update",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "deleted",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "items_status delete/deleted",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "PATCH 409 row_deleted",
+     "observed": "409 row_deleted",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-04",
+   "title": "crud none table",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "[403 forbidden, 403 forbidden]",
+     "ok": true
+    },
+    {
+     "check": "unknown table 404",
+     "observed": "404 not_found",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-05",
+   "title": "details of a deleted row",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "normal 404 / admin 200 / normal include_deleted 403",
+     "observed": "(404 not_found, 200, 403 forbidden)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-01",
+   "title": "replay",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "same status / body, one row",
+     "observed": "({'mutation_uuid': '530ca13f-58ba-44ed-858c-22d5fc97469c', 'table_id': '93973718-5e42-5f43-a08a-ca7c63117830', 'uuid': '7a9c1594-a529-4da8-9410-839d798b15ef'}, {'uuid': '7a9c1594-a529-4da8-9410-839d798b15ef', 'table_id': '93973718-5e42-5f43-a08a-ca7c63117830', 'mutation_uuid': '530ca13f-58ba-44ed-858c-22d5fc97469c'})",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-02",
+   "title": "conflict",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, no change",
+     "observed": "409 idempotency_key_conflict",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-03",
+   "title": "concurrency",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one change",
+     "observed": "[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-04",
+   "title": "retry after failure",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "failure recorded",
+     "observed": "409 unique_violation",
+     "ok": true
+    },
+    {
+     "check": "then success, once",
+     "observed": "201",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-10",
+   "title": "applied_order on success only",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "failure row has applied_order null",
+     "observed": "(409 unique_violation, None)",
+     "ok": true
+    },
+    {
+     "check": "a second failure only updates completed_at",
+     "observed": "(datetime.datetime(2026, 12, 25, 1, 43, 39, 198660, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 12, 25, 1, 43, 39, 198660, tzinfo=datetime.timezone.utc))",
+     "ok": true
+    },
+    {
+     "check": "same row: success, new applied_order, created_at unchanged",
+     "observed": "(390, 391)",
+     "ok": true
+    },
+    {
+     "check": "every success has one unique applied_order, no failure has one",
+     "observed": "{'a': 0, 'b': 0, 'd': 0}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-05",
+   "title": "concurrent first execution",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "body ran once, all 10 got the stored response",
+     "observed": "[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-06",
+   "title": "claim timeout",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "second 409 after ~5 s",
+     "observed": "(201, 409 idempotency_in_progress, [5.00900411605835])",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-07",
+   "title": "failure versus concurrent retry (fault injected by a test-only trigger: the first insert waits 1 s and fails)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "A 500, B 201",
+     "observed": "(500 internal_error, 201)",
+     "ok": true
+    },
+    {
+     "check": "row stays success, once",
+     "observed": "success",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-08",
+   "title": "conflicting hash in parallel",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one executes, other conflict",
+     "observed": "[409 idempotency_key_conflict, 201]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-16-09",
+   "title": "key used by another user",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, record unchanged, no failure row",
+     "observed": "409 idempotency_key_conflict",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-17-01",
+   "title": "reconstruct and restore",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "state at the first update",
+     "observed": "{'uuid': '83c405c1-b049-4346-9b85-56880dc645ef', 'name': 'n1', 'kana': 'k0', 'current_status': 'active'}",
+     "ok": true
+    },
+    {
+     "check": "restored",
+     "observed": "{'uuid': '83c405c1-b049-4346-9b85-56880dc645ef', 'user': None, 'name': 'n1', 'kana': 'k0', 'others': None, 'current_status': 'active', 'ui_0586c3': None, 'department': None}",
+     "ok": true
+    },
+    {
+     "check": "crud.restore with the changed columns",
+     "observed": "['crud.insert', 'crud.update', 'crud.update', 'crud.restore']",
+     "ok": true
+    },
+    {
+     "check": "history untouched",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "no difference: mutation without items_data",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "unknown mutation 404",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-17-02",
+   "title": "typed values",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "kind and JSON representation",
+     "observed": "{'at': {'kind': 'timestamp', 'value': '2026-12-01T01:00:00.5Z', 'element_kind': None}, 'list': {'kind': 'array', 'value': [3, 1], 'element_kind': 'int'}, 'doc': {'kind': 'json', 'value': {'a': [1.5, 'x'], 'b': None}, 'element_kind': None}, 'day': {'kind': 'date', 'value': '2026-02-28', 'element_kind': None}, 'current_status': {'kind': 'enum', 'value': 'active', 'element_kind': None}}",
+     "ok": true
+    },
+    {
+     "check": "round trip",
+     "observed": "{'uuid': '92bc98b4-e00b-4923-9da0-a9ea842249d9', 'at': '2026-12-01T01:00:00.5Z', 'list': [3, 1], 'doc': {'a': [1.5, 'x'], 'b': None}, 'day': '2026-02-28', 'current_status': 'active'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-17-03",
+   "title": "restore a deleted row",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409 row_deleted",
+     "observed": "409 row_deleted",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-17-04",
+   "title": "retry after an interleaved request",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "A fails, B succeeds, A retried succeeds",
+     "observed": "(409 unique_violation, 200, 200)",
+     "ok": true
+    },
+    {
+     "check": "history order is B, A",
+     "observed": "['crud.insert', 'crud.update', 'crud.update']",
+     "ok": true
+    },
+    {
+     "check": "created_at is the first receipt (A before B), completed_at follows the order",
+     "observed": "[('2026-12-25T01:43:49.768238Z', '2026-12-25T01:43:49.773843Z'), ('2026-12-25T01:43:49.813503Z', '2026-12-25T01:43:49.818236Z'), ('2026-12-25T01:43:49.796637Z', '2026-12-25T01:43:49.834225Z')]",
+     "ok": true
+    },
+    {
+     "check": "state at A equals the row",
+     "observed": "({'uuid': '3914c976-32fd-4eaf-8507-137fc928bca2', 'user': '9733fde3-173f-4b65-b0e2-9d23aeb87306', 'name': 'retried', 'kana': 'kB', 'current_status': 'active'}, {'name': 'retried', 'kana': 'kB', 'user': UUID('9733fde3-173f-4b65-b0e2-9d23aeb87306')})",
+     "ok": true
+    },
+    {
+     "check": "state at B equals the row after B",
+     "observed": "({'uuid': '3914c976-32fd-4eaf-8507-137fc928bca2', 'name': 'between', 'kana': 'kB', 'current_status': 'active'}, {'name': 'between', 'kana': 'kB', 'user': None})",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-17-05",
+   "title": "concurrent updates of one row",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "12 rounds of 6 concurrent updates: last state equals the row, replay adds nothing",
+     "observed": "12 rounds had a completion order different from the receipt order",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "SPEC-1-INT",
+   "title": "int is 64 bit (kind int -> BIGINT, App Editer.md 31)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "limits round trip",
+     "observed": "{'uuid': 'dbd55696-784a-4e36-9ea0-6d5a6b4a0a07', 'n': 9223372036854775807, 'l': [-9223372036854775808, 0]}",
+     "ok": true
+    },
+    {
+     "check": "out of range 400",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'n': ['Must be a 64-bit integer.']}, 'traceId': '935d269c8a6457c646d3231787b08f37'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-18-01",
+   "title": "mode resolution",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "text_only / hybrid / hybrid with created",
+     "observed": "['text_only', 'hybrid', 'hybrid', 'forbidden']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-18-02",
+   "title": "text OR",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "row matching kana only, % and _ literal",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "name matches",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-18-03",
+   "title": "period overlap",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "overlap, inclusive, open end",
+     "observed": "['1-5', '5-9', '6-None']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-18-04",
+   "title": "created period by a normal user",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 forbidden",
+     "ok": true
+    },
+    {
+     "check": "admin allowed",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "unavailable condition 400",
+     "observed": "400 validation_failed",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-18-05",
+   "title": "deleted excluded / admin include",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "absent / present / 403",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "SPEC-10.2-DTO",
+   "title": "DTO search",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "joined values by table_id",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "normal user cannot read users: 403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-24-01",
+   "title": "post and show (API part)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "latest is the second",
+     "observed": "{'uuid': '8caa65d6-eeec-429c-b2da-6be4b705ae22', 'body_markdown': '# second', 'author_name': 'admin', 'created_at': '2026-12-25T01:43:51.406696Z'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-24-02",
+   "title": "non admin post",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-25-01",
+   "title": "announcement and read",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one row per active user",
+     "observed": "{'count': 25}",
+     "ok": true
+    },
+    {
+     "check": "unread-count decreases, repeat 204",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-25-02",
+   "title": "notification of another user",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "404",
+     "observed": "404 not_found",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-26-01",
+   "title": "registered and ad-hoc equal",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "identical values",
+     "observed": "{'uuid': '6a29804b-05de-407a-9238-ea036354bb52', 'values': {'rows': [{'group': {'d4ee3310-623f-4eea-9b38-3a830ba146f1': 'approve'}, 'measures': [2, 16, 8.0, '2026-11-12']}, {'group': {'d4ee3310-623f-4eea-9b38-3a830ba146f1': 'pending'}, 'measures': [2, 6, 3.0, '2026-11-09']}], 'computed_at': '2026-12-25T01:43:51.565081Z'}}",
+     "ok": true
+    },
+    {
+     "check": "expected values",
+     "observed": "[{'group': {'d4ee3310-623f-4eea-9b38-3a830ba146f1': 'approve'}, 'measures': [2, 16, 8.0, '2026-11-12']}, {'group': {'d4ee3310-623f-4eea-9b38-3a830ba146f1': 'pending'}, 'measures': [2, 6, 3.0, '2026-11-09']}]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-26-02",
+   "title": "invalid measure",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'measures[0].column': ['sum is not available for a column of kind text.']}, 'traceId': '6b0d97a19064b8cd6c5b29b4c459a4cb'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-26-03",
+   "title": "recompute",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "new draft, original unchanged",
+     "observed": "{'state': 'draft'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-27-02",
+   "title": "invalid transition",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-27-03",
+   "title": "staff transition",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-27-01",
+   "title": "full lifecycle",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "draft hidden from another user",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "states of 14.4",
+     "observed": "[(200, {'send': False, 'state': 'applied', 'completed': False}), (200, {'state': 'draft'}), (200, {'send': False, 'state': 'applied', 'completed': False}), (200, {'send': True, 'state': 'applied', 'completed': False}), (200, {'send': True, 'state': 'applied', 'completed': True})]",
+     "ok": true
+    },
+    {
+     "check": "sent is public; completed is final",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

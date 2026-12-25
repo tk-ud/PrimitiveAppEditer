@@ -1,0 +1,2 @@
+view('App Debug'); time.sleep(1); print(page.inner_text('.part.sidebar')[:800]); print(buttons()); print(page.evaluate("() => [...document.querySelectorAll('.editor-group-container a.action-label, .debug-toolbar a')].map(e=>e.getAttribute('aria-label')).join('|')")); shot('10-app-debug')
+view('Build'); time.sleep(1); print(page.inner_text('.part.sidebar')[:800]); print(buttons()); shot('11-build-view')

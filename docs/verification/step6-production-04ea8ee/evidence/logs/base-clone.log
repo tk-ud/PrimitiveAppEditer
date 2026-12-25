@@ -1,0 +1,12 @@
+ Container step6r4-ui-1 Stopping 
+ Container step6r4-ui-1 Stopped 
+ Container step6r4-api-1 Stopping 
+ Container step6r4-api-1 Stopped 
+CREATE DATABASE
+ Container step6r4-database-1 Running 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-1 Starting 
+ Container step6r4-api-1 Started 
+ Container step6r4-ui-1 Starting 
+ Container step6r4-ui-1 Started 

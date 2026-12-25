@@ -1,0 +1,89 @@
+## build
+#28 DONE 5.8s
+
+#29 [ui] resolving provenance for metadata file
+#29 DONE 0.0s
+ Image step6r4-api Built 
+ Image step6r4-ui Built 
+
+real	0m47.747s
+user	0m0.015s
+sys	0m0.166s
+## 0: the new API refuses to start before the migration (Schema Version Check)
+ Container step6r4-ui-1 Stopping 
+ Container step6r4-ui-1 Stopped 
+ Container step6r4-api-1 Stopping 
+ Container step6r4-api-1 Stopped 
+1869 rows be5d20b73018f661 cec68969b1f7576e
+CREATE DATABASE
+-rw-r--r-- 1 <user> 197609 241381 Dec 25 10:42 deploy/secrets/backup-r1.dump
+ Container step6r4-database-1 Running 
+ Container step6r4-api-1 Recreate 
+ Container step6r4-api-1 Recreated 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-1 Starting 
+ Container step6r4-api-1 Started 
+Schema Version Check: the database is at release 1; this Application needs release 2. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+exit 1 running false
+ Container step6r4-api-1 Stopping 
+ Container step6r4-api-1 Stopped 
+## plan
+ Container step6r4-database-1 Running 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-run-6480de58766e Creating 
+ Container step6r4-api-run-6480de58766e Created 
+migrate --plan: the database is at release 1; this Application needs release 2.
+--- release 2 (d26dd56a-90cd-4594-a5b5-c7a8dc1e91e5) 2.sql sha256 5a1200bc6ee8f2ac77f2f1b708da9befb09803b170705a5f14761288c43a708a
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 1 snapshot 687171e8bc099ba607dd0ec3af3cd6521ad397851832b55d968d8ce8a68a5cc6
+-- to snapshot f7f1a72ad7817e8da7160f0e9107ff6ebe375a697e86eaf59d5a958c0e02f1af
+
+CREATE TABLE "items"."departments" (
+	"uuid" UUID NOT NULL,
+	"name" TEXT NOT NULL,
+	"kind" TEXT
+);
+
+ALTER TABLE "items"."departments" ADD CONSTRAINT "pk_df8a809f3d794e20a61b7597c9f3a378" PRIMARY KEY ("uuid");
+
+ALTER TABLE "items"."departments" ADD CONSTRAINT "uq_36fibhz5pfhcbjq3owl4t45dpbljfd6eqp6enmvakzlpn66ltqea" UNIQUE ("name");
+
+CREATE INDEX "idx_36fibhz5pfhcbjq3owl4t45dpbljfd6eqp6enmvakzlpn66ltqea" ON "items"."departments" ("name");
+
+ALTER TABLE "items"."employees" ADD COLUMN "department" TEXT;
+The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.
+exit 0
+1869 rows be5d20b73018f661 cec68969b1f7576e
+plan changed nothing
+## apply
+ Container step6r4-database-1 Running 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-run-54b8be8f1145 Creating 
+ Container step6r4-api-run-54b8be8f1145 Created 
+migrate --apply: release 2 (d26dd56a-90cd-4594-a5b5-c7a8dc1e91e5) 2.sql
+migrate --apply: the database is at release 2.
+exit 0
+1870 rows 7c5342dbcc29a3e3 9f1b52a385f8805f
+## apply again
+ Container step6r4-database-1 Running 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-run-66e19af96a21 Creating 
+ Container step6r4-api-run-66e19af96a21 Created 
+migrate --apply: the database is at the latest release 2; nothing to apply.
+exit 0
+1870 rows 7c5342dbcc29a3e3 9f1b52a385f8805f
+second apply changed nothing
+## up
+ Container step6r4-database-1 Running 
+ Container step6r4-ui-1 Recreate 
+ Container step6r4-ui-1 Recreated 
+ Container step6r4-database-1 Waiting 
+ Container step6r4-database-1 Healthy 
+ Container step6r4-api-1 Starting 
+ Container step6r4-api-1 Started 
+ Container step6r4-ui-1 Starting 
+ Container step6r4-ui-1 Started 

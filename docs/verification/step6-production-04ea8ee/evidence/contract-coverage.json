@@ -1,0 +1,1190 @@
+{
+ "cases": [
+  {
+   "id": "TC-BA-00-01",
+   "title": "contract test passes (structural only)",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/contract_check.json (TC-BA-00-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-00-02",
+   "title": "no unresolved behavior issued",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/contract_check.json (TC-BA-00-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-00-03",
+   "title": "implementation has no vocabulary outside the JSON",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/contract_check.json (TC-BA-00-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-01-01",
+   "title": "migration applies on empty PostgreSQL",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-01-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-01-02",
+   "title": "no EF Core usage for items / logs",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-01-02 / TC-BA-02-06 / TC-BA-20-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-01",
+   "title": "unknown key rejected",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-02",
+   "title": "roles kind mismatch rejected",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-03",
+   "title": "valid metadata merged",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-04",
+   "title": "registry subtree is the input",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-04 / TC-BA-04-06)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-05",
+   "title": "missing registry key rejected",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-02-06",
+   "title": "no top-level reg input",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-01-02 / TC-BA-02-06 / TC-BA-20-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-01",
+   "title": "insert creates table",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-02",
+   "title": "existing matching table adopted",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-02 / TC-BA-03-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-03",
+   "title": "existing mismatching table rejected",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-02 / TC-BA-03-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-04",
+   "title": "rename / kind change / not null",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-05",
+   "title": "kind map equals the Core projection",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-06",
+   "title": "deploy source runs no DDL",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-06)"
+   ]
+  },
+  {
+   "id": "TC-BA-03-07",
+   "title": "undeclared change source",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-03-07)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-01",
+   "title": "first deploy",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-01 / TC-BA-05-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-02",
+   "title": "redeploy applies the diff only",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/r2_after.json (TC-BA-04-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-03",
+   "title": "redeploy failure",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c03_c13_c11.json (TC-BA-04-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-04",
+   "title": "conflict with a runtime change",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c04_c09.json (TC-BA-04-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-05",
+   "title": "unchanged definition",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ops_test.json (OPS-RESTART)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-06",
+   "title": "bootstrap from the registry subtree",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-02-04 / TC-BA-04-06)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-07",
+   "title": "diff from the registry subtree",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-07)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-08",
+   "title": "redeploy without registry",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-08)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-09",
+   "title": "removal of a table changed at runtime",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c04_c09.json (TC-BA-04-09)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-10",
+   "title": "physical runtime change of an Editor column",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c10.json (TC-BA-04-10)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-11",
+   "title": "same name added on both sides",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c03_c13_c11.json (TC-BA-04-11)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-12",
+   "title": "enum value removal used by a runtime column",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/conflict_c12.json (TC-BA-04-12)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-13",
+   "title": "conflict without a schema change",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-13)",
+    "evidence/logs/conflict_c03_c13_c11.json (TC-BA-04-13)"
+   ]
+  },
+  {
+   "id": "TC-BA-04-14",
+   "title": "operator settings",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-14 (setting))"
+   ]
+  },
+  {
+   "id": "TC-BA-05-01",
+   "title": "bootstrap creates admin",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-04-01 / TC-BA-05-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-05-02",
+   "title": "second deploy ignores the settings",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ops_test.json (OPS-RESTART)"
+   ]
+  },
+  {
+   "id": "TC-BA-05-03",
+   "title": "no settings",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/deploy_test.json (TC-BA-05-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-05-04",
+   "title": "no secret in output",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-05-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-06-01",
+   "title": "flags match §3.3",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-06-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-06-02",
+   "title": "enum values match §4",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-06-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-06-03",
+   "title": "Core build succeeds",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-06-03 / TC-BA-29-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-07-01",
+   "title": "sign up",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-07-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-07-02",
+   "title": "duplicate name",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-07-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-07-03",
+   "title": "password mismatch",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-07-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-07-04",
+   "title": "sign in success",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-07-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-07-05",
+   "title": "sign in failure",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-07-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-08-01",
+   "title": "missing key",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ops_test.json (TC-BA-08-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-08-02",
+   "title": "expired token",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-08-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-08-03",
+   "title": "role change applied per request",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-08-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-09-01",
+   "title": "session lifecycle",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-09-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-09-02",
+   "title": "reuse detection",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-09-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-09-03",
+   "title": "session restore",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.0.json (TC-BA-19-01: reload restores the session through /api/auth/refresh)"
+   ]
+  },
+  {
+   "id": "TC-BA-09-04",
+   "title": "concurrent refresh",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-09-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-10-01",
+   "title": "cookie attributes",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-10-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-10-02",
+   "title": "origin mismatch",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-10-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-10-03",
+   "title": "missing header",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-10-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-10-04",
+   "title": "preflight",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-10-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-11-01",
+   "title": "permission matrix",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-11-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-11-02",
+   "title": "generated endpoints denied",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-11-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-11-03",
+   "title": "deleted user token",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-11-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-11-04",
+   "title": "last admin",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-11-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-12-01",
+   "title": "group_tags AND",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-12-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-12-02",
+   "title": "exposure filter",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-12-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-12-03",
+   "title": "admin view",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-12-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-13-01",
+   "title": "add table and column",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-13-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-13-02",
+   "title": "invalid name",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-13-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-13-03",
+   "title": "unique with duplicates",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-13-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-13-04",
+   "title": "drop with rows",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-13-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-13-05",
+   "title": "non admin",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-13-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-14-01",
+   "title": "insert employees",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-14-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-14-02",
+   "title": "writable false column",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-14-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-14-03",
+   "title": "delete then update",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-14-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-14-04",
+   "title": "crud none table",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-14-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-14-05",
+   "title": "details of a deleted row",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-14-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-15-01",
+   "title": "grant manager",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-15-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-15-02",
+   "title": "self change",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-15-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-15-03",
+   "title": "delete user",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-15-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-01",
+   "title": "replay",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-02",
+   "title": "conflict",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-03",
+   "title": "concurrency",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-04",
+   "title": "retry after failure",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-05",
+   "title": "concurrent first execution",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-06",
+   "title": "claim timeout",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-06)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-07",
+   "title": "failure versus concurrent retry",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-07)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-08",
+   "title": "conflicting hash in parallel",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-08)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-09",
+   "title": "key used by another user",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-09)"
+   ]
+  },
+  {
+   "id": "TC-BA-16-10",
+   "title": "applied_order on success only",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-16-10)"
+   ]
+  },
+  {
+   "id": "TC-BA-17-01",
+   "title": "reconstruct and restore",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-17-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-17-02",
+   "title": "typed values",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-17-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-17-03",
+   "title": "restore a deleted row",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-17-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-17-04",
+   "title": "retry after an interleaved request",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-17-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-17-05",
+   "title": "concurrent updates of one row",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-17-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-18-01",
+   "title": "mode resolution",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-18-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-18-02",
+   "title": "text OR",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-18-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-18-03",
+   "title": "period overlap",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-18-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-18-04",
+   "title": "created period by a normal user",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-18-04)"
+   ]
+  },
+  {
+   "id": "TC-BA-18-05",
+   "title": "deleted excluded / admin include",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-18-05)"
+   ]
+  },
+  {
+   "id": "TC-BA-19-01",
+   "title": "login flow",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.0.json (TC-BA-19-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-19-02",
+   "title": "auto refresh",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.1.json (TC-BA-19-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-20-01",
+   "title": "search UI follows the Registry",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.2.json (TC-BA-20-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-20-02",
+   "title": "inline validation",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.3.json (TC-BA-20-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-20-03",
+   "title": "no table specific interface",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-01-02 / TC-BA-02-06 / TC-BA-20-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-21-01",
+   "title": "restore from the UI",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.0.json (TC-BA-21-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-22-01",
+   "title": "admin edits the registry",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.1.json (TC-BA-22-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-22-02",
+   "title": "non admin",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.2.json (TC-BA-22-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-23-01",
+   "title": "render from roles",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.3.json (TC-BA-23-01 / TC-BA-23-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-23-02",
+   "title": "status change",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.3.json (TC-BA-23-01 / TC-BA-23-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-24-01",
+   "title": "post and show",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-24-01)",
+    "evidence/logs/release-2/ui_test.0.json (TC-BA-24-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-24-02",
+   "title": "non admin post",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-24-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-25-01",
+   "title": "announcement and read",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-25-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-25-02",
+   "title": "notification of another user",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-25-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-26-01",
+   "title": "registered and ad-hoc equal",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-26-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-26-02",
+   "title": "invalid measure",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-26-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-26-03",
+   "title": "recompute",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-26-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-27-01",
+   "title": "full lifecycle",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-27-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-27-02",
+   "title": "invalid transition",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-27-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-27-03",
+   "title": "staff transition",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/api_test.json (TC-BA-27-03)"
+   ]
+  },
+  {
+   "id": "TC-BA-28-01",
+   "title": "all codes",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/contract_check.json (TC-BA-28-01)"
+   ]
+  },
+  {
+   "id": "TC-BA-28-02",
+   "title": "internal error",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ops_test.json (TC-BA-28-02)"
+   ]
+  },
+  {
+   "id": "TC-BA-29-01",
+   "title": "build integrates dependencies",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-BA-06-03 / TC-BA-29-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-01-01",
+   "title": "tables and flags match inv §1",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/rest_test.json (TC-INV-01-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-01-02",
+   "title": "generic CRUD forbidden",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-01-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-01-03",
+   "title": "inventory acceptance scenarios",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (INV-AT-01..12 = TC-INV-03-01, 04-01, 04-02, 03-02, 05-01, 05-02, 05-03, 05-04, 02-01, 06-01, 06-02, 01-02, all pass)"
+   ]
+  },
+  {
+   "id": "TC-INV-02-01",
+   "title": "mode change",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-02-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-02-02",
+   "title": "duplicate product_id",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-02-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-03-01",
+   "title": "tracked order and receipt",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-03-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-03-02",
+   "title": "quantity managed",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-03-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-03-03",
+   "title": "receive twice",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-03-03)"
+   ]
+  },
+  {
+   "id": "TC-INV-04-01",
+   "title": "FIFO and explicit",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-04-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-04-02",
+   "title": "shortage",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-04-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-04-03",
+   "title": "maintenance with bringout_user",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-04-03)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-01",
+   "title": "decrease approve",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-02",
+   "title": "reject / pending",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-03",
+   "title": "await stock loss",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-03)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-04",
+   "title": "book changed",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-04)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-05",
+   "title": "request selection validation",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-05)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-06",
+   "title": "self-approval",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-06)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-07",
+   "title": "stored selection no longer usable",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-07)"
+   ]
+  },
+  {
+   "id": "TC-INV-05-08",
+   "title": "notifications",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-05-08)"
+   ]
+  },
+  {
+   "id": "TC-INV-06-01",
+   "title": "cleanup",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-06-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-06-02",
+   "title": "integrity failure",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-06-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-01",
+   "title": "reserve and release",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-02",
+   "title": "invalid transition",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-03",
+   "title": "quantity managed product",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-03)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-04",
+   "title": "item validation",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-04)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-05",
+   "title": "concurrent reserve",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-05)"
+   ]
+  },
+  {
+   "id": "TC-INV-07-06",
+   "title": "reserved items stay usable",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/inv_test.json (TC-INV-07-06)"
+   ]
+  },
+  {
+   "id": "TC-INV-08-01",
+   "title": "reserve from the UI",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.0.json (TC-INV-08-01)"
+   ]
+  },
+  {
+   "id": "TC-INV-08-02",
+   "title": "stale request closed from the UI",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.1.json (TC-INV-08-02)"
+   ]
+  },
+  {
+   "id": "TC-INV-08-03",
+   "title": "role-based actions",
+   "result": "pass",
+   "evidence": [
+    "evidence/logs/release-2/ui_test.2.json (TC-INV-08-03)"
+   ]
+  }
+ ]
+}

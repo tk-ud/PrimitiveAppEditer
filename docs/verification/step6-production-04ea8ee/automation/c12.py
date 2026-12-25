@@ -1,0 +1,2 @@
+exec(open('cfg.py', encoding='utf-8').read())
+print(page.title()); view('Registry'); page.locator('.part.sidebar').get_by_text('Department Kind', exact=True).last.click(); time.sleep(1); print(editor_text()[:200]); print(markers('.editor-group-container.active')[:600]); print([b.get_attribute('aria-label') for b in page.locator('.editor-group-container.active button, .editor-group-container.active a.action-label').all()][:20]); shot('63-c12-enum')

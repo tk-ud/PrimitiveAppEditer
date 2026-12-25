@@ -1,0 +1,83 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "b2a72b",
+ "results": [
+  {
+   "tc": "TC-BA-20-02",
+   "title": "inline validation and CRUD",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "inline message on name",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "added",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "Enter saves one column",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "logically deleted",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-23-01 / TC-BA-23-02",
+   "title": "calendar and todo from roles",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "placed by period",
+     "observed": "['2026-12-10', '2026-12-11', '2026-12-12']",
+     "ok": true
+    },
+    {
+     "check": "today .. 30 days",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "options from the enum",
+     "observed": "['(none)', 'Pending', 'Approve', 'Reject']",
+     "ok": true
+    },
+    {
+     "check": "PATCH with the role column name",
+     "observed": "[('http://localhost:8080/api/crud/8713cfaf-69ca-407f-9052-60f2b72d41a8', '{\"table_id\":\"d444f4f2-4d0a-499d-8493-f1e068788cfe\",\"idempotency_key\":\"e40369c2-990c-4fc2-86b3-8d995de40727\",\"data\":{\"state\":\"reject\"}}')]",
+     "ok": true
+    },
+    {
+     "check": "stored",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "ADMIN-USERS-UI",
+   "title": "users view",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "role changed",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "PAGE-ERRORS",
+   "title": "no uncaught page error",
+   "status": "pass",
+   "observations": []
+  }
+ ]
+}

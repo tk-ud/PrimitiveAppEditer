@@ -1,0 +1,97 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "47f62f",
+ "results": [
+  {
+   "tc": "TC-BA-28-02",
+   "title": "database outage",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "fixed ProblemDetails",
+     "observed": "{'type': 'about:blank', 'status': 500, 'code': 'internal_error', 'title': 'Internal error.', 'detail': 'An unexpected error occurred. Contact the administrator with the trace id.', 'traceId': '968d0c9eec8ef132829c0799f6c2ef74'}",
+     "ok": true
+    },
+    {
+     "check": "fixed ProblemDetails",
+     "observed": "{'type': 'about:blank', 'status': 500, 'code': 'internal_error', 'title': 'Internal error.', 'detail': 'An unexpected error occurred. Contact the administrator with the trace id.', 'traceId': 'a08d1ee25ccfea9644a08d8b8fd8a229'}",
+     "ok": true
+    },
+    {
+     "check": "fixed ProblemDetails",
+     "observed": "{'type': 'about:blank', 'status': 500, 'code': 'internal_error', 'title': 'Internal error.', 'detail': 'An unexpected error occurred. Contact the administrator with the trace id.', 'traceId': '54d1fd9c3541ac6d10d27dfbca1cae26'}",
+     "ok": true
+    },
+    {
+     "check": "no SQL text or cause",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the cause is in the server log under the traceId",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "recovers without an API restart",
+     "observed": "0.0s",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "OPS-RESTART",
+   "title": "container removal and recreation keeps the data, redeploy of the same definition",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "row added",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "down (volume kept)",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "up",
+     "observed": "p6r4-database-1 Waiting \n Container step6r4-database-1 Healthy \n Container step6r4-api-1 Starting \n Container step6r4-api-1 Started \n Container step6r4-ui-1 Starting \n Container step6r4-ui-1 Started \n",
+     "ok": true
+    },
+    {
+     "check": "API answers",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "TC-BA-04-05 same hash: succeeded, no registry change",
+     "observed": "[{'status': 'succeeded', 'definition_hash': '06f324e2ece3053097348d46166a9a9d2b001dc39700553a3c7ced3161fe59b1'}, {'status': 'succeeded', 'definition_hash': '06f324e2ece3053097348d46166a9a9d2b001dc39700553a3c7ced3161fe59b1'}]",
+     "ok": true
+    },
+    {
+     "check": "TC-BA-05-02 the bootstrap settings change no user",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the row is still there",
+     "observed": "200",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-08-01",
+   "title": "missing signing key",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process does not start",
+     "observed": "(139, 'Unhandled exception. System.InvalidOperationException: Auth:SigningKey must be set to at least 32 bytes (base64).')",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

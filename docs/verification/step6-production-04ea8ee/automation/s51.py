@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+view('Registry'); new_def('Table'); time.sleep(.5); print(configure_table('departments', 'Departments', 'items'))
+add_column('text'); print(configure_column('name', 'Name', nn=True, uq=True, w=True, s=True)); add_column('enum', enum='Department Kind'); print(configure_column('kind', 'Kind')); print(editor_text()[:300])
+view('Registry'); select_node('Employees'); time.sleep(.8); add_column('enum', enum='Department Kind'); print(configure_column('department', 'Department')); print(editor_text()[:500]); shot('51-r2-tables')
+view('Build'); page.locator('.part.sidebar').get_by_text('Build / Export Configuration', exact=True).last.click(); time.sleep(1.5); x = editor_text(); i = x.index('Schema Migration Plan'); print(x[i:i+900]); shot('52-r2-migration-plan')

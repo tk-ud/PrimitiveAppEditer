@@ -1,0 +1,18 @@
+## migrate --plan (exit 0)
+migrate --plan: the database is at release 2; this Application needs release 3.
+--- release 3 (f3ddb4fe-d87f-4ca3-96e6-59ea7c305499) 3.sql sha256 4d1c12bc43dd6bb2a9006af3bb50c5517828eb57d541a8d018db9c5c15521be3
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 2 snapshot f7f1a72ad7817e8da7160f0e9107ff6ebe375a697e86eaf59d5a958c0e02f1af
+-- to snapshot da2fb1535883f644d91912d890b594959f402cb6687fce8d455c82c6e9832583
+
+ALTER TABLE "items"."employees" ALTER COLUMN "kana" SET NOT NULL;
+The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.
+
+## migrate --apply (exit 1)
+migrate --apply: release 3 (f3ddb4fe-d87f-4ca3-96e6-59ea7c305499) 3.sql
+migrate: failed: column "kana" of relation "employees" contains null values (SQLSTATE 23502)
+
+## start step6r4-api:c03 (exit 1)
+Schema Version Check: the database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+
+## start step6r4-api:r2: answers

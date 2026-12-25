@@ -1,0 +1,160 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "9e2a10",
+ "results": [
+  {
+   "tc": "TC-BA-06-01",
+   "title": "flags match 3.3",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "73 columns of 10 tables compared, none left out",
+     "observed": "{'users': 6, 'employees': 6, 'auth_sessions': 7, 'mutations': 13, 'auth': 6, 'items_status': 6, 'items_data': 8, 'dashboard': 3, 'notifications': 8, 'aggregated': 10}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-01-01",
+   "title": "inventory flags match inv 1",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "78 columns of 8 tables compared, none left out",
+     "observed": "{'stock_config': (8, 8), 'purchase': (9, 9), 'sales': (7, 7), 'maintenance': (9, 9), 'stocks_verification': (16, 16), 'trade_unique_item': (13, 13), 'stock_databank': (12, 12), 'trade_unique_item_archive': (4, 4)}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-06-02",
+   "title": "enum values match 4",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "action",
+     "observed": "(['sign_in', 'sign_up', 'refresh', 'sign_out', 'insert', 'update', 'delete'], ['log'])",
+     "ok": true
+    },
+    {
+     "check": "mutation_status",
+     "observed": "(['success', 'failure'], ['log'])",
+     "ok": true
+    },
+    {
+     "check": "auth_status",
+     "observed": "(['success', 'failure'], ['log', 'auth'])",
+     "ok": true
+    },
+    {
+     "check": "items_status",
+     "observed": "(['active', 'deleted'], ['item'])",
+     "ok": true
+    },
+    {
+     "check": "auth_role",
+     "observed": "(['admin', 'normal'], ['auth', 'role'])",
+     "ok": true
+    },
+    {
+     "check": "business_role",
+     "observed": "(['manager', 'staff'], ['business', 'role'])",
+     "ok": true
+    },
+    {
+     "check": "notification_kind",
+     "observed": "(['announcement', 'approval_request', 'approval_result'], ['notify'])",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-06-03 / TC-BA-29-01",
+   "title": "Core build / dependencies",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "001 contains every table",
+     "observed": "18",
+     "ok": true
+    },
+    {
+     "check": "declaration",
+     "observed": "{'nuget': {'BCrypt.Net-Next': '4.0.3', 'Microsoft.AspNetCore.Authentication.JwtBearer': '8.0.11', 'Npgsql.EntityFrameworkCore.PostgreSQL': '8.0.4'}, 'npm': {'dependencies': {'@emotion/react': '11.14.0', '@emotion/styled': '11.14.1', '@mui/icons-material': '6.5.0', '@mui/material': '6.5.0', 'react-markdown': '9.1.0'}, 'devDependencies': {'autoprefixer': '10.7.1', 'postcss': '8.5.35', 'tailwindcss': '3.4.19'}}}",
+     "ok": true
+    },
+    {
+     "check": "the 3 declared packages have exact versions (Npgsql is a generated line of the Core)",
+     "observed": "[('Npgsql', '8.0.3'), ('BCrypt.Net-Next', '[4.0.3]'), ('Microsoft.AspNetCore.Authentication.JwtBearer', '[8.0.11]'), ('Npgsql.EntityFrameworkCore.PostgreSQL', '[8.0.4]')]",
+     "ok": true
+    },
+    {
+     "check": "package.json",
+     "observed": "{'next': '14.2.5', 'react': '18.3.1', 'react-dom': '18.3.1', '@emotion/react': '11.14.0', '@emotion/styled': '11.14.1', '@mui/icons-material': '6.5.0', '@mui/material': '6.5.0', 'react-markdown': '9.1.0'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-01-01",
+   "title": "reg schema of the migration",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "spec tables",
+     "observed": "{'table_registry': ['uuid', 'index', 'schema', 'name', 'label', 'columns', 'app_metadata', 'origin', 'created_at', 'updated_at'], 'dto_registry': ['uuid', 'index', 'name', 'label', 'main_table', 'relations', 'search_surface', 'calendar_todo_rendering', 'origin', 'created_at', 'updated_at'], 'enum_registry': ['uuid', 'index', 'name', 'label', 'values', 'group_tags', 'origin', 'created_at', 'updated_at'], 'aggregate_registry': ['uuid', 'index', 'name', 'label', 'spec', 'origin', 'created_at', 'updated_at'], 'deploy_state': ['uuid', 'status', 'definition', 'definition_hash', 'summary', 'started_a",
+     "ok": true
+    },
+    {
+     "check": "same columns",
+     "observed": "{'table_registry': set(), 'dto_registry': set(), 'enum_registry': set(), 'aggregate_registry': set(), 'deploy_state': set(), 'registry_history': set()}",
+     "ok": true
+    },
+    {
+     "check": "no other table",
+     "observed": "set()",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-01-02 / TC-BA-02-06 / TC-BA-20-03",
+   "title": "static scans",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "DbSet only for reg",
+     "observed": "['RegTable', 'RegDto', 'RegEnum', 'RegAggregate', 'DeployState', 'RegistryHistory']",
+     "ok": true
+    },
+    {
+     "check": "no top-level key read by the Deploy",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "no UI branch on a table name",
+     "observed": "[]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-05-04",
+   "title": "no secret in output",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "434247 log characters, deploy_state and registry_history contain no secret or hash",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "no token in the log",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

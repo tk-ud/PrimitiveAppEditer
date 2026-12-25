@@ -1,0 +1,140 @@
+{
+ "items.auth_sessions": [
+  85,
+  "31a1d4415319cf8c"
+ ],
+ "items.big_972137": [
+  1,
+  "2e59ad0111b4e8bb"
+ ],
+ "items.departments": [
+  0,
+  "e3b0c44298fc1c14"
+ ],
+ "items.employees": [
+  35,
+  "d8118886db1f9226"
+ ],
+ "items.rt_972137": [
+  0,
+  "e3b0c44298fc1c14"
+ ],
+ "items.runtime_notes": [
+  3,
+  "111a21656b7d344c"
+ ],
+ "items.stock_config": [
+  34,
+  "aa8eebc0dc92a015"
+ ],
+ "items.typed_972137": [
+  1,
+  "59b79d1b0b31bd44"
+ ],
+ "items.users": [
+  20,
+  "dc6c99d9092c682b"
+ ],
+ "logs.aggregated": [
+  4,
+  "a069961554ba6d01"
+ ],
+ "logs.auth": [
+  117,
+  "e48a323a234990e7"
+ ],
+ "logs.dashboard": [
+  3,
+  "07b9e59427e42bac"
+ ],
+ "logs.items_data": [
+  707,
+  "50348a7151f01d60"
+ ],
+ "logs.items_status": [
+  100,
+  "f90f96f9eff8b24b"
+ ],
+ "logs.maintenance": [
+  2,
+  "08fad5c711021c7c"
+ ],
+ "logs.mutations": [
+  432,
+  "d7913758a211caf0"
+ ],
+ "logs.notifications": [
+  102,
+  "26bd6ef3b5f67b56"
+ ],
+ "logs.plan_972137": [
+  4,
+  "5410c32d7cf8d25b"
+ ],
+ "logs.plan_b11c4c": [
+  2,
+  "ed7414b1351dbe96"
+ ],
+ "logs.plan_f97d36": [
+  2,
+  "3ccf8958ecc830f8"
+ ],
+ "logs.purchase": [
+  35,
+  "3e5fe3a4abc5af47"
+ ],
+ "logs.sales": [
+  14,
+  "fc5e5f55d6ed036f"
+ ],
+ "logs.savedata": [
+  0,
+  "e3b0c44298fc1c14"
+ ],
+ "logs.stock_databank": [
+  2,
+  "639cbb621f348604"
+ ],
+ "logs.stocks_verification": [
+  14,
+  "a3d124704b053525"
+ ],
+ "logs.trade_unique_item": [
+  65,
+  "af041d2e56a9d078"
+ ],
+ "logs.trade_unique_item_archive": [
+  2,
+  "ee60c6fbd6c40145"
+ ],
+ "primitive_app.schema_history": [
+  2,
+  "bc604756ad7ba60e"
+ ],
+ "reg.aggregate_registry": [
+  1,
+  "7166c9448c85d66d"
+ ],
+ "reg.deploy_state": [
+  2,
+  "f7cc85b5b83b5b5a"
+ ],
+ "reg.dto_registry": [
+  3,
+  "15ad5a424fadc534"
+ ],
+ "reg.enum_registry": [
+  9,
+  "c0ae04be88b6700b"
+ ],
+ "reg.registry_history": [
+  42,
+  "b92b1aa0c3778478"
+ ],
+ "reg.table_registry": [
+  25,
+  "33ba78032e9f8cc5"
+ ],
+ "physical": "7c5342dbcc29a3e3",
+ "indexes": "9f1b52a385f8805f"
+}

@@ -1,0 +1,43 @@
+{
+ "target": "http://127.0.0.1:8111",
+ "run": "f802db",
+ "results": [
+  {
+   "tc": "REDEPLOY-FINAL-CODE",
+   "title": "Release 1 -> 2 with the final image",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "starts from the state before the real update",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "plan and apply succeed",
+     "observed": "migrate --apply: release 2 (d26dd56a-90cd-4594-a5b5-c7a8dc1e91e5) 2.sql\nmigrate --apply: the database is at release 2.\n",
+     "ok": true
+    },
+    {
+     "check": "same result as the real update (schema_history holds the time)",
+     "observed": "{'primitive_app.schema_history'}",
+     "ok": true
+    },
+    {
+     "check": "the final API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "three registry changes applied",
+     "observed": "[{'action': 'insert', 'entity': \"enum 'department_kind'\", 'fields': []}, {'action': 'update', 'entity': \"table 'employees'\", 'fields': ['columns.department']}, {'action': 'insert', 'entity': \"table 'departments'\", 'fields': []}]",
+     "ok": true
+    },
+    {
+     "check": "runtime rows kept",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

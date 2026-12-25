@@ -1,0 +1,48 @@
+{
+ "target": "http://127.0.0.1:8102",
+ "run": "18b51d",
+ "results": [
+  {
+   "tc": "TC-BA-04-12",
+   "title": "enum value removal used by a runtime column",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('runtime_kind',)",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.runtime_kind: existing rows hold a value that is removed from the enum 'department_kind'\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "no row value is printed",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.runtime_kind: existing rows hold a value that is removed from the enum 'department_kind'\n",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

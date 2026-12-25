@@ -1,0 +1,60 @@
+{
+ "target": "http://127.0.0.1:8102",
+ "run": "5ea4f1",
+ "results": [
+  {
+   "tc": "TC-BA-04-10",
+   "title": "physical runtime change of an Editor column, then renamed back",
+   "status": "fail",
+   "observations": [
+    {
+     "check": "exception",
+     "observed": "et(f'/api/admin/registry/tables/{t}').j['data']; r = a.patch(f'/api/admin/registry/tables/{t}', data={'columns': f([dict(x) for x in cur['columns']])}); assert r.s == 200, (r, r.j); return r\n                                                                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"E:\\User\\AppEditer\\pae-step6-r4\\tests\\conflict_test.py\", line 67, in <lambda>\n    assert s.old() is True; columns(admin(s), EMP, lambda k_: change(k_, 'kana', name='kana_renamed')); s.down(); before = s.q('SELECT uuid, kana_renamed k FROM items.employees ORDER BY 1'); refused(c, s, 'kana'); columns(admin(s), EMP, lambda k_: change(k_, 'kana_renamed', name='kana')); s.down()\n                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: change() got multiple values for argument 'name'\n",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-12",
+   "title": "enum value removal used by a runtime column",
+   "status": "fail",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('runtime_kind',)",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: the check failed: Npgsql.PostgresException: operator does not exist: text[] <@ text\n",
+     "ok": false
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "no row value is printed",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: the check failed: Npgsql.PostgresException: operator does not exist: text[] <@ text\n",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

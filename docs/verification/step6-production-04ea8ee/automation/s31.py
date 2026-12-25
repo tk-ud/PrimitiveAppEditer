@@ -1,0 +1,5 @@
+exec(open('lib.py', encoding='utf-8').read()); exec(open('lib2.py', encoding='utf-8').read())
+set_prop('Name', 'Seed Employee'); set_prop('Current Status', 'Active'); set_prop('Created At', '2026-12-25T09:00'); save(); print(props2()); shot('16-raw-data-saved'); print(editor_text()[:400])
+open_raw('Stock Config'); editor_click('editor.grid.add-row'); time.sleep(.8); print(props2())
+for a, b in (('Product Id', 'SEED-001'), ('Name', 'Seed Product'), ('Current', '10'), ('Current Status', 'Active'), ('Created At', '2026-12-25T09:00')): set_prop(a, b)
+print(props2()); print(page.evaluate("() => [...document.querySelectorAll('.part.auxiliarybar [data-pae-marker=\"inspector.property.control\"]')].map(e=>e.tagName+' '+e.type+' '+e.title).join('\\n')")); print(inline_messages(), 'save disabled', page.locator('.part.auxiliarybar [data-pae-marker="inspector.action.save"]').first.is_disabled()); shot('16b-stock-config-row')
