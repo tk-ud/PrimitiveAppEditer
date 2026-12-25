@@ -140,6 +140,8 @@ export interface IInspectorBindingCandidates {
 	/** Row Selection only: the columns of the Selected Row's table (Persistent Address `column_uuid`). */
 	readonly columns: readonly (IInspectorCandidate & { readonly writable: boolean })[];
 	readonly executionKinds: readonly string[];
+	/** Options of `execution.contexts` (`frontend | backend`). */
+	readonly executionContexts: readonly string[];
 	readonly sources: readonly string[];
 	readonly merges: readonly string[];
 }
@@ -293,6 +295,11 @@ export interface IFunctionBindingInitial {
 	/** Explicit Persistent Address (used when the Selection is not a Row). */
 	readonly target?: IFunctionBindingAddress;
 	readonly execution?: string;
+	/**
+	 * `execution.contexts` selected in the creation form (Editor UI 11 Execution Context). Absent or no selection creates
+	 * the binding unspecified: no default is assigned and an empty set is never stored.
+	 */
+	readonly contexts?: readonly string[];
 	readonly merge?: string;
 	readonly inputs?: Readonly<Record<string, IFunctionBindingArgument>>;
 	readonly parameters?: Readonly<Record<string, IFunctionBindingArgument>>;
@@ -827,6 +834,7 @@ export class RegistryDrivenInspector {
 			producers: Object.freeze(context.functionBindings.map(entry => Object.freeze({ uuid: entry.uuid, label: functionBindingCandidateLabel(entry, context) }))),
 			columns: Object.freeze(table ? [...table.columns].sort(compareTableRegistryOrder).map(column => Object.freeze({ uuid: column.uuid, label: getRegistryDisplayText(column), writable: column.writable })) : []),
 			executionKinds: functionBindingExecutionKinds,
+			executionContexts: functionBindingExecutionContexts,
 			sources: functionBindingSources,
 			merges: compositions,
 		});
@@ -1171,7 +1179,7 @@ export class RegistryDrivenInspector {
 			index: nextIndex,
 			function: { uuid: definition.uuid },
 			constructor: initial.constructor_ ?? {},
-			execution: { kind: execution },
+			execution: initial.contexts?.length ? { kind: execution, contexts: initial.contexts } : { kind: execution },
 			inputs: initial.inputs ?? {},
 			parameters,
 			target: { address, merge: { kind: initial.merge ?? 'overwrite' } },

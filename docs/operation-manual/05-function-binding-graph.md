@@ -55,10 +55,10 @@
 | 項目 | 内容 |
 | --- | --- |
 | 操作手順 | 1. Data Grid で行を選択。2. `Bindings` の `+`。3. `Binding` で Function (例 `linear`) を選ぶ。4. `Target` (その Table の writable 列)、`Execution`、`Merge` を選ぶ。5. 引数ごとに source と値を指定する (例 `x` = `input`, `x key` = `boost` / `a` = `constant`, `a value` = `1` / `b` = `constant`, `b value` = `0`)。6. 保存アイコン (`Save Binding`) をクリック。 |
-| 入力項目・選択肢 | Target: writable 列。Execution: `tick` / `event` / `input`。Merge: `overwrite` / `overlay`。引数ごとの source と、source に応じた値欄 (確認できたもの: `constant` → `<引数> value`、`state` → `<引数> column`、`input` → `<引数> key`)。 |
+| 入力項目・選択肢 | Target: writable 列。Execution: `tick` / `event` / `input`。Execution Context: `frontend` / `backend` の複数選択 (初期状態は未指定。自動テストで確認。実機では未再確認で、上の画像は追加前のもの)。Merge: `overwrite` / `overlay`。引数ごとの source と、source に応じた値欄 (確認できたもの: `constant` → `<引数> value`、`state` → `<引数> column`、`input` → `<引数> key`)。 |
 | 操作結果・状態変化 | Binding が保存され、一覧に `linear → Player > Level (Lv)` のように追加される。`input` source の key は Functions View の `Input` に現れる ([F-04](#f-04-functions-view-と-input-discovery))。 |
 | 他機能との関係 | Function Graph の Node になる ([F-05](#f-05-function-graph))。Debug Viewer の Runtime Load 対象 ([V-01](07-debug-viewer-runtime.md#v-01-debug-viewer-を開く))。 |
-| 操作上の制約 | `function_output` を source にした引数は、Dependency を保存するまで Load / Build で拒否される ([F-05](#f-05-function-graph))。 |
+| 操作上の制約 | `function_output` を source にした引数は、Dependency を保存するまで Load / Build で拒否される ([F-05](#f-05-function-graph))。Execution Context が未指定のままでも保存でき Preview で実行できるが、Build では拒否される (フォーム内に説明を表示)。既定値は設定されない。 |
 | 設計資料 | DOC `App Editer.md` §19 Function Binding, §21 Target Merge / `Editor UI.md` §5, §11 |
 | 実装 | SRC `browser/primitiveAppEditorInspectorBinding.ts`, `common/functionBinding.ts` |
 
