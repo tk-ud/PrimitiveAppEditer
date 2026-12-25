@@ -124,10 +124,13 @@ namespace PrimitiveAppEditor.RuntimeLibrary
 		/// <summary>
 		/// Merges the outputs written to one Target, in Execution Plan order, starting at the Base State: each output applies
 		/// its own binding's policy. A json Target accepts overwrite only; a non-finite result (additive overflow) is rejected.
+		/// A null or absent Base State is accepted when the first output is overwrite, and stays null without outputs; a first
+		/// overlay rejects it. Null is never replaced by a default.
 		/// </summary>
 		public static JsonNode? MergeTarget(string kind, bool basePresent, JsonNode? baseValue, IReadOnlyList<RuntimeMergeOutput> outputs, string where)
 		{
-			var state = NormalizeValue(kind, basePresent, baseValue, $"{where} base");
+			var baseUnused = (!basePresent || baseValue is null) && (outputs.Count == 0 || outputs[0].Merge == "overwrite");
+			var state = baseUnused ? null : NormalizeValue(kind, basePresent, baseValue, $"{where} base");
 			for (var i = 0; i < outputs.Count; i++)
 			{
 				var output = outputs[i];

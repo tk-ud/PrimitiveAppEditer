@@ -200,7 +200,7 @@ suite('Primitive App Editor - Runtime Conformance Vectors (Editor Runtime runner
 	test('the vectors cover every required case of 22. Runtime Conformance', () => {
 		assert.deepStrictEqual(uncoveredRuntimeConformanceCases(vectors.map(vector => vector.raw as IRuntimeConformanceVectorFile)), []);
 		// order 3 + trigger 6 + source 7 + merge 8 + reject 2 + persistence 4 + load-reject 3.
-		assert.strictEqual(runtimeConformanceRequiredCases.length, 33);
+		assert.strictEqual(runtimeConformanceRequiredCases.length, 45);
 		assert.strictEqual(new Set(runtimeConformanceRequiredCases).size, runtimeConformanceRequiredCases.length, 'required case ids are unique');
 	});
 

@@ -120,9 +120,12 @@ export interface IRuntimeMergeOutput {
 /**
  * Merges the outputs written to one Target, in Execution Plan order, starting at the Base State: each output applies
  * its own binding's policy. A json Target accepts overwrite only; a non-finite result (additive overflow) is rejected.
+ * A null or absent Base State is accepted when the first output is overwrite, and stays null without outputs; a first
+ * overlay rejects it. Null is never replaced by a default.
  */
 export function mergeTarget(kind: RuntimeValueKind, base: unknown, outputs: readonly IRuntimeMergeOutput[], where: string): unknown {
-	let state = normalizeValue(kind, base, `${where} base`);
+	const baseUnused = (base === null || base === undefined) && (outputs.length === 0 || outputs[0].merge === 'overwrite');
+	let state = baseUnused ? null : normalizeValue(kind, base, `${where} base`);
 	outputs.forEach((output, i) => {
 		if (kind === 'json' && output.merge === 'overlay') {
 			throw frameReject(`${where} output[${i}]: a json Target accepts merge.kind overwrite only`);

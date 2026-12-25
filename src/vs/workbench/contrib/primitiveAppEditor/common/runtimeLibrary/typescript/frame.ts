@@ -269,10 +269,7 @@ export function executeFrame(memory: IRuntimeMemory, plan: readonly IRuntimePlan
 			throw frameReject(`binding '${step.binding.uuid}': target ${key}: bindings write different value kinds ('${existing.kind}' and '${kind}')`, [step.binding.uuid]);
 		}
 		if (!existing) {
-			// An all-overwrite Target does not depend on its Base State, so an unset one is not a failure.
-			const overwriteOnly = contributing.every(other => keyOf(other.binding.target.address) !== key || other.binding.target.merge.kind === 'overwrite');
-			const base = step.target.get();
-			targets.set(key, { kind, base: overwriteOnly && base === undefined ? contributions.get(step.binding.uuid) : base, address: step.binding.target.address, handle: step.target, outputs: [] });
+			targets.set(key, { kind, base: step.target.get(), address: step.binding.target.address, handle: step.target, outputs: [] });
 		}
 		targets.get(key)!.outputs.push({ merge: step.binding.target.merge.kind, value: contributions.get(step.binding.uuid) });
 	}

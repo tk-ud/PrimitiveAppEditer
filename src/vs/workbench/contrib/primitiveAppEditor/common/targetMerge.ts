@@ -202,6 +202,10 @@ export interface ITargetMergeOutput {
  * the given (Execution Plan) order to the running state starting at the Base State, with its own policy:
  * `overwrite` replaces the state, `overlay` normalizes and applies the Type Merge of the value kind.
  * No output leaves the Base State. Non-finite results (an additive overflow) are rejected.
+ *
+ * Null Base State: `overwrite` does not depend on the value it replaces, so a null or absent Base State is accepted when
+ * the first output is `overwrite`, and stays null without outputs. A first `overlay` rejects it; null is never replaced
+ * by a default.
  */
 export function mergeTargetOutputs(
 	kind: TargetMergeValueKind,
@@ -209,7 +213,8 @@ export function mergeTargetOutputs(
 	outputs: readonly ITargetMergeOutput[],
 	where = 'target',
 ): TargetMergeValue {
-	let state = normalizeTargetMergeValue(kind, base, `${where} base`);
+	const baseUnused = (base === null || base === undefined) && (outputs.length === 0 || outputs[0].merge === Composition.Overwrite);
+	let state: TargetMergeValue = baseUnused ? null : normalizeTargetMergeValue(kind, base, `${where} base`);
 	outputs.forEach((output, i) => {
 		if (output.merge !== Composition.Overwrite && output.merge !== Composition.Overlay) {
 			throw new TargetMergeError(`${where} output[${i}]: merge.kind must be one of overwrite | overlay`);

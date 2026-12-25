@@ -49,7 +49,7 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 	contracts: Object.freeze([
 		contract('function-contract', '1.0.0', ['primitiveLibrary/contract.json', 'primitiveLibrary/vectors/']),
 		// The Runtime Contract has no contract.ts: its data are the Runtime Conformance Vectors.
-		contract('runtime-contract', '1.0.0', ['runtimeLibrary/vectors/']),
+		contract('runtime-contract', '1.1.0', ['runtimeLibrary/vectors/']),
 		contract('renderer-contract', '1.0.0', ['rendererLibrary/contract.json', 'rendererLibrary/vectors/']),
 		// The Persistence Host Conformance Vectors are part of host-contract (Host Storage Library 4.).
 		contract('host-contract', '1.0.0', ['hostLibrary/contract.json', 'hostLibrary/vectors/', 'runtimeLibrary/persistence-vectors/']),
@@ -69,12 +69,12 @@ export const libraryReleaseRegistry: ILibraryReleaseRegistry = Object.freeze({
 			implements: { contract: 'function-contract', version: '1.0.0' }, depends_on: {}, resource: 'primitiveLibrary/dart',
 		}),
 		library({
-			id: 'runtime-typescript', kind: 'runtime', language: 'typescript', version: '1.0.0',
-			implements: { contract: 'runtime-contract', version: '1.0.0' }, depends_on: { 'primitive-typescript': '^1.0.0' }, resource: 'runtimeLibrary/typescript',
+			id: 'runtime-typescript', kind: 'runtime', language: 'typescript', version: '1.1.0',
+			implements: { contract: 'runtime-contract', version: '1.1.0' }, depends_on: { 'primitive-typescript': '^1.0.0' }, resource: 'runtimeLibrary/typescript',
 		}),
 		library({
-			id: 'runtime-csharp', kind: 'runtime', language: 'csharp', version: '1.0.0',
-			implements: { contract: 'runtime-contract', version: '1.0.0' }, depends_on: { 'primitive-csharp': '^1.0.0' }, resource: 'runtimeLibrary/csharp',
+			id: 'runtime-csharp', kind: 'runtime', language: 'csharp', version: '1.1.0',
+			implements: { contract: 'runtime-contract', version: '1.1.0' }, depends_on: { 'primitive-csharp': '^1.0.0' }, resource: 'runtimeLibrary/csharp',
 		}),
 		library({
 			id: 'renderer-projection-typescript', kind: 'renderer', language: 'typescript', version: '1.0.0',

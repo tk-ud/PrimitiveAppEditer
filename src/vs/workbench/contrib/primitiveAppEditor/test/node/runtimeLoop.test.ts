@@ -185,6 +185,27 @@ suite('Primitive App Editor - runtime execution loop on project.sqlite', () => {
 		assert.strictEqual(state.entities.get(ROW)!.properties.get(FATIGUE), 3);
 	});
 
+	test('Null Base State: a null Raw Data value is overwritten without an initial value; a first overlay rejects the frame', async () => {
+		const { storage, bindings } = await open();
+		await storage.database.run('UPDATE "items__player" SET "fatigue" = NULL');
+		await bindings.insert({ ...binding(D, 0, { x: { source: 'input', key: 'add' } }), execution: { kind: 'input' }, target: { address, merge: { kind: 'overlay' } } });
+		await bindings.insert({ ...binding(A, 1, { x: { source: 'input', key: 'set' } }), execution: { kind: 'input' } });
+		const { state, plan } = await loadRuntimeExecutionPlan(storage.database, catalog);
+		const loop = new RuntimeLoop(state, plan);
+		const fatigue = () => state.entities.get(ROW)!.properties.get(FATIGUE);
+
+		assert.strictEqual(fatigue() ?? null, null);
+		loop.step({ time: 1, progress: 0 });
+		assert.strictEqual(fatigue() ?? null, null);
+		assert.throws(() => loop.step({ time: 2, progress: 0, input: { add: 3 } }), /base: double must be a finite number/);
+		assert.throws(() => loop.step({ time: 2, progress: 0, input: { add: 3, set: 2 } }), /base: double must be a finite number/);
+		assert.deepStrictEqual([fatigue() ?? null, state.time], [null, 1]);
+		loop.step({ time: 2, progress: 0, input: { set: 2 } });
+		assert.strictEqual(fatigue(), 2);
+		loop.step({ time: 3, progress: 0, input: { add: 3 } });
+		assert.strictEqual(fatigue(), 5);
+	});
+
 	test('a rejected frame leaves the Runtime State unchanged', async () => {
 		const { storage, bindings } = await open();
 		await bindings.insert(binding(A, 0, { x: { source: 'time' } }));

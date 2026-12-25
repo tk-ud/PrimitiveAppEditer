@@ -6,7 +6,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { onUnexpectedError } from '../../../../base/common/errors.js';
-import { Composition } from './authority.js';
 import { IPersistencePrimitiveRequest, PersistenceOperation, persistenceOperationOf } from './functionPrimitive.js';
 import { FunctionBindingExecutionKind, FunctionBindingSource, IFunctionBindingArgument, IFunctionBindingEntry } from './functionBinding.js';
 import { IRuntimeExecutionPlanStep } from './runtimeExecutionPlan.js';
@@ -309,10 +308,7 @@ export function executeRuntimeFrame(
 			throw new RuntimeLoopError(`binding '${step.binding.uuid}': target ${key}: bindings write different value kinds ('${existing.kind}' and '${kind}')`);
 		}
 		if (!existing) {
-			// An all-overwrite Target does not depend on its Base State, so an unset one is not a failure.
-			const overwriteOnly = contributing.every(other => targetMergeKey(other.binding.target.address) !== key || other.binding.target.merge.kind === Composition.Overwrite);
-			const base = step.handles.target.get();
-			targets.set(key, { kind, base: overwriteOnly && base === undefined ? contributions.get(step.binding.uuid) : base });
+			targets.set(key, { kind, base: step.handles.target.get() });
 		}
 	}
 
