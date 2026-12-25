@@ -3,6 +3,7 @@
  *  Specification SSOT: docs/primitive-app-editor/App Editer.md (30. Function / Program Scan)
  *--------------------------------------------------------------------------------------------*/
 
+import { VSBuffer } from '../../../../base/common/buffer.js';
 import { basename, joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
@@ -127,6 +128,13 @@ export interface IFunctionDeclarationDiagnostic {
 	readonly name?: string;
 	readonly reason: FunctionDeclarationRejectReason;
 	readonly message: string;
+	/** Set when no content was scanned: the file is `empty` (0 byte) or `unreadable`. */
+	readonly noContent?: 'empty' | 'unreadable';
+}
+
+/** A newly created Declaration that is still empty (0 byte): not filled in and not registered. Information, not a rejection. */
+export interface IFunctionDeclarationNotice {
+	readonly source: string;
 }
 
 const declarationFields = new Set(['name', 'label', 'executor', 'input', 'constructor', 'parameters', 'output']);
@@ -248,6 +256,11 @@ export function validateFunctionDeclarations(parsed: readonly (IFunctionDeclarat
 	return Object.freeze({ declarations: Object.freeze(declarations), diagnostics: Object.freeze(diagnostics) });
 }
 
+/** `function_registry.source` of a Declaration: its Working Directory relative path. */
+function functionDeclarationSource(functionsDirectory: URI, program: IFunctionProgram): string {
+	return `${basename(functionsDirectory)}/${program.path}`;
+}
+
 /**
  * Declaration Parse of every discovered `*.function.json` Program. `source` = `<functions directory name>/<path>`
  * (Working Directory relative). An unreadable Declaration is a per-Declaration diagnostic, never a Scan failure.
@@ -257,20 +270,78 @@ export async function readFunctionDeclarations(
 	functionsDirectory: URI,
 	programs: readonly IFunctionProgram[],
 ): Promise<readonly (IFunctionDeclaration | IFunctionDeclarationDiagnostic)[]> {
-	const prefix = basename(functionsDirectory);
 	const parsed: (IFunctionDeclaration | IFunctionDeclarationDiagnostic)[] = [];
 	for (const program of programs.filter(isFunctionDeclarationProgram)) {
-		const source = `${prefix}/${program.path}`;
-		let text: string;
+		const source = functionDeclarationSource(functionsDirectory, program);
+		let content: VSBuffer;
 		try {
-			text = (await fileService.readFile(program.resource)).value.toString();
+			content = (await fileService.readFile(program.resource)).value;
 		} catch (error) {
-			parsed.push(rejectDeclaration(source, FunctionDeclarationRejectReason.Invalid, `${source}: Declaration cannot be read (${error instanceof Error ? error.message : String(error)})`));
+			const diagnostic = rejectDeclaration(source, FunctionDeclarationRejectReason.Invalid, `${source}: Declaration cannot be read (${error instanceof Error ? error.message : String(error)})`);
+			parsed.push(Object.freeze({ ...diagnostic, noContent: 'unreadable' }));
 			continue;
 		}
-		parsed.push(parseFunctionDeclaration(source, text));
+		const declaration = parseFunctionDeclaration(source, content.toString());
+		parsed.push(content.byteLength === 0 && isFunctionDeclarationDiagnostic(declaration) ? Object.freeze({ ...declaration, noContent: 'empty' }) : declaration);
 	}
 	return Object.freeze(parsed);
+}
+
+/** What the Function Scans since Project Open know about one Declaration file. */
+export const enum FunctionDeclarationHistory {
+	/** The file existed at the Project Open scan. */
+	ExistedAtOpen = 'existedAtOpen',
+	/** Discovered after Project Open and empty ever since; its notice has been given. */
+	Noticed = 'noticed',
+	/** Discovered after Project Open; it had content, or function_registry has an entry of its `source`. */
+	Used = 'used',
+}
+
+/** Declaration `source` -> its history. Held by the scan result only: never persisted, and new on every Project Open. */
+export type FunctionDeclarationHistories = ReadonlyMap<string, FunctionDeclarationHistory>;
+
+export interface IFunctionDeclarationClassification {
+	readonly diagnostics: readonly IFunctionDeclarationDiagnostic[];
+	readonly notices: readonly IFunctionDeclarationNotice[];
+	readonly histories: FunctionDeclarationHistories;
+}
+
+/**
+ * Newly created empty Declaration: a 0 byte file first discovered after Project Open, never scanned with content and
+ * without a function_registry entry of its `source` (`registeredSources`) is a notice, given once, instead of a
+ * diagnostic. Every other diagnostic is kept. `previous` is absent for the Project Open scan, where every file is an
+ * existing one. The history of a file created after Project Open ends when the file is gone.
+ */
+export function classifyFunctionDeclarations(
+	sources: readonly string[],
+	diagnostics: readonly IFunctionDeclarationDiagnostic[],
+	registeredSources: ReadonlySet<string>,
+	previous: FunctionDeclarationHistories | undefined,
+): IFunctionDeclarationClassification {
+	const noContent = new Map(diagnostics.filter(diagnostic => diagnostic.noContent).map(diagnostic => [diagnostic.source, diagnostic.noContent]));
+	const histories = new Map([...previous ?? []].filter(([, history]) => history === FunctionDeclarationHistory.ExistedAtOpen));
+	const notices: IFunctionDeclarationNotice[] = [];
+	for (const source of sources) {
+		const history = previous ? previous.get(source) : FunctionDeclarationHistory.ExistedAtOpen;
+		if (history === FunctionDeclarationHistory.ExistedAtOpen || history === FunctionDeclarationHistory.Used) {
+			histories.set(source, history);
+		} else if (registeredSources.has(source) || !noContent.has(source)) {
+			histories.set(source, FunctionDeclarationHistory.Used);
+		} else if (noContent.get(source) === 'empty') {
+			histories.set(source, FunctionDeclarationHistory.Noticed);
+			if (history === undefined) {
+				notices.push(Object.freeze({ source }));
+			}
+		} else if (history !== undefined) {
+			// Unreadable: nothing was learned about the content.
+			histories.set(source, history);
+		}
+	}
+	return Object.freeze({
+		diagnostics: Object.freeze(diagnostics.filter(diagnostic => diagnostic.noContent !== 'empty' || histories.get(diagnostic.source) !== FunctionDeclarationHistory.Noticed)),
+		notices: Object.freeze(notices),
+		histories,
+	});
 }
 
 /** Outcome of function_registry Register (one Registry Service transaction). */
@@ -319,6 +390,10 @@ export interface IFunctionScanResult {
 	readonly declarations: readonly IFunctionDeclaration[];
 	/** Per-Declaration diagnostics of rejected Declarations (Build Log). */
 	readonly diagnostics: readonly IFunctionDeclarationDiagnostic[];
+	/** Newly created Declarations that are still empty, each reported by one scan only (Build Log, Info). */
+	readonly notices: readonly IFunctionDeclarationNotice[];
+	/** Passed to the next scan of the same open Project ({@link classifyFunctionDeclarations}). */
+	readonly histories: FunctionDeclarationHistories;
 	/** function_registry Register outcome; absent when the scan ran without a registrar. */
 	readonly registration: IFunctionDeclarationRegistration | undefined;
 	readonly resolutions: readonly IFunctionExecutorResolution[];
@@ -328,7 +403,8 @@ export interface IFunctionScanResult {
  * Runs Directory Scan -> Program Discovery -> Declaration Parse -> Executor Resolve -> function_registry Register
  * (`register`, one Registry Service transaction) -> function_registry Validate. `entries` (or a loader) is read
  * after registration, so the validated Registry includes the registered Declarations. Rejected Declarations are
- * reported in `diagnostics` and never fail the scan; a Registry that fails Validate still rejects.
+ * reported in `diagnostics` and never fail the scan; a Registry that fails Validate still rejects. `previous` is the
+ * `histories` of the last scan of the open Project, absent for the Project Open scan.
  */
 export async function scanFunctions(
 	fileService: IFileService,
@@ -336,6 +412,7 @@ export async function scanFunctions(
 	entries: readonly IFunctionRegistryEntry[] | (() => Promise<readonly IFunctionRegistryEntry[]>),
 	catalog: IFunctionExecutorCatalog,
 	register?: FunctionDeclarationRegistrar,
+	previous?: FunctionDeclarationHistories,
 ): Promise<IFunctionScanResult> {
 	const programs = await discoverFunctionPrograms(fileService, functionsDirectory);
 	const validation = validateFunctionDeclarations(await readFunctionDeclarations(fileService, functionsDirectory, programs), catalog);
@@ -343,10 +420,18 @@ export async function scanFunctions(
 	const rejected = new Set(registration?.diagnostics.map(diagnostic => JSON.stringify([diagnostic.source, diagnostic.name])) ?? []);
 	const declarations = validation.declarations.filter(declaration => !rejected.has(JSON.stringify([declaration.source, declaration.name])));
 	const resolutions = resolveFunctionExecutors(typeof entries === 'function' ? await entries() : entries, catalog);
+	const { diagnostics, notices, histories } = classifyFunctionDeclarations(
+		programs.filter(isFunctionDeclarationProgram).map(program => functionDeclarationSource(functionsDirectory, program)),
+		[...validation.diagnostics, ...registration?.diagnostics ?? []],
+		new Set(resolutions.flatMap(({ entry }) => entry.source ?? [])),
+		previous,
+	);
 	return Object.freeze({
 		programs,
 		declarations: Object.freeze(declarations),
-		diagnostics: Object.freeze([...validation.diagnostics, ...registration?.diagnostics ?? []]),
+		diagnostics,
+		notices,
+		histories,
 		registration,
 		resolutions,
 	});

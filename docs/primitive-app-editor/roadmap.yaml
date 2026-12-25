@@ -6729,8 +6729,16 @@ section:
               - "§14 function_registry"
         depends_on:
           - "function.declaration-scan-registration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/functionProgramScan.ts: readFunctionDeclarations marks 0 byte / unreadable files; classifyFunctionDeclarations turns the diagnostic of a 0 byte Declaration discovered after Project Open, never scanned with content and without a function_registry entry of its source into one notice (IFunctionScanResult.notices); the per-file history (IFunctionScanResult.histories) is held in memory by the scan result only. Reject rules, registration and Build Validation unchanged"
+          - "common/projectOpenSession.ts: rescanFunctions passes the histories of the previous scan; every Project Open starts over. browser/primitiveAppEditorService.ts: a notice is a Build Log Info entry, a rejected Declaration keeps its Warning"
+          - "Unit tests test/common/functionProgramScan.test.ts: empty at Project Open, new empty, whitespace only, incomplete JSON, one notice over repeated Scans, content saved afterwards registrable or rejected, emptied after content, deleted and created again, existing function_registry entry, unreadable file"
+          - "Integration test test/node/functionDeclarationScan.test.ts (real file system and project.sqlite): notice, no registration, reopen, registration of the saved content, empty file of a registered source"
+          - "Service test test/browser/primitiveAppEditorRuntimeOutput.test.ts: Info severity given once, Warning for an invalid Declaration"
+          - "Verified: test/common 679 passing, test/node 475 passing (Node 24.24.0), test/browser 77 passing (Chromium); eslint of the changed TypeScript, hygiene, layersChecker and operation manual check without findings; tsc reports no error in primitiveAppEditor"
+          - "docs/operation-manual/12-application-code.md C-02 describes the notice"
+          - "No earlier producer bundle required an integration fix beyond passing the scan history in the Function Scan of function.declaration-scan-registration"
         remaining: []
 
       - id: "tooling.gui-fixtures-step6-production-04ea8ee"

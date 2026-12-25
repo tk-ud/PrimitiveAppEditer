@@ -14,8 +14,11 @@ import { FileService } from '../../../../../platform/files/common/fileService.js
 import { InMemoryFileSystemProvider } from '../../../../../platform/files/common/inMemoryFilesystemProvider.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import {
+	classifyFunctionDeclarations,
 	createFunctionScanStep,
 	discoverFunctionPrograms,
+	FunctionDeclarationHistories,
+	FunctionDeclarationHistory,
 	FunctionDeclarationRejectReason,
 	IFunctionDeclaration,
 	IFunctionDeclarationDiagnostic,
@@ -26,7 +29,7 @@ import {
 	scanFunctions,
 	validateFunctionDeclarations,
 } from '../../common/functionProgramScan.js';
-import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
+import { createFunctionRegistryEntry, IFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../common/functionPrimitive.js';
 import { openProjectDirectory, ProjectOpenPhase, ProjectOpenStatus } from '../../common/projectDirectory.js';
 
@@ -204,5 +207,70 @@ suite('Primitive App Editor - Function / Program Scan (30. Function / Program Sc
 		const unregistered = await scanFunctions(fileService, functions, [linearEntry()], createFunctionPrimitiveExecutorCatalog());
 		assert.strictEqual(unregistered.registration, undefined);
 		assert.deepStrictEqual(unregistered.declarations.map(declaration => declaration.name), ['linear']);
+	});
+
+	test('a newly created empty Declaration is one notice; every other invalid Declaration stays a diagnostic (function.declaration-new-file-notice)', async () => {
+		const fileService = createFileService();
+		const functions = joinPath(root, 'functions');
+		const write = (name: string, content: string) => fileService.writeFile(joinPath(functions, name), VSBuffer.fromString(content));
+		let histories: FunctionDeclarationHistories | undefined;
+		let entries: IFunctionRegistryEntry[] = [];
+		const scan = async () => {
+			const result = await scanFunctions(fileService, functions, entries, createFunctionPrimitiveExecutorCatalog(), undefined, histories);
+			histories = result.histories;
+			return { notices: result.notices.map(notice => notice.source), rejected: result.diagnostics.map(diagnostic => diagnostic.source), valid: result.declarations.map(declaration => declaration.source) };
+		};
+		const valid = JSON.stringify({
+			name: 'speed', executor: 'Linear', input: [{ name: 'x', kind: 'double' }], constructor: [{ name: 'subtract_b', kind: 'bool' }],
+			parameters: [{ name: 'a', kind: 'double' }, { name: 'b', kind: 'double' }], output: { kind: 'double' },
+		});
+
+		await write('open.function.json', '');
+		assert.deepStrictEqual(await scan(), { notices: [], rejected: ['functions/open.function.json'], valid: [] }, 'empty at Project Open');
+
+		await write('new.function.json', '');
+		await write('sub/other.function.json', '');
+		await write('blank.function.json', ' \n');
+		await write('partial.function.json', '{ "name": ');
+		await write('app.ts', '');
+		const warned = ['functions/blank.function.json', 'functions/open.function.json', 'functions/partial.function.json'];
+		assert.deepStrictEqual(await scan(), { notices: ['functions/new.function.json', 'functions/sub/other.function.json'], rejected: warned, valid: [] });
+		assert.deepStrictEqual(await scan(), { notices: [], rejected: warned, valid: [] }, 'the notice is given once and never becomes a warning');
+
+		// Content saved afterwards: the normal scan registers or rejects it.
+		await write('new.function.json', valid);
+		await write('sub/other.function.json', '{');
+		assert.deepStrictEqual(await scan(), { notices: [], rejected: [...warned, 'functions/sub/other.function.json'], valid: ['functions/new.function.json'] });
+
+		// Emptied after it had content.
+		await write('new.function.json', '');
+		await write('blank.function.json', '');
+		assert.deepStrictEqual((await scan()).notices, []);
+		assert.deepStrictEqual((await scan()).rejected, ['functions/blank.function.json', 'functions/new.function.json', 'functions/open.function.json', 'functions/partial.function.json', 'functions/sub/other.function.json']);
+
+		// A file of Project Open stays one when it is deleted and created again; a later file starts over.
+		for (const name of ['open', 'new', 'blank', 'partial', 'sub/other']) {
+			await fileService.del(joinPath(functions, `${name}.function.json`));
+		}
+		assert.deepStrictEqual(await scan(), { notices: [], rejected: [], valid: [] });
+		await write('open.function.json', '');
+		await write('new.function.json', '');
+		assert.deepStrictEqual(await scan(), { notices: ['functions/new.function.json'], rejected: ['functions/open.function.json'], valid: [] });
+
+		// function_registry has an entry of the source.
+		entries = [createFunctionRegistryEntry({ ...linearEntry(), source: 'functions/registered.function.json' })];
+		await write('registered.function.json', '');
+		assert.deepStrictEqual(await scan(), { notices: [], rejected: ['functions/open.function.json', 'functions/registered.function.json'], valid: [] });
+	});
+
+	test('an unreadable new Declaration stays a diagnostic and does not use up its notice', () => {
+		const source = 'functions/new.function.json';
+		const diagnostic = (noContent: 'empty' | 'unreadable'): IFunctionDeclarationDiagnostic => ({ source, reason: FunctionDeclarationRejectReason.Invalid, message: noContent, noContent });
+		const unreadable = classifyFunctionDeclarations([source], [diagnostic('unreadable')], new Set(), new Map());
+		assert.deepStrictEqual([unreadable.diagnostics.length, unreadable.notices.length], [1, 0]);
+		const empty = classifyFunctionDeclarations([source], [diagnostic('empty')], new Set(), unreadable.histories);
+		assert.deepStrictEqual([empty.diagnostics.length, empty.notices], [0, [{ source }]]);
+		const again = classifyFunctionDeclarations([source], [diagnostic('unreadable')], new Set(), empty.histories);
+		assert.deepStrictEqual([again.diagnostics.length, again.histories.get(source)], [1, FunctionDeclarationHistory.Noticed]);
 	});
 });

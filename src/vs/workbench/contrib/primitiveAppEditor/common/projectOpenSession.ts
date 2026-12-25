@@ -174,7 +174,7 @@ export class ProjectOpenSession {
 			if (!storage || state.state !== ProjectOpenState.Ready || !state.result) {
 				return undefined;
 			}
-			const functionScan = await scanFunctions(this.fileService, state.result.paths.functions, () => readFunctionRegistry(storage.database, this.executorCatalog), this.executorCatalog, this.functionRegistrar(storage));
+			const functionScan = await scanFunctions(this.fileService, state.result.paths.functions, () => readFunctionRegistry(storage.database, this.executorCatalog), this.executorCatalog, this.functionRegistrar(storage), state.functionScan?.histories);
 			const registry = await loadRegistrySnapshot(storage, this.executorCatalog);
 			if (this.storage === storage && this._state.state === ProjectOpenState.Ready) {
 				this._state = Object.freeze({ ...this._state, registry, functionScan });
