@@ -20,6 +20,9 @@
 		{ "id": "host-browser-typescript", "version": "1.0.0", "sha256": "99254c9a6e77867001933b6f5ab8f8b9f8c00258931abfe6bff1cb6e59bbca39", "status": "active" },
 		{ "id": "library-fetch", "version": "1.1.0", "sha256": "92b2f3aca1b6e5a1a5ba628eb0a4d18c477012327a900b519afe48b8c7596c67", "status": "active" },
 		{ "id": "storage-dynamodb-csharp", "version": "1.0.0", "sha256": "7ca4b64aa4de34f52d89c04e9341e781c335a0d5826e50d05d90221a8b143ff5", "status": "active" },
-		{ "id": "host-lambda-csharp", "version": "1.0.0", "sha256": "d912c0e365b62e11fbd23d0c2d607898f3a872a304ca762a50068b49fc2c2d54", "status": "active" }
+		{ "id": "host-lambda-csharp", "version": "1.0.0", "sha256": "d912c0e365b62e11fbd23d0c2d607898f3a872a304ca762a50068b49fc2c2d54", "status": "active" },
+		{ "id": "runtime-contract", "version": "1.1.0", "sha256": "e7c0eddd16014bea768fdf3cce8a4855a4f9655b5d6f461e2f4e42ddf5971169", "status": "active" },
+		{ "id": "runtime-typescript", "version": "1.1.0", "sha256": "06ae7d7ec3fd2b46f09b0c4c788c46ac71b372b3342e9af7b4bc343360067f7d", "status": "active" },
+		{ "id": "runtime-csharp", "version": "1.1.0", "sha256": "10371b1e564bbc44cb0dd22213615fed5878ac658c0506cf4dce212e5f44f4a2", "status": "active" }
 	]
 }

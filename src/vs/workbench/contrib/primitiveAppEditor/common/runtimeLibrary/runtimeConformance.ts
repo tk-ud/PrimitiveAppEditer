@@ -34,6 +34,9 @@ export const runtimeConformanceRequiredCases: readonly string[] = Object.freeze(
 	'source.constant', 'source.state', 'source.input', 'source.time', 'source.progress', 'source.event', 'source.function_output',
 	// overwrite / overlay per Merge Dispatch kind.
 	'merge.double.additive', 'merge.double.overwrite', 'merge.vector.additive', 'merge.quaternion.compose', 'merge.bool.overwrite', 'merge.text.overwrite', 'merge.json.overwrite', 'merge.json.overlay-reject',
+	// Null Base State (21. Target Merge).
+	'null-base.overwrite.double', 'null-base.overwrite.vector', 'null-base.overwrite.quaternion', 'null-base.overwrite.bool', 'null-base.overwrite.text', 'null-base.overwrite.json',
+	'null-base.overwrite-overlay', 'null-base.overwrite-twice', 'null-base.overlay-reject', 'null-base.invalid-output-reject', 'null-base.no-output', 'null-base.persistence',
 	// Frame rejects that leave the Runtime State unchanged.
 	'reject.target-kind', 'reject.mid-plan',
 	// Persistence Request and next-frame Result reflection.

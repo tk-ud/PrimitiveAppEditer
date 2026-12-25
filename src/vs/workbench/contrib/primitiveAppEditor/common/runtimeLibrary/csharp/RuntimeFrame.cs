@@ -483,12 +483,8 @@ namespace PrimitiveAppEditor.RuntimeLibrary
 				}
 				if (existing is null)
 				{
-					// An all-overwrite Target does not depend on its Base State, so an unset one is not a failure.
-					var overwriteOnly = contributing.All(other => other.Binding.TargetAddress.Key != key || other.Binding.MergeKind == "overwrite");
 					var basePresent = step.Target.TryGet(out var baseValue);
-					existing = !basePresent && overwriteOnly
-						? new TargetBuffer(kind, true, RuntimeSupport.Detach(contributions[step.Binding.Uuid]), step.Binding.TargetAddress, step.Target)
-						: new TargetBuffer(kind, basePresent, baseValue, step.Binding.TargetAddress, step.Target);
+					existing = new TargetBuffer(kind, basePresent, baseValue, step.Binding.TargetAddress, step.Target);
 					targets.Add(new KeyValuePair<string, TargetBuffer>(key, existing));
 				}
 				existing.Outputs.Add(new RuntimeMergeOutput(step.Binding.MergeKind, RuntimeSupport.Detach(contributions[step.Binding.Uuid])));

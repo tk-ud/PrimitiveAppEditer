@@ -146,6 +146,50 @@ suite('Primitive App Editor - target merge', () => {
 		assert.throws(() => mergeTargetOutputs(TargetMergeValueKind.Double, 0, [{ merge: 'blend', value: 1 }]), /overwrite \| overlay/);
 	});
 
+	test('Null Base State: the first overwrite is accepted, a first overlay is rejected, no output keeps null (every value kind)', () => {
+		const values: readonly [TargetMergeValueKind, unknown, unknown][] = [
+			[TargetMergeValueKind.Double, 2, 'x'],
+			[TargetMergeValueKind.Vector, [1, 2], []],
+			[TargetMergeValueKind.Quaternion, [0, 0, 0, 1], [0, 0, 0, 0]],
+			[TargetMergeValueKind.Bool, false, 0],
+			[TargetMergeValueKind.Text, '', null],
+			[TargetMergeValueKind.Json, { a: null }, Number.NaN],
+		];
+		for (const [kind, value, invalid] of values) {
+			for (const base of [null, undefined]) {
+				assert.deepStrictEqual(mergeTargetValues('overwrite', kind, base, [value]), value, kind);
+				assert.throws(() => mergeTargetValues('overlay', kind, base, [value]), kind === TargetMergeValueKind.Json ? /overwrite only|target base/ : /target base/, kind);
+				assert.throws(() => mergeTargetOutputs(kind, base, [{ merge: 'overlay', value }, { merge: 'overwrite', value }]), kind === TargetMergeValueKind.Json ? /overwrite only|target base/ : /target base/, kind);
+				assert.throws(() => mergeTargetValues('overwrite', kind, base, [invalid]), /target output\[0\]/, kind);
+				assert.strictEqual(mergeTargetValues('overwrite', kind, base, []), null, kind);
+				assert.strictEqual(mergeTargetValues('overlay', kind, base, []), null, kind);
+			}
+			// A Base State that is not null is still validated.
+			if (kind !== TargetMergeValueKind.Text) {
+				assert.throws(() => mergeTargetValues('overwrite', kind, invalid, [value]), /target base/, kind);
+			}
+		}
+		assert.throws(() => mergeTargetValues('overwrite', TargetMergeValueKind.Text, 1, ['a']), /target base/);
+	});
+
+	test('Null Base State: later outputs apply their own policy to the overwritten value', () => {
+		const merge = (kind: TargetMergeValueKind, ...outputs: [string, unknown][]) => mergeTargetOutputs(kind, null, outputs.map(([merge, value]) => ({ merge, value })));
+		assert.strictEqual(merge(TargetMergeValueKind.Double, ['overwrite', 2], ['overlay', 3]), 5);
+		assert.strictEqual(merge(TargetMergeValueKind.Double, ['overwrite', 2], ['overlay', 3], ['overwrite', 7]), 7);
+		assert.deepStrictEqual(merge(TargetMergeValueKind.Vector, ['overwrite', [1, 2]], ['overlay', [1, 1]]), [2, 3]);
+		assert.throws(() => merge(TargetMergeValueKind.Vector, ['overwrite', [1, 2]], ['overlay', [1]]), /vector length/);
+		assert.deepStrictEqual(merge(TargetMergeValueKind.Quaternion, ['overwrite', [1, 0, 0, 0]], ['overlay', [0, 1, 0, 0]]), [0, 0, 1, 0]);
+		assert.strictEqual(merge(TargetMergeValueKind.Json, ['overwrite', { a: 1 }], ['overwrite', null]), null);
+		assert.throws(() => merge(TargetMergeValueKind.Double, ['overwrite', Number.MAX_VALUE], ['overlay', Number.MAX_VALUE]), /finite/);
+
+		// Execution Plan: the first contributing output decides; a binding that did not run is not the first.
+		const plan = buildFunctionExecutionPlan([binding(A, 0, 'overlay'), binding(B, 1, 'overwrite'), binding(D, 2, 'overlay')], []);
+		const run = (outputs: [string, unknown][]) => mergeExecutionPlanOutputs(plan, new Map(outputs), new Map([[targetMergeKey(addr), { kind: TargetMergeValueKind.Double, base: null }]]))[0].value;
+		assert.strictEqual(run([[B, 2], [D, 3]]), 5);
+		assert.strictEqual(run([]), null);
+		assert.throws(() => run([[A, 1], [B, 2]]), /base: double must be a finite number/);
+	});
+
 	test('execution plan: a Target needs a supplied value kind and base state', () => {
 		const single = buildFunctionExecutionPlan([binding(A, 0, 'overlay')], []);
 		assert.throws(() => mergeExecutionPlanOutputs(single, new Map(), new Map()), /no value kind \/ base state supplied/);

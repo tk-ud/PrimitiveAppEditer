@@ -209,14 +209,14 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 		}
 		for (const [id, release] of releases) {
 			assert.strictEqual(again.get(id)!.sha256, release.sha256, id);
-			assert.strictEqual(release.version, '1.0.0');
+			assert.strictEqual(release.version, ['runtime-contract', 'runtime-typescript', 'runtime-csharp'].includes(id) ? '1.1.0' : '1.0.0', id);
 		}
 		assert.deepStrictEqual(['function-contract', 'runtime-contract', 'renderer-contract', 'storage-contract'].map(id => {
 			const { manifest, files } = read(id);
 			return [Object.keys(manifest).join(), files.length, files[0].path, files.slice(1).every(({ path }) => path.startsWith('vectors/'))];
 		}), [
 			['schema,id,kind,version,files', 33, 'contract.json', true],
-			['schema,id,kind,version,files', 6, 'vectors/load-reject.json', true],
+			['schema,id,kind,version,files', 7, 'vectors/load-reject.json', true],
 			['schema,id,kind,version,files', 4, 'contract.json', true],
 			['schema,id,kind,version,files', 5, 'contract.json', true],
 		]);
@@ -249,8 +249,8 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 		assert.match(diagnose({ library: { framework: 'react' } }).join(), /framework 'react' differs/);
 		assert.match(diagnose({ library: { implements: { contract: 'none', version: '1.0.0' } } }).join(), /contract 'none' is not registered/);
 		assert.match(diagnose({ library: { implements: { contract: 'runtime-contract', version: '1' } } }).join(), /implemented version '1'/);
-		for (const version of ['1.0.1', '2.0.0', '0.9.0']) {
-			assert.match(diagnose({ library: { implements: { contract: 'runtime-contract', version } } }).join(), /outside the current 1\.0\.0/, version);
+		for (const version of ['1.1.1', '2.0.0', '0.9.0']) {
+			assert.match(diagnose({ library: { implements: { contract: 'runtime-contract', version } } }).join(), /outside the current 1\.1\.0/, version);
 		}
 		assert.match(diagnose({ library: { depends_on: { none: '^1.0.0' } } }).join(), /dependency 'none' is not a registered Library/);
 		for (const range of ['1.0.0', '*', 'latest', '^1.0.0 || ^2.0.0']) {
@@ -285,6 +285,17 @@ suite('Primitive App Editor - Library Release: Registry and Ledger', () => {
 		const raised = { ...libraryReleaseRegistry, libraries: libraryReleaseRegistry.libraries.map(entry => entry.id === 'primitive-dart' ? { ...entry, version: '1.0.1' } : entry) };
 		assert.deepStrictEqual(validateReleaseLedger(ledger, digest(changed, raised)), []);
 		assert.match(validateReleaseLedger([...ledger, ledger[0]], []).map(({ message }) => message).join(), /not unique/);
+	});
+
+	test('runtime-contract 1.1.0 only adds the Null Base State cases to the published 1.0.0', () => {
+		const published = parseReleaseLedger(releaseLedgerSource).find(({ id, version }) => id === 'runtime-contract' && version === '1.0.0')!;
+		const before = buildRegisteredArtifact(
+			{ ...libraryReleaseRegistry, contracts: libraryReleaseRegistry.contracts.map(entry => entry.id === 'runtime-contract' ? { ...entry, version: '1.0.0' } : entry) },
+			'runtime-contract', { ...context, contractSources: context.contractSources.filter(({ path }) => path !== 'runtimeLibrary/vectors/null-base.json') }, sha256Hex);
+		assert.strictEqual(sha256Hex(before), published.sha256, 'the published cases are unchanged');
+		const bump = checkReleaseBump(readReleaseArtifact(before, sha256Hex), readReleaseArtifact(buildBundledReleases().get('runtime-contract')!.bytes, sha256Hex));
+		assert.deepStrictEqual([bump.ok, bump.required, bump.actual], [true, ReleaseChange.Minor, ReleaseChange.Minor]);
+		assert.ok(bump.changes.length > 0 && bump.changes.every(change => /^MINOR: vectors\/null-base\.json /.test(change)), bump.changes.join());
 	});
 
 	test('Ledger format and append-only rule', () => {
@@ -513,6 +524,16 @@ suite('Primitive App Editor - Library Release: Library Lock', () => {
 		assert.deepStrictEqual(kinds(scenario(undefined, { a: {} }).resolve()), ['missing dependency: a']);
 		const { resolve } = scenario('1.0.0', { a: {} });
 		assert.deepStrictEqual(kinds(resolve(undefined, [{ library: 'a', executor: 'Sin' }, { library: 'b', executor: 'Linear' }])), ['missing implementation: a', 'missing dependency: b']);
+	});
+
+	test('a Contract and its Library raised by MINOR: a Lock of either version resolves with the same dependents, a mixed one does not', () => {
+		const host = { depends_on: { runtime: '^1.0.0' }, implements: '1.0.0' };
+		const versions = (contract: string, runtime: string) => kinds(scenario(contract, { runtime: { version: runtime, implements: runtime } }).resolve());
+		assert.deepStrictEqual([versions('1.0.0', '1.0.0'), versions('1.1.0', '1.1.0')], [[], []]);
+		assert.deepStrictEqual(versions('1.1.0', '1.0.0'), ['contract not satisfied: runtime']);
+		for (const version of ['1.0.0', '1.1.0']) {
+			assert.deepStrictEqual(kinds(scenario('1.0.0', { runtime: { version }, host }).resolve()), [], version);
+		}
 	});
 
 	test('the bundled versions resolve; another version or id is never substituted', () => {
