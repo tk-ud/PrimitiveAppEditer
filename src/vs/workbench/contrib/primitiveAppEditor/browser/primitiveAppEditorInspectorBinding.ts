@@ -9,7 +9,7 @@ import { $, append, clearNode } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import {
 	formatFunctionBindingConstantInput, IFunctionBindingArgumentPatch, IFunctionBindingComponentPatch, IFunctionBindingInitial, IInspectorAction, IInspectorArgument,
-	IInspectorBindingCandidates, IInspectorConstructorElement, IInspectorExecutionContexts, IInspectorFunctionBindingComponent, InspectorConstructorControl, InspectorConstructorState, IInspectorFunctionCandidate, IInspectorRendererCandidate,
+	IInspectorBindingCandidates, IInspectorConstructorElement, IInspectorExecutionContexts, IInspectorFunctionBindingComponent, InspectorConstructorControl, InspectorConstructorState, InspectorExecutionContextsState, IInspectorFunctionCandidate, IInspectorRendererCandidate,
 	IInspectorView, IInspectorViewContent, InspectorCommand, IRendererBindingInitial, IRendererBindingInitialValue, isInspectorEmpty,
 	parseFunctionBindingConstantInput,
 } from '../common/inspector.js';
@@ -25,6 +25,12 @@ export const INSPECTOR_BINDING_ADD_MARKER = 'inspector.binding.add';
 export const INSPECTOR_BINDING_CANDIDATE_MARKER = 'inspector.binding.candidate';
 export const INSPECTOR_BINDING_SAVE_MARKER = 'inspector.binding.save';
 export const INSPECTOR_BINDING_DELETE_MARKER = 'inspector.binding.delete';
+/**
+ * `execution.contexts` multi-select of the creation form (Editor UI 11 Execution Context): `data-pae-state` = specified |
+ * unspecified on the group, Item = the context value (`frontend` / `backend`, not a UUID) on each option checkbox.
+ */
+export const INSPECTOR_BINDING_CONTEXTS_MARKER = 'inspector.binding.contexts';
+export const INSPECTOR_BINDING_CONTEXT_MARKER = 'inspector.binding.context';
 export const INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER = 'inspector.function-binding.execution';
 /**
  * `execution.contexts` multi-select (Editor UI 11 Execution Context): the group carries `data-pae-state` = specified |
@@ -179,6 +185,33 @@ function appendText(parent: HTMLElement, label: string, value: string, attribute
 	return input;
 }
 
+/** The `execution.contexts` multi-select shared by the creation form and the Function Binding component. */
+interface IExecutionContextControls {
+	readonly group: HTMLElement;
+	/** The checked options, in option order. */
+	read(): readonly string[];
+}
+
+/** One checkbox per option (`frontend` / `backend`) in a labelled group; `changed` runs after a selection change. */
+function appendExecutionContextOptions(parent: HTMLElement, options: readonly string[], values: readonly string[], markers: { readonly group: string; readonly option: string }, attributes: Record<string, string>, changed: () => void): IExecutionContextControls {
+	const group = append(parent, $('fieldset.pae-execution-contexts', { 'data-pae-marker': markers.group, ...attributes }));
+	append(group, $('legend', undefined, localize('primitiveAppEditor.inspector.functionBinding.contexts', "Execution Context")));
+	const boxes = options.map(option => {
+		const id = nextId('context');
+		const box = append(group, $('input.pae-property-control', { id, type: 'checkbox', value: option, 'data-pae-marker': markers.option, 'data-pae-item': option })) as HTMLInputElement;
+		box.checked = values.includes(option);
+		append(group, $('label', { for: id }, option));
+		box.addEventListener('change', changed);
+		return box;
+	});
+	return { group, read: () => boxes.filter(box => box.checked).map(box => box.value) };
+}
+
+/** Inline Message of an unspecified `execution.contexts`: the Build rejects the binding, Preview runs it. */
+function appendContextsUnspecifiedNotice(group: HTMLElement): HTMLElement {
+	return append(group, $('.pae-inline-message.pae-warning', { role: 'status' }, localize('primitiveAppEditor.inspector.functionBinding.contextsUnspecified', "Unspecified: Build rejects this binding until an Execution Context is selected (Preview still runs it).")));
+}
+
 const sourceOptions = (sources: readonly string[]) => sources.map(source => ({ value: source, label: source }));
 
 /** Initial `inputs` / `parameters` element of a new Function Binding, read from its Controls. */
@@ -235,7 +268,28 @@ function appendInitialArgument(parent: HTMLElement, name: string, initial: { rea
 	return { read: () => read() };
 }
 
-/** Initial Binding Definition of a Function candidate: write target column of the Selected Row, execution, merge, inputs, parameters. */
+/**
+ * `execution.contexts` of the Initial Binding Definition: initially unspecified. While nothing is selected (also after
+ * clearing every option) the notice is shown; it never affects Save, and no default is selected.
+ */
+function appendInitialContexts(form: HTMLElement, options: readonly string[]): () => readonly string[] {
+	let notice: HTMLElement | undefined;
+	const update = () => {
+		const specified = controls.read().length > 0;
+		controls.group.setAttribute('data-pae-state', specified ? InspectorExecutionContextsState.Specified : InspectorExecutionContextsState.Unspecified);
+		if (specified) {
+			notice?.remove();
+			notice = undefined;
+		} else {
+			notice ??= appendContextsUnspecifiedNotice(controls.group);
+		}
+	};
+	const controls: IExecutionContextControls = appendExecutionContextOptions(form, options, [], { group: INSPECTOR_BINDING_CONTEXTS_MARKER, option: INSPECTOR_BINDING_CONTEXT_MARKER }, {}, update);
+	update();
+	return controls.read;
+}
+
+/** Initial Binding Definition of a Function candidate: write target column of the Selected Row, execution, execution contexts, merge, inputs, parameters. */
 function appendFunctionInitial(form: HTMLElement, candidate: IInspectorFunctionCandidate, view: IInspectorViewContent, candidates: IInspectorBindingCandidates, report: (text: string | undefined) => void): () => IFunctionBindingInitial | undefined {
 	const address = view.inspector.address;
 	const writable = candidates.columns.filter(column => column.writable);
@@ -246,6 +300,7 @@ function appendFunctionInitial(form: HTMLElement, candidate: IInspectorFunctionC
 	}
 	const target = appendSelect(form, localize('primitiveAppEditor.inspector.binding.target', "Target"), writable.map(column => ({ value: column.uuid, label: column.label, item: column.uuid })), writable[0].uuid);
 	const execution = appendSelect(form, localize('primitiveAppEditor.inspector.binding.execution', "Execution"), sourceOptions(candidates.executionKinds), candidates.executionKinds[0]);
+	const contexts = appendInitialContexts(form, candidates.executionContexts);
 	const merge = appendSelect(form, localize('primitiveAppEditor.inspector.binding.merge', "Merge"), sourceOptions(candidates.merges), candidates.merges[0]);
 	const inputs = candidate.inputs.map(input => [input.name, appendInitialArgument(form, input.name, { source: FunctionBindingSource.State }, candidates, address, () => target.value)] as const);
 	const parameters = candidate.parameters.map(parameter => [parameter.name, appendInitialArgument(form, parameter.name, { source: FunctionBindingSource.Constant, value: parameter.default }, candidates, address, () => target.value)] as const);
@@ -257,6 +312,7 @@ function appendFunctionInitial(form: HTMLElement, candidate: IInspectorFunctionC
 		functionUuid: candidate.uuid,
 		columnUuid: target.value,
 		execution: execution.value,
+		contexts: contexts(),
 		merge: merge.value,
 		inputs: read(inputs),
 		parameters: read(parameters),
@@ -478,26 +534,12 @@ function appendConstructorRow(parent: HTMLElement, element: IInspectorConstructo
  * binding shows no selection and the Build reject notice; nothing is written until Save.
  */
 function appendExecutionContexts(parent: HTMLElement, contexts: IInspectorExecutionContexts, edit: (patch: IFunctionBindingComponentPatch) => void): void {
-	const group = append(parent, $('fieldset.pae-execution-contexts', {
-		'data-pae-marker': INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER, 'data-pae-state': contexts.state,
-		...(contexts.message === undefined ? {} : { 'aria-invalid': 'true' }),
-	}));
-	append(group, $('legend', undefined, localize('primitiveAppEditor.inspector.functionBinding.contexts', "Execution Context")));
-	const boxes: HTMLInputElement[] = [];
-	for (const option of contexts.options) {
-		const id = nextId('context');
-		const box = append(group, $('input.pae-property-control', {
-			id, type: 'checkbox', value: option, 'data-pae-marker': INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER, 'data-pae-item': option,
-		})) as HTMLInputElement;
-		box.checked = contexts.values.includes(option);
-		append(group, $('label', { for: id }, option));
-		boxes.push(box);
-	}
-	for (const box of boxes) {
-		box.addEventListener('change', () => edit({ contexts: boxes.filter(candidate => candidate.checked).map(candidate => candidate.value) }));
-	}
+	const controls: IExecutionContextControls = appendExecutionContextOptions(parent, contexts.options, contexts.values, { group: INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER, option: INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER }, {
+		'data-pae-state': contexts.state, ...(contexts.message === undefined ? {} : { 'aria-invalid': 'true' }),
+	}, () => edit({ contexts: controls.read() }));
+	const { group } = controls;
 	if (contexts.notice !== undefined) {
-		append(group, $('.pae-inline-message.pae-warning', { role: 'status' }, localize('primitiveAppEditor.inspector.functionBinding.contextsUnspecified', "Unspecified: Build rejects this binding until an Execution Context is selected (Preview still runs it).")));
+		appendContextsUnspecifiedNotice(group);
 	}
 	if (contexts.message !== undefined) {
 		append(group, $('.pae-inline-message.pae-error', { role: 'alert' }, contexts.message));

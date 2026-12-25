@@ -358,4 +358,40 @@ suite('Primitive App Editor - Function Binding Execution Context (binding.execut
 		assert.deepStrictEqual(context.functionBindings.find(entry => entry.uuid === other)!.execution, { kind: 'tick' });
 		inspector.dispose();
 	});
+
+	test('Inspector creation: selected contexts are stored by the same INSERT; no selection stays NULL, never an empty set or a default (editor.binding-create-execution-context)', async () => {
+		const { resolver, loadContext, stored, rawContexts } = await open();
+		const selection = new DataEditorSelection();
+		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
+		selection.select({ uuid: ROW, table_uuid: PLAYER });
+		const view = await inspector.refresh();
+		assert.ok(!isInspectorEmpty(view));
+		assert.deepStrictEqual(view.binding!.candidates.executionContexts, ['frontend', 'backend']);
+
+		const operations: string[] = [];
+		const insert = resolver.insert.bind(resolver);
+		const update = resolver.update.bind(resolver);
+		resolver.insert = request => { operations.push('insert'); return insert(request); };
+		resolver.update = request => { operations.push('update'); return update(request); };
+		const create = (contexts?: readonly string[]) => inspector.insertFunctionBinding({
+			functionUuid: FN, columnUuid: FATIGUE, execution: 'event', inputs: { x: { source: 'state', address } },
+			parameters: { a: { source: 'constant', value: 2 }, b: { source: 'constant', value: 1 } }, ...(contexts === undefined ? {} : { contexts }),
+		});
+		for (const [contexts, raw, execution] of [
+			[['backend'], '["backend"]', { kind: 'event', contexts: ['backend'] }],
+			[['frontend', 'backend'], '["frontend","backend"]', { kind: 'event', contexts: ['frontend', 'backend'] }],
+			[[], null, { kind: 'event' }],
+			[undefined, null, { kind: 'event' }],
+		] as const) {
+			const uuid = await create(contexts);
+			assert.deepStrictEqual([await rawContexts(uuid), (await stored(uuid)).execution], [raw, execution], JSON.stringify(contexts));
+		}
+		assert.deepStrictEqual(operations, ['insert', 'insert', 'insert', 'insert'], 'one INSERT per creation, no UPDATE');
+
+		// Function Binding Validate is unchanged: rejected before any request
+		await assert.rejects(create(['editor']), /'editor' is not one of frontend \| backend/);
+		await assert.rejects(create(['backend', 'backend']), /duplicated/);
+		assert.strictEqual(operations.length, 4);
+		inspector.dispose();
+	});
 });

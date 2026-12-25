@@ -7,7 +7,7 @@ import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
-	INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER,
+	INSPECTOR_BINDING_CONTEXT_MARKER, INSPECTOR_BINDING_CONTEXTS_MARKER, INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER,
 	INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_RESET_MARKER, INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER, INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER, INSPECTOR_FUNCTION_BINDING_EXECUTION_MARKER,
 	INSPECTOR_FUNCTION_BINDING_KEY_MARKER, INSPECTOR_FUNCTION_BINDING_MERGE_MARKER, INSPECTOR_FUNCTION_BINDING_PARAMETER_MARKER, INSPECTOR_FUNCTION_BINDING_SOURCE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorBinding.js';
@@ -502,6 +502,67 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		await view.settle();
 		assert.deepStrictEqual(updates()[2], { execution: { kind: 'event' } });
 		assert.deepStrictEqual(view.project.functionBindings()[0].execution, { kind: 'event', contexts: ['backend'] });
+		view.model.dispose();
+	});
+
+	test('Binding creation form: execution.contexts is initially unspecified with the Build notice, never blocks Save, and is stored by the same INSERT (editor.binding-create-execution-context)', async () => {
+		const view = createView();
+		await view.show(ROW, PLAYER);
+		const open = (candidate: string) => {
+			view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!.click();
+			view.choose(view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!, candidate);
+		};
+		const group = () => view.marker<HTMLFieldSetElement>(INSPECTOR_BINDING_CONTEXTS_MARKER)!;
+		const save = () => view.marker<HTMLButtonElement>(INSPECTOR_BINDING_SAVE_MARKER)!;
+		const toggle = (value: string) => {
+			const box = view.marker<HTMLInputElement>(INSPECTOR_BINDING_CONTEXT_MARKER, value)!;
+			box.checked = !box.checked;
+			box.dispatchEvent(new Event('change'));
+		};
+		/** [state, checked options, notices, Save disabled] */
+		const state = () => [
+			group().getAttribute('data-pae-state'),
+			view.all(INSPECTOR_BINDING_CONTEXT_MARKER).filter(box => (box as HTMLInputElement).checked).map(box => box.getAttribute('data-pae-item')),
+			[...group().querySelectorAll('[role="status"]')].map(notice => /Build rejects/.test(notice.textContent ?? '')),
+			save().disabled,
+		];
+		const executions = () => view.project.functionBindings().map(entry => entry.execution);
+
+		// Initially unspecified: both options unchecked, the notice before Save, Save enabled
+		open(`function:${FN}`);
+		assert.deepStrictEqual(view.all(INSPECTOR_BINDING_CONTEXT_MARKER).map(box => [box.getAttribute('data-pae-item'), (box as HTMLInputElement).type, view.container.querySelector(`label[for="${box.id}"]`)?.textContent]), [['frontend', 'checkbox', 'frontend'], ['backend', 'checkbox', 'backend']]);
+		assert.deepStrictEqual(state(), ['unspecified', [], [true], false]);
+		assert.ok(!UUID.test(view.container.textContent ?? ''), 'no UUID is displayed');
+
+		// Not selected -> created unspecified: no default, no empty set
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(executions(), [{ kind: 'tick' }]);
+
+		// Selected -> the notice disappears; the same INSERT stores the selection
+		open(`function:${FN}`);
+		toggle('backend');
+		assert.deepStrictEqual(state(), ['specified', ['backend'], [], false]);
+		toggle('frontend');
+		assert.deepStrictEqual(state(), ['specified', ['frontend', 'backend'], [], false]);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(executions()[1], { kind: 'tick', contexts: ['frontend', 'backend'] });
+
+		// Every option deselected -> unspecified again (not an invalid empty set)
+		open(`function:${FN}`);
+		toggle('backend');
+		toggle('backend');
+		assert.deepStrictEqual(state(), ['unspecified', [], [true], false]);
+		assert.strictEqual(group().querySelector('[role="alert"]'), null);
+		save().click();
+		await view.settle();
+		assert.deepStrictEqual(executions()[2], { kind: 'tick' });
+		assert.deepStrictEqual(view.project.requests.map(r => [r.operation, r.request.target.kind]), Array(3).fill(['insert', 'function_binding']), 'one INSERT per creation, no UPDATE');
+
+		// A Renderer Binding has no Execution Context
+		open(`renderer:${REND}`);
+		assert.deepStrictEqual([group(), save().disabled], [null, false]);
 		view.model.dispose();
 	});
 });
