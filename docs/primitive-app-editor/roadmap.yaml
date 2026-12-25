@@ -57,8 +57,8 @@ roadmap:
       - "Required dependency cannot be implemented within the current repository scope."
     gui_verification:
       - "The UI Map (GUI Map) is designed before the corresponding roadmap bundles are created; GUI verification runs after this loop stops with no executable bundle left (roadmap.next = completed, or deferred when only Owner-deferred bundles are unimplemented) and is not a stop condition or a completion condition of any bundle (../../README.md GUI Verification Cycle)."
-      - "GUI verification results are generated as records in diagnostics.gui_debug by the GUI Debug Tool; record state / resolution.bundle_ids change only by an Owner-approved design_change (./GUI Debug Tool.md §12 Roadmap Diagnostics / State)."
-      - "A fix derived from GUI verification or human quality test results is added to this roadmap as a bundle only by an Owner decision through design_change; it then re-enters this loop and GUI verification / human quality test are repeated as needed."
+      - "GUI verification results are generated as records in diagnostics.gui_debug by the GUI Debug Tool; record state / resolution.bundle_ids change only by a design_change with the approval defined by ./GUI Debug Tool.md §12 Roadmap Diagnostics / State."
+      - "A fix derived from GUI verification or human quality test results is added to this roadmap as a bundle only through design_change: within the existing contracts on the standing Owner policy (Issue #399, ../../README.md GUI Verification Cycle owner_decision_boundary), otherwise by an individual Owner decision; it then re-enters this loop and GUI verification / human quality test are repeated as needed."
       - "depends_on expresses implementation dependency only; GUI Map Checkpoint conditions are never used as depends_on."
 
   invariants:
@@ -6584,6 +6584,189 @@ section:
           - "GUI execution of the maps on the Workbench was not performed (README GUI Verification Cycle step 4, not a completion condition). No earlier producer bundle needed an integration fix"
         remaining: []
 
+  - name: "Step 6 Production Re-verification Fixes (04ea8ee)"
+    # GUI Verification Cycle step 7 (owner_triage) after the Step 6 production re-verification on main 04ea8ee
+    # (docs/verification/step6-production-04ea8ee, PR #398; Issue #399 Owner decision). Added by design_change.
+    # Fixes within the existing contracts only (../../README.md GUI Verification Cycle owner_decision_boundary).
+    bundle:
+      - id: "runtime.target-merge-null-base"
+        title: "overwrite on a Target whose current value is null (App Editer.md §21 Null Base State): a null or absent Base State is accepted when the first contributing output in Execution Plan order is overwrite (its value becomes the Target value, later outputs apply their own policy to it); a first overlay on a null Base State keeps rejecting the frame for every value kind and null is never completed with a default; no contributing output leaves null; validation of a non-null Base State, of outputs and of results, json null, same-Target kind conflict, writable / not_null and frame atomicity unchanged. Applied identically to the Editor Runtime (targetMerge.ts / runtimeLoop.ts), the generated TypeScript Runtime (runtimeLibrary/typescript) and the generated C# Runtime (runtimeLibrary/csharp), Persistence Result Reflection included; Runtime Conformance Vectors gain the §22 Null Base State cases without changing an existing case, and all three runners execute every case; Library Release Registry: runtime-contract, runtime-typescript and runtime-csharp 1.1.0 (Library Release.md §11 Decisions #8), embedded Resources regenerated, Ledger entries appended with the published 1.0.0 entries unchanged; the actual publication belongs to the Release workflow after the merge and is not recorded as done before it. No initial value is used as a workaround. Tests: unit (every value kind, mixed policies, rejects), vectors in the three Runtimes, Registry / Ledger Validate and bump classification, Locks pinned to 1.0.0 in external builds still valid"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§21 Target Merge"
+              - "§22 Runtime Contract"
+          - source: "./Library Release.md"
+            role: "implementation"
+            sections:
+              - "§3 3.3 変更区分（version bump 規則）"
+              - "§11 Decisions"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§22 Persistence Request"
+              - "§24 Runtime State"
+          - source: "./Library Release.md"
+            role: "boundary"
+            sections:
+              - "§4 Library Release Registry / Release Ledger"
+              - "§8 Release Verification"
+        depends_on:
+          - "runtime.loop"
+          - "runtime.conformance-vectors"
+          - "runtime.library-typescript"
+          - "runtime.library-csharp"
+          - "library.release-distribution"
+          - "library.host-storage-build-integration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.diagnostic-target-display"
+        title: "Display names in Preview and Build Validation diagnostics (Editor UI.md §14 Diagnostic Target Display): Load / frame / Renderer errors in the Debug Viewer, frame rejects in Bottom Panel Diagnostics and Build Validation failures (Build / Export Surface, Build Log) keep their original text with the UUIDs and add the display names of the objects those UUIDs identify (Target address as Table · Row · Column, Function Binding as its Function, Table / Column / Enum / Relation / Renderer / Asset by name / label), resolved by UUID from the Registry / Raw Data at display time; an unresolved UUID is left as it is, never replaced by a guess; error text, kind, stage and reject decisions, the Runtime Contract and generated output unchanged; one shared formatter for all surfaces. Tests: unit (each object kind, several UUIDs, unresolved UUID, same-name objects), browser (Debug Viewer, Bottom Panel, Build Surface)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§14 Diagnostic Target Display"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§14 Bottom Panel Output"
+              - "§19 Item Identity"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§7 UUID Identity"
+        depends_on:
+          - "editor.debug-viewer-surface"
+          - "workbench.runtime-output"
+          - "build.validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.binding-create-execution-context"
+        title: "Execution Context in the Function Binding creation form (Editor UI.md §11 Execution Context, 新規作成): the Initial Binding Definition form shows the frontend / backend multi-select, initially unspecified with an Inline Message that the Build rejects an unspecified Binding; selected contexts are stored by the same INSERT; without a selection the Binding is created unspecified as before and Save stays enabled; no default is written implicitly and an empty set is never stored; editing of an existing Binding, Function Binding Validate and Build Validation unchanged; markers inspector.binding.contexts / inspector.binding.context (+item frontend / backend). Tests: Inspector model (INSERT with and without contexts), browser (notice, selection, deselecting all, Save condition)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§11 Execution Context"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§11 Binding Section Authoring"
+              - "§19 UI Marker Regulation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Execution Context"
+        depends_on:
+          - "editor.inspector-surface"
+          - "editor.function-binding-constructor"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.bool-unset-state"
+        title: "Unset state of a bool column (Editor UI.md §6 Unset Bool): the Checkbox of a Raw Data Row / Row Draft bool column with no value is indeterminate with a visible text and a 'set to false' Icon Button that commits false in one operation; operating the Checkbox commits true; false and true are shown as the plain unchecked / checked Checkbox; an absent value is never saved or completed as false; required validation and Save conditions unchanged; focus stays usable by keyboard when the Icon Button disappears; data-pae-state unset / true / false and markers inspector.property.bool.unset / inspector.property.bool.set-false (+item column uuid); array elements, Registry definition properties and Function Binding constructor values unchanged. Tests: browser (not_null and nullable columns, Row Draft INSERT with false, stored false versus null, keyboard focus)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Unset Bool"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Edit Value Commit"
+              - "§6 Empty Value"
+              - "§6 Inline Validation"
+              - "§8 Icon Button Regulation"
+              - "§19 UI Marker Regulation"
+        depends_on:
+          - "editor.data-grid-structural"
+          - "editor.inspector-input-commit"
+          - "editor.inspector-inline-validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "function.declaration-new-file-notice"
+        title: "Notice instead of a rejection warning for a newly created empty Function Definition Declaration (App Editer.md §30 Function Definition Declaration, 新規作成直後の空Declaration): a 0 byte *.function.json first discovered by a Scan after Project Open, never scanned with content and without a function_registry entry for its source is reported once in the Build Log as Info (not filled in, not registered); every other invalid Declaration (empty at Project Open, whitespace only, incomplete JSON, a Declaration emptied after it had content) keeps the existing warning; reject rules, registration and Build Validation unchanged. Tests: unit (each condition, one notice over repeated Scans, content saved afterwards registered or rejected), service level severity in the Build Log"
+        reference:
+          - source: "./App Editer.md"
+            role: "implementation"
+            sections:
+              - "§30 Function Definition Declaration"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§14 function_registry"
+        depends_on:
+          - "function.declaration-scan-registration"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-fixtures-step6-production-04ea8ee"
+        title: "Verification Fixtures for the Step 6 re-verification (04ea8ee) Checkpoints (GUI Debug Tool.md §17 Verification Fixture): null-target-overwrite-project, null-target-overlay-project and required-bool-project, generated only through existing Services with fixed UUIDs; gui_debugger FIXTURE_NAMES extended; existing fixtures unchanged; generator tests (content, determinism, Fixture Plan)"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 Verification Fixture"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§14 Boundary"
+              - "§17 Per-Checkpoint Workspace"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Function Binding"
+              - "§21 Target Merge"
+        depends_on:
+          - "tooling.gui-fixtures"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-step6-production-04ea8ee"
+        title: "GUI Map YAML for the Step 6 re-verification (04ea8ee) designed_pending Checkpoints (GUI Debug Tool.md §17): cp.debug-viewer.null-target-overwrite, cp.debug-viewer.diagnostic-target-name, cp.inspector.binding-create-context, cp.inspector.bool-unset and cp.function.declaration-new-file, moved into the §17 designed block once their maps exist, with markers as implemented by their bundles; existing maps changed only where an implemented bundle of this section changes the operation, never weakening an expectation; maps valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended, the pending block emptied); GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 04ea8ee)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "runtime.target-merge-null-base"
+          - "editor.diagnostic-target-display"
+          - "editor.binding-create-execution-context"
+          - "editor.bool-unset-state"
+          - "function.declaration-new-file-notice"
+          - "tooling.gui-fixtures-step6-production-04ea8ee"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
@@ -6640,7 +6823,7 @@ sample_application_verification:
     - "Execution environment confirmed: the Docker daemon is running (docker info succeeds) before the Deploy stage. Environment preparation only; not a Core capability."
   feedback_to_step_7:
     - "Findings are analyzed in ../../README.md GUI Verification Cycle step 7 (owner_triage)."
-    - "A finding becomes a roadmap bundle (new or reopen) only by an Owner decision through design_change; the development Agent and tools never add or reopen bundles from this verification."
+    - "A finding becomes a new roadmap bundle only through design_change: within the existing contracts on the standing Owner policy (Issue #399, ../../README.md GUI Verification Cycle owner_decision_boundary), otherwise by an individual Owner decision. A reopen always requires an Owner decision. Tools never add or reopen bundles, and the development Agent never does so outside a design_change PR."
     - "A finding that is Application-specific and not a Core capability gap is not fed back as a Core bundle."
     - "Bundles added from step 7 re-enter the development loop (step 3), followed by gui_verification (step 4) and this verification (step 6) as needed."
 

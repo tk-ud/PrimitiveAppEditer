@@ -393,7 +393,7 @@ authority:
 
 ## GUI Verification Cycle
 
-開発ロードマップとGUI検証の責務分離 (Owner決定)。開発Bundleの完了とGUI検証の完了を分離し、GUI検証結果と人間の品質テスト結果はOwner判断を経て開発ロードマップへ還元する。
+開発ロードマップとGUI検証の責務分離 (Owner決定)。開発Bundleの完了とGUI検証の完了を分離し、GUI検証結果と人間の品質テスト結果はdesign_changeを経て開発ロードマップへ還元する。個別のOwner判断は、既存の設計方針から逸脱する場合に行う (owner_decision_boundary、Issue #399 Owner決定)。
 
 ```yaml
 cycle:
@@ -411,7 +411,7 @@ cycle:
     action: UI Mapを用いたGUI Debug Toolで自動検証する (Regression Run)。結果はroadmap.yaml diagnostics.gui_debugへ記録する (recordの生成はGUI Debug Tool。state変更は詳細仕様 GUI Debug Tool.md §12 State に従う)
   - step: 5
     phase: owner_triage
-    action: GUIデバッグで検出された不具合を分析し、Owner判断のdesign_changeで修正Bundleをroadmapに追記する
+    action: GUIデバッグで検出された不具合を分析し、design_changeで修正Bundleをroadmapに追記する。既存契約の範囲内の修正は個別のOwner判断を待たない (owner_decision_boundary)
   - step: 6
     phase: human_quality_test
     action: 人間が品質テストする (UX・実利用の品質確認)
@@ -420,10 +420,10 @@ cycle:
       fixture_scope: seeded-project等のFixtureは個別機能の動作検証に使用する
       production: サンプルApplication仕様 (Documentation sample_application) を使用し、空のProjectから実用Applicationを制作する
       purpose: App Editorの制作能力・機能充足性・操作性を検証する
-      feedback: 発見事項はStep 7で分析し、Owner判断 (design_change) を経てロードマップへ還元する
+      feedback: 発見事項はStep 7で分析し、design_changeを経てロードマップへ還元する (Owner判断の要否はowner_decision_boundary)
   - step: 7
     phase: owner_triage
-    action: 品質テストで発見した不具合を分析し、Owner判断のdesign_changeで修正Bundleをroadmapに追記する
+    action: 品質テストで発見した不具合を分析し、design_changeで修正Bundleをroadmapに追記する。既存契約の範囲内の修正は個別のOwner判断を待たない (owner_decision_boundary)
   loop: 5 / 7で修正Bundleを追加した場合は3の実装工程へ戻り、必要な自動GUI検証 (4) と人間の品質テスト (6) を繰り返す。不具合がない場合は次の工程へ進む
 ```
 
@@ -447,6 +447,32 @@ human_quality_test (6)                                     |
     |                                                      |
     v                                                      |
 owner_triage (7) -- design_change: 修正Bundle追加 ---------+
+```
+
+```yaml
+owner_decision_boundary:
+  authority: Owner決定 (Issue #399)
+  principle: Owner判断は既存の設計方針から逸脱する場合に行う
+
+  autonomous:                       # 個別のOwner判断を待たず、開発Agentが分析・設計・実装できる
+    - 既存SSOTと実装の不整合の修正
+    - 既存契約の範囲内の操作性改善
+    - 上記に対応する修正Bundleの追加 (design_change PR。本Owner方針を根拠とし、根拠となる既存SSOTの節をPRに示す)
+
+  owner_decision_required:          # 当該論点だけを明確にしてOwnerに判断を求める。他の論点は進める
+    - 既存仕様からの逸脱
+    - Authority / Boundary・意味論・機能範囲の変更
+    - 仕様から決定できない論点
+    - 既存Bundleのreopen
+    - 延期 (deferral) の設定・解除、外部環境の実行許可等、別途Owner承認を定める境界
+
+  not_a_reason_to_stop:
+    - 実装手段が未指定であること
+
+  unchanged:
+    - 設計定義変更はdesign_change PRで行い、独立監査・必須CI・MERGE OKを経る
+    - Tool First。進捗 (status / evidence / remaining) の更新はroadmap.completeのみ
+    - GUI Debug ToolはBundleの追加・状態変更を行わない
 ```
 
 ```yaml
@@ -480,14 +506,16 @@ rules:
   - GUI検証の未実施 / 未作成Checkpoint / not_applicableは、Bundleをpartialに留める理由にしない
   - GUI実機での観測を要する確認がBundleの契約に含まれる場合、同じ契約を自動テスト (単体 / 統合 / 契約テスト) で検証してevidenceへ記録し、GUI上の観測は設計工程で作成したUI MapのCheckpointへ委ねる
   - 開発Agentはremainingに含まれるGUI実機確認を前項で扱い、進捗はroadmap.completeで記録する (開発Agentはroadmap.yamlを直接編集しない)
-  - GUI実機確認を完了条件として含む既存remainingの文言修正は、Owner判断の設計変更PR (design_change) でのみ行い、status / evidence / depends_onは変更しない
+  - GUI実機確認を完了条件として含む既存remainingの文言修正は、設計変更PR (design_change、Owner判断の要否はowner_decision_boundary) でのみ行い、status / evidence / depends_onは変更しない
   - 進捗更新 (実装結果の記録) と設計定義変更 (design_change PRによるremainingの契約・検証条件文言の修正 / Bundle追加) は区別する。前者はroadmap.completeのみ、後者はdesign_change PRのみが行い、適用境界はAgent tool.md rulesを正とする
   - Ownerが延期したBundle (roadmap.yaml deferral、Agent tool.md) は未完了のまま維持し、step 4 / step 6の開始を妨げない。未完了Bundleが延期Bundleのみの状態 (roadmap.next = deferred) でstep 3を終えてstep 4へ進む。全Bundle実装済み (completed) とは扱わない
   - 延期はstep 4 / step 6の検証条件と、延期していない未完了Bundleの扱いを変更しない。延期の設定・解除はOwner判断のdesign_change PRでのみ行う
   - depends_onは実装上の依存関係のみを表し、GUI MapのCheckpoint conditionを依存条件に流用しない
   - 既存roadmap / UI Map未作成の移行時も、過去のimplementedを偽装・巻き戻さない。UI Mapは設計工程で追加し、既存status / evidence / depends_onは変更しない
   - GUI Debug Toolはtooling.gui-debugger implemented後に実行でき、Bundle完了を待つ実行条件はCheckpoint condition (GUI Map) のみが定義する
-  - GUI検証 / 品質テスト結果からの修正Bundle追加 / 既存Bundleのreopenは、Owner判断を必須とする。GUI Debug Tool / 開発Agentは自動で追加・reopenしない (進捗更新=roadmap.complete、設計定義変更=design_change PRの境界に従う)
+  - GUI検証 / 品質テスト結果からの修正Bundle追加はdesign_change PRでのみ行う。既存契約の範囲内の修正はIssue #399のOwner方針を根拠とし、逸脱する場合はOwner判断を必須とする (owner_decision_boundary)
+  - 既存Bundleのreopenは、Owner判断を必須とする
+  - GUI Debug ToolはBundleを追加・reopenしない。開発Agentはdesign_change PRを経ずに追加しない (進捗更新=roadmap.complete、設計定義変更=design_change PRの境界に従う)
   - 未実施 / not_applicable / precondition_failed / connection_errorを検証成功として記録しない
   - 対応するGUI Mapが存在しないCheckpointは未作成として扱い、検証済みとして扱わない
 

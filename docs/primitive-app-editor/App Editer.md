@@ -2630,6 +2630,31 @@ Execution Order
   -> deterministic
 ```
 
+#### Null Base State
+
+現在値がnull (absentを含む) のTargetに対する扱い。overwriteはTarget Value Replaceであり、置き換えられる現在値に依存しない。
+
+```text
+対象
+  = 当該frameでTargetへ寄与するoutput (Execution Plan順) と、Targetの現在値 (Base State)
+
+先頭のoutputが merge.kind: overwrite
+  = Base Stateがnullでも受理する。先頭のoutputの値がTargetの値になり、以降のoutputは各Bindingのmerge.kindでその値へ適用する
+    例: null -> overwrite 2 -> overlay 3 = 5
+先頭のoutputが merge.kind: overlay
+  = 従来どおりBase Stateを必要とする。Base Stateがnull -> frame reject (json overlayは従来どおりLoad reject)
+    value kindに関わらない。0 / 単位quaternion / false / '' 等でnullを補完しない
+寄与するoutputがない
+  = Targetを変更しない (nullはnullのまま)
+
+変更しない
+  = nullでないBase Stateの検証 (kindに合わない値 -> frame reject)
+  = outputの検証 (kindに合わない値・非有限数・text等でのnull -> frame reject)、結果の検証
+  = json の null (有効なJSON値)、address / writable / not_null / 同一Target異kindの各規則、frameのatomicity
+```
+
+Persistence Resultの反映 (§22 Persistence Result Reflection) もoverwriteであり、同じ規則に従う。全value kind (double / vector / quaternion / bool / text / json) に適用する。
+
 ### overlay
 
 ```text
@@ -2924,7 +2949,7 @@ Source Resolve
   function_output = 同 frame で Execution Plan 上先に実行された producer の output (未実行 -> frame reject)
 
 Target Merge
-  = §21 (Base State = Current State の target 値、overwrite / overlay、§21 Merge Dispatch)
+  = §21 (Base State = Current State の target 値、overwrite / overlay、§21 Merge Dispatch、§21 Null Base State)
   = 同一 target に異なる value kind -> frame reject。json overlay -> Load reject
 
 Atomicity
@@ -2951,6 +2976,8 @@ Runtime Conformance Vectors
   = tick / input / event trigger (key 指定あり / なし、trigger 不成立 frame)
   = 各 Source (constant / state / input / time / progress / event / function_output)
   = overwrite / overlay (double / vector additive、quaternion compose、bool / text overwrite、json overwrite、json overlay reject)
+  = Null Base State (§21): 全 value kind の null への overwrite、overwrite -> overlay、複数 overwrite、overlay が先頭の reject、
+    output が不正な場合の reject、寄与する output がない frame で null を維持、null の bool / json target への Persistence Result 反映
   = 同一 target 異 kind reject、途中 step の reject による Runtime State 保全 (先行 step の書込みも commit しない)
   = Persistence Request の発行と次 frame の Result 反映 (ok / failed / not_found)
   = Load reject (cycle / 未保存 Dependency / Save・Load を producer とする function_output)
@@ -3643,6 +3670,16 @@ Reject (Project Open / Scan を失敗させず、Declaration単位の診断と�
   = input / constructor / parameters / output が Code Primitive の契約と一致しない (contract mismatch、§15 Registry Conformance)
   = 同一 path + name の重複
   -> 不正なDeclarationは登録・更新しない
+
+新規作成直後の空Declaration (0 byte)
+  = 次のすべてを満たす場合に限り、拒否の警告ではなく、未記入で登録していないことの情報 (Info) としてBuild Logに示す
+      Project Open後のScanで新しく検出されたfileである (Project Open時のScanには存在しなかった)
+      検出されてから一度も0 byte以外の内容でScanされていない
+      そのpathをsourceとするfunction_registryのentryがない
+  = 同じfileについて1回だけ示す。登録・更新はしない
+  = 上記以外 (Project Open時に存在した空file、空白だけの内容、途中まで書かれたJSON、内容があったDeclarationを空にした場合) は
+    従来どおり不正なDeclarationとして警告する
+  = 内容が保存された時点で通常のScanを行う。Rejectの規則とBuild Validationは変更しない
 ```
 
 Function Scanは Project Open (§3 Open) と、Working Directory上のDeclaration変更の検知時に実行する。登録後のfunction_registryはFunction Binding候補 (Editor UI.md §5 / §11) に表示される。Application固有処理はDeclarationの対象ではなく、Applicationコード (§39 Application Code Boundary) として実装しBuildで統合する (§31 Application Code Integration)。

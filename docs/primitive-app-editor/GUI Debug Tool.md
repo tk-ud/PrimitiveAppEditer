@@ -15,7 +15,7 @@ authority:
     - "本資料はApp Editer.mdのArchitecture / Authority / Boundaryを再定義せず、GUI Debug Toolについて具体化する"
     - "UI Markerの規約はEditor UI.md §19 UI Marker Regulationが定義し、本資料はその解決方法とGUI Mapでの利用を定義する"
     - "roadmap.yamlの進捗Authority (status / evidence / remaining) はroadmap Agent Tool (Agent tool.md) のroadmap.completeのみが更新する"
-    - "進捗更新 (実装結果のstatus / evidence / remaining記録) はroadmap.completeのみが行う。Owner判断のdesign_change PRによる既存remainingの契約・検証条件文言の修正と修正Bundle追加は設計定義変更であり進捗更新ではない (status / evidence / depends_onは変更しない。Agent tool.md / README.md GUI Verification Cycle)"
+    - "進捗更新 (実装結果のstatus / evidence / remaining記録) はroadmap.completeのみが行う。design_change PRによる既存remainingの契約・検証条件文言の修正と修正Bundle追加 (Owner判断の要否はREADME.md owner_decision_boundary) は設計定義変更であり進捗更新ではない (status / evidence / depends_onは変更しない。Agent tool.md / README.md GUI Verification Cycle)"
     - "roadmap.yamlのdiagnostics.gui_debugの書込契約は本資料のみが定義する"
     - "roadmap.yamlは本ToolのBundle / Dependency / Progressを定義し、Tool挙動を再定義しない"
     - "GUI検証 (Checkpoint実行 / 結果) は開発Bundleのimplemented条件に含めない (README.md GUI Verification Cycle)"
@@ -89,7 +89,7 @@ roadmap.yaml / section[].bundle[]
 roadmap.yaml / diagnostics.gui_debug
   = GUI Debug診断記録
   = 生成・観測情報更新: GUI Debug Tool
-  = state / resolution.bundle_ids更新: Owner承認のdesign_change PR (§12 State)
+  = state / resolution.bundle_ids更新: design_change PR (承認の要否は§12 State)
 
 GUI Map YAML
   = Checkpoint定義 / GUI操作手順 / 期待結果 / 報告定義
@@ -166,11 +166,12 @@ GUI検証は開発ロードマップの外側の循環として実行する (REA
 2. roadmap_design       : UI Mapに対応した開発ロードマップを作る
 3. development          : roadmap.next / roadmap.completeによるBundle実装 (単体 / 統合 / 契約テスト + CI + evidence)
 4. gui_verification     : 実装後、UI MapをGUI Debug Toolで自動検証。記録: diagnostics.gui_debug
-5. owner_triage         : GUIデバッグ不具合を分析、Owner判断のdesign_changeで修正Bundle追記
+5. owner_triage         : GUIデバッグ不具合を分析、design_changeで修正Bundle追記
 6. human_quality_test   : 人間がUX・実利用の品質をテスト
-7. owner_triage         : 品質テスト不具合を分析、Owner判断のdesign_changeで修正Bundle追記
+7. owner_triage         : 品質テスト不具合を分析、design_changeで修正Bundle追記
 
 5 / 7で修正Bundleを追加した場合は3へ戻り、4 / 6を必要に応じ繰り返す
+5 / 7の個別のOwner判断は、既存の設計方針から逸脱する場合に行う (README.md owner_decision_boundary、Issue #399)
 ```
 
 ```text
@@ -1148,10 +1149,10 @@ GUI Mapの報告定義と実測Errorをfield名前空間を分けてMergeする�
 state
   = GUI Debug Toolが生成するrecordは常に "open" (上記の例は生成時の初期record)
   = 語彙は open / planned / wontfix / resolved (### State)
-  = open以外への変更はOwner承認のdesign_change PRのみ
+  = open以外への変更はdesign_change PRのみ (承認の要否は### State)
 ```
 
-Owner判断後にdesign_change PRが付与する任意field (GUI Debug Toolは生成しない。open recordは持たない):
+design_change PRが付与する任意field (GUI Debug Toolは生成しない。open recordは持たない):
 
 ```yaml
   state: "planned | wontfix | resolved"
@@ -1194,7 +1195,7 @@ GUI Debug Tool must not write
 
 record削除 / state変更 / resolution.bundle_ids設定
   -> GUI Debug Toolは行わない
-  -> Owner承認のdesign_change PRで行う (### State)
+  -> design_change PRで行う (### State。record削除は行わない)
 ```
 
 ### State
@@ -1203,16 +1204,17 @@ record削除 / state変更 / resolution.bundle_ids設定
 
 ```text
 open      = GUI Debug Toolが不具合を検出・記録した
-planned   = Ownerが修正を決定し、対応する修正Bundleを登録した
+planned   = 修正を決定し (既存契約の範囲内はREADME.md owner_decision_boundaryの方針、逸脱はOwner判断)、対応する修正Bundleを登録した
 wontfix   = Ownerが修正不要と判断した
 resolved  = 修正後の再検証によって解消を確認した
 ```
 
 ```text
-遷移 (すべてOwner承認のdesign_change PRで更新)
+遷移 (すべてdesign_change PRで更新)
   open -> planned   : 修正Bundleをroadmapへ追加し、resolution.bundle_idsへ記録
-  open -> wontfix   : 修正不要の判断
-  planned -> resolved : 修正Bundle実装 (roadmap.complete) 後の再検証で解消を確認
+                      既存契約の範囲内の修正はIssue #399のOwner方針を根拠とし、個別のOwner判断を要しない。逸脱する場合はOwner判断
+  open -> wontfix   : 修正不要の判断 (Owner承認)
+  planned -> resolved : 修正Bundle実装 (roadmap.complete) 後の再検証で解消を確認 (Owner承認)
   上記以外の遷移は定義しない
 ```
 
@@ -1226,7 +1228,7 @@ resolution.bundle_ids
 ```text
 更新Authority
   GUI Debug Tool          : record生成 / 既存open recordのlast_seen / occurrences / artifacts更新のみ
-  design_change PR (Owner承認) : 既存recordのstate / resolution.bundle_ids更新
+  design_change PR (承認の要否は上記の遷移) : 既存recordのstate / resolution.bundle_ids更新
   roadmap.complete        : Bundle実装進捗 (status / evidence / remaining) のみ。diagnosticsは保持する
 
 再検証成功のみでは、既存recordを自動でresolvedへ変更しない
@@ -1265,11 +1267,11 @@ GUI Debug Tool
   = statusを変更しない
 ```
 
-診断recordはBundleのreopen / status変更を自動で行わない。診断を受けた修正・reopenの判断は人間 / Ownerが既存のroadmap運用で行う。
+診断recordはBundleのreopen / status変更を自動で行わない。診断を受けた修正はdesign_change PRで判断し (### Owner Feedback)、reopenはOwnerが判断する。
 
 ### Owner Feedback
 
-GUI検証結果は、Owner判断を経てのみ開発ロードマップへ還元する。
+GUI検証結果は、design_change PRを経てのみ開発ロードマップへ還元する。個別のOwner判断は、既存の設計方針から逸脱する場合に行う (README.md owner_decision_boundary、Issue #399 Owner決定)。
 
 ```text
 diagnostics.gui_debug.records (state: open)
@@ -1278,7 +1280,9 @@ diagnostics.gui_debug.records (state: open)
 不具合分析 (人間 / Auditor / 開発Agentによる調査は可)
     |
     v
-Owner判断: 修正方針の確定 / 修正しない判断
+既存契約の範囲内の修正 : Issue #399のOwner方針を根拠に修正方針を確定
+既存仕様からの逸脱 / Authority・Boundary・意味論・機能範囲の変更 /
+仕様から決定できない論点 / 修正しない判断 : Owner判断
     |
     v
 design_change (PR)
@@ -1298,11 +1302,13 @@ GUI Debug Tool
   -X-> Bundle追加 / reopen / depends_on変更
 
 開発Agent
-  -X-> Owner判断なしのBundle追加 / reopen
+  -X-> design_change PRを経ないBundle追加
+  -X-> 既存の設計方針から逸脱する修正のOwner判断なしのBundle追加
+  -X-> Owner判断なしのreopen
 
 既存recordの扱い
   = 削除しない (Owner Feedback後も保持)
-  = state変更 / 対応Bundleの記録はOwner承認のdesign_changeで行う (### State)
+  = state変更 / 対応Bundleの記録はdesign_changeで行う (### State)
   = 再検証で成功しても、GUI Debug Toolはrecordのstateを変更しない
 ```
 
@@ -2098,6 +2104,68 @@ tooling.gui-maps-step6-production-fixes で全2件のGUI Map YAMLを作成し、
 designed_pending_step6_production: []
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 04ea8ee)
+
+GUI Verification Cycle step 7 (Step 6 再検証 main 04ea8ee、Issue #399) で設計したCheckpointの待機block。`planned:`は roadmap.yaml section "Step 6 Production Re-verification Fixes (04ea8ee)" の未実装Bundle。GUI Map YAMLは対象Bundleの実装とFixture生成 (tooling.gui-fixtures-step6-production-04ea8ee) の後に tooling.gui-maps-step6-production-04ea8ee が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。`markers_to_add`は実装Bundleが付与するUI Marker (Editor UI.md §19)。
+
+GUI検証対象外 (単体 / 契約テストの責務): 全value kindと複数outputの組合せ (Runtime Conformance Vectors)、生成TypeScript / C# Runtimeの結果、Library versionとLedger、名称を解決できないUUIDの網羅、空Declarationの再Scan条件の網羅。
+
+```yaml
+designed_pending_step6_production_04ea8ee:
+  - id: "cp.debug-viewer.null-target-overwrite"
+    bundles: ["planned:runtime.target-merge-null-base", "editor.debug-viewer-surface", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "App Editer.md §21 Null Base State、§22 Runtime Contract"
+    fixture: "null-target-overwrite-project"
+    steps:
+      - "Debug Viewer -> Preview Step -> frame が確定し、エラー表示がない"
+      - "Bottom Panel Runtime State に 'Kana' = Seed Employee、'Score' = 2.5、'Active' = true が表示される"
+      - "Table 'Employee' の Data Grid -> 'Kana' / 'Score' / 'Active' は空のまま (Raw Data は不変)"
+    markers_to_add: []
+
+  - id: "cp.debug-viewer.diagnostic-target-name"
+    bundles: ["planned:editor.diagnostic-target-display", "planned:runtime.target-merge-null-base", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "Editor UI.md §14 Diagnostic Target Display、App Editer.md §21 Null Base State (overlay は null を補完しない)"
+    fixture: "null-target-overlay-project"
+    steps:
+      - "Debug Viewer -> Preview Step -> frame が reject され、表示に Table 'Employee'・Column 'Score' の表示名と column UUID の両方が含まれる"
+      - "Bottom Panel Diagnostics に同じ対象の表示名と UUID が含まれる。Runtime State は不変"
+    markers_to_add: []
+
+  - id: "cp.inspector.binding-create-context"
+    writes: "working-directory"
+    bundles: ["planned:editor.binding-create-execution-context", "editor.inspector-surface"]
+    spec: "Editor UI.md §11 Execution Context (新規作成)"
+    fixture: "seeded-project"
+    steps:
+      - "Table 'Player' の行を選択 -> Add Binding -> Function 'Linear' -> form に Execution Context の選択肢 frontend / backend (未選択) と、未指定では Build が reject される説明が表示される。Save は有効"
+      - "backend を選択 -> 説明が消える -> Save Binding -> Binding が追加される"
+      - "追加した Function Binding を選択 -> Execution Context が specified、backend が選択済み"
+    markers_to_add: ["inspector.binding.contexts", "inspector.binding.context (+item frontend / backend)"]
+
+  - id: "cp.inspector.bool-unset"
+    writes: "working-directory"
+    bundles: ["planned:editor.bool-unset-state", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "Editor UI.md §6 Unset Bool / Inline Validation / Data Grid Row Draft"
+    fixture: "required-bool-project"
+    steps:
+      - "Table 'Task' の Data Grid -> Add Row -> Row Draft。'Done' (bool、not_null) は state unset、未入力の text と false に設定する Icon Button を表示。'Title' を入力しても 'Done' の値が必須の Inline Message、Save disabled"
+      - "Icon Button を1回操作 -> state false、未入力の text と Icon Button が消える、Save enabled"
+      - "Save -> Grid に1行追加され、'Done' に false が表示される"
+      - "保存した行を選択 -> 'Done' は state false (unset ではない)"
+    markers_to_add: ["inspector.property.bool.unset (+item column uuid)", "inspector.property.bool.set-false (+item column uuid)"]
+
+  - id: "cp.function.declaration-new-file"
+    writes: "working-directory"
+    bundles: ["planned:function.declaration-new-file-notice", "function.declaration-scan-registration"]
+    spec: "App Editer.md §30 Function Definition Declaration (新規作成直後の空Declaration)"
+    fixture: "declared-function-project"
+    steps:
+      - "Explorer で functions/ に 'speed.function.json' を新規作成 (0 byte) -> Build Log に未記入の情報が表示され、この file の拒否の警告は表示されない"
+      - "executor Linear の有効な Declaration を入力・保存 -> Function 'speed' が Side Bar に表示される"
+      - "内容を不正な JSON に変えて保存 -> Build Log に拒否の警告が表示される"
+    markers_to_add: []
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -2146,6 +2214,9 @@ fixtures:
   dependency-declaration-project: "empty-project + table 'item' (text name、行1件) + files config/application.dependencies.json (nuget 1件 / npm dependencies 1件。package名は実在を前提にしないFixture用の名前で、生成依存と同じ名前を含まない、exact version。App Editer.md §31 Application Dependency Declaration)。依存の存在確認・restoreは行わない"
   registry-import-project: "empty-project + files config/registry-import.json (format primitive-app-editor.registry version 1: enum 'priority' (low / high)、table 'task' (items、title text / priority enum priority / owner uuid)、table 'owner' (items、name text)、relation 'task_owner' (task.owner = owner の Row Identity)。参照される entry / column は固定 uuid) と config/registry-import-invalid.json (有効な enum 1件 + table_registry[0].columns[1].name が 'Bad Name')。Registry は空 (Fixture は Import しない)"
   runtime-readonly-column-project: "empty-project + enum 'ticket_status' (open / closed) + table 'ticket' (items、label 'Ticket': title text not_null / status enum ticket_status not_null writable=false / opened_on date not_null writable=false、label 'Title' / 'Status' / 'Opened On')、行なし"
+  null-target-overwrite-project: "empty-project + table 'employee' (items、label 'Employee': name text not_null / kana text / score double / active bool、label 'Name' / 'Kana' / 'Score' / 'Active')、行1件 (name のみ、他は null)。function 'Set Kana' (Set、text) / 'Set Score' (Set、double) / 'Set Active' (Set、bool) と、同じ行の kana <- 'Seed Employee' / score <- 2.5 / active <- true を constant で overwrite する tick の Function Binding 3件"
+  null-target-overlay-project: "null-target-overwrite-project と同じ table / 行 + function 'Set Score' と score <- 2.5 を constant で overlay する tick の Function Binding 1件 (frame reject になる負例。Preview のみで使用する)"
+  required-bool-project: "empty-project + table 'task' (items、label 'Task': title text not_null / done bool not_null、label 'Title' / 'Done')、行なし"
   uuid-relation-project: "table 'account' (text name / text code、行2件)、'member' (uuid user、行1件)、'verification' (uuid target、行1件、Relationなし)、enum 'role' (admin / normal)。Relation 'account_ref' (main member.user = account の Row Identity、label 'Account Ref')。manifest に account 各行の Row Identity を出力"
 profiles:
   clean: "空のuser-data-dir (Editor共通Template Registryが空)"
@@ -2799,4 +2870,28 @@ diagnostics.gui_debug: F-1〜F-3 の record 3件を open -> planned (resolution.
 検証条件: 既存の検証を弱めない (stepの削除・assertの緩和をしない)。固定待機時間・retryで同期しない
 既存Bundleのstatus / evidence / remaining / depends_on = 変更しない (implemented を巻き戻さない)
 Code OSS本体 = 改変しない (Explorer New File の Editor Open、Revert and Close Editor は Code OSS 既存動作)
+```
+
+### 解決済み: Step 6 再検証 (main 04ea8ee) の設計反映と Owner 判断の境界 (設計変更, GUI Verification Cycle step 7 / Issue #399 Owner決定)
+
+```text
+Step 6 再検証 (docs/verification/step6-production-04ea8ee §5、PR #398) の新規指摘を扱う。
+修正Bundleは roadmap.yaml section "Step 6 Production Re-verification Fixes (04ea8ee)" に追加した (status not started)
+
+Owner判断の境界
+  -> README.md owner_decision_boundary。§3 / §12 State / Owner Feedback を一致させた。
+     open -> planned は既存契約の範囲内なら個別のOwner判断を要しない。wontfix / resolved / reopen の承認は変更しない
+N1 null の Target への overwrite (Core 不具合)
+  -> App Editer.md §21 Null Base State、§22 Runtime Contract / Runtime Conformance、Library Release.md §11 #8。
+     同じ拒否が Preview (targetMerge.ts)、生成 TypeScript (merge.ts)、生成 C# (RuntimeMerge.cs) の3実装にある
+     (コードの照合による。実行で再現したのは Preview の text のみ)。runtime.target-merge-null-base
+Execution Context の指定漏れ -> Editor UI.md §11。editor.binding-create-execution-context
+診断の名称表示             -> Editor UI.md §14 Diagnostic Target Display。editor.diagnostic-target-display
+必須 bool の未入力         -> Editor UI.md §6 Unset Bool。editor.bool-unset-state
+新規 *.function.json の警告 -> App Editer.md §30。function.declaration-new-file-notice
+検証設計                   -> §17 designed_pending (Step 6 再検証 04ea8ee)、Verification Fixture 3件
+
+変更しない: 同名 Table / 列の削除と追加を同一 Deploy で行う場合の拒否、Seed の履歴、AWS 実環境検証の延期
+diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない
 ```
