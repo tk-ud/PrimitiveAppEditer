@@ -6800,8 +6800,17 @@ section:
           - "editor.bool-unset-state"
           - "function.declaration-new-file-notice"
           - "tooling.gui-fixtures-step6-production-04ea8ee"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.debug-viewer.null-target-overwrite.yaml (new): one Preview Step commits frame 1 without an error, Runtime State has 'Kana' / 'Score' / 'Active' of 'Employee · Alice', the Raw Data row still shows only 'Alice'; Fixture null-target-overwrite-project, read-only"
+          - "maps/cp.debug-viewer.diagnostic-target-name.yaml (new): the rejected Preview Step shows the Runtime Address UUIDs (column UUID included) and 'Employee · Alice · Score' in the Debug Viewer and in Bottom Panel Diagnostics; frame count and Runtime State unchanged; Fixture null-target-overlay-project, read-only"
+          - "maps/cp.inspector.binding-create-context.yaml (new): frontend / backend unselected with the Build reject notice and Save enabled, backend selected removes the notice, the saved Function Binding is specified with backend only; Fixture seeded-project, writes working-directory"
+          - "maps/cp.inspector.bool-unset.yaml (new): Row Draft 'Done' unset with text and Icon Button, required message and Save disabled, one operation sets false, INSERT shows false, the saved row is false and not unset; Fixture required-bool-project, writes working-directory"
+          - "maps/cp.function.declaration-new-file.yaml (new): Explorer New File of functions/speed.function.json gives one Info entry and no warning, the valid Declaration registers 'speed', invalid JSON gives the rejection warning; Fixture declared-function-project, writes working-directory"
+          - "Existing GUI Maps are unchanged: no implemented bundle of this section changes their operations or expectations"
+          - "GUI Debug Tool.md §17: the five Checkpoints moved from designed_pending_step6_production_04ea8ee (now empty) to designed, with markers_as_implemented"
+          - "tests/test_designed_maps.py: designed count 37 -> 42, pending block empty, one new test per map; existing tests check bundles / writes / Fixture against the design and every Marker against the UI code"
+          - "Verification: gui-debugger unittest 205 run, OK with 37 skipped (optional dependencies not available locally); gui-fixtures generate.test.ts 40 passed. The committed values, the reject text with display names, the validity of the entered Declaration and the not-JSON message were read from the compiled Runtime / diagnosticTargets / Function Scan code on the generated fixtures. The maps were not executed on the Workbench (README GUI Verification Cycle step 4)"
         remaining: []
 
 future:
