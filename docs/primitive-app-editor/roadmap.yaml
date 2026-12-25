@@ -6650,8 +6650,14 @@ section:
           - "editor.debug-viewer-surface"
           - "workbench.runtime-output"
           - "build.validation"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/diagnosticTargets.ts (new): the one shared formatter describeDiagnosticTargets keeps the diagnostic text unchanged and appends '(<beginning of the UUID>: <display name>; ...)' for each UUID it can resolve: Runtime Address table/row/column as Table · Row · Column, Table / Column / Enum / Relation / Function / Renderer / Asset by name / label, Function Binding as its Function, Row as Table · Row, Renderer Binding as its Renderer; an unresolved UUID, or one stored for more than one object, gets no name"
+          - "Sources: previewDiagnosticTargets (Registry snapshot and the Rows of the Runtime State, same Row rule as the Bottom Panel Output through the shared runtimeRowText of common/runtimeOutput.ts) and buildDiagnosticTargets (the Authoring Data the Build validated)"
+          - "Wiring: browser/primitiveAppEditorDebugViewer.ts and primitiveAppEditorSurfaces.ts (Load, frame and Renderer errors; Build / Export Surface diagnostics and Build action failures), common/runtimeOutput.ts (frame reject in Bottom Panel Diagnostics), browser/primitiveAppEditorService.ts (error lines of the Build Log). Error texts, kinds, stages, reject decisions, Runtime Contract, runtimeLibrary and generated output are not changed"
+          - "Tests: test/common/diagnosticTargets.test.ts (each object kind, address, several UUIDs, unresolved UUID, same-name objects, renamed definition, missing Asset), test/browser/primitiveAppEditorDiagnosticTargets.test.ts (Debug Viewer Load / Renderer / frame reject, Bottom Panel Diagnostics, Build Surface), test/browser/primitiveAppEditorRuntimeOutput.test.ts (Build Log failure)"
+          - "Verification: Chromium test/browser 71 passing and test/common 676 passing; test/node 473 passing on Node 24.18.0; eslint on the changed TypeScript files, hygiene and layersChecker reported no error; typecheck-client reports no error in primitiveAppEditor (it exits with 370 errors in other sources because the local container has no Electron types; left to CI)"
+          - "Operation manual 07 / 08 / 11 updated (GUI not re-verified, stated there). No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "editor.binding-create-execution-context"
