@@ -111,6 +111,8 @@ bump 検査 (Release 時、§8)
   = 内容 (Artifact sha256) が同じで version だけ上げる Release は reject (空 Release を作らない)
 ```
 
+「既存の異常を正常へ変える」は、Contract（仕様または vector case）が異常と定めた結果を変えることをいう。Contract の仕様が正常と定める入力を実装が誤って拒否しており、その入力の case が無かった場合、case の追加は既存 case の結果を変えないため MINOR とし、修正した Library は同じ MINOR へ追従する（§11 Decisions #8）。
+
 ### 3.4 互換性
 
 ```text
@@ -406,3 +408,4 @@ library.release-distribution
 5. **Editor Build は同梱版のみを使い network に接続しない**（§7.1）。既存の Build 決定性（§31 Application Dependency Declaration）を維持し、Editor Release と Library Release の独立性は「同梱版の記録 (library.lock.json) + 外部 Build での任意版取得」で満たす。
 6. **公開済み版は削除・置換しない。deprecated / withdrawn は Ledger の status のみ**（§6.1）。既存 Lock の再現性を優先し、withdrawn は新規 Lock 作成でのみ reject する。
 7. **Host / Storage は kind / contract id を予約し、定義は #308 の design_change に委ねる**（§3.1）。本書の Bundle は Function / Runtime / Renderer の既存 Library のみを Registry に登録する。#308 の定義は Host Storage Library.md とし、Host / Storage の Registry 登録は同書 §9 / `library.host-storage-build-integration` が行う。
+8. **null の Target への overwrite の修正は `runtime-contract` 1.1.0 とする**（App Editer.md §21 Null Base State、Issue #399）。§21 overwrite は当初から Target Value Replace であり、null の現在値を理由とする拒否は仕様・1.0.0 の vector case のいずれにも定義されていない。既存 case の expect を変えずに case を追加するため MINOR とし、`runtime-typescript` / `runtime-csharp` も 1.1.0（implements `runtime-contract` 1.1.0）とする。公開済みの 1.0.0 は変更せず、1.0.0 を固定した既存 Lock は従来どおり再現できる。依存する Library の range `^1.0.0` は 1.1.0 を満たすため変更しない。

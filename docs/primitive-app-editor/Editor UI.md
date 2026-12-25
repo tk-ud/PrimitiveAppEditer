@@ -363,6 +363,29 @@ not_null = true
   - 再描画後もdraftが維持されること
   - Selection変更でdraftが破棄され、再描画されること
 
+### Unset Bool
+
+bool列のCheckboxは、値が未入力 (absent / null) の状態と明示的な`false`を区別する。Raw Data行 / Row Draftのbool列に適用する (`not_null`に関わらない)。
+
+```text
+未入力 (absent / null)
+  = Checkbox は indeterminate (未確定) で表示し、近傍に未入力であることを text で示す
+  = 未入力の間だけ、Checkbox の近傍に「false に設定する」Icon Button (§8) を表示する
+      実行 -> Edit Value = false を明示値として確定する (1回の操作)
+  = Checkbox を操作 -> Edit Value = true
+  = 表示だけで false を保存しない。false を自動補完しない
+
+false / true
+  = 通常の unchecked / checked。未入力の表示と Icon Button は表示しない
+
+Validation / Save
+  = 規則は変更しない。not_null の列は未入力なら "A value is required." で Save disabled、false は有効な値
+  = 確定後も Properties Section を再描画せず、keyboard の操作を続けられる (Icon Button が消える場合は Checkbox へ focus を移す)
+```
+
+- 状態は`data-pae-state` (`unset` / `true` / `false`) で表す (§19)。
+- array editorの要素 (App Editer.md §8 Array。要素のnullを持たない)、Registry定義のproperty、Function Bindingのconstructor値 (§11。absentは既定値を表示する) は対象外とし、変更しない。
+
 ### Inline Validation
 
 Inspectorの値検証結果は、対象Controlの近傍に表示する。Validationの規則はRegistry / Registry Service / Raw Data Validationが既に定義する規則を使い、UIは独自の規則・Authorityを持たない。
@@ -749,8 +772,12 @@ Execution Contextの編集
     = UPDATE function_binding.execution.contexts のみ (execution.kind / constructor / inputs / parameters / target / merge は変更しない)
     = 物理保存先は binding__function_binding.execution_contexts (App Editer.md §19 Execution Context 永続化・互換性)
   新規作成 (Binding Section Authoring)
-    = 既存の作成フロー・Save条件は変更しない。contexts は既定値を暗黙に設定せず、未指定のまま作成される
-    = 作成後に本節の Control で明示する (未指定の Binding は Preview で実行でき、Build では reject される)
+    = Initial Binding Definition の form に、本節と同じ選択肢 (frontend / backend の複数選択) の Control を表示する。初期状態は未指定
+    = 未指定の間、Build では reject されることを form 内の Inline Message で示す (Save の前に認識できる)
+    = 選択あり -> 同じ INSERT で execution.contexts を保存する
+      選択なし -> 従来どおり未指定のまま作成する。既定値を暗黙に設定しない (未指定の Binding は Preview で実行でき、Build では reject される)
+    = 既存の作成フロー・Save条件は変更しない (contexts の未指定は Save を妨げない)
+    = 作成後の編集は本節の Control で行う。作成 form で選択をすべて外した状態は未指定であり、空集合を保存しない
   Preview
     = contexts は Debug Viewer Preview の実行対象・順序・結果を変更しない
   言語・実装参照
@@ -1033,6 +1060,31 @@ Bottom Panel
 ```
 
 Runtime情報が表示されるという理由だけでPersistent Authoring ControlをBottom Panelへ移さない。
+
+### Diagnostic Target Display
+
+PreviewとBuild Validationの診断は、UUIDを保持したまま、対象の表示名を併記する。
+
+```text
+対象の診断
+  = Debug Viewer に表示する Load / frame / Renderer のエラー
+  = Bottom Panel Diagnostics の frame reject
+  = Build Validation の失敗 (Build / Export Surface と Build Log)
+
+表示
+  = 診断の元の文言 (UUID を含む) を保持し、文言中の UUID が指す対象の表示名を補足する
+      Target / Runtime Address -> Table · Row · Column (Row は Bottom Panel Output と同じ表示規則)
+      Table / Column / Enum / Relation / Renderer / Asset -> name / label
+      Function Binding -> 束縛先 Function の name / label
+  = 名称は表示時の Registry / Raw Data から UUID で解決する。文言中の name から推測しない
+  = 解決できない UUID は補足しない (元の文言のまま。別の対象の名称で代替しない)
+
+変更しない
+  = エラーの文言・種別・stage、reject の判定、Runtime Contract (App Editer.md §22)、生成 Application の出力
+  = 診断以外の UI で UUID を表示しない規則 (App Editer.md §7、§19 Item Identity)
+```
+
+診断のUUIDは対象を一意に示すための補助情報であり、Primary UIの表示名としては扱わない。§9のRegistry JSON Import等、UUIDを表示しないと定める理由表示は従来の規則に従う。
 
 ---
 
