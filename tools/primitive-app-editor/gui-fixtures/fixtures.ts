@@ -38,7 +38,7 @@ import { EditorDdlMigrator } from '../../../src/vs/workbench/contrib/primitiveAp
 import { editorDdlResources } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/editorDdlResources.js';
 import { FunctionBindingService, IFunctionBindingEntryInput, readFunctionBindings } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionBinding.js';
 import { FunctionDependencyService, loadFunctionExecutionPlan, readFunctionDependencies } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionDependency.js';
-import { createFunctionPrimitiveExecutorCatalog, linearDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
+import { createFunctionPrimitiveExecutorCatalog, linearDefinition, setDefinition, toFunctionRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionPrimitive.js';
 import { createFunctionScanStep, FUNCTION_DECLARATION_SUFFIX, IFunctionScanResult, isFunctionDeclarationDiagnostic, parseFunctionDeclaration, validateFunctionDeclarations } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionProgramScan.js';
 import { createFunctionRegistryEntry, getFunctionRegistryInsert } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/functionRegistry.js';
 import { IProjectOpenResult, openProjectDirectory, ProjectOpenStatus } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/projectDirectory.js';
@@ -48,6 +48,8 @@ import { RawDataService } from '../../../src/vs/workbench/contrib/primitiveAppEd
 import { readRegistryJsonImportFile, REGISTRY_JSON_IMPORT_FORMAT, REGISTRY_JSON_IMPORT_VERSION, registryJsonImportCounts } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/registryJsonImport.js';
 import { RegistryService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/registryService.js';
 import { RelationType } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/relationRegistry.js';
+import { loadRuntimeExecutionPlan } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeExecutionPlan.js';
+import { RuntimeLoop } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/runtimeLoop.js';
 import { createPrimitiveRendererExecutorCatalog, gaugeRendererDefinition, toRendererRegistryEntryInput } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererPrimitive.js';
 import { createRendererRegistryEntry, getRendererRegistryInsert, RendererBindingService } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/rendererRegistry.js';
 import { ITableRegistryColumnInput, TableColumnKind } from '../../../src/vs/workbench/contrib/primitiveAppEditor/common/tableRegistry.js';
@@ -92,6 +94,9 @@ export const enum FixtureName {
 	DependencyDeclarationProject = 'dependency-declaration-project',
 	RegistryImportProject = 'registry-import-project',
 	RuntimeReadonlyColumnProject = 'runtime-readonly-column-project',
+	NullTargetOverwriteProject = 'null-target-overwrite-project',
+	NullTargetOverlayProject = 'null-target-overlay-project',
+	RequiredBoolProject = 'required-bool-project',
 }
 
 export const fixtureNames: readonly FixtureName[] = Object.freeze([
@@ -106,6 +111,9 @@ export const fixtureNames: readonly FixtureName[] = Object.freeze([
 	FixtureName.DependencyDeclarationProject,
 	FixtureName.RegistryImportProject,
 	FixtureName.RuntimeReadonlyColumnProject,
+	FixtureName.NullTargetOverwriteProject,
+	FixtureName.NullTargetOverlayProject,
+	FixtureName.RequiredBoolProject,
 ]);
 
 export const enum ProfileName {
@@ -766,6 +774,88 @@ async function seedRuntimeReadonlyColumn(writer: IFixtureWriter): Promise<void> 
 	writer.manifest.tables.ticket = { uuid: R.ticket, name: 'ticket', label: 'Ticket', columns: { title: R.ticketTitle, status: R.ticketStatusColumn, opened_on: R.ticketOpenedOn }, rows: [] };
 }
 
+/** null-target-overwrite-project / null-target-overlay-project identities (the same table and row in both). */
+const N = Object.freeze({
+	employee: fixed(0x1100), employeeName: fixed(0x1101), employeeKana: fixed(0x1102), employeeScore: fixed(0x1103), employeeActive: fixed(0x1104),
+	employeeRow: fixed(0x1110),
+	setKana: fixed(0x1120), setScore: fixed(0x1121), setActive: fixed(0x1122),
+	setKanaBinding: fixed(0x1130), setScoreBinding: fixed(0x1131), setActiveBinding: fixed(0x1132),
+});
+
+interface INullTargetSet {
+	readonly name: string;
+	readonly kind: TableColumnKind;
+	readonly column: string;
+	readonly columnUuid: string;
+	readonly functionUuid: string;
+	readonly bindingUuid: string;
+	readonly value: string | number | boolean;
+}
+
+/** The Set Functions (Kind Variable T resolved to `kind`) and the constant each one writes to its null column. */
+const NULL_TARGET_SETS: readonly INullTargetSet[] = Object.freeze([
+	{ name: 'Set Kana', kind: TableColumnKind.Text, column: 'kana', columnUuid: N.employeeKana, functionUuid: N.setKana, bindingUuid: N.setKanaBinding, value: 'Seed Employee' },
+	{ name: 'Set Score', kind: TableColumnKind.Double, column: 'score', columnUuid: N.employeeScore, functionUuid: N.setScore, bindingUuid: N.setScoreBinding, value: 2.5 },
+	{ name: 'Set Active', kind: TableColumnKind.Bool, column: 'active', columnUuid: N.employeeActive, functionUuid: N.setActive, bindingUuid: N.setActiveBinding, value: true },
+]);
+
+/**
+ * empty-project + table 'employee' (items, label 'Employee': name text not_null, kana text, score double, active bool)
+ * with one row that sets only `name` (the others are null) + for each of `sets` a Set Function and a tick Function
+ * Binding that writes its constant to that row with `merge` (App Editer.md §21 Null Base State). `overwrite` commits the
+ * Preview frame; `overlay` is the negative case, its Preview frame is rejected (null is never completed).
+ */
+async function seedNullTarget(writer: IFixtureWriter, merge: 'overwrite' | 'overlay', sets: readonly INullTargetSet[]): Promise<void> {
+	const { storage: { database }, manifest } = writer;
+	await new RegistryService(database, { generateUuid: noGeneratedUuid, now }).create({
+		uuid: N.employee, index: 0, schema: LogicalNamespace.Items, name: 'employee', label: 'Employee', created_at: FIXTURE_TIMESTAMP,
+		columns: [
+			column(N.employeeName, 0, 'name', 'Name', TableColumnKind.Text, { not_null: true }),
+			column(N.employeeKana, 1, 'kana', 'Kana', TableColumnKind.Text),
+			column(N.employeeScore, 2, 'score', 'Score', TableColumnKind.Double),
+			column(N.employeeActive, 3, 'active', 'Active', TableColumnKind.Bool),
+		],
+	});
+	await new RawDataService(database, { generateUuid: noGeneratedUuid }).insert(N.employee, { uuid: N.employeeRow, [N.employeeName]: 'Alice' });
+	manifest.tables.employee = {
+		uuid: N.employee, name: 'employee', label: 'Employee',
+		columns: { name: N.employeeName, kana: N.employeeKana, score: N.employeeScore, active: N.employeeActive }, rows: [N.employeeRow],
+	};
+
+	const bindings = new FunctionBindingService(database, executorCatalog, { generateUuid: noGeneratedUuid, now });
+	for (const [index, set] of sets.entries()) {
+		const entry = createFunctionRegistryEntry({
+			uuid: set.functionUuid, ...toFunctionRegistryEntryInput(setDefinition, index), name: set.name,
+			input: [{ name: 'value', kind: set.kind }], output: { kind: set.kind },
+		}, noGeneratedUuid, now);
+		const insert = getFunctionRegistryInsert(entry, executorCatalog);
+		await database.transaction(statements => statements.run(insert.sql, insert.params));
+		manifest.functions[set.name] = set.functionUuid;
+
+		const key = `${set.name}->employee.${set.column}`;
+		await bindings.insert({
+			uuid: set.bindingUuid, index, function: { uuid: set.functionUuid }, constructor: {}, execution: { kind: 'tick', contexts: SEEDED_BINDING_CONTEXTS },
+			inputs: { value: { source: 'constant', value: set.value } }, parameters: {},
+			target: { address: { table_uuid: N.employee, row_uuid: N.employeeRow, column_uuid: set.columnUuid }, merge: { kind: merge } }, created_at: FIXTURE_TIMESTAMP,
+		});
+		manifest.functionBindings[key] = set.bindingUuid;
+		manifest.functionBindingContexts[key] = SEEDED_BINDING_CONTEXTS;
+	}
+}
+
+/**
+ * empty-project + table 'task' (items, label 'Task': title text, done bool, both not_null). No Raw Data Row: adding it,
+ * with 'done' still unset, is the Checkpoint's GUI operation (Editor UI.md §6 Unset Bool).
+ */
+async function seedRequiredBool(writer: IFixtureWriter): Promise<void> {
+	const task = fixed(0x1200), title = fixed(0x1201), done = fixed(0x1202);
+	await new RegistryService(writer.storage.database, { generateUuid: noGeneratedUuid, now }).create({
+		uuid: task, index: 0, schema: LogicalNamespace.Items, name: 'task', label: 'Task', created_at: FIXTURE_TIMESTAMP,
+		columns: [column(title, 0, 'title', 'Title', TableColumnKind.Text, { not_null: true }), column(done, 1, 'done', 'Done', TableColumnKind.Bool, { not_null: true })],
+	});
+	writer.manifest.tables.task = { uuid: task, name: 'task', label: 'Task', columns: { title, done }, rows: [] };
+}
+
 // #endregion
 
 // #region Profile (Editor-wide Template Registry, Workbench user settings)
@@ -961,6 +1051,15 @@ export async function generateFixture(options: IGenerateOptions): Promise<IFixtu
 				case FixtureName.RuntimeReadonlyColumnProject:
 					await seedRuntimeReadonlyColumn(writer);
 					break;
+				case FixtureName.NullTargetOverwriteProject:
+					await seedNullTarget(writer, 'overwrite', NULL_TARGET_SETS);
+					break;
+				case FixtureName.NullTargetOverlayProject:
+					await seedNullTarget(writer, 'overlay', NULL_TARGET_SETS.filter(set => set.column === 'score'));
+					break;
+				case FixtureName.RequiredBoolProject:
+					await seedRequiredBool(writer);
+					break;
 			}
 		} finally {
 			await project.storage.close();
@@ -995,6 +1094,8 @@ export interface IFixtureInspection {
 	readonly relationDetails: readonly { readonly uuid: string; readonly name: string; readonly label: string | undefined; readonly main_table: string; readonly relations: readonly { readonly join_table: string; readonly main_column: unknown; readonly join_column: unknown }[] }[];
 	readonly functions: readonly string[];
 	readonly bindings: readonly string[];
+	/** What each binding executes and writes: the Function (name / executor / output kind), its inputs and its Target. */
+	readonly bindingDetails: readonly { readonly uuid: string; readonly function: string; readonly kind: string; readonly inputs: unknown; readonly target: unknown }[];
 	/** `execution.contexts` of each binding as loaded (uuid -> contexts; `null` = unspecified, App Editer.md §19). */
 	readonly bindingContexts: Readonly<Record<string, readonly string[] | null>>;
 	readonly dependencies: readonly string[];
@@ -1171,6 +1272,10 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				})),
 				functions: registry.functions.map(entry => options.registerDeclarations ? `${entry.executor}:${entry.name}:${entry.source}` : `${entry.executor}:${entry.uuid}`),
 				bindings: bindings.map(row => row.binding.uuid),
+				bindingDetails: bindings.map(({ binding }) => {
+					const entry = registry.functions.find(candidate => candidate.uuid === binding.function.uuid);
+					return { uuid: binding.uuid, function: `${entry?.executor}:${entry?.name}`, kind: binding.execution.kind, inputs: binding.inputs, target: binding.target };
+				}),
 				bindingContexts: Object.fromEntries(bindings.map(row => [row.binding.uuid, row.binding.execution.contexts ? [...row.binding.execution.contexts] : null])),
 				dependencies: (await readFunctionDependencies(database)).map(entry => `${entry.source_binding.uuid}->${entry.target_binding.uuid}.${entry.target_input.name}`),
 				executionPlan,
@@ -1184,6 +1289,32 @@ export async function inspectFixture(directory: string, profileDirectory?: strin
 				buildValidation,
 				...(buildDependencies ? { buildDependencies } : {}),
 			};
+		} finally {
+			await project.storage.close();
+		}
+	} finally {
+		fileService.dispose();
+	}
+}
+
+/** One Preview Step: the values it committed (`table_uuid/row_uuid/column_uuid` -> value), or the rejection. */
+export type IFixturePreviewStep = { readonly ok: true; readonly targets: Readonly<Record<string, unknown>> } | { readonly ok: false; readonly error: string };
+
+/**
+ * One Preview Step on a generated Working Directory through the Runtime Load and Runtime Loop the Debug Viewer uses.
+ * Runtime State only: Raw Data is not written.
+ */
+export async function previewFixtureStep(directory: string): Promise<IFixturePreviewStep> {
+	const fileService = createFileService();
+	try {
+		const project = await openFixtureProject(fileService, URI.file(resolve(directory)));
+		try {
+			const { state, plan } = await loadRuntimeExecutionPlan(project.storage.database, executorCatalog);
+			try {
+				return { ok: true, targets: Object.fromEntries(new RuntimeLoop(state, plan).step({ time: 0, progress: 0 }).targets) };
+			} catch (error) {
+				return { ok: false, error: error instanceof Error ? error.message : String(error) };
+			}
 		} finally {
 			await project.storage.close();
 		}
