@@ -6619,8 +6619,15 @@ section:
           - "runtime.library-csharp"
           - "library.release-distribution"
           - "library.host-storage-build-integration"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/targetMerge.ts (mergeTargetOutputs), runtimeLibrary/typescript/merge.ts (mergeTarget) and runtimeLibrary/csharp/RuntimeMerge.cs (MergeTarget): a null or absent Base State is accepted when the first contributing output is overwrite and stays null without outputs; a first overlay rejects the frame for every value kind; no default value. runtimeLoop.ts, typescript/frame.ts and csharp/RuntimeFrame.cs pass the Base State as it is: the earlier special case, which accepted only an absent value and only when every output was overwrite, is removed. Persistence Result Reflection uses the same merge"
+          - "Runtime Conformance Vectors: new runtimeLibrary/vectors/null-base.json, 5 cases (overwrite of every value kind on null and absent; overwrite -> overlay and several overwrites; first overlay rejects, atomic with an earlier step; invalid outputs and an invalid non-null Base State; Save / Load Results on null and absent bool / json Targets). 12 new required case ids (33 -> 45). The existing vector files are unchanged. All three runners execute every case: Editor Runtime and typescript with mocha, C# with dotnet test 33 / 33, 0 skipped"
+          - "Library Release Registry: runtime-contract, runtime-typescript and runtime-csharp 1.1.0 (implements runtime-contract 1.1.0); 3 Ledger entries appended, existing entries unchanged; Resources regenerated and all six generators pass --check. libraryRelease.test.ts rebuilds runtime-contract 1.0.0 without null-base.json with the sha256 of the published Ledger entry, and the bump check classifies 1.0.0 -> 1.1.0 as MINOR with only added cases"
+          - "Locks pinned to 1.0.0: library-fetch fetched the previous Lock of aws-lambda-dynamodb-fixture (runtime-* 1.0.0) from the published GitHub Releases and verified it, and the external backend/Function.csproj built with those sources (0 warnings, 0 errors); unit test for a Lock of either version and the rejected mix. The fixture's own library.lock.json is generated from the bundled versions and was regenerated to 1.1.0 (generate.ts --check passes)"
+          - "Unit: targetMerge.test.ts (every value kind, mixed policies, rejects, Execution Plan), runtimeLoop.test.ts (NULL Raw Data in project.sqlite). primitiveAppEditor test/common 670 passing, test/node 475 passing, 0 failing (Node 24, native sqlite3); library-release tools 20 / 20; gui-fixtures 35 / 35; e2e/contract.ts Contract OK (dotnet 8, PostgreSQL 16); eslint of the changed files and hygiene pass; tsc reports no primitiveAppEditor error"
+          - "Not run locally: the release dry run (run.ts check) against the published Releases, which needs a GitHub API token, and the docker based Deploy / Lambda E2E; the PR workflows run them. runtime-* 1.1.0 is not published at this point: publishing belongs to the Release workflow after the merge"
+          - "Required integration fix: only the regenerated aws-lambda-dynamodb-fixture/library.lock.json; no earlier producer bundle needed a change beyond the merge rule itself"
         remaining: []
 
       - id: "editor.diagnostic-target-display"
