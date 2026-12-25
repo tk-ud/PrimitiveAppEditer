@@ -391,6 +391,91 @@ describe('gui-fixtures: fixtures', () => {
 		}
 	});
 
+	const EMPLOYEE = '00000000-0000-4000-8000-000000001100';
+	const EMPLOYEE_ROW = '00000000-0000-4000-8000-000000001110';
+	const employeeColumns = { name: '00000000-0000-4000-8000-000000001101', kana: '00000000-0000-4000-8000-000000001102', score: '00000000-0000-4000-8000-000000001103', active: '00000000-0000-4000-8000-000000001104' };
+	const employeeTable = {
+		uuid: EMPLOYEE, name: 'employee', label: 'Employee',
+		columns: [
+			{ name: 'name', label: 'Name', kind: 'text', enum: null, not_null: true, writable: true },
+			{ name: 'kana', label: 'Kana', kind: 'text', enum: null, not_null: false, writable: true },
+			{ name: 'score', label: 'Score', kind: 'double', enum: null, not_null: false, writable: true },
+			{ name: 'active', label: 'Active', kind: 'bool', enum: null, not_null: false, writable: true },
+		],
+		rows: [{ uuid: EMPLOYEE_ROW, values: { [employeeColumns.name]: 'Alice', [employeeColumns.kana]: null, [employeeColumns.score]: null, [employeeColumns.active]: null } }],
+	};
+	const employeeManifest = { employee: { uuid: EMPLOYEE, name: 'employee', label: 'Employee', columns: employeeColumns, rows: [EMPLOYEE_ROW] } };
+	const setBinding = (uuid: string, name: string, column: string, value: unknown, merge: string) => ({
+		uuid, function: `Set:${name}`, kind: 'tick',
+		inputs: { value: { source: 'constant', value } },
+		target: { address: { table_uuid: EMPLOYEE, row_uuid: EMPLOYEE_ROW, column_uuid: column }, merge: { kind: merge } },
+	});
+	const SET_KANA = '00000000-0000-4000-8000-000000001130';
+	const SET_SCORE = '00000000-0000-4000-8000-000000001131';
+	const SET_ACTIVE = '00000000-0000-4000-8000-000000001132';
+
+	test('null-target-overwrite-project: employee row with null kana / score / active, three Set bindings overwrite them; a Preview Step commits, Raw Data unchanged', async () => {
+		const { directory, inspection } = await generate('null-target-overwrite-project');
+		assert.deepEqual(inspection.tables, [employeeTable]);
+		assert.deepEqual(inspection.bindingDetails, [
+			setBinding(SET_KANA, 'Set Kana', employeeColumns.kana, 'Seed Employee', 'overwrite'),
+			setBinding(SET_SCORE, 'Set Score', employeeColumns.score, 2.5, 'overwrite'),
+			setBinding(SET_ACTIVE, 'Set Active', employeeColumns.active, true, 'overwrite'),
+		]);
+		assert.deepEqual(inspection.bindingContexts, { [SET_KANA]: ['backend'], [SET_SCORE]: ['backend'], [SET_ACTIVE]: ['backend'] });
+		assert.deepEqual(inspection.manifest.tables, employeeManifest);
+		assert.deepEqual(inspection.manifest.functions, { 'Set Kana': '00000000-0000-4000-8000-000000001120', 'Set Score': '00000000-0000-4000-8000-000000001121', 'Set Active': '00000000-0000-4000-8000-000000001122' });
+		assert.deepEqual(inspection.manifest.function_bindings, { 'Set Kana->employee.kana': SET_KANA, 'Set Score->employee.score': SET_SCORE, 'Set Active->employee.active': SET_ACTIVE });
+		assert.deepEqual([inspection.enums, inspection.relations, inspection.dependencies, inspection.renderers, inspection.assets, inspection.programs, inspection.manifest.files], [[], [], [], [], [], [], []]);
+		assert.deepEqual(inspection.buildValidation, { valid: true, diagnostics: [] });
+
+		const target = (column: string) => `${EMPLOYEE}/${EMPLOYEE_ROW}/${column}`;
+		assert.deepEqual(await generator.previewFixtureStep(directory), {
+			ok: true, targets: { [target(employeeColumns.kana)]: 'Seed Employee', [target(employeeColumns.score)]: 2.5, [target(employeeColumns.active)]: true },
+		});
+		assert.deepEqual((await generator.inspectFixture(directory)).tables, [employeeTable]);
+	});
+
+	test('null-target-overlay-project: the same table / row, one Set Score binding with overlay; a Preview Step is rejected naming the column UUID', async () => {
+		const { directory, inspection } = await generate('null-target-overlay-project');
+		assert.deepEqual(inspection.tables, [employeeTable]);
+		assert.deepEqual(inspection.bindingDetails, [setBinding(SET_SCORE, 'Set Score', employeeColumns.score, 2.5, 'overlay')]);
+		assert.deepEqual(inspection.bindingContexts, { [SET_SCORE]: ['backend'] });
+		assert.deepEqual(inspection.manifest.tables, employeeManifest);
+		assert.deepEqual(inspection.manifest.functions, { 'Set Score': '00000000-0000-4000-8000-000000001121' });
+		assert.deepEqual(inspection.manifest.function_bindings, { 'Set Score->employee.score': SET_SCORE });
+
+		const step = await generator.previewFixtureStep(directory);
+		assert.equal(step.ok, false);
+		assert.match(step.error, new RegExp(`${employeeColumns.score}.*base`));
+	});
+
+	test('required-bool-project: table task (title text / done bool, both not_null), no Raw Data Row', async () => {
+		const { inspection } = await generate('required-bool-project');
+		const task = '00000000-0000-4000-8000-000000001200';
+		assert.deepEqual(inspection.tables, [{
+			uuid: task, name: 'task', label: 'Task',
+			columns: [
+				{ name: 'title', label: 'Title', kind: 'text', enum: null, not_null: true, writable: true },
+				{ name: 'done', label: 'Done', kind: 'bool', enum: null, not_null: true, writable: true },
+			],
+			rows: [],
+		}]);
+		assert.deepEqual([inspection.enums, inspection.relations, inspection.functions, inspection.bindings, inspection.renderers, inspection.assets, inspection.programs], [[], [], [], [], [], [], []]);
+		assert.deepEqual(inspection.manifest.tables, {
+			task: { uuid: task, name: 'task', label: 'Task', rows: [], columns: { title: '00000000-0000-4000-8000-000000001201', done: '00000000-0000-4000-8000-000000001202' } },
+		});
+	});
+
+	test('existing fixtures are unchanged: no employee / task table or Set Function outside the null-target / required-bool fixtures', async () => {
+		const added = ['null-target-overwrite-project', 'null-target-overlay-project', 'required-bool-project'];
+		for (const fixture of generator.fixtureNames.filter((name: string) => !added.includes(name))) {
+			const { inspection } = await generate(fixture);
+			assert.ok(!inspection.tables.some((t: { name: string }) => ['employee', 'task'].includes(t.name)), fixture);
+			assert.ok(!inspection.functions.some((f: string) => f.startsWith('Set:')), fixture);
+		}
+	});
+
 	test('the same input yields the same fixture (fixed UUID / timestamp)', async () => {
 		for (const fixture of generator.fixtureNames) {
 			const first = await generate(fixture);
@@ -646,6 +731,28 @@ describe('gui-fixtures: Fixture Plan (Per-Checkpoint Workspace)', () => {
 		const inspection = await generator.inspectFixture(join(root, 'cp.data.runtime-readonly-column-authoring', 'runtime-readonly-column-project'));
 		assert.deepEqual([inspection.manifest.fixture, inspection.manifest.checkpoint], ['runtime-readonly-column-project', 'cp.data.runtime-readonly-column-authoring']);
 		assert.deepEqual(inspection.tables.map((t: { name: string; rows: unknown[] }) => [t.name, t.rows.length]), [['ticket', 0]]);
+	});
+
+	test('the Step 6 re-verification (04ea8ee) fixtures (null-target-overwrite / null-target-overlay / required-bool) build from a plan', async () => {
+		const root = fresh('plan-04ea8ee');
+		const planned = [
+			['cp.debug-viewer.null-target-overwrite', 'null-target-overwrite-project', 'employee', 1, 3],
+			['cp.debug-viewer.diagnostic-target-name', 'null-target-overlay-project', 'employee', 1, 1],
+			['cp.inspector.bool-unset', 'required-bool-project', 'task', 0, 0],
+		] as const;
+		const plan = {
+			version: 1,
+			generator: 'tooling.gui-fixtures',
+			fixtures: planned.map(([checkpoint, fixture]) => ({ checkpoint, fixture, path: `${checkpoint}/${fixture}` })),
+			profiles: [],
+		};
+		assert.equal(await generator.main(['--plan', writePlan(plan), root], silent.log, silent.error), 0);
+		for (const [checkpoint, fixture, table, rows, bindings] of planned) {
+			const inspection = await generator.inspectFixture(join(root, checkpoint, fixture));
+			assert.deepEqual([inspection.manifest.fixture, inspection.manifest.checkpoint], [fixture, checkpoint]);
+			assert.deepEqual(inspection.tables.map((t: { name: string; rows: unknown[] }) => [t.name, t.rows.length]), [[table, rows]]);
+			assert.equal(inspection.bindings.length, bindings, fixture);
+		}
 	});
 
 	test('the root must be new: an existing (also empty) root is refused and nothing is written', async () => {
