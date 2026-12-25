@@ -8,7 +8,7 @@ import { hasKey } from '../../../../../base/common/types.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import {
 	appendInspectorProperties, INSPECTOR_ARRAY_MARKERS, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_HELP_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER,
-	INSPECTOR_PROPERTY_TIME_ZONE_MARKER,
+	INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER, INSPECTOR_PROPERTY_BOOL_UNSET_MARKER, INSPECTOR_PROPERTY_TIME_ZONE_MARKER,
 } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { EditorControlType, IEditorControl } from '../../common/editorControls.js';
 import { IInspectorPropertyComponent, InspectorCommand } from '../../common/inspector.js';
@@ -228,6 +228,17 @@ suite('PrimitiveAppEditor Inspector property Components', () => {
 		help.click();
 		assert.ok(!details.hidden && help.getAttribute('aria-expanded') === 'true');
 		assert.match(details.textContent!, /read-only at runtime/);
+	});
+
+	test('Unset Bool applies to Raw Data bool columns only: a Registry definition property and array elements stay plain checkboxes (editor.bool-unset-state)', () => {
+		const FLAGS = '00000000-0000-4000-8000-0000000000cb';
+		const parent = document.createElement('div');
+		const definition = control('not_null', TableColumnKind.Bool, EditorControlType.Checkbox, 'Not Null', null);
+		const flags = control(FLAGS, TableColumnKind.Array, EditorControlType.ArrayEditor, 'Flags', [false], { element: { kind: TableColumnKind.Bool, control: EditorControlType.Checkbox } });
+		appendInspectorProperties(parent, [component(definition), component(flags)], () => undefined);
+		const boxes = [...parent.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+		assert.deepStrictEqual(boxes.map(box => [box.indeterminate, box.checked, box.getAttribute('data-pae-state')]), [[false, false, 'valid'], [false, false, null]]);
+		assert.strictEqual(parent.querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_BOOL_UNSET_MARKER}"], [data-pae-marker="${INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER}"]`), null);
 	});
 
 	test('an invalid Edit Value shows the Inline Message next to the control; correction removes it', () => {

@@ -54,6 +54,8 @@
 .pae-inspector .pae-property-details, .pae-inspector .pae-property-message { grid-column: 1 / -1; margin: 0 0 4px; font-size: 0.9em; }
 .pae-inspector .pae-property-details { padding-left: 16px; opacity: 0.8; }
 .pae-inspector .pae-property-message { color: var(--vscode-errorForeground); }
+/* Unset Bool (Editor UI 6): text and "set to false" Icon Button below the checkbox while the column has no value. */
+.pae-inspector .pae-property-unset { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; margin: 0 0 4px; font-size: 0.9em; }
 .pae-inspector .pae-property-timezone { grid-column: 2 / -1; margin: 0 0 4px; font-size: 0.9em; opacity: 0.8; }
 
 /* Inspector shell: Header Context Actions, Binding Section, Function Binding component (editor.inspector-surface) */

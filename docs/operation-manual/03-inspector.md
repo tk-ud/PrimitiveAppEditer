@@ -98,7 +98,7 @@ Raw Data の行を選択したとき、列の kind ごとに次の Control が�
 | --- | --- |
 | text | テキスト入力 |
 | int / double | 数値入力 |
-| bool | チェックボックス |
+| bool | チェックボックス。値が未入力の間は未確定 (indeterminate) の表示になり、下に `Not set` と `Set <列名> to false` ボタンが表示される。ボタンを1回押すと `false`、チェックボックスを操作すると `true` になる。表示しただけでは `false` は保存されない (Bundle `editor.bool-unset-state`。GUI 実機では未確認) |
 | date | 日付入力 |
 | timestamp | 日時入力 (datetime-local) |
 | json | テキストエリア |

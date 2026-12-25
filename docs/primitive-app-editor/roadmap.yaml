@@ -6707,8 +6707,13 @@ section:
           - "editor.data-grid-structural"
           - "editor.inspector-input-commit"
           - "editor.inspector-inline-validation"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/editorControls.ts: createEditorControl marks the checkbox of a Raw Data column (Row / Row Draft) with presentsUnset; Registry definition properties, array elements and Function Binding constructor values do not carry it and are unchanged"
+          - "browser/primitiveAppEditorInspectorProperties.ts: while the value is absent the Checkbox is indeterminate, with the text 'Not set' (marker inspector.property.bool.unset) and the Icon Button 'Set <label> to false' (marker inspector.property.bool.set-false), both +item column uuid. The Icon Button commits false in one operation and moves focus to the Checkbox; operating the Checkbox commits true. The row is updated in place. data-pae-state unset / true / false is on the Checkbox (inspector.property.control); valid / invalid stays on its property row (inspector.property). Nothing is committed by presenting a value; Validation and Save conditions are unchanged"
+          - "Tests: test/browser/primitiveAppEditorInspectorSession.test.ts (not_null and nullable columns, Row Draft INSERT with only the explicit false, stored false versus null, null -> false UPDATE, re-render, focus after the Icon Button disappears), test/browser/primitiveAppEditorInspectorProperties.test.ts (Registry definition property and array elements unchanged)"
+          - "Verification: Chromium test/browser 76 passing; Node 24.24.0 test/node 474 passing and test/common 677 passing; eslint of the changed TypeScript files, hygiene, layersChecker and the operation manual check reported no error; tsc reports no error in primitiveAppEditor (370 errors in other sources because the local container has no Electron types; left to CI)"
+          - "Operation manual 03 I-05 updated (GUI not verified in a running Workbench, stated there). No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "function.declaration-new-file-notice"
