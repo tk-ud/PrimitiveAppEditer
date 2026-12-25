@@ -1,0 +1,45 @@
+{"ts": "2026-12-25T21:07:05.783274+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.github-actions-template-registrar", "writes": "profile", "workspace": "fixture:empty-project (generated with --profile-kind invalid-github-actions-template; opened by the Tool with --fixtures)", "profile": "invalid-github-actions-template", "problem": null}
+{"ts": "2026-12-25T21:07:05.796775+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s01"}
+{"ts": "2026-12-25T21:07:06.343338+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-25T21:07:06.343838+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s02"}
+{"ts": "2026-12-25T21:07:06.507405+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-25T21:07:06.507908+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s03"}
+{"ts": "2026-12-25T21:07:06.854242+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-25T21:07:06.854242+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s04"}
+{"ts": "2026-12-25T21:07:07.156742+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-25T21:07:07.157249+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s05"}
+{"ts": "2026-12-25T21:07:07.284222+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-25T21:07:07.284222+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s06"}
+{"ts": "2026-12-25T21:07:07.463789+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-25T21:07:07.464289+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s07"}
+{"ts": "2026-12-25T21:07:07.523287+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-25T21:07:07.523287+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s08"}
+{"ts": "2026-12-25T21:07:07.531291+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-25T21:07:07.531788+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s09"}
+{"ts": "2026-12-25T21:07:07.575787+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-25T21:07:07.576286+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s10"}
+{"ts": "2026-12-25T21:07:07.760798+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-25T21:07:07.761298+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s11"}
+{"ts": "2026-12-25T21:07:07.814298+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-25T21:07:07.814298+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s12"}
+{"ts": "2026-12-25T21:07:07.821800+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-25T21:07:07.822301+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s13"}
+{"ts": "2026-12-25T21:07:07.864798+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-25T21:07:07.865298+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s14"}
+{"ts": "2026-12-25T21:07:08.006750+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-25T21:07:08.006750+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s15"}
+{"ts": "2026-12-25T21:07:08.208585+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-25T21:07:08.208585+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s16"}
+{"ts": "2026-12-25T21:07:08.319097+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-25T21:07:08.319597+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s17"}
+{"ts": "2026-12-25T21:07:08.496544+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-25T21:07:08.497044+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s18"}
+{"ts": "2026-12-25T21:07:08.606818+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-25T21:07:08.607318+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s19"}
+{"ts": "2026-12-25T21:07:08.644818+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-25T21:07:08.645321+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s20"}
+{"ts": "2026-12-25T21:07:08.661319+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-25T21:07:08.661820+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s21"}
+{"ts": "2026-12-25T21:07:08.838784+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-25T21:07:08.839282+00:00", "event": "step_start", "checkpoint": "cp.build.github-actions-template-registrar", "step": "s22"}
+{"ts": "2026-12-25T21:07:09.076823+00:00", "event": "step_passed", "step": "s22"}
