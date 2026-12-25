@@ -6760,8 +6760,14 @@ section:
               - "§21 Target Merge"
         depends_on:
           - "tooling.gui-fixtures"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-fixtures/fixtures.ts: null-target-overwrite-project (table 'employee', 1 row with only name set; Functions 'Set Kana' text / 'Set Score' double / 'Set Active' bool of executor Set, 3 tick constant overwrite Function Bindings), null-target-overlay-project (same table / row UUIDs, 'Set Score' with overlay) and required-bool-project (table 'task', title text / done bool not_null, no row); generated only through RegistryService / RawDataService / FunctionBindingService and the function_registry module, fixed UUIDs 0x1100.. / 0x1200.., bindings declare execution.contexts backend; the seed code of the existing fixtures is unchanged"
+          - "fixtures.ts previewFixtureStep: one Preview Step through loadRuntimeExecutionPlan + RuntimeLoop (the Debug Viewer Load / Step path); the overwrite fixture commits Seed Employee / 2.5 / true with Raw Data unchanged, the overlay fixture is rejected with the 'score' column UUID"
+          - "gui_debugger/workspace.py FIXTURE_NAMES extended with the 3 fixtures; tests/test_workspace.py checks they mirror the generator"
+          - "node --experimental-strip-types --test tools/primitive-app-editor/gui-fixtures/test/generate.test.ts: 40 passed, 0 failed (content, manifest UUIDs, determinism of every fixture, absence of the new tables / Set Functions in existing fixtures, Fixture Plan build of the 3 Checkpoint fixtures)"
+          - "python3 -m unittest discover -s tests (tools/primitive-app-editor/gui-debugger): 199 tests OK, 37 skipped"
+          - "gui-fixtures/README.md updated. GUI Maps of these Checkpoints belong to tooling.gui-maps-step6-production-04ea8ee; no GUI execution was done here"
         remaining: []
 
       - id: "tooling.gui-maps-step6-production-04ea8ee"
