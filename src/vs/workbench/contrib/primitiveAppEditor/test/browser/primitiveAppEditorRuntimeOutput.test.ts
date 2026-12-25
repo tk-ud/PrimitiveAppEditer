@@ -5,7 +5,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { VSBuffer } from '../../../../../base/common/buffer.js';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
+import { joinPath } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
@@ -20,6 +22,8 @@ import { IViewsService } from '../../../../services/views/common/viewsService.js
 import { PrimitiveAppEditorService } from '../../browser/primitiveAppEditorService.js';
 import { BuildExportConfigurationModel } from '../../common/buildExportConfiguration.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
+import { createFunctionPrimitiveExecutorCatalog } from '../../common/functionPrimitive.js';
+import { FunctionDeclarationHistories, scanFunctions } from '../../common/functionProgramScan.js';
 import { ProjectOpenState } from '../../common/projectOpenSession.js';
 import { UnavailableProjectSqliteDatabaseFactory } from '../../common/projectSqliteService.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
@@ -29,7 +33,7 @@ import { RuntimeLoop } from '../../common/runtimeLoop.js';
 import { createRuntimeState } from '../../common/runtimeState.js';
 import { IClipboardService } from '../../../../../platform/clipboard/common/clipboardService.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { BottomPanelView } from '../../common/workbenchViews.js';
+import { BottomPanelSeverity, BottomPanelView } from '../../common/workbenchViews.js';
 import { BuildStatus, RuntimeStatus } from '../../common/runtimeBuildStatus.js';
 
 const runtimeViews = [BottomPanelView.RuntimeState, BottomPanelView.FunctionOutput, BottomPanelView.EventLog];
@@ -129,6 +133,38 @@ suite('PrimitiveAppEditor service - Bottom Panel runtime output connection', () 
 			const lines = service.output.get(BottomPanelView.BuildLog).map(entry => entry.text);
 			assert.strictEqual(lines[0], `${reject} (a1000000: Enemy)`);
 			assert.ok(lines.includes(`Output: build/app/${ENEMY}.txt`), lines.join('\n'));
+		} finally {
+			service.dispose();
+		}
+	});
+
+	test('Build Log: a Declaration created empty is one Info entry, an invalid one a Warning (function.declaration-new-file-notice)', async () => {
+		const service = createService();
+		try {
+			const fileService = disposables.add(new FileService(new NullLogService()));
+			disposables.add(fileService.registerProvider('file', disposables.add(new InMemoryFileSystemProvider())));
+			const functions = URI.file('/projects/a/functions');
+			const write = (name: string, content: string) => fileService.writeFile(joinPath(functions, name), VSBuffer.fromString(content));
+			// The session scans a Ready Project only (no project.sqlite adapter here): the scan itself is the real one.
+			let histories: FunctionDeclarationHistories = new Map();
+			service.session.rescanFunctions = async () => {
+				const scan = await scanFunctions(fileService, functions, [], createFunctionPrimitiveExecutorCatalog(), undefined, histories);
+				histories = scan.histories;
+				return scan;
+			};
+			const internals = service as unknown as { generation: number; rescanFunctions(generation: number): Promise<void> };
+			const rescan = () => internals.rescanFunctions(internals.generation);
+			const entries = () => service.output.get(BottomPanelView.BuildLog).map(entry => [entry.severity, entry.text]);
+
+			await write('speed.function.json', '');
+			await rescan();
+			await rescan();
+			const notice = [BottomPanelSeverity.Info, 'Function Declaration is empty and not registered yet: functions/speed.function.json'];
+			assert.deepStrictEqual(entries(), [notice]);
+
+			await write('speed.function.json', '[]');
+			await rescan();
+			assert.deepStrictEqual(entries(), [notice, [BottomPanelSeverity.Warning, 'Function Declaration rejected: functions/speed.function.json: Declaration must be a JSON object']]);
 		} finally {
 			service.dispose();
 		}

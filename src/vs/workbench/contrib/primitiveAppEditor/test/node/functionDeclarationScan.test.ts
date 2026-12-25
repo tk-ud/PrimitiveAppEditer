@@ -15,7 +15,7 @@ import { DiskFileSystemProvider } from '../../../../../platform/files/node/diskF
 import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { EditorDdlMigrator } from '../../common/editorDdl.js';
 import { editorDdlResources } from '../../common/editorDdlResources.js';
-import { FunctionDeclarationRejectReason, IFunctionDeclaration } from '../../common/functionProgramScan.js';
+import { FunctionDeclarationRejectReason, IFunctionDeclaration, IFunctionScanResult } from '../../common/functionProgramScan.js';
 import { createFunctionPrimitiveExecutorCatalog } from '../../common/functionPrimitive.js';
 import { functionRegistryPhysicalTable, readFunctionRegistry } from '../../common/functionRegistry.js';
 import { openProjectDirectory } from '../../common/projectDirectory.js';
@@ -158,6 +158,34 @@ suite('Primitive App Editor - Function Definition Declaration registration (30. 
 		assert.deepStrictEqual(rejected?.diagnostics.map(diagnostic => diagnostic.reason), [FunctionDeclarationRejectReason.Invalid]);
 		assert.deepStrictEqual(session.state.registry?.functions.map(entry => entry.label), ['Speed'], 'an invalid Declaration does not update its entry');
 		listener.dispose();
+	});
+
+	test('rescanFunctions gives one notice for a Declaration created empty, then registers its content; a reopened Project starts over (function.declaration-new-file-notice)', async () => {
+		const outcome = (scan: IFunctionScanResult | undefined) => [scan?.notices.map(notice => notice.source), scan?.diagnostics.map(diagnostic => diagnostic.source)];
+		const source = 'functions/speed.function.json';
+		await session.open(root);
+		await writeProgram('speed.function.json', '');
+		assert.deepStrictEqual(outcome(await session.rescanFunctions()), [[source], []]);
+		assert.deepStrictEqual(outcome(await session.rescanFunctions()), [[], []]);
+		assert.deepStrictEqual(await readFunctionRegistry(session.database!, catalog), [], 'an empty Declaration is not registered');
+
+		await session.close();
+		assert.deepStrictEqual(outcome((await session.open(root)).functionScan), [[], [source]], 'empty at Project Open');
+		await fs.rm(functionsPath('speed.function.json'));
+		await session.close();
+		await session.open(root);
+
+		await writeProgram('speed.function.json', '');
+		assert.deepStrictEqual(outcome(await session.rescanFunctions()), [[source], []]);
+		await writeProgram('speed.function.json', linearDeclaration);
+		assert.deepStrictEqual((await session.rescanFunctions())?.registration?.registered.map(entry => entry.name), ['speed']);
+
+		// Removed while its entry stays registered, then created empty again.
+		await fs.rm(functionsPath('speed.function.json'));
+		await session.rescanFunctions();
+		await writeProgram('speed.function.json', '');
+		assert.deepStrictEqual(outcome(await session.rescanFunctions()), [[], [source]]);
+		assert.deepStrictEqual(session.state.registry?.functions.map(entry => entry.name), ['speed']);
 	});
 
 	test('function_registry.source is added by migration: an existing entry stays (source null) and is not matched by a Declaration', async () => {

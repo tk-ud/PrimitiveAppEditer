@@ -226,13 +226,16 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 		this._onDidChangeProject.fire();
 	}
 
-	/** Function Scan result in the Build Log: rejected Declarations (per Declaration) and the registration summary. */
+	/** Function Scan result in the Build Log: rejected and newly created empty Declarations (per Declaration) and the registration summary. */
 	private reportFunctionScan(scan: IFunctionScanResult | undefined): void {
 		if (!scan) {
 			return;
 		}
 		for (const diagnostic of scan.diagnostics) {
 			this.output.append(BottomPanelView.BuildLog, localize('primitiveAppEditor.functionScan.rejected', "Function Declaration rejected: {0}", diagnostic.message), BottomPanelSeverity.Warning);
+		}
+		for (const notice of scan.notices) {
+			this.output.append(BottomPanelView.BuildLog, localize('primitiveAppEditor.functionScan.empty', "Function Declaration is empty and not registered yet: {0}", notice.source), BottomPanelSeverity.Info);
 		}
 		const registration = scan.registration;
 		if (registration && (registration.registered.length || registration.updated.length)) {
