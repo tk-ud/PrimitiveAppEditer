@@ -1,0 +1,95 @@
+{
+ "target": "http://127.0.0.1:8099",
+ "run": "554e5b",
+ "results": [
+  {
+   "tc": "TC-BA-04-04",
+   "title": "conflict with a runtime change (same label, plus a new Editor column)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('employees', 'kana', 'label')",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.kana.label: the field was changed at runtime\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "migrate --plan rejects too",
+     "observed": "(1, 'pshot f7f1a72ad7817e8da7160f0e9107ff6ebe375a697e86eaf59d5a958c0e02f1af\\n-- to snapshot 9d4d9628e975e24b15ce3ca2fab4310568b244b24e6e791f23b5893dd208019c\\n\\nALTER TABLE \"items\".\"employees\" ADD COLUMN \"memo\" TEXT;\\nThe Application rejects this Migration; --apply will refuse. The database was not changed:\\n  BusinessApp.BusinessModule: table \\'employees\\' columns.kana.label: the field was changed at runtime\\n')",
+     "ok": true
+    },
+    {
+     "check": "no DDL ran",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-09",
+   "title": "removal of a table changed at runtime (AllowDropTables true)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('departments',)",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'departments': the entry to delete was changed at runtime\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the table, the added column and its data are kept",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

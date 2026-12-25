@@ -1,0 +1,452 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "ea983f",
+ "results": [
+  {
+   "tc": "EXTRA-DEPLOY-VERIFY",
+   "title": "a new definition without its DDL is rejected at start-up (no silent repair)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('employees', 'extra')",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"extra\", \"entity\": \"table \\'employees\\'\", \"reason\": \"the existing table does not have the column\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "reg and physical schema unchanged",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-01",
+   "title": "unknown metadata key",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('foo',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"app_metadata.foo\", \"entity\": \"table \\'users\\'\", \"reason\": \"Unknown key.\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-02",
+   "title": "roles kind mismatch",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('period_start',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"app_metadata.roles.period_start\", \"entity\": \"table \\'employees\\'\", \"reason\": \"A column of kind text cannot have this role.\"}, {\"field\": \"app_metadata.roles\", \"entity\": \"table \\'employees\\'\", \"reason\": \"period_start and period_end are required together.\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-03",
+   "title": "valid metadata merged",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "app_metadata equals the file",
+     "observed": "(True, None)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-04 / TC-BA-04-06",
+   "title": "registry subtree is the input (fixture)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "started",
+     "observed": "((True, None), 'rization failed. These requirements were not met:\\n      DenyAnonymousAuthorizationRequirement: Requires an authenticated user.\\n      Handler assertion should evaluate to true.\\ninfo: Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler[12]\\n      AuthenticationScheme: Bearer was challenged.\\n')",
+     "ok": true
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "definition stores registry + metadata",
+     "observed": "['metadata', 'registry']",
+     "ok": true
+    },
+    {
+     "check": "definition_hash is the SHA-256 of the canonical definition",
+     "observed": "('00e1e507ffa93472', '00e1e507ffa93472')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-02-05",
+   "title": "missing registry key",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('registry',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('enums',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry.enums\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('writable',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry.tables[0].columns[0].writable\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-01",
+   "title": "insert creates table (admin)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "table created",
+     "observed": "{'uuid': ('uuid', 'NO'), 'a': ('text', 'NO'), 'b': ('bigint', 'YES'), 'c': ('ARRAY', 'YES')}",
+     "ok": true
+    },
+    {
+     "check": "PK / UNIQUE / INDEX",
+     "observed": "['CREATE UNIQUE INDEX t1_pkey ON items.t1 USING btree (uuid)', 'CREATE UNIQUE INDEX reg_uq_c64101a1a88b463f84e4066609456386 ON items.t1 USING btree (a)', 'CREATE INDEX reg_ix_c3330907740f4b82a935ec83110ce962 ON items.t1 USING btree (b)']",
+     "ok": true
+    },
+    {
+     "check": "admin insert on an existing physical table: exception, reg and physical schema unchanged",
+     "observed": "the physical name is already used",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-02 / TC-BA-03-03",
+   "title": "existing table under deploy",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "03-02 matching table accepted, table unchanged",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "03-03 type differs: exception, reg and physical schema unchanged",
+     "observed": "the existing column has another type",
+     "ok": true
+    },
+    {
+     "check": "03-03 NOT NULL differs: exception, reg and physical schema unchanged",
+     "observed": "the existing column has another NOT NULL constraint",
+     "ok": true
+    },
+    {
+     "check": "03-03 UNIQUE differs: exception, reg and physical schema unchanged",
+     "observed": "the existing column has another UNIQUE constraint",
+     "ok": true
+    },
+    {
+     "check": "03-03 INDEX missing in the Registry differs: exception, reg and physical schema unchanged",
+     "observed": "the existing column has another search INDEX",
+     "ok": true
+    },
+    {
+     "check": "03-03 INDEX missing in the database differs: exception, reg and physical schema unchanged",
+     "observed": "the existing column has another search INDEX",
+     "ok": true
+    },
+    {
+     "check": "03-03 extra physical column differs: exception, reg and physical schema unchanged",
+     "observed": "the existing table has a column that is not in the Registry",
+     "ok": true
+    },
+    {
+     "check": "03-03 missing physical column differs: exception, reg and physical schema unchanged",
+     "observed": "the existing table does not have the column",
+     "ok": true
+    },
+    {
+     "check": "03-03 name differs: exception, reg and physical schema unchanged",
+     "observed": "the existing table does not have the column",
+     "ok": true
+    },
+    {
+     "check": "03-03 no physical table: exception, reg and physical schema unchanged",
+     "observed": "the physical table does not exist",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-04",
+   "title": "rename / kind change / not null (admin)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "rename and type change, data kept",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "not_null with nulls: exception, reg and physical schema unchanged",
+     "observed": "existing rows have no value",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-05",
+   "title": "kind map equals the Core projection (001 of a Project with every kind)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "identical PostgreSQL types",
+     "observed": "{'uuid': 'uuid', 'v_uuid': 'uuid', 'v_text': 'text', 'v_int': 'bigint', 'v_double': 'double precision', 'v_bool': 'boolean', 'v_date': 'date', 'v_timestamp': 'timestamp with time zone', 'v_enum': 'text', 'v_json': 'jsonb', 'l_uuid': 'uuid[]', 'l_text': 'text[]', 'l_int': 'bigint[]', 'l_double': 'double precision[]', 'l_bool': 'boolean[]', 'l_date': 'date[]', 'l_timestamp': 'timestamp with time zone[]', 'l_enum': 'text[]'}",
+     "ok": true
+    },
+    {
+     "check": "every kind and element kind present",
+     "observed": "[\"('array', 'bool')\", \"('array', 'date')\", \"('array', 'double')\", \"('array', 'enum')\", \"('array', 'int')\", \"('array', 'text')\", \"('array', 'timestamp')\", \"('array', 'uuid')\", \"('bool', None)\", \"('date', None)\", \"('double', None)\", \"('enum', None)\", \"('int', None)\", \"('json', None)\", \"('text', None)\", \"('timestamp', None)\", \"('uuid', None)\"]",
+     "ok": true
+    },
+    {
+     "check": "int BIGINT, array of int BIGINT[]",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-06",
+   "title": "deploy source runs no DDL",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "column added, physical column absent: exception, reg and physical schema unchanged",
+     "observed": "the existing table does not have the column",
+     "ok": true
+    },
+    {
+     "check": "physical column present: succeeds without DDL",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "delete while the table exists: exception, reg and physical schema unchanged",
+     "observed": "the physical table still exists",
+     "ok": true
+    },
+    {
+     "check": "delete after the drop: succeeds",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-03-07",
+   "title": "undeclared change source",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "update, source None: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "insert, source None: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "delete, source None: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "update, source other: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "insert, source other: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "delete, source other: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    },
+    {
+     "check": "the declaration ends with its transaction: exception, reg and physical schema unchanged",
+     "observed": "reg.change_source is not declared",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-01 / TC-BA-05-01",
+   "title": "first deploy with the Core schema",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "started",
+     "observed": "((True, None), 'rization failed. These requirements were not met:\\n      DenyAnonymousAuthorizationRequirement: Requires an authenticated user.\\n      Handler assertion should evaluate to true.\\ninfo: Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerHandler[12]\\n      AuthenticationScheme: Bearer was challenged.\\n')",
+     "ok": true
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "succeeded on the tables of 001",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "05-01 one admin (staff)",
+     "observed": "[{'name': 'admin', 'auth_role': 'admin', 'business_role': 'staff'}]",
+     "ok": true
+    },
+    {
+     "check": "04-05 unchanged definition: succeeded, no change",
+     "observed": "{'changes': []}",
+     "ok": true
+    },
+    {
+     "check": "05-02 settings ignored",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-07",
+   "title": "diff from the registry subtree only",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "label / writable applied",
+     "observed": "[{'action': 'update', 'entity': \"table 'users'\", 'fields': ['label']}, {'action': 'update', 'entity': \"table 'employees'\", 'fields': ['columns.name.writable']}]",
+     "ok": true
+    },
+    {
+     "check": "reg tables equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg enums equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "reg relations equal field by field",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "projection-only change: no diff",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-08",
+   "title": "redeploy without registry",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('registry',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"registry\", \"entity\": \"definition\", \"reason\": \"missing key\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "reg unchanged",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-13",
+   "title": "conflict without a schema change (start-up path)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('employees', 'label')",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"label\", \"entity\": \"table \\'employees\\'\", \"reason\": \"the field was changed at runtime\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "reg unchanged",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts, baseline unchanged",
+     "observed": "(True, None)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-14 (setting)",
+   "title": "missing Registry__MetadataFile names the setting",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "process exits non-zero, deploy_state failed naming ('Registry:MetadataFile',)",
+     "observed": "((False, 3762504530), '{\"errors\": [{\"field\": \"Registry:MetadataFile\", \"entity\": \"definition\", \"reason\": \"the setting is missing (environment variable Registry__MetadataFile)\"}]}')",
+     "ok": true
+    },
+    {
+     "check": "no reg entry",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-05-03",
+   "title": "no bootstrap settings",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "succeeds with a warning",
+     "observed": "(True, None)",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

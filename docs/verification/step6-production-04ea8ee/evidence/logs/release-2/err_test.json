@@ -1,0 +1,65 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "0faa0f",
+ "results": [
+  {
+   "tc": "SPEC-15",
+   "title": "format and remaining codes",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "not JSON",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'invalid_request', 'title': 'Invalid request.', 'detail': 'The request body is not valid JSON.', 'traceId': '5d0bf62a74a4a76b347839e67f90281d'}",
+     "ok": true
+    },
+    {
+     "check": "ProblemDetails members",
+     "observed": "['type', 'status', 'code', 'title', 'detail', 'traceId']",
+     "ok": true
+    },
+    {
+     "check": "missing query",
+     "observed": "400 invalid_request",
+     "ok": true
+    },
+    {
+     "check": "missing idempotency_key",
+     "observed": "400 validation_failed",
+     "ok": true
+    },
+    {
+     "check": "body is no object",
+     "observed": "400 invalid_request",
+     "ok": true
+    },
+    {
+     "check": "no token",
+     "observed": "401 unauthenticated",
+     "ok": true
+    },
+    {
+     "check": "bad id",
+     "observed": "404 not_found",
+     "ok": true
+    },
+    {
+     "check": "unknown route",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-14-06x",
+   "title": "non-finite, out of range and NUL input never yields 500",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "no 500",
+     "observed": "[400 invalid_request, 201, 201, 400 invalid_request, 400 validation_failed, 400 validation_failed, 400 validation_failed, 400 invalid_request]",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+{
+ "TC-BA-09-03": [["pass", "evidence/logs/release-2/ui_test.0.json", "TC-BA-19-01: reload restores the session through /api/auth/refresh"]],
+ "TC-INV-01-03": [["pass", "evidence/logs/release-2/inv_test.json", "INV-AT-01..12 = TC-INV-03-01, 04-01, 04-02, 03-02, 05-01, 05-02, 05-03, 05-04, 02-01, 06-01, 06-02, 01-02, all pass"]]
+}

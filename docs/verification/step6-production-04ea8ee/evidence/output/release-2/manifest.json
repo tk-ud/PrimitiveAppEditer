@@ -1,0 +1,18 @@
+[
+	{
+		"seq": 1,
+		"uuid": "44bb032a-a4cf-4c97-951d-54e5c488b6b1",
+		"snapshot_sha256": "687171e8bc099ba607dd0ec3af3cd6521ad397851832b55d968d8ce8a68a5cc6",
+		"snapshot_file": "1.snapshot.json",
+		"migration_file": null,
+		"migration_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	},
+	{
+		"seq": 2,
+		"uuid": "d26dd56a-90cd-4594-a5b5-c7a8dc1e91e5",
+		"snapshot_sha256": "f7f1a72ad7817e8da7160f0e9107ff6ebe375a697e86eaf59d5a958c0e02f1af",
+		"snapshot_file": "2.snapshot.json",
+		"migration_file": "2.sql",
+		"migration_sha256": "5a1200bc6ee8f2ac77f2f1b708da9befb09803b170705a5f14761288c43a708a"
+	}
+]

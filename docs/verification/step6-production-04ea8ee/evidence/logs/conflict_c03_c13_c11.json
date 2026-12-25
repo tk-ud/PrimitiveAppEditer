@@ -1,0 +1,122 @@
+{
+ "target": "http://127.0.0.1:8103",
+ "run": "abe2ce",
+ "results": [
+  {
+   "tc": "TC-BA-04-03",
+   "title": "redeploy failure: not_null on a column with null rows",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "null rows exist",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('kana',)",
+     "observed": "migrate --apply: release 3 (f3ddb4fe-d87f-4ca3-96e6-59ea7c305499) 3.sql\nmigrate: failed: column \"kana\" of relation \"employees\" contains null values (SQLSTATE 23502)\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the plan (no data check) succeeds",
+     "observed": "0",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-11",
+   "title": "same column name added on both sides",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('memo',)",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.memo: a column with the same name already exists\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the admin column and its data are kept",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-04-13",
+   "title": "conflict without a schema change",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "the new API exits non-zero",
+     "observed": "nsions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)\n   at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)\n   at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.Run(IHost host)\n   at Program.<Main>$(String[] args) in /src/api/Program.cs:line 133\n   at Program.<Main>(String[] args)\n",
+     "ok": true
+    },
+    {
+     "check": "deploy_state failed naming the field",
+     "observed": "{\"errors\": [{\"field\": \"columns.kana.label\", \"entity\": \"table 'employees'\", \"reason\": \"the field was changed at runtime\"}]}",
+     "ok": true
+    },
+    {
+     "check": "reg and data unchanged",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}
