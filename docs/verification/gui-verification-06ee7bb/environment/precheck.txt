@@ -1,0 +1,9 @@
+target_commit: 06ee7bb5a24301bdaf42c9b3a03296ae9330e34e (= origin/main at the start and after the runs)
+main CI at target: Code OSS (51662621218) / Monaco Editor checks (51662621030) / Component Fixtures (51662621000) / CodeQL (51662621074) all success
+open_pr: 0
+open_issue: 2 (#310, #311; both state in their body that they are not blocking)
+roadmap: 180 bundles, 179 implemented, 1 partial (library.aws-lambda-dynamodb-real-environment, the only one with deferral)
+roadmap.next: deferred (roadmap-next.json)
+diagnostics.gui_debug before and after the runs: 26 records (19 resolved / 7 wontfix / 0 planned / 0 open)
+gui_maps: 41 files, all regression: true, 636 steps
+host: Windows 10 Home 10.0.19045, Python 3.12.0, PySide6 6.8.1, Playwright 1.49.1, Node.js v24.18.0
