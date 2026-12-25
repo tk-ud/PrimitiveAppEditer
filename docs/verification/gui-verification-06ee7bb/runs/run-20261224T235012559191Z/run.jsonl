@@ -1,0 +1,1251 @@
+{"ts": "2026-12-24T23:50:14.853691+00:00", "event": "workspace_open", "checkpoint": "cp.build.application-dependencies", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.application-dependencies\\dependency-declaration-project", "previous": "E:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.deploy-template-registrar/empty-project+invalid-template"}
+{"ts": "2026-12-24T23:50:20.389072+00:00", "event": "workspace_opened", "checkpoint": "cp.build.application-dependencies", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.application-dependencies\\dependency-declaration-project"}
+{"ts": "2026-12-24T23:50:25.319071+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.application-dependencies", "writes": "working-directory", "workspace": "fixture:dependency-declaration-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:50:25.356573+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s01"}
+{"ts": "2026-12-24T23:50:25.761572+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:50:25.761572+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s02"}
+{"ts": "2026-12-24T23:50:26.134572+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:50:26.135072+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s03"}
+{"ts": "2026-12-24T23:50:26.817072+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:50:26.817571+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s04"}
+{"ts": "2026-12-24T23:50:27.145147+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:50:27.145647+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s05"}
+{"ts": "2026-12-24T23:50:27.534097+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:50:27.534097+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s06"}
+{"ts": "2026-12-24T23:50:27.603099+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:50:27.603598+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s07"}
+{"ts": "2026-12-24T23:50:27.694384+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:50:27.694384+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s08"}
+{"ts": "2026-12-24T23:50:28.065396+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:50:28.065895+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09a"}
+{"ts": "2026-12-24T23:50:28.093897+00:00", "event": "step_passed", "step": "s09a"}
+{"ts": "2026-12-24T23:50:28.094397+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09b"}
+{"ts": "2026-12-24T23:50:28.122396+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-24T23:50:28.122396+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09c"}
+{"ts": "2026-12-24T23:50:28.149897+00:00", "event": "step_passed", "step": "s09c"}
+{"ts": "2026-12-24T23:50:28.149897+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09d"}
+{"ts": "2026-12-24T23:50:28.182895+00:00", "event": "step_passed", "step": "s09d"}
+{"ts": "2026-12-24T23:50:28.183395+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09e"}
+{"ts": "2026-12-24T23:50:28.208396+00:00", "event": "step_passed", "step": "s09e"}
+{"ts": "2026-12-24T23:50:28.208396+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09f"}
+{"ts": "2026-12-24T23:50:28.242396+00:00", "event": "step_passed", "step": "s09f"}
+{"ts": "2026-12-24T23:50:28.242897+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09g"}
+{"ts": "2026-12-24T23:50:28.259896+00:00", "event": "step_passed", "step": "s09g"}
+{"ts": "2026-12-24T23:50:28.260396+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09h"}
+{"ts": "2026-12-24T23:50:28.272894+00:00", "event": "step_passed", "step": "s09h"}
+{"ts": "2026-12-24T23:50:28.273394+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09i"}
+{"ts": "2026-12-24T23:50:28.302396+00:00", "event": "step_passed", "step": "s09i"}
+{"ts": "2026-12-24T23:50:28.302396+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09j"}
+{"ts": "2026-12-24T23:50:28.320395+00:00", "event": "step_passed", "step": "s09j"}
+{"ts": "2026-12-24T23:50:28.320395+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09k"}
+{"ts": "2026-12-24T23:50:28.344896+00:00", "event": "step_passed", "step": "s09k"}
+{"ts": "2026-12-24T23:50:28.345395+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09l"}
+{"ts": "2026-12-24T23:50:28.356897+00:00", "event": "step_passed", "step": "s09l"}
+{"ts": "2026-12-24T23:50:28.357398+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s09m"}
+{"ts": "2026-12-24T23:50:28.373896+00:00", "event": "step_passed", "step": "s09m"}
+{"ts": "2026-12-24T23:50:28.374398+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s10"}
+{"ts": "2026-12-24T23:50:28.416897+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:50:28.417395+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s11"}
+{"ts": "2026-12-24T23:50:28.430394+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:50:28.430895+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s12"}
+{"ts": "2026-12-24T23:50:28.873894+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:50:28.873894+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s13"}
+{"ts": "2026-12-24T23:50:29.055894+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:50:29.056394+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s14"}
+{"ts": "2026-12-24T23:50:29.073393+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:50:29.073894+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s15"}
+{"ts": "2026-12-24T23:50:29.087894+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:50:29.087894+00:00", "event": "step_start", "checkpoint": "cp.build.application-dependencies", "step": "s16"}
+{"ts": "2026-12-24T23:50:29.400912+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:50:30.119412+00:00", "event": "workspace_open", "checkpoint": "cp.build.deploy-template-registrar", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.deploy-template-registrar\\empty-project+invalid-template", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.application-dependencies/dependency-declaration-project"}
+{"ts": "2026-12-24T23:50:35.749153+00:00", "event": "workspace_opened", "checkpoint": "cp.build.deploy-template-registrar", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.deploy-template-registrar\\empty-project+invalid-template"}
+{"ts": "2026-12-24T23:50:40.772653+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.deploy-template-registrar", "writes": "profile", "workspace": "fixture:empty-project (generated with --profile-kind invalid-template; opened by the Tool with --fixtures)", "profile": "invalid-template", "problem": null}
+{"ts": "2026-12-24T23:50:40.809152+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s01"}
+{"ts": "2026-12-24T23:50:41.210155+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:50:41.210652+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s02"}
+{"ts": "2026-12-24T23:50:41.341152+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:50:41.341152+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s03"}
+{"ts": "2026-12-24T23:50:41.607603+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:50:41.608103+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s04"}
+{"ts": "2026-12-24T23:50:42.055211+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:50:42.055211+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s05"}
+{"ts": "2026-12-24T23:50:42.126171+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:50:42.126672+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s06"}
+{"ts": "2026-12-24T23:50:42.239670+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:50:42.239670+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s07"}
+{"ts": "2026-12-24T23:50:42.310770+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:50:42.310770+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s08"}
+{"ts": "2026-12-24T23:50:42.385271+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:50:42.385771+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s09"}
+{"ts": "2026-12-24T23:50:42.441771+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:50:42.441771+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s10"}
+{"ts": "2026-12-24T23:50:42.450773+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:50:42.451271+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s11"}
+{"ts": "2026-12-24T23:50:42.458272+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:50:42.458770+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s12"}
+{"ts": "2026-12-24T23:50:42.534083+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:50:42.534583+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s13"}
+{"ts": "2026-12-24T23:50:42.644082+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:50:42.644581+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s14"}
+{"ts": "2026-12-24T23:50:42.800609+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:50:42.801109+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s15"}
+{"ts": "2026-12-24T23:50:42.915673+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:50:42.916172+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s16"}
+{"ts": "2026-12-24T23:50:43.057673+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:50:43.057673+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s17"}
+{"ts": "2026-12-24T23:50:43.293744+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:50:43.294245+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s18"}
+{"ts": "2026-12-24T23:50:43.616326+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:50:43.616826+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s19"}
+{"ts": "2026-12-24T23:50:43.838717+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:50:43.838717+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s20"}
+{"ts": "2026-12-24T23:50:43.950730+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:50:43.951230+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s21"}
+{"ts": "2026-12-24T23:50:44.061230+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:50:44.061230+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s22"}
+{"ts": "2026-12-24T23:50:44.078731+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:50:44.078731+00:00", "event": "step_start", "checkpoint": "cp.build.deploy-template-registrar", "step": "s23"}
+{"ts": "2026-12-24T23:50:44.363540+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-24T23:50:45.090539+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-checklists", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-checklists\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.deploy-template-registrar/empty-project+invalid-template"}
+{"ts": "2026-12-24T23:50:50.622086+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-checklists", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-checklists\\seeded-project"}
+{"ts": "2026-12-24T23:50:55.713085+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-checklists", "writes": null, "workspace": "fixture:seeded-project (Fixture Generator output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:50:55.726583+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s01"}
+{"ts": "2026-12-24T23:50:56.131586+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:50:56.132086+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s02"}
+{"ts": "2026-12-24T23:50:56.497583+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:50:56.498083+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s03"}
+{"ts": "2026-12-24T23:50:56.974584+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:50:56.975083+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s04"}
+{"ts": "2026-12-24T23:50:57.315086+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:50:57.315086+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s05"}
+{"ts": "2026-12-24T23:50:57.683084+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:50:57.683586+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s06"}
+{"ts": "2026-12-24T23:50:57.830085+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:50:57.830587+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s06b"}
+{"ts": "2026-12-24T23:50:58.056085+00:00", "event": "step_passed", "step": "s06b"}
+{"ts": "2026-12-24T23:50:58.056085+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s07"}
+{"ts": "2026-12-24T23:50:58.325584+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:50:58.325584+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s08"}
+{"ts": "2026-12-24T23:50:58.380585+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:50:58.380585+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s09"}
+{"ts": "2026-12-24T23:50:58.388086+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:50:58.388586+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s10"}
+{"ts": "2026-12-24T23:50:58.395584+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:50:58.396083+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s11"}
+{"ts": "2026-12-24T23:50:58.562084+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:50:58.562583+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s12"}
+{"ts": "2026-12-24T23:50:58.629085+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:50:58.629085+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s13"}
+{"ts": "2026-12-24T23:50:59.052084+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:50:59.052084+00:00", "event": "step_start", "checkpoint": "cp.build.export-checklists", "step": "s14"}
+{"ts": "2026-12-24T23:50:59.431085+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:51:00.305584+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-configuration", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-configuration\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.export-checklists/seeded-project"}
+{"ts": "2026-12-24T23:51:05.831874+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-configuration", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-configuration\\empty-project"}
+{"ts": "2026-12-24T23:51:10.848377+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-configuration", "writes": null, "workspace": "fixture:empty-project (new empty disposable Working Directory without build/output; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:51:10.877374+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s01"}
+{"ts": "2026-12-24T23:51:11.356885+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:51:11.357384+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s02"}
+{"ts": "2026-12-24T23:51:11.972973+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:51:11.972973+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s03"}
+{"ts": "2026-12-24T23:51:12.065972+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:51:12.066472+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s04"}
+{"ts": "2026-12-24T23:51:12.405687+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:51:12.405687+00:00", "event": "step_start", "checkpoint": "cp.build.export-configuration", "step": "s05"}
+{"ts": "2026-12-24T23:51:12.438187+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:51:13.175188+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-scaffold", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-scaffold\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.export-configuration/empty-project"}
+{"ts": "2026-12-24T23:51:18.705437+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-scaffold", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-scaffold\\empty-project"}
+{"ts": "2026-12-24T23:51:23.676437+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-scaffold", "writes": "working-directory", "workspace": "fixture:empty-project (freshly generated disposable Working Directory without build/output; opened by the Tool with --fixtures)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:51:23.693439+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s01"}
+{"ts": "2026-12-24T23:51:24.099936+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:51:24.099936+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s02"}
+{"ts": "2026-12-24T23:51:24.228439+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:51:24.228938+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s03"}
+{"ts": "2026-12-24T23:51:24.531436+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:51:24.531936+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s04"}
+{"ts": "2026-12-24T23:51:24.954937+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:51:24.955438+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s05"}
+{"ts": "2026-12-24T23:51:26.456000+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:51:26.456000+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s06"}
+{"ts": "2026-12-24T23:51:26.570998+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:51:26.570998+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s07"}
+{"ts": "2026-12-24T23:51:27.981775+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:51:27.982275+00:00", "event": "step_start", "checkpoint": "cp.build.export-scaffold", "step": "s08"}
+{"ts": "2026-12-24T23:51:28.029277+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:51:28.766773+00:00", "event": "workspace_open", "checkpoint": "cp.build.export-selection-persistence", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-selection-persistence\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.export-scaffold/empty-project"}
+{"ts": "2026-12-24T23:51:34.189388+00:00", "event": "workspace_opened", "checkpoint": "cp.build.export-selection-persistence", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.build.export-selection-persistence\\seeded-project"}
+{"ts": "2026-12-24T23:51:39.133387+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.export-selection-persistence", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable copy generated for this run, no build.configuration.json; switches to its own seeded-project-b fixture, {{ fixtures.seeded-project-b }}, and back mid-run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:51:39.150887+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s01"}
+{"ts": "2026-12-24T23:51:39.673944+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:51:39.673944+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s02"}
+{"ts": "2026-12-24T23:51:40.414872+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:51:40.414872+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s03"}
+{"ts": "2026-12-24T23:51:40.806413+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:51:40.806913+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s04"}
+{"ts": "2026-12-24T23:51:40.914413+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:51:40.914413+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s05"}
+{"ts": "2026-12-24T23:51:41.009898+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:51:41.010397+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s06"}
+{"ts": "2026-12-24T23:51:41.085396+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:51:41.085896+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s07"}
+{"ts": "2026-12-24T23:51:41.109898+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:51:41.109898+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s07b"}
+{"ts": "2026-12-24T23:51:41.678898+00:00", "event": "step_passed", "step": "s07b"}
+{"ts": "2026-12-24T23:51:41.678898+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s08"}
+{"ts": "2026-12-24T23:51:42.142396+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:51:42.142396+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s09"}
+{"ts": "2026-12-24T23:51:42.606396+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:51:42.606396+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s10"}
+{"ts": "2026-12-24T23:51:43.130607+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:51:43.130607+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s11"}
+{"ts": "2026-12-24T23:51:43.467163+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:51:43.467163+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s12"}
+{"ts": "2026-12-24T23:51:43.976252+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:51:43.976252+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s12b"}
+{"ts": "2026-12-24T23:51:44.055803+00:00", "event": "step_passed", "step": "s12b"}
+{"ts": "2026-12-24T23:51:44.055803+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s13"}
+{"ts": "2026-12-24T23:51:44.364671+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:51:44.364671+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s14"}
+{"ts": "2026-12-24T23:51:44.836783+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:51:44.836783+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s15"}
+{"ts": "2026-12-24T23:51:45.240329+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:51:45.240329+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s16"}
+{"ts": "2026-12-24T23:51:45.577368+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:51:45.577368+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s17"}
+{"ts": "2026-12-24T23:51:46.058135+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:51:46.058135+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s18"}
+{"ts": "2026-12-24T23:51:46.065135+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:51:46.065135+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s19"}
+{"ts": "2026-12-24T23:51:46.072635+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:51:46.072635+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s20"}
+{"ts": "2026-12-24T23:51:46.466555+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:51:46.467057+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s20b"}
+{"ts": "2026-12-24T23:51:46.472055+00:00", "event": "step_passed", "step": "s20b"}
+{"ts": "2026-12-24T23:51:46.472557+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s21"}
+{"ts": "2026-12-24T23:51:46.476555+00:00", "event": "step_reload_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s21"}
+{"ts": "2026-12-24T23:51:50.204054+00:00", "event": "step_reloaded", "checkpoint": "cp.build.export-selection-persistence", "step": "s21", "action_error": null}
+{"ts": "2026-12-24T23:51:50.204054+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:51:50.204054+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s22"}
+{"ts": "2026-12-24T23:51:55.741557+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:51:55.742057+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s23"}
+{"ts": "2026-12-24T23:51:56.193057+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-24T23:51:56.193057+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s24"}
+{"ts": "2026-12-24T23:51:56.765753+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-24T23:51:56.765753+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s25"}
+{"ts": "2026-12-24T23:51:56.774253+00:00", "event": "step_passed", "step": "s25"}
+{"ts": "2026-12-24T23:51:56.774754+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s26"}
+{"ts": "2026-12-24T23:51:56.789755+00:00", "event": "step_passed", "step": "s26"}
+{"ts": "2026-12-24T23:51:56.789755+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s27"}
+{"ts": "2026-12-24T23:51:57.084905+00:00", "event": "step_passed", "step": "s27"}
+{"ts": "2026-12-24T23:51:57.085407+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s27b"}
+{"ts": "2026-12-24T23:51:57.090907+00:00", "event": "step_passed", "step": "s27b"}
+{"ts": "2026-12-24T23:51:57.090907+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s28"}
+{"ts": "2026-12-24T23:51:57.094908+00:00", "event": "step_reload_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s28"}
+{"ts": "2026-12-24T23:52:00.687916+00:00", "event": "step_reloaded", "checkpoint": "cp.build.export-selection-persistence", "step": "s28", "action_error": null}
+{"ts": "2026-12-24T23:52:00.687916+00:00", "event": "step_passed", "step": "s28"}
+{"ts": "2026-12-24T23:52:00.687916+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s29"}
+{"ts": "2026-12-24T23:52:06.497919+00:00", "event": "step_passed", "step": "s29"}
+{"ts": "2026-12-24T23:52:06.497919+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s30"}
+{"ts": "2026-12-24T23:52:07.078419+00:00", "event": "step_passed", "step": "s30"}
+{"ts": "2026-12-24T23:52:07.078918+00:00", "event": "step_start", "checkpoint": "cp.build.export-selection-persistence", "step": "s31"}
+{"ts": "2026-12-24T23:52:07.886918+00:00", "event": "step_passed", "step": "s31"}
+{"ts": "2026-12-24T23:52:08.630418+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.github-actions-scaffold", "writes": "working-directory", "workspace": "fixture:empty-project (freshly generated disposable Working Directory without .github; opened by the Tool with --fixtures)", "profile": "clean", "problem": "connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-06ee7bb-run2\\\\empty-project+invalid-template.user-data' is not the 'clean' profile E:\\tmp\\pae-gui-verify-06ee7bb-run2\\empty-project+clean.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-06ee7bb-run2\\empty-project+clean.user-data)"}
+{"ts": "2026-12-24T23:52:09.373418+00:00", "event": "workspace_precondition", "checkpoint": "cp.build.github-actions-template-registrar", "writes": "profile", "workspace": "fixture:empty-project (generated with --profile-kind invalid-github-actions-template; opened by the Tool with --fixtures)", "profile": "invalid-github-actions-template", "problem": "connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-06ee7bb-run2\\\\empty-project+invalid-template.user-data' is not the 'invalid-github-actions-template' profile E:\\tmp\\pae-gui-verify-06ee7bb-run2\\empty-project+invalid-github-actions-template.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-06ee7bb-run2\\empty-project+invalid-github-actions-template.user-data)"}
+{"ts": "2026-12-24T23:52:10.161918+00:00", "event": "workspace_open", "checkpoint": "cp.completion.authoring-flow", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.completion.authoring-flow\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.build.export-selection-persistence/seeded-project"}
+{"ts": "2026-12-24T23:52:15.816495+00:00", "event": "workspace_opened", "checkpoint": "cp.completion.authoring-flow", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.completion.authoring-flow\\empty-project"}
+{"ts": "2026-12-24T23:52:20.992993+00:00", "event": "workspace_precondition", "checkpoint": "cp.completion.authoring-flow", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory without build/output; write Checkpoint)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:52:21.009493+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s01"}
+{"ts": "2026-12-24T23:52:21.412493+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:52:21.412992+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s01b"}
+{"ts": "2026-12-24T23:52:21.491993+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-24T23:52:21.492493+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s02"}
+{"ts": "2026-12-24T23:52:21.698021+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:52:21.698521+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s03"}
+{"ts": "2026-12-24T23:52:21.914522+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:52:21.915024+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s04"}
+{"ts": "2026-12-24T23:52:22.423761+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:52:22.423761+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s05"}
+{"ts": "2026-12-24T23:52:22.904818+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:52:22.905320+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s06"}
+{"ts": "2026-12-24T23:52:23.111157+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:52:23.111157+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s07"}
+{"ts": "2026-12-24T23:52:23.315759+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:52:23.316260+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s08"}
+{"ts": "2026-12-24T23:52:23.364258+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:52:23.364258+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s09"}
+{"ts": "2026-12-24T23:52:23.406260+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:52:23.406760+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s10"}
+{"ts": "2026-12-24T23:52:23.598258+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:52:23.598759+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s11"}
+{"ts": "2026-12-24T23:52:23.670260+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:52:23.670260+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s12"}
+{"ts": "2026-12-24T23:52:23.763269+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:52:23.763770+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s13"}
+{"ts": "2026-12-24T23:52:24.234508+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:52:24.234508+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s14"}
+{"ts": "2026-12-24T23:52:24.361560+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:52:24.361560+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s15"}
+{"ts": "2026-12-24T23:52:24.836933+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:52:24.836933+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s16"}
+{"ts": "2026-12-24T23:52:24.982944+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:52:24.982944+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s17"}
+{"ts": "2026-12-24T23:52:25.051022+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:52:25.051521+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s18"}
+{"ts": "2026-12-24T23:52:25.531177+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:52:25.531677+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s19"}
+{"ts": "2026-12-24T23:52:25.688188+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:52:25.688188+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s20"}
+{"ts": "2026-12-24T23:52:25.965687+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:52:25.966188+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s21"}
+{"ts": "2026-12-24T23:52:26.220240+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:52:26.220240+00:00", "event": "step_start", "checkpoint": "cp.completion.authoring-flow", "step": "s22"}
+{"ts": "2026-12-24T23:52:27.599613+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:52:28.354608+00:00", "event": "workspace_open", "checkpoint": "cp.data.grid-selection", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.grid-selection\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.completion.authoring-flow/empty-project"}
+{"ts": "2026-12-24T23:52:33.838251+00:00", "event": "workspace_opened", "checkpoint": "cp.data.grid-selection", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.grid-selection\\seeded-project"}
+{"ts": "2026-12-24T23:52:39.122751+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.grid-selection", "writes": null, "workspace": "fixture:seeded-project (player 3 rows / team 2 rows, enum job, relation player -> team; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:52:39.138251+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s01"}
+{"ts": "2026-12-24T23:52:39.613252+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:52:39.613252+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s02"}
+{"ts": "2026-12-24T23:52:40.012771+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:52:40.013273+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s03"}
+{"ts": "2026-12-24T23:52:40.081771+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:52:40.081771+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s04"}
+{"ts": "2026-12-24T23:52:40.355227+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:52:40.355729+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s05"}
+{"ts": "2026-12-24T23:52:40.672270+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:52:40.672270+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s06"}
+{"ts": "2026-12-24T23:52:40.740281+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:52:40.740281+00:00", "event": "step_start", "checkpoint": "cp.data.grid-selection", "step": "s07"}
+{"ts": "2026-12-24T23:52:40.830281+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:52:41.762281+00:00", "event": "workspace_open", "checkpoint": "cp.data.grid-structural-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.grid-structural-edit\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.data.grid-selection/seeded-project"}
+{"ts": "2026-12-24T23:52:47.338808+00:00", "event": "workspace_opened", "checkpoint": "cp.data.grid-structural-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.grid-structural-edit\\seeded-project"}
+{"ts": "2026-12-24T23:52:52.485809+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.grid-structural-edit", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable copy generated for this run; player 3 rows; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:52:52.500309+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s01"}
+{"ts": "2026-12-24T23:52:52.980975+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:52:52.981475+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s02"}
+{"ts": "2026-12-24T23:52:53.317054+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:52:53.317054+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s03"}
+{"ts": "2026-12-24T23:52:53.593049+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:52:53.593548+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s04"}
+{"ts": "2026-12-24T23:52:53.751048+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:52:53.751547+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s05"}
+{"ts": "2026-12-24T23:52:53.795548+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:52:53.795548+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s06"}
+{"ts": "2026-12-24T23:52:54.098095+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:52:54.098095+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s06b"}
+{"ts": "2026-12-24T23:52:54.134095+00:00", "event": "step_passed", "step": "s06b"}
+{"ts": "2026-12-24T23:52:54.134095+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s07"}
+{"ts": "2026-12-24T23:52:54.232595+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:52:54.233095+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s08"}
+{"ts": "2026-12-24T23:52:54.429601+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:52:54.429601+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s09"}
+{"ts": "2026-12-24T23:52:54.628944+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:52:54.628944+00:00", "event": "step_start", "checkpoint": "cp.data.grid-structural-edit", "step": "s10"}
+{"ts": "2026-12-24T23:52:54.826485+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:52:55.586486+00:00", "event": "workspace_open", "checkpoint": "cp.data.runtime-readonly-column-authoring", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.runtime-readonly-column-authoring\\runtime-readonly-column-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.data.grid-structural-edit/seeded-project"}
+{"ts": "2026-12-24T23:53:01.207143+00:00", "event": "workspace_opened", "checkpoint": "cp.data.runtime-readonly-column-authoring", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.runtime-readonly-column-authoring\\runtime-readonly-column-project"}
+{"ts": "2026-12-24T23:53:06.310145+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.runtime-readonly-column-authoring", "writes": "working-directory", "workspace": "fixture:runtime-readonly-column-project (disposable Per-Checkpoint copy; table ticket without rows; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:53:06.324642+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s01"}
+{"ts": "2026-12-24T23:53:06.775643+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:53:06.776145+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s02"}
+{"ts": "2026-12-24T23:53:07.050658+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:53:07.050658+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s03"}
+{"ts": "2026-12-24T23:53:07.607589+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:53:07.608089+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s04"}
+{"ts": "2026-12-24T23:53:07.662107+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:53:07.662608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s05"}
+{"ts": "2026-12-24T23:53:07.812607+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:53:07.812607+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s06"}
+{"ts": "2026-12-24T23:53:07.909107+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:53:07.909608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07"}
+{"ts": "2026-12-24T23:53:07.963608+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:53:07.963608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07a"}
+{"ts": "2026-12-24T23:53:07.969609+00:00", "event": "step_passed", "step": "s07a"}
+{"ts": "2026-12-24T23:53:07.969609+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07b"}
+{"ts": "2026-12-24T23:53:07.975608+00:00", "event": "step_passed", "step": "s07b"}
+{"ts": "2026-12-24T23:53:07.975608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07c"}
+{"ts": "2026-12-24T23:53:07.980608+00:00", "event": "step_passed", "step": "s07c"}
+{"ts": "2026-12-24T23:53:07.981108+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07d"}
+{"ts": "2026-12-24T23:53:07.986608+00:00", "event": "step_passed", "step": "s07d"}
+{"ts": "2026-12-24T23:53:07.987108+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07e"}
+{"ts": "2026-12-24T23:53:07.993608+00:00", "event": "step_passed", "step": "s07e"}
+{"ts": "2026-12-24T23:53:07.993608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07f"}
+{"ts": "2026-12-24T23:53:07.998608+00:00", "event": "step_passed", "step": "s07f"}
+{"ts": "2026-12-24T23:53:07.999108+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07g"}
+{"ts": "2026-12-24T23:53:08.004607+00:00", "event": "step_passed", "step": "s07g"}
+{"ts": "2026-12-24T23:53:08.005108+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s07h"}
+{"ts": "2026-12-24T23:53:08.010608+00:00", "event": "step_passed", "step": "s07h"}
+{"ts": "2026-12-24T23:53:08.010608+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s08"}
+{"ts": "2026-12-24T23:53:08.092107+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:53:08.092107+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s09"}
+{"ts": "2026-12-24T23:53:08.252642+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:53:08.252642+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s10"}
+{"ts": "2026-12-24T23:53:08.287141+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:53:08.287642+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s11"}
+{"ts": "2026-12-24T23:53:08.455629+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:53:08.455629+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s12"}
+{"ts": "2026-12-24T23:53:08.577129+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:53:08.577129+00:00", "event": "step_start", "checkpoint": "cp.data.runtime-readonly-column-authoring", "step": "s13"}
+{"ts": "2026-12-24T23:53:08.819301+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:53:09.602801+00:00", "event": "workspace_open", "checkpoint": "cp.data.uuid-column-input", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.uuid-column-input\\uuid-relation-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.data.runtime-readonly-column-authoring/runtime-readonly-column-project"}
+{"ts": "2026-12-24T23:53:15.220523+00:00", "event": "workspace_opened", "checkpoint": "cp.data.uuid-column-input", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.data.uuid-column-input\\uuid-relation-project"}
+{"ts": "2026-12-24T23:53:20.239023+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.uuid-column-input", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; verification.target empty, member.user -> account Alice; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:53:20.252522+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s01"}
+{"ts": "2026-12-24T23:53:20.726523+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:53:20.726523+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s02"}
+{"ts": "2026-12-24T23:53:21.056624+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:53:21.057128+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s03"}
+{"ts": "2026-12-24T23:53:21.443634+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:53:21.443634+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s04"}
+{"ts": "2026-12-24T23:53:21.510135+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:53:21.510135+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s05"}
+{"ts": "2026-12-24T23:53:21.717634+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:53:21.718135+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s06"}
+{"ts": "2026-12-24T23:53:21.775135+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:53:21.775135+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s07"}
+{"ts": "2026-12-24T23:53:21.782634+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:53:21.782634+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s08"}
+{"ts": "2026-12-24T23:53:21.789635+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:53:21.789635+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s09"}
+{"ts": "2026-12-24T23:53:21.918804+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:53:21.919305+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s10"}
+{"ts": "2026-12-24T23:53:22.030304+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:53:22.030304+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s11"}
+{"ts": "2026-12-24T23:53:22.294314+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:53:22.294314+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s12"}
+{"ts": "2026-12-24T23:53:22.548340+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:53:22.548840+00:00", "event": "step_start", "checkpoint": "cp.data.uuid-column-input", "step": "s13"}
+{"ts": "2026-12-24T23:53:22.890352+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:53:23.636852+00:00", "event": "workspace_precondition", "checkpoint": "cp.data.value-display", "writes": "working-directory", "workspace": "fixture:seeded-project (generated with --profile-kind timezone-tokyo; disposable Per-Checkpoint copy opened by the Tool with --fixtures, wait for Project: Ready before the run)", "profile": "timezone-tokyo", "problem": "connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-06ee7bb-run2\\\\empty-project+invalid-template.user-data' is not the 'timezone-tokyo' profile E:\\tmp\\pae-gui-verify-06ee7bb-run2\\seeded-project+timezone-tokyo.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-06ee7bb-run2\\seeded-project+timezone-tokyo.user-data)"}
+{"ts": "2026-12-24T23:53:24.409353+00:00", "event": "workspace_open", "checkpoint": "cp.debug-viewer.canvas-preview", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.debug-viewer.canvas-preview\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.data.uuid-column-input/uuid-relation-project"}
+{"ts": "2026-12-24T23:53:29.993557+00:00", "event": "workspace_opened", "checkpoint": "cp.debug-viewer.canvas-preview", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.debug-viewer.canvas-preview\\seeded-project"}
+{"ts": "2026-12-24T23:53:35.184557+00:00", "event": "workspace_precondition", "checkpoint": "cp.debug-viewer.canvas-preview", "writes": null, "workspace": "fixture:seeded-project (generated by tools/primitive-app-editor/gui-fixtures; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:53:35.198556+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s01"}
+{"ts": "2026-12-24T23:53:35.687578+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:53:35.688078+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s02"}
+{"ts": "2026-12-24T23:53:36.071495+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:53:36.071996+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s03"}
+{"ts": "2026-12-24T23:53:36.279517+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:53:36.279517+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s04"}
+{"ts": "2026-12-24T23:53:36.367517+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:53:36.367517+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s05"}
+{"ts": "2026-12-24T23:53:36.434517+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:53:36.434517+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s06"}
+{"ts": "2026-12-24T23:53:36.499600+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:53:36.500100+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s07"}
+{"ts": "2026-12-24T23:53:36.563485+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:53:36.563485+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s08"}
+{"ts": "2026-12-24T23:53:37.069175+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:53:37.069175+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s09"}
+{"ts": "2026-12-24T23:53:37.252067+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:53:37.252067+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s10"}
+{"ts": "2026-12-24T23:53:37.315067+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:53:37.315566+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s11"}
+{"ts": "2026-12-24T23:53:37.323567+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:53:37.323567+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s12"}
+{"ts": "2026-12-24T23:53:37.331567+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:53:37.331567+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s13"}
+{"ts": "2026-12-24T23:53:37.421566+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:53:37.421566+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s14"}
+{"ts": "2026-12-24T23:53:37.526566+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:53:37.526566+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s15"}
+{"ts": "2026-12-24T23:53:37.996020+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:53:37.996020+00:00", "event": "step_start", "checkpoint": "cp.debug-viewer.canvas-preview", "step": "s16"}
+{"ts": "2026-12-24T23:53:38.241882+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:53:39.023882+00:00", "event": "workspace_open", "checkpoint": "cp.editor.surfaces-content", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.editor.surfaces-content\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.debug-viewer.canvas-preview/seeded-project"}
+{"ts": "2026-12-24T23:53:44.636750+00:00", "event": "workspace_opened", "checkpoint": "cp.editor.surfaces-content", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.editor.surfaces-content\\seeded-project"}
+{"ts": "2026-12-24T23:53:49.654750+00:00", "event": "workspace_precondition", "checkpoint": "cp.editor.surfaces-content", "writes": null, "workspace": "fixture:seeded-project (generated by tools/primitive-app-editor/gui-fixtures; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:53:49.680749+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s01"}
+{"ts": "2026-12-24T23:53:50.175748+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:53:50.175748+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s02"}
+{"ts": "2026-12-24T23:53:50.567768+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:53:50.568269+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s03"}
+{"ts": "2026-12-24T23:53:50.879349+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:53:50.879849+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s04"}
+{"ts": "2026-12-24T23:53:51.400039+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:53:51.400039+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s05"}
+{"ts": "2026-12-24T23:53:51.505049+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:53:51.505049+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s06"}
+{"ts": "2026-12-24T23:53:51.747574+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:53:51.748075+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s07"}
+{"ts": "2026-12-24T23:53:52.229894+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:53:52.229894+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s08"}
+{"ts": "2026-12-24T23:53:52.381904+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:53:52.382406+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces-content", "step": "s09"}
+{"ts": "2026-12-24T23:53:52.443406+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:53:53.782404+00:00", "event": "workspace_open", "checkpoint": "cp.editor.surfaces", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.editor.surfaces\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.editor.surfaces-content/seeded-project"}
+{"ts": "2026-12-24T23:53:59.382609+00:00", "event": "workspace_opened", "checkpoint": "cp.editor.surfaces", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.editor.surfaces\\empty-project"}
+{"ts": "2026-12-24T23:54:04.600608+00:00", "event": "workspace_precondition", "checkpoint": "cp.editor.surfaces", "writes": null, "workspace": "fixture:empty-project (new empty disposable Working Directory; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:54:04.615609+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s01"}
+{"ts": "2026-12-24T23:54:05.090609+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:54:05.091113+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s02"}
+{"ts": "2026-12-24T23:54:05.201624+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:54:05.202124+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s03"}
+{"ts": "2026-12-24T23:54:05.431124+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:54:05.431624+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s04"}
+{"ts": "2026-12-24T23:54:05.932828+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:54:05.932828+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s05"}
+{"ts": "2026-12-24T23:54:06.048390+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:54:06.048890+00:00", "event": "step_start", "checkpoint": "cp.editor.surfaces", "step": "s06"}
+{"ts": "2026-12-24T23:54:06.121418+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:54:06.899918+00:00", "event": "workspace_open", "checkpoint": "cp.function-graph.edge-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.function-graph.edge-edit\\seeded-project-pending-dependency", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.editor.surfaces/empty-project"}
+{"ts": "2026-12-24T23:54:12.408925+00:00", "event": "workspace_opened", "checkpoint": "cp.function-graph.edge-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.function-graph.edge-edit\\seeded-project-pending-dependency"}
+{"ts": "2026-12-24T23:54:17.541924+00:00", "event": "workspace_precondition", "checkpoint": "cp.function-graph.edge-edit", "writes": "working-directory", "workspace": "fixture:seeded-project-pending-dependency (seeded-project + B3 with an unsaved Dependency on B1; write Checkpoint)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:54:17.554424+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s01"}
+{"ts": "2026-12-24T23:54:18.053466+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:54:18.053967+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s02"}
+{"ts": "2026-12-24T23:54:18.594465+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:54:18.594967+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s03"}
+{"ts": "2026-12-24T23:54:18.877371+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:54:18.877371+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s04"}
+{"ts": "2026-12-24T23:54:19.122909+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:54:19.122909+00:00", "event": "step_start", "checkpoint": "cp.function-graph.edge-edit", "step": "s05"}
+{"ts": "2026-12-24T23:54:19.138909+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:54:19.955409+00:00", "event": "workspace_open", "checkpoint": "cp.function.declaration-registration", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.function.declaration-registration\\declared-function-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.function-graph.edge-edit/seeded-project-pending-dependency"}
+{"ts": "2026-12-24T23:54:25.497288+00:00", "event": "workspace_opened", "checkpoint": "cp.function.declaration-registration", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.function.declaration-registration\\declared-function-project"}
+{"ts": "2026-12-24T23:54:30.613290+00:00", "event": "workspace_precondition", "checkpoint": "cp.function.declaration-registration", "writes": null, "workspace": "fixture:declared-function-project (no function_registry rows; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:54:30.629790+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s01"}
+{"ts": "2026-12-24T23:54:31.128789+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:54:31.129289+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s02"}
+{"ts": "2026-12-24T23:54:31.151292+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:54:31.151791+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s03"}
+{"ts": "2026-12-24T23:54:31.195289+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:54:31.195790+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s04"}
+{"ts": "2026-12-24T23:54:31.678872+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:54:31.678872+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s05"}
+{"ts": "2026-12-24T23:54:32.170544+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:54:32.171043+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s06"}
+{"ts": "2026-12-24T23:54:32.410558+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:54:32.410558+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s07"}
+{"ts": "2026-12-24T23:54:32.626182+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:54:32.626680+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s08"}
+{"ts": "2026-12-24T23:54:32.755199+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:54:32.755700+00:00", "event": "step_start", "checkpoint": "cp.function.declaration-registration", "step": "s09"}
+{"ts": "2026-12-24T23:54:32.850199+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:54:33.619700+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.binding-section", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.binding-section\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.function.declaration-registration/declared-function-project"}
+{"ts": "2026-12-24T23:54:39.060592+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.binding-section", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.binding-section\\seeded-project"}
+{"ts": "2026-12-24T23:54:44.352092+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.binding-section", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:54:44.365091+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s01"}
+{"ts": "2026-12-24T23:54:44.890313+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:54:44.890313+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s02"}
+{"ts": "2026-12-24T23:54:45.127714+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:54:45.127714+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s03"}
+{"ts": "2026-12-24T23:54:45.427602+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:54:45.427602+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s04"}
+{"ts": "2026-12-24T23:54:45.604601+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:54:45.605102+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s05"}
+{"ts": "2026-12-24T23:54:45.731602+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:54:45.732102+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s06"}
+{"ts": "2026-12-24T23:54:45.752104+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:54:45.752104+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s07"}
+{"ts": "2026-12-24T23:54:45.771603+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:54:45.772102+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s08"}
+{"ts": "2026-12-24T23:54:46.045411+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:54:46.045910+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s08b"}
+{"ts": "2026-12-24T23:54:46.120909+00:00", "event": "step_passed", "step": "s08b"}
+{"ts": "2026-12-24T23:54:46.120909+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s09"}
+{"ts": "2026-12-24T23:54:46.604305+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:54:46.604305+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s10"}
+{"ts": "2026-12-24T23:54:46.709610+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:54:46.710110+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s11"}
+{"ts": "2026-12-24T23:54:46.985637+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:54:46.986137+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s12"}
+{"ts": "2026-12-24T23:54:47.097635+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:54:47.097635+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s13"}
+{"ts": "2026-12-24T23:54:47.187635+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:54:47.187635+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s14"}
+{"ts": "2026-12-24T23:54:47.206135+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:54:47.206135+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s15"}
+{"ts": "2026-12-24T23:54:47.360057+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:54:47.360558+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s15b"}
+{"ts": "2026-12-24T23:54:47.428557+00:00", "event": "step_passed", "step": "s15b"}
+{"ts": "2026-12-24T23:54:47.429057+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s16"}
+{"ts": "2026-12-24T23:54:47.914496+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:54:47.914496+00:00", "event": "step_start", "checkpoint": "cp.inspector.binding-section", "step": "s17"}
+{"ts": "2026-12-24T23:54:48.066771+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:54:48.844271+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.function-binding-component", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.function-binding-component\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.binding-section/seeded-project"}
+{"ts": "2026-12-24T23:54:54.529787+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.function-binding-component", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.function-binding-component\\seeded-project"}
+{"ts": "2026-12-24T23:54:59.633785+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.function-binding-component", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:54:59.651786+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s01"}
+{"ts": "2026-12-24T23:55:00.102286+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:55:00.102286+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s02"}
+{"ts": "2026-12-24T23:55:00.517786+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:55:00.518285+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s03"}
+{"ts": "2026-12-24T23:55:00.539787+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:55:00.539787+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s04"}
+{"ts": "2026-12-24T23:55:00.560786+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:55:00.560786+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s05"}
+{"ts": "2026-12-24T23:55:00.604286+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:55:00.604788+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s06"}
+{"ts": "2026-12-24T23:55:00.610286+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:55:00.610786+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s07"}
+{"ts": "2026-12-24T23:55:00.617789+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:55:00.617789+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s08"}
+{"ts": "2026-12-24T23:55:00.700786+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:55:00.700786+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s09"}
+{"ts": "2026-12-24T23:55:00.712287+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:55:00.712287+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s10"}
+{"ts": "2026-12-24T23:55:00.891286+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:55:00.891786+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s11"}
+{"ts": "2026-12-24T23:55:01.209005+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:55:01.209005+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s12"}
+{"ts": "2026-12-24T23:55:01.298504+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:55:01.298504+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s13"}
+{"ts": "2026-12-24T23:55:01.350015+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:55:01.350015+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s14"}
+{"ts": "2026-12-24T23:55:01.392513+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:55:01.393015+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s15"}
+{"ts": "2026-12-24T23:55:01.665825+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:55:01.665825+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s16"}
+{"ts": "2026-12-24T23:55:02.104679+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:55:02.105180+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s17"}
+{"ts": "2026-12-24T23:55:02.590864+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:55:02.591364+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s18"}
+{"ts": "2026-12-24T23:55:02.785430+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:55:02.785430+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s19"}
+{"ts": "2026-12-24T23:55:02.975346+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:55:02.975346+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-component", "step": "s20"}
+{"ts": "2026-12-24T23:55:03.073940+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:55:03.859940+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.function-binding-constructor", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.function-binding-constructor\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.function-binding-component/seeded-project"}
+{"ts": "2026-12-24T23:55:09.425711+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.function-binding-constructor", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.function-binding-constructor\\seeded-project"}
+{"ts": "2026-12-24T23:55:14.592711+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.function-binding-constructor", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:55:14.606209+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s01"}
+{"ts": "2026-12-24T23:55:15.080712+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:55:15.080712+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s02"}
+{"ts": "2026-12-24T23:55:15.599750+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:55:15.599750+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s03"}
+{"ts": "2026-12-24T23:55:15.761251+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:55:15.761251+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s04"}
+{"ts": "2026-12-24T23:55:15.827750+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:55:15.827750+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s05"}
+{"ts": "2026-12-24T23:55:16.048966+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:55:16.049467+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s06"}
+{"ts": "2026-12-24T23:55:16.355485+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:55:16.355485+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s07"}
+{"ts": "2026-12-24T23:55:16.463485+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:55:16.463985+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s08"}
+{"ts": "2026-12-24T23:55:16.529485+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:55:16.529485+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s09"}
+{"ts": "2026-12-24T23:55:16.633487+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:55:16.633487+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s10"}
+{"ts": "2026-12-24T23:55:16.835485+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:55:16.835986+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s11"}
+{"ts": "2026-12-24T23:55:16.977810+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:55:16.977810+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s12"}
+{"ts": "2026-12-24T23:55:17.043823+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:55:17.043823+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s13"}
+{"ts": "2026-12-24T23:55:17.318851+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:55:17.318851+00:00", "event": "step_start", "checkpoint": "cp.inspector.function-binding-constructor", "step": "s14"}
+{"ts": "2026-12-24T23:55:17.657484+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:55:18.449983+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.property-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.property-edit\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.function-binding-constructor/seeded-project"}
+{"ts": "2026-12-24T23:55:24.048095+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.property-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.property-edit\\seeded-project"}
+{"ts": "2026-12-24T23:55:29.037596+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.property-edit", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:55:29.052594+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s01"}
+{"ts": "2026-12-24T23:55:29.488095+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:55:29.488095+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s02"}
+{"ts": "2026-12-24T23:55:29.817594+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:55:29.818094+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s03"}
+{"ts": "2026-12-24T23:55:29.836596+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:55:29.836596+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s04"}
+{"ts": "2026-12-24T23:55:29.988096+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:55:29.988096+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s05"}
+{"ts": "2026-12-24T23:55:30.144596+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:55:30.145096+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s06"}
+{"ts": "2026-12-24T23:55:30.655466+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:55:30.655967+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s07"}
+{"ts": "2026-12-24T23:55:30.860232+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:55:30.860232+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s08"}
+{"ts": "2026-12-24T23:55:31.475517+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:55:31.475517+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s09"}
+{"ts": "2026-12-24T23:55:31.495018+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:55:31.495517+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s10"}
+{"ts": "2026-12-24T23:55:31.502018+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:55:31.502518+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s11"}
+{"ts": "2026-12-24T23:55:31.510017+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:55:31.510017+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s12"}
+{"ts": "2026-12-24T23:55:31.557017+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:55:31.557017+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s13"}
+{"ts": "2026-12-24T23:55:31.765518+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:55:31.765518+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s14"}
+{"ts": "2026-12-24T23:55:32.000177+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:55:32.000676+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s15"}
+{"ts": "2026-12-24T23:55:32.020177+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:55:32.020676+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s16"}
+{"ts": "2026-12-24T23:55:32.027177+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:55:32.027677+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s17"}
+{"ts": "2026-12-24T23:55:32.033677+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:55:32.033677+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s18"}
+{"ts": "2026-12-24T23:55:32.039678+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:55:32.040177+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s19"}
+{"ts": "2026-12-24T23:55:32.092703+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:55:32.093203+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s20"}
+{"ts": "2026-12-24T23:55:32.335703+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:55:32.336204+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s21"}
+{"ts": "2026-12-24T23:55:32.504703+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:55:32.505204+00:00", "event": "step_start", "checkpoint": "cp.inspector.property-edit", "step": "s22"}
+{"ts": "2026-12-24T23:55:32.573204+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:55:33.382704+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.registry-name-validation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.registry-name-validation\\registry-duplicate-name", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.property-edit/seeded-project"}
+{"ts": "2026-12-24T23:55:38.980492+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.registry-name-validation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.registry-name-validation\\registry-duplicate-name"}
+{"ts": "2026-12-24T23:55:44.054992+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.registry-name-validation", "writes": "working-directory", "workspace": "fixture:registry-duplicate-name (disposable Per-Checkpoint copy; two Tables labelled 'Enemy'; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:55:44.077490+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s01"}
+{"ts": "2026-12-24T23:55:44.576492+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:55:44.576492+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s02"}
+{"ts": "2026-12-24T23:55:44.991476+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:55:44.991977+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s03"}
+{"ts": "2026-12-24T23:55:45.010978+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:55:45.010978+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04"}
+{"ts": "2026-12-24T23:55:45.017477+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:55:45.017977+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04a"}
+{"ts": "2026-12-24T23:55:45.024477+00:00", "event": "step_passed", "step": "s04a"}
+{"ts": "2026-12-24T23:55:45.024477+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04b"}
+{"ts": "2026-12-24T23:55:45.030977+00:00", "event": "step_passed", "step": "s04b"}
+{"ts": "2026-12-24T23:55:45.031476+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04c"}
+{"ts": "2026-12-24T23:55:45.036977+00:00", "event": "step_passed", "step": "s04c"}
+{"ts": "2026-12-24T23:55:45.037478+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04d"}
+{"ts": "2026-12-24T23:55:45.043477+00:00", "event": "step_passed", "step": "s04d"}
+{"ts": "2026-12-24T23:55:45.043477+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s04e"}
+{"ts": "2026-12-24T23:55:45.050477+00:00", "event": "step_passed", "step": "s04e"}
+{"ts": "2026-12-24T23:55:45.050978+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s05"}
+{"ts": "2026-12-24T23:55:45.106478+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:55:45.106478+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s06"}
+{"ts": "2026-12-24T23:55:45.419976+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:55:45.420477+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s07"}
+{"ts": "2026-12-24T23:55:45.714789+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:55:45.714789+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s08"}
+{"ts": "2026-12-24T23:55:45.733790+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:55:45.734290+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s09"}
+{"ts": "2026-12-24T23:55:45.743791+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:55:45.743791+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s09a"}
+{"ts": "2026-12-24T23:55:45.750789+00:00", "event": "step_passed", "step": "s09a"}
+{"ts": "2026-12-24T23:55:45.751292+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s09b"}
+{"ts": "2026-12-24T23:55:45.757790+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-24T23:55:45.758290+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s10"}
+{"ts": "2026-12-24T23:55:45.969790+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:55:45.969790+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s11"}
+{"ts": "2026-12-24T23:55:46.300036+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:55:46.300536+00:00", "event": "step_start", "checkpoint": "cp.inspector.registry-name-validation", "step": "s12"}
+{"ts": "2026-12-24T23:55:46.607395+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:55:47.407395+00:00", "event": "workspace_open", "checkpoint": "cp.inspector.save-pointer", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.save-pointer\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.registry-name-validation/registry-duplicate-name"}
+{"ts": "2026-12-24T23:55:52.978223+00:00", "event": "workspace_opened", "checkpoint": "cp.inspector.save-pointer", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.inspector.save-pointer\\seeded-project"}
+{"ts": "2026-12-24T23:55:58.215723+00:00", "event": "workspace_precondition", "checkpoint": "cp.inspector.save-pointer", "writes": "working-directory", "workspace": "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:55:58.236723+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s01"}
+{"ts": "2026-12-24T23:55:58.710223+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:55:58.710223+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s02"}
+{"ts": "2026-12-24T23:55:59.122804+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:55:59.122804+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s03"}
+{"ts": "2026-12-24T23:55:59.389149+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:55:59.389149+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s04"}
+{"ts": "2026-12-24T23:55:59.410150+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:55:59.410150+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s05"}
+{"ts": "2026-12-24T23:55:59.416650+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:55:59.417148+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s05b"}
+{"ts": "2026-12-24T23:55:59.424650+00:00", "event": "step_passed", "step": "s05b"}
+{"ts": "2026-12-24T23:55:59.424650+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s06"}
+{"ts": "2026-12-24T23:55:59.577649+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:55:59.578148+00:00", "event": "step_start", "checkpoint": "cp.inspector.save-pointer", "step": "s07"}
+{"ts": "2026-12-24T23:55:59.888670+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:56:00.682169+00:00", "event": "workspace_open", "checkpoint": "cp.registry.column-display", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.column-display\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.inspector.save-pointer/seeded-project"}
+{"ts": "2026-12-24T23:56:06.241727+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.column-display", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.column-display\\seeded-project"}
+{"ts": "2026-12-24T23:56:11.396225+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.column-display", "writes": null, "workspace": "fixture:seeded-project (table player: 10 columns; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:56:11.413225+00:00", "event": "step_start", "checkpoint": "cp.registry.column-display", "step": "s01"}
+{"ts": "2026-12-24T23:56:11.937724+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:56:11.938224+00:00", "event": "step_start", "checkpoint": "cp.registry.column-display", "step": "s02"}
+{"ts": "2026-12-24T23:56:12.214224+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:56:12.214224+00:00", "event": "step_start", "checkpoint": "cp.registry.column-display", "step": "s03"}
+{"ts": "2026-12-24T23:56:12.422224+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:56:12.422224+00:00", "event": "step_start", "checkpoint": "cp.registry.column-display", "step": "s04"}
+{"ts": "2026-12-24T23:56:12.493224+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:56:13.294724+00:00", "event": "workspace_open", "checkpoint": "cp.registry.column-unique-array", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.column-unique-array\\uuid-relation-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.column-display/seeded-project"}
+{"ts": "2026-12-24T23:56:18.856121+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.column-unique-array", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.column-unique-array\\uuid-relation-project"}
+{"ts": "2026-12-24T23:56:24.224620+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.column-unique-array", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:56:24.239623+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s01"}
+{"ts": "2026-12-24T23:56:24.675131+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:56:24.675131+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s02"}
+{"ts": "2026-12-24T23:56:24.832150+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:56:24.832651+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s03"}
+{"ts": "2026-12-24T23:56:24.934162+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:56:24.934661+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s04"}
+{"ts": "2026-12-24T23:56:25.204974+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:56:25.204974+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s05"}
+{"ts": "2026-12-24T23:56:25.314472+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:56:25.314972+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s06"}
+{"ts": "2026-12-24T23:56:25.576604+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:56:25.576604+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s07"}
+{"ts": "2026-12-24T23:56:25.785149+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:56:25.785650+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s07b"}
+{"ts": "2026-12-24T23:56:25.856649+00:00", "event": "step_passed", "step": "s07b"}
+{"ts": "2026-12-24T23:56:25.857150+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s08"}
+{"ts": "2026-12-24T23:56:25.875650+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:56:25.876151+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09"}
+{"ts": "2026-12-24T23:56:25.881653+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:56:25.882150+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09a"}
+{"ts": "2026-12-24T23:56:25.888649+00:00", "event": "step_passed", "step": "s09a"}
+{"ts": "2026-12-24T23:56:25.889151+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09b"}
+{"ts": "2026-12-24T23:56:25.895650+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-24T23:56:25.895650+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09c"}
+{"ts": "2026-12-24T23:56:25.901649+00:00", "event": "step_passed", "step": "s09c"}
+{"ts": "2026-12-24T23:56:25.902150+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09d"}
+{"ts": "2026-12-24T23:56:25.908150+00:00", "event": "step_passed", "step": "s09d"}
+{"ts": "2026-12-24T23:56:25.908150+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09e"}
+{"ts": "2026-12-24T23:56:25.914649+00:00", "event": "step_passed", "step": "s09e"}
+{"ts": "2026-12-24T23:56:25.915150+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09f"}
+{"ts": "2026-12-24T23:56:25.921149+00:00", "event": "step_passed", "step": "s09f"}
+{"ts": "2026-12-24T23:56:25.921650+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09g"}
+{"ts": "2026-12-24T23:56:25.928152+00:00", "event": "step_passed", "step": "s09g"}
+{"ts": "2026-12-24T23:56:25.928152+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s09h"}
+{"ts": "2026-12-24T23:56:25.935650+00:00", "event": "step_passed", "step": "s09h"}
+{"ts": "2026-12-24T23:56:25.935650+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s10"}
+{"ts": "2026-12-24T23:56:25.988651+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:56:25.989151+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s11"}
+{"ts": "2026-12-24T23:56:26.037150+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:56:26.037649+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s12"}
+{"ts": "2026-12-24T23:56:26.341686+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:56:26.342186+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s13"}
+{"ts": "2026-12-24T23:56:26.484572+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:56:26.484572+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s14"}
+{"ts": "2026-12-24T23:56:26.584072+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:56:26.584072+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s15"}
+{"ts": "2026-12-24T23:56:26.819912+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:56:26.819912+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s16"}
+{"ts": "2026-12-24T23:56:27.303351+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:56:27.303851+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s17"}
+{"ts": "2026-12-24T23:56:27.497909+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:56:27.497909+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s18"}
+{"ts": "2026-12-24T23:56:27.812593+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:56:27.812593+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s19"}
+{"ts": "2026-12-24T23:56:27.885114+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:56:27.885114+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s20"}
+{"ts": "2026-12-24T23:56:27.935615+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:56:27.936113+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s21"}
+{"ts": "2026-12-24T23:56:27.978114+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:56:27.978614+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s22"}
+{"ts": "2026-12-24T23:56:28.084114+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:56:28.084114+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s23"}
+{"ts": "2026-12-24T23:56:28.134134+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-24T23:56:28.134134+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s24"}
+{"ts": "2026-12-24T23:56:28.211134+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-24T23:56:28.211134+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s25"}
+{"ts": "2026-12-24T23:56:28.451978+00:00", "event": "step_passed", "step": "s25"}
+{"ts": "2026-12-24T23:56:28.451978+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s26"}
+{"ts": "2026-12-24T23:56:28.678502+00:00", "event": "step_passed", "step": "s26"}
+{"ts": "2026-12-24T23:56:28.679001+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s27"}
+{"ts": "2026-12-24T23:56:28.701501+00:00", "event": "step_passed", "step": "s27"}
+{"ts": "2026-12-24T23:56:28.702000+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28"}
+{"ts": "2026-12-24T23:56:28.708001+00:00", "event": "step_passed", "step": "s28"}
+{"ts": "2026-12-24T23:56:28.708001+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28a"}
+{"ts": "2026-12-24T23:56:28.714002+00:00", "event": "step_passed", "step": "s28a"}
+{"ts": "2026-12-24T23:56:28.714499+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28b"}
+{"ts": "2026-12-24T23:56:28.720000+00:00", "event": "step_passed", "step": "s28b"}
+{"ts": "2026-12-24T23:56:28.720500+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28c"}
+{"ts": "2026-12-24T23:56:28.726501+00:00", "event": "step_passed", "step": "s28c"}
+{"ts": "2026-12-24T23:56:28.726501+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28d"}
+{"ts": "2026-12-24T23:56:28.733501+00:00", "event": "step_passed", "step": "s28d"}
+{"ts": "2026-12-24T23:56:28.733501+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s28e"}
+{"ts": "2026-12-24T23:56:28.740001+00:00", "event": "step_passed", "step": "s28e"}
+{"ts": "2026-12-24T23:56:28.740001+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s29"}
+{"ts": "2026-12-24T23:56:28.793533+00:00", "event": "step_passed", "step": "s29"}
+{"ts": "2026-12-24T23:56:28.794034+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s30"}
+{"ts": "2026-12-24T23:56:29.039534+00:00", "event": "step_passed", "step": "s30"}
+{"ts": "2026-12-24T23:56:29.040033+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s31"}
+{"ts": "2026-12-24T23:56:29.505254+00:00", "event": "step_passed", "step": "s31"}
+{"ts": "2026-12-24T23:56:29.505254+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s32"}
+{"ts": "2026-12-24T23:56:29.797807+00:00", "event": "step_passed", "step": "s32"}
+{"ts": "2026-12-24T23:56:29.797807+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s33"}
+{"ts": "2026-12-24T23:56:29.872807+00:00", "event": "step_passed", "step": "s33"}
+{"ts": "2026-12-24T23:56:29.873306+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s34"}
+{"ts": "2026-12-24T23:56:29.924341+00:00", "event": "step_passed", "step": "s34"}
+{"ts": "2026-12-24T23:56:29.924842+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s35"}
+{"ts": "2026-12-24T23:56:29.997841+00:00", "event": "step_passed", "step": "s35"}
+{"ts": "2026-12-24T23:56:29.998341+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s36"}
+{"ts": "2026-12-24T23:56:30.095863+00:00", "event": "step_passed", "step": "s36"}
+{"ts": "2026-12-24T23:56:30.095863+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s37"}
+{"ts": "2026-12-24T23:56:30.316765+00:00", "event": "step_passed", "step": "s37"}
+{"ts": "2026-12-24T23:56:30.316765+00:00", "event": "step_start", "checkpoint": "cp.registry.column-unique-array", "step": "s38"}
+{"ts": "2026-12-24T23:56:30.640272+00:00", "event": "step_passed", "step": "s38"}
+{"ts": "2026-12-24T23:56:31.452273+00:00", "event": "workspace_open", "checkpoint": "cp.registry.definition-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.definition-edit\\registry-duplicate-name", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.column-unique-array/uuid-relation-project"}
+{"ts": "2026-12-24T23:56:37.122304+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.definition-edit", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.definition-edit\\registry-duplicate-name"}
+{"ts": "2026-12-24T23:56:42.659806+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.definition-edit", "writes": "working-directory", "workspace": "fixture:registry-duplicate-name (disposable copy generated for this run; two Tables labelled 'Enemy'; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:56:42.674305+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s01"}
+{"ts": "2026-12-24T23:56:43.232193+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:56:43.232193+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s01b"}
+{"ts": "2026-12-24T23:56:43.310213+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-24T23:56:43.310213+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s02"}
+{"ts": "2026-12-24T23:56:43.633421+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:56:43.633421+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s03"}
+{"ts": "2026-12-24T23:56:43.709422+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:56:43.709922+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s04"}
+{"ts": "2026-12-24T23:56:43.801422+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:56:43.801923+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s05"}
+{"ts": "2026-12-24T23:56:44.086468+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:56:44.086468+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s06"}
+{"ts": "2026-12-24T23:56:44.570238+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:56:44.570238+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s07"}
+{"ts": "2026-12-24T23:56:44.667597+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:56:44.667597+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s08"}
+{"ts": "2026-12-24T23:56:45.055251+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:56:45.055753+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s09"}
+{"ts": "2026-12-24T23:56:45.228110+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:56:45.228110+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s09b"}
+{"ts": "2026-12-24T23:56:45.299110+00:00", "event": "step_passed", "step": "s09b"}
+{"ts": "2026-12-24T23:56:45.299610+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s10"}
+{"ts": "2026-12-24T23:56:45.382852+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:56:45.382852+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s11"}
+{"ts": "2026-12-24T23:56:45.781045+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:56:45.781045+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s12"}
+{"ts": "2026-12-24T23:56:45.987622+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:56:45.988122+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s12b"}
+{"ts": "2026-12-24T23:56:46.056623+00:00", "event": "step_passed", "step": "s12b"}
+{"ts": "2026-12-24T23:56:46.057122+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s13"}
+{"ts": "2026-12-24T23:56:46.169057+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:56:46.169560+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s14"}
+{"ts": "2026-12-24T23:56:46.289966+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:56:46.290465+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s15"}
+{"ts": "2026-12-24T23:56:46.346985+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:56:46.347486+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s16"}
+{"ts": "2026-12-24T23:56:46.386484+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:56:46.386984+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s17"}
+{"ts": "2026-12-24T23:56:46.619775+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:56:46.620274+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s18"}
+{"ts": "2026-12-24T23:56:47.061834+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:56:47.062334+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s19"}
+{"ts": "2026-12-24T23:56:47.339366+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:56:47.339867+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s20"}
+{"ts": "2026-12-24T23:56:47.598877+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:56:47.598877+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s21"}
+{"ts": "2026-12-24T23:56:48.063488+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:56:48.063991+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s22"}
+{"ts": "2026-12-24T23:56:48.275146+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:56:48.275645+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s23"}
+{"ts": "2026-12-24T23:56:48.448715+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-24T23:56:48.449215+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s24"}
+{"ts": "2026-12-24T23:56:48.531242+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-24T23:56:48.531242+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s25"}
+{"ts": "2026-12-24T23:56:48.711908+00:00", "event": "step_passed", "step": "s25"}
+{"ts": "2026-12-24T23:56:48.712408+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s26"}
+{"ts": "2026-12-24T23:56:49.189255+00:00", "event": "step_passed", "step": "s26"}
+{"ts": "2026-12-24T23:56:49.189255+00:00", "event": "step_start", "checkpoint": "cp.registry.definition-edit", "step": "s27"}
+{"ts": "2026-12-24T23:56:49.670031+00:00", "event": "step_passed", "step": "s27"}
+{"ts": "2026-12-24T23:56:50.494030+00:00", "event": "workspace_open", "checkpoint": "cp.registry.duplicate-name-selection", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.duplicate-name-selection\\registry-duplicate-name", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.definition-edit/registry-duplicate-name"}
+{"ts": "2026-12-24T23:56:56.070029+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.duplicate-name-selection", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.duplicate-name-selection\\registry-duplicate-name"}
+{"ts": "2026-12-24T23:57:01.330527+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.duplicate-name-selection", "writes": null, "workspace": "fixture:registry-duplicate-name (two Tables labelled 'Enemy' with different columns, one row each; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:57:01.344026+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s01"}
+{"ts": "2026-12-24T23:57:01.924026+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:57:01.924527+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s02"}
+{"ts": "2026-12-24T23:57:02.226029+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:57:02.226527+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s03"}
+{"ts": "2026-12-24T23:57:02.428035+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:57:02.428035+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s04"}
+{"ts": "2026-12-24T23:57:02.638035+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:57:02.638035+00:00", "event": "step_start", "checkpoint": "cp.registry.duplicate-name-selection", "step": "s05"}
+{"ts": "2026-12-24T23:57:02.716105+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:57:03.536605+00:00", "event": "workspace_open", "checkpoint": "cp.registry.enum-value-display", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.enum-value-display\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.duplicate-name-selection/registry-duplicate-name"}
+{"ts": "2026-12-24T23:57:09.080925+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.enum-value-display", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.enum-value-display\\seeded-project"}
+{"ts": "2026-12-24T23:57:14.346925+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.enum-value-display", "writes": null, "workspace": "fixture:seeded-project (enum job: warrior / mage; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:57:14.370930+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s01"}
+{"ts": "2026-12-24T23:57:14.808927+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:57:14.809424+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s02"}
+{"ts": "2026-12-24T23:57:15.118425+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:57:15.118925+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s03"}
+{"ts": "2026-12-24T23:57:15.288427+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:57:15.288925+00:00", "event": "step_start", "checkpoint": "cp.registry.enum-value-display", "step": "s04"}
+{"ts": "2026-12-24T23:57:15.360426+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:57:16.193927+00:00", "event": "workspace_open", "checkpoint": "cp.registry.json-import", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.json-import\\registry-import-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.enum-value-display/seeded-project"}
+{"ts": "2026-12-24T23:57:21.853932+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.json-import", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.json-import\\registry-import-project"}
+{"ts": "2026-12-24T23:57:27.059431+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.json-import", "writes": "working-directory", "workspace": "fixture:registry-import-project (disposable Per-Checkpoint copy; empty Registry + config/registry-import.json / config/registry-import-invalid.json; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:57:27.074931+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s01"}
+{"ts": "2026-12-24T23:57:27.722462+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:57:27.722960+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s02"}
+{"ts": "2026-12-24T23:57:27.815959+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:57:27.816460+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s03"}
+{"ts": "2026-12-24T23:57:27.874969+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:57:27.875472+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s04"}
+{"ts": "2026-12-24T23:57:28.325653+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:57:28.326153+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s05"}
+{"ts": "2026-12-24T23:57:28.476652+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:57:28.476652+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s06"}
+{"ts": "2026-12-24T23:57:28.629653+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:57:28.629653+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s07"}
+{"ts": "2026-12-24T23:57:28.861396+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:57:28.861396+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s08"}
+{"ts": "2026-12-24T23:57:29.328493+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:57:29.328493+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s09"}
+{"ts": "2026-12-24T23:57:29.398993+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:57:29.398993+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s10"}
+{"ts": "2026-12-24T23:57:29.849082+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:57:29.849082+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s11"}
+{"ts": "2026-12-24T23:57:29.976081+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:57:29.976581+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s12"}
+{"ts": "2026-12-24T23:57:30.244164+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:57:30.244164+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s13"}
+{"ts": "2026-12-24T23:57:30.412164+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:57:30.412665+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s14"}
+{"ts": "2026-12-24T23:57:31.090621+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:57:31.091122+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s15"}
+{"ts": "2026-12-24T23:57:31.416123+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:57:31.416123+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s16"}
+{"ts": "2026-12-24T23:57:31.518633+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:57:31.518633+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s17"}
+{"ts": "2026-12-24T23:57:31.619261+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:57:31.619261+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s18"}
+{"ts": "2026-12-24T23:57:31.721777+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:57:31.721777+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s19"}
+{"ts": "2026-12-24T23:57:31.787275+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:57:31.787777+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s20"}
+{"ts": "2026-12-24T23:57:32.225714+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:57:32.225714+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s21"}
+{"ts": "2026-12-24T23:57:32.339214+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:57:32.339214+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s22"}
+{"ts": "2026-12-24T23:57:32.429713+00:00", "event": "step_passed", "step": "s22"}
+{"ts": "2026-12-24T23:57:32.429713+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s23"}
+{"ts": "2026-12-24T23:57:32.527213+00:00", "event": "step_passed", "step": "s23"}
+{"ts": "2026-12-24T23:57:32.527213+00:00", "event": "step_start", "checkpoint": "cp.registry.json-import", "step": "s24"}
+{"ts": "2026-12-24T23:57:32.998482+00:00", "event": "step_passed", "step": "s24"}
+{"ts": "2026-12-24T23:57:33.851982+00:00", "event": "workspace_open", "checkpoint": "cp.registry.relation-identity", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.relation-identity\\uuid-relation-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.json-import/registry-import-project"}
+{"ts": "2026-12-24T23:57:39.368902+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.relation-identity", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.relation-identity\\uuid-relation-project"}
+{"ts": "2026-12-24T23:57:44.568901+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.relation-identity", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; Relation account_ref on member.user; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:57:44.608902+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s01"}
+{"ts": "2026-12-24T23:57:45.167400+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:57:45.167400+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s02"}
+{"ts": "2026-12-24T23:57:45.240401+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:57:45.240900+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s03"}
+{"ts": "2026-12-24T23:57:45.452526+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:57:45.453026+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s04"}
+{"ts": "2026-12-24T23:57:46.075890+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:57:46.076390+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s05"}
+{"ts": "2026-12-24T23:57:46.130890+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:57:46.131391+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s06"}
+{"ts": "2026-12-24T23:57:46.138391+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:57:46.138391+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s07"}
+{"ts": "2026-12-24T23:57:46.146391+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:57:46.146391+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s08"}
+{"ts": "2026-12-24T23:57:46.203891+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:57:46.203891+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s09"}
+{"ts": "2026-12-24T23:57:46.243390+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:57:46.243891+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s10"}
+{"ts": "2026-12-24T23:57:46.309909+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:57:46.310411+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s11"}
+{"ts": "2026-12-24T23:57:46.349410+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:57:46.349410+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s12"}
+{"ts": "2026-12-24T23:57:46.645294+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:57:46.645294+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s13"}
+{"ts": "2026-12-24T23:57:46.727315+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:57:46.727814+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s14"}
+{"ts": "2026-12-24T23:57:47.121976+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:57:47.122478+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s15"}
+{"ts": "2026-12-24T23:57:47.595294+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:57:47.595294+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s16"}
+{"ts": "2026-12-24T23:57:47.886385+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:57:47.886887+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s17"}
+{"ts": "2026-12-24T23:57:48.370861+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:57:48.371359+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s18"}
+{"ts": "2026-12-24T23:57:48.904347+00:00", "event": "step_passed", "step": "s18"}
+{"ts": "2026-12-24T23:57:48.904347+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s19"}
+{"ts": "2026-12-24T23:57:49.079366+00:00", "event": "step_passed", "step": "s19"}
+{"ts": "2026-12-24T23:57:49.079867+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s20"}
+{"ts": "2026-12-24T23:57:49.366308+00:00", "event": "step_passed", "step": "s20"}
+{"ts": "2026-12-24T23:57:49.366308+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-identity", "step": "s21"}
+{"ts": "2026-12-24T23:57:49.864872+00:00", "event": "step_passed", "step": "s21"}
+{"ts": "2026-12-24T23:57:50.785372+00:00", "event": "workspace_open", "checkpoint": "cp.registry.relation-join-validation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.relation-join-validation\\uuid-relation-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.relation-identity/uuid-relation-project"}
+{"ts": "2026-12-24T23:57:56.423997+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.relation-join-validation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.relation-join-validation\\uuid-relation-project"}
+{"ts": "2026-12-24T23:58:01.700499+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.relation-join-validation", "writes": "working-directory", "workspace": "fixture:uuid-relation-project (disposable Per-Checkpoint copy; Relation account_ref on member.user with one Row Identity join; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:58:01.715998+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s01"}
+{"ts": "2026-12-24T23:58:02.157996+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:58:02.157996+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s02"}
+{"ts": "2026-12-24T23:58:02.578515+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:58:02.578515+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s03"}
+{"ts": "2026-12-24T23:58:02.664015+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:58:02.664015+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s04"}
+{"ts": "2026-12-24T23:58:03.143875+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:58:03.144377+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s05"}
+{"ts": "2026-12-24T23:58:03.518059+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:58:03.518559+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s06"}
+{"ts": "2026-12-24T23:58:04.156289+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:58:04.156289+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s07"}
+{"ts": "2026-12-24T23:58:04.234807+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:58:04.235307+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s08"}
+{"ts": "2026-12-24T23:58:04.620958+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:58:04.621458+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s09"}
+{"ts": "2026-12-24T23:58:05.040820+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:58:05.041320+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s10"}
+{"ts": "2026-12-24T23:58:05.325616+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:58:05.326117+00:00", "event": "step_start", "checkpoint": "cp.registry.relation-join-validation", "step": "s11"}
+{"ts": "2026-12-24T23:58:05.916805+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:58:06.763805+00:00", "event": "workspace_open", "checkpoint": "cp.registry.table-namespace", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.table-namespace\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.relation-join-validation/uuid-relation-project"}
+{"ts": "2026-12-24T23:58:12.424535+00:00", "event": "workspace_opened", "checkpoint": "cp.registry.table-namespace", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.registry.table-namespace\\empty-project"}
+{"ts": "2026-12-24T23:58:17.678036+00:00", "event": "workspace_precondition", "checkpoint": "cp.registry.table-namespace", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:58:17.693536+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s01"}
+{"ts": "2026-12-24T23:58:18.313122+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:58:18.313621+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s01b"}
+{"ts": "2026-12-24T23:58:18.433620+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-24T23:58:18.433620+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s02"}
+{"ts": "2026-12-24T23:58:18.744982+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:58:18.744982+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s03"}
+{"ts": "2026-12-24T23:58:18.859983+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:58:18.859983+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s04"}
+{"ts": "2026-12-24T23:58:18.999981+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:58:19.000482+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s05"}
+{"ts": "2026-12-24T23:58:19.196982+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:58:19.196982+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s06"}
+{"ts": "2026-12-24T23:58:19.646041+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:58:19.646041+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s07"}
+{"ts": "2026-12-24T23:58:19.774541+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:58:19.775041+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s08"}
+{"ts": "2026-12-24T23:58:20.019580+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:58:20.019580+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s09"}
+{"ts": "2026-12-24T23:58:20.069580+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:58:20.069580+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s10"}
+{"ts": "2026-12-24T23:58:20.210646+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:58:20.211146+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s11"}
+{"ts": "2026-12-24T23:58:20.672240+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:58:20.672740+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s12"}
+{"ts": "2026-12-24T23:58:21.131063+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:58:21.131063+00:00", "event": "step_start", "checkpoint": "cp.registry.table-namespace", "step": "s13"}
+{"ts": "2026-12-24T23:58:21.201563+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:58:22.034563+00:00", "event": "workspace_open", "checkpoint": "cp.renderer.asset-navigation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.renderer.asset-navigation\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.registry.table-namespace/empty-project"}
+{"ts": "2026-12-24T23:58:27.656561+00:00", "event": "workspace_opened", "checkpoint": "cp.renderer.asset-navigation", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.renderer.asset-navigation\\seeded-project"}
+{"ts": "2026-12-24T23:58:32.876561+00:00", "event": "workspace_precondition", "checkpoint": "cp.renderer.asset-navigation", "writes": null, "workspace": "fixture:seeded-project (Gauge renderer + renderer_binding, assets/image/goblin.png; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:58:32.891560+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s01"}
+{"ts": "2026-12-24T23:58:33.444060+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:58:33.444561+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s02"}
+{"ts": "2026-12-24T23:58:33.832561+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:58:33.832561+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s03"}
+{"ts": "2026-12-24T23:58:34.245531+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:58:34.245531+00:00", "event": "step_start", "checkpoint": "cp.renderer.asset-navigation", "step": "s04"}
+{"ts": "2026-12-24T23:58:34.553566+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:58:35.441066+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.app-explorer-programs", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.app-explorer-programs\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.renderer.asset-navigation/seeded-project"}
+{"ts": "2026-12-24T23:58:41.102035+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.app-explorer-programs", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.app-explorer-programs\\seeded-project"}
+{"ts": "2026-12-24T23:58:46.517038+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.app-explorer-programs", "writes": null, "workspace": "fixture:seeded-project (generated by tools/primitive-app-editor/gui-fixtures; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:58:46.526036+00:00", "event": "step_start", "checkpoint": "cp.workbench.app-explorer-programs", "step": "s01"}
+{"ts": "2026-12-24T23:58:47.094537+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:58:47.094537+00:00", "event": "step_start", "checkpoint": "cp.workbench.app-explorer-programs", "step": "s02"}
+{"ts": "2026-12-24T23:58:47.168036+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:58:47.168036+00:00", "event": "step_start", "checkpoint": "cp.workbench.app-explorer-programs", "step": "s03"}
+{"ts": "2026-12-24T23:58:47.183537+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:58:48.047036+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.project-open", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.project-open\\project-open", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.workbench.app-explorer-programs/seeded-project"}
+{"ts": "2026-12-24T23:58:53.626769+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.project-open", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.project-open\\project-open"}
+{"ts": "2026-12-24T23:58:58.980270+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.project-open", "writes": null, "workspace": "fixture:project-open (disposable Working Directory; open it in the running editor before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:58:58.993270+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-open", "step": "s01"}
+{"ts": "2026-12-24T23:58:59.040269+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:58:59.040269+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-open", "step": "s02"}
+{"ts": "2026-12-24T23:58:59.078768+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:59:00.014767+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.project-switch", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.project-switch\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.workbench.project-open/project-open"}
+{"ts": "2026-12-24T23:59:05.513293+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.project-switch", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.project-switch\\seeded-project"}
+{"ts": "2026-12-24T23:59:10.803792+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.project-switch", "writes": null, "workspace": "fixture:seeded-project (switches to its own seeded-project-b fixture, {{ fixtures.seeded-project-b }}, mid-run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:59:10.830791+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s01"}
+{"ts": "2026-12-24T23:59:11.392791+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:59:11.393292+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s02"}
+{"ts": "2026-12-24T23:59:11.677384+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:59:11.677384+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s03"}
+{"ts": "2026-12-24T23:59:11.817884+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:59:11.817884+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s04"}
+{"ts": "2026-12-24T23:59:12.310523+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:59:12.311022+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s05"}
+{"ts": "2026-12-24T23:59:12.544342+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:59:12.544342+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s06"}
+{"ts": "2026-12-24T23:59:12.656852+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:59:12.656852+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s07"}
+{"ts": "2026-12-24T23:59:13.137131+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:59:13.137131+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s08"}
+{"ts": "2026-12-24T23:59:13.144631+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:59:13.144631+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s09"}
+{"ts": "2026-12-24T23:59:13.152631+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:59:13.152631+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s10"}
+{"ts": "2026-12-24T23:59:13.434506+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:59:13.435006+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s10b"}
+{"ts": "2026-12-24T23:59:13.440506+00:00", "event": "step_passed", "step": "s10b"}
+{"ts": "2026-12-24T23:59:13.440506+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s11"}
+{"ts": "2026-12-24T23:59:13.445006+00:00", "event": "step_reload_start", "checkpoint": "cp.workbench.project-switch", "step": "s11"}
+{"ts": "2026-12-24T23:59:16.952006+00:00", "event": "step_reloaded", "checkpoint": "cp.workbench.project-switch", "step": "s11", "action_error": null}
+{"ts": "2026-12-24T23:59:16.952006+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:59:16.952507+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s12"}
+{"ts": "2026-12-24T23:59:22.744007+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:59:22.744007+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s13"}
+{"ts": "2026-12-24T23:59:22.780006+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:59:22.780006+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s14"}
+{"ts": "2026-12-24T23:59:23.318240+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:59:23.318240+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s15"}
+{"ts": "2026-12-24T23:59:23.828787+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:59:23.829285+00:00", "event": "step_start", "checkpoint": "cp.workbench.project-switch", "step": "s16"}
+{"ts": "2026-12-24T23:59:24.224782+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:59:25.071282+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.status-bar", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.status-bar\\seeded-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.workbench.project-switch/seeded-project-b"}
+{"ts": "2026-12-24T23:59:30.808694+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.status-bar", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.status-bar\\seeded-project"}
+{"ts": "2026-12-24T23:59:36.184194+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.status-bar", "writes": "working-directory", "workspace": "fixture:seeded-project (freshly generated disposable Working Directory without build/output; opened by the Tool with --fixtures)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:59:36.203195+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s01"}
+{"ts": "2026-12-24T23:59:36.351696+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:59:36.351696+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s02"}
+{"ts": "2026-12-24T23:59:36.878336+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:59:36.878836+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s03"}
+{"ts": "2026-12-24T23:59:37.194121+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:59:37.194121+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s04"}
+{"ts": "2026-12-24T23:59:37.273634+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:59:37.274135+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s05"}
+{"ts": "2026-12-24T23:59:37.724773+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:59:37.724773+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s06"}
+{"ts": "2026-12-24T23:59:37.981799+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:59:37.981799+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s07"}
+{"ts": "2026-12-24T23:59:38.294966+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:59:38.294966+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s08"}
+{"ts": "2026-12-24T23:59:39.623866+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:59:39.624366+00:00", "event": "step_start", "checkpoint": "cp.workbench.status-bar", "step": "s09"}
+{"ts": "2026-12-24T23:59:39.868426+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:59:40.698428+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.tab-title-rename", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.tab-title-rename\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.workbench.status-bar/seeded-project"}
+{"ts": "2026-12-24T23:59:46.302400+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.tab-title-rename", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.tab-title-rename\\empty-project"}
+{"ts": "2026-12-24T23:59:51.636401+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.tab-title-rename", "writes": "working-directory", "workspace": "fixture:empty-project (new empty disposable Working Directory generated for this run; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-24T23:59:51.656401+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s01"}
+{"ts": "2026-12-24T23:59:52.282400+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-24T23:59:52.282400+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s01b"}
+{"ts": "2026-12-24T23:59:52.356899+00:00", "event": "step_passed", "step": "s01b"}
+{"ts": "2026-12-24T23:59:52.356899+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s02"}
+{"ts": "2026-12-24T23:59:52.685956+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-24T23:59:52.685956+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s03"}
+{"ts": "2026-12-24T23:59:52.740452+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-24T23:59:52.740955+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s04"}
+{"ts": "2026-12-24T23:59:52.753454+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-24T23:59:52.753454+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s05"}
+{"ts": "2026-12-24T23:59:52.763953+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-24T23:59:52.764456+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s06"}
+{"ts": "2026-12-24T23:59:52.839953+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-24T23:59:52.839953+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s07"}
+{"ts": "2026-12-24T23:59:52.914953+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-24T23:59:52.915452+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s08"}
+{"ts": "2026-12-24T23:59:53.149988+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-24T23:59:53.150488+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s09"}
+{"ts": "2026-12-24T23:59:53.219999+00:00", "event": "step_passed", "step": "s09"}
+{"ts": "2026-12-24T23:59:53.219999+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s10"}
+{"ts": "2026-12-24T23:59:53.450905+00:00", "event": "step_passed", "step": "s10"}
+{"ts": "2026-12-24T23:59:53.451406+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s11"}
+{"ts": "2026-12-24T23:59:53.512905+00:00", "event": "step_passed", "step": "s11"}
+{"ts": "2026-12-24T23:59:53.513407+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s12"}
+{"ts": "2026-12-24T23:59:53.520407+00:00", "event": "step_passed", "step": "s12"}
+{"ts": "2026-12-24T23:59:53.520407+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s13"}
+{"ts": "2026-12-24T23:59:53.527406+00:00", "event": "step_passed", "step": "s13"}
+{"ts": "2026-12-24T23:59:53.527906+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s14"}
+{"ts": "2026-12-24T23:59:53.581405+00:00", "event": "step_passed", "step": "s14"}
+{"ts": "2026-12-24T23:59:53.581405+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s15"}
+{"ts": "2026-12-24T23:59:53.654407+00:00", "event": "step_passed", "step": "s15"}
+{"ts": "2026-12-24T23:59:53.654407+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s16"}
+{"ts": "2026-12-24T23:59:53.890964+00:00", "event": "step_passed", "step": "s16"}
+{"ts": "2026-12-24T23:59:53.891464+00:00", "event": "step_start", "checkpoint": "cp.workbench.tab-title-rename", "step": "s17"}
+{"ts": "2026-12-24T23:59:54.088416+00:00", "event": "step_passed", "step": "s17"}
+{"ts": "2026-12-24T23:59:54.921917+00:00", "event": "workspace_open", "checkpoint": "cp.workbench.views", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.views\\empty-project", "previous": "e:/tmp/pae-gui-verify-06ee7bb-run2/cp.workbench.tab-title-rename/empty-project"}
+{"ts": "2026-12-25T00:00:00.419778+00:00", "event": "workspace_opened", "checkpoint": "cp.workbench.views", "folder": "E:\\tmp\\pae-gui-verify-06ee7bb-run2\\cp.workbench.views\\empty-project"}
+{"ts": "2026-12-25T00:00:05.753277+00:00", "event": "workspace_precondition", "checkpoint": "cp.workbench.views", "writes": null, "workspace": "fixture:empty-project (new empty disposable Working Directory; open it in the running editor and wait for Project: Ready before the run)", "profile": null, "problem": null}
+{"ts": "2026-12-25T00:00:05.761277+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s00"}
+{"ts": "2026-12-25T00:00:06.280779+00:00", "event": "step_passed", "step": "s00"}
+{"ts": "2026-12-25T00:00:06.281281+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s01"}
+{"ts": "2026-12-25T00:00:06.505277+00:00", "event": "step_passed", "step": "s01"}
+{"ts": "2026-12-25T00:00:06.505277+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s02"}
+{"ts": "2026-12-25T00:00:06.613778+00:00", "event": "step_passed", "step": "s02"}
+{"ts": "2026-12-25T00:00:06.614277+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s03"}
+{"ts": "2026-12-25T00:00:06.705777+00:00", "event": "step_passed", "step": "s03"}
+{"ts": "2026-12-25T00:00:06.706277+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s04"}
+{"ts": "2026-12-25T00:00:06.791797+00:00", "event": "step_passed", "step": "s04"}
+{"ts": "2026-12-25T00:00:06.792298+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s05"}
+{"ts": "2026-12-25T00:00:06.901798+00:00", "event": "step_passed", "step": "s05"}
+{"ts": "2026-12-25T00:00:06.901798+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s06"}
+{"ts": "2026-12-25T00:00:06.983797+00:00", "event": "step_passed", "step": "s06"}
+{"ts": "2026-12-25T00:00:06.983797+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s07"}
+{"ts": "2026-12-25T00:00:07.066316+00:00", "event": "step_passed", "step": "s07"}
+{"ts": "2026-12-25T00:00:07.066816+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s08"}
+{"ts": "2026-12-25T00:00:07.165332+00:00", "event": "step_passed", "step": "s08"}
+{"ts": "2026-12-25T00:00:07.165332+00:00", "event": "step_start", "checkpoint": "cp.workbench.views", "step": "s09"}
+{"ts": "2026-12-25T00:00:07.519332+00:00", "event": "step_passed", "step": "s09"}

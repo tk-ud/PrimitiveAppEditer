@@ -1,0 +1,2 @@
+connected 127.0.0.1:9363
+cp.build.github-actions-template-registrar: Finished -> passed
