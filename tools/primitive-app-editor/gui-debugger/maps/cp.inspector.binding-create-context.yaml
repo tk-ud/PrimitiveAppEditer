@@ -1,0 +1,210 @@
+# Checkpoint: the Function Binding creation form offers the Execution Context, unspecified with the Build reject notice until
+# a context is selected, and stores the selection with the new Binding (Editor UI.md §11 Execution Context (新規作成);
+# GUI Debug Tool.md §17 designed cp.inspector.binding-create-context).
+# Fixture: seeded-project. Row Carol of 'Player' is referenced by no Binding, so its Binding list starts empty (as in
+# cp.inspector.binding-section, whose operations are repeated here). The Function of executor Linear is the candidate
+# 'linear' (Registry name). UUIDs are transcribed from the fixture manifest (gui-fixtures/fixtures.ts `S`).
+# Write Checkpoint: Save Binding = INSERT function_binding in the Per-Checkpoint copy.
+# Locators (browser/primitiveAppEditorInspectorBinding.ts): the group carries data-pae-state = specified | unspecified, each
+# option checkbox data-pae-item = the context value (frontend / backend, not a UUID). inspector.binding.* is the creation
+# form, inspector.function-binding.* the component of the Selected Function Binding.
+# A checkbox value is the DOM `checked` property (no attribute, input_value is not the state): it is observed by counting the
+# option matched by `:checked` (1 = selected, 0 = not), as in cp.inspector.function-binding-constructor. The option itself
+# is asserted visible in the same step, so 0 never means "Control missing".
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.binding-create-context"
+    title: "Execution Context is selected in the Function Binding creation form"
+    writes: "working-directory"
+    bundles:
+      - "editor.binding-create-execution-context"
+      - "editor.inspector-surface"
+    condition:
+      require:
+        - { bundle: "editor.binding-create-execution-context", status: ["implemented"] }
+        - { bundle: "editor.inspector-surface", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    binding: { kind: "marker", value: "inspector.binding", within: "inspector" }
+    binding.add: { kind: "marker", value: "inspector.binding.add", within: "inspector" }
+    binding.candidate: { kind: "marker", value: "inspector.binding.candidate", within: "inspector" }
+    binding.save: { kind: "marker", value: "inspector.binding.save", within: "inspector" }
+    # Initial Binding Definition selects without a Marker: ARIA role + accessible name (their <label for>).
+    initial.target: { kind: "role", value: "combobox:Target", within: "inspector" }
+    initial.x-column: { kind: "role", value: "combobox:x column", within: "inspector" }
+
+    binding.contexts: { kind: "marker", value: "inspector.binding.contexts", within: "inspector" }
+    binding.context: { kind: "marker", value: "inspector.binding.context", within: "binding.contexts" }
+    binding.context.checked:
+      kind: "css"
+      value: "[data-pae-marker=\"inspector.binding.context\"]:checked"
+      within: "binding.contexts"
+      justification: >-
+        The selection of a context checkbox is the DOM `checked` property (no attribute) and no §9 Expectation kind reads
+        it; `:checked` on its Marker (+ item = context value) observes it without a positional selector.
+    binding.contexts.notice:
+      kind: "css"
+      value: ".pae-inline-message"
+      within: "binding.contexts"
+      justification: >-
+        The Inline Message of an unspecified Execution Context has no Marker (role status without an accessible name); it is
+        the only Inline Message inside the context group.
+
+    fb.contexts: { kind: "marker", value: "inspector.function-binding.contexts", within: "inspector" }
+    fb.context: { kind: "marker", value: "inspector.function-binding.context", within: "fb.contexts" }
+    fb.context.checked:
+      kind: "css"
+      value: "[data-pae-marker=\"inspector.function-binding.context\"]:checked"
+      within: "fb.contexts"
+      justification: >-
+        The selection of a context checkbox is the DOM `checked` property (no attribute) and no §9 Expectation kind reads
+        it; `:checked` on its Marker (+ item = context value) observes it without a positional selector.
+
+  inputs:
+    player_table: "00000000-0000-4000-8000-000000000200"
+    row_carol: "00000000-0000-4000-8000-000000000212"
+    function_candidate: "linear"
+    target_column: "Fatigue"
+    context_frontend: "frontend"
+    context_backend: "backend"
+    unspecified_notice: "Unspecified: Build rejects this binding until an Execution Context is selected (Preview still runs it)."
+
+  steps:
+    # --- Designed step 1: Add Binding -> Function -> contexts unselected, notice shown, Save enabled ---
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "Raw Data 'Player' opens the Data Grid"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.player_table }}", text: "Player" }
+      expect:
+        - { assert: "visible", target: "grid" }
+    - id: "s03"
+      title: "Row Carol has no Bindings"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ inputs.row_carol }}" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 0 }
+        - { assert: "visible", target: "binding.add" }
+    - id: "s04"
+      title: "Add Binding opens the candidate select"
+      action: "click"
+      target: "binding.add"
+      expect:
+        - { assert: "visible", target: "binding.candidate" }
+        - { assert: "absent", target: "binding.contexts" }
+        - { assert: "disabled", target: "binding.save" }
+    - id: "s05"
+      title: "Function 'linear': frontend / backend are offered unselected with the Build reject notice; Save is enabled"
+      action: "select"
+      target: "binding.candidate"
+      value: "{{ inputs.function_candidate }}"
+      expect:
+        - { assert: "attribute", target: "binding.contexts", name: "data-pae-state", op: "equals", value: "unspecified" }
+        - { assert: "count", target: "binding.context", op: "eq", value: 2 }
+        - { assert: "visible", target: "binding.context", item: { identity: "{{ inputs.context_frontend }}" } }
+        - { assert: "visible", target: "binding.context", item: { identity: "{{ inputs.context_backend }}" } }
+        - { assert: "count", target: "binding.context.checked", op: "eq", value: 0 }
+        - { assert: "text_equals", target: "binding.contexts.notice", value: "{{ inputs.unspecified_notice }}" }
+        - { assert: "enabled", target: "binding.save" }
+      report:
+        summary: "The creation form does not offer an unspecified Execution Context with the Build reject notice"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.binding-create-execution-context"]
+
+    # --- Designed step 2: backend -> notice removed -> Save Binding -> Binding added ---
+    - id: "s06"
+      title: "Write target: Carol's Fatigue column"
+      action: "select"
+      target: "initial.target"
+      value: "{{ inputs.target_column }}"
+    - id: "s07"
+      title: "Input x reads Carol's Fatigue (state)"
+      action: "select"
+      target: "initial.x-column"
+      value: "{{ inputs.target_column }}"
+    - id: "s08"
+      title: "Select backend: the notice disappears"
+      action: "click"
+      target: "binding.context"
+      item: { identity: "{{ inputs.context_backend }}" }
+      expect:
+        - { assert: "attribute", target: "binding.contexts", name: "data-pae-state", op: "equals", value: "specified" }
+        - { assert: "count", target: "binding.context.checked", op: "eq", value: 1 }
+        - { assert: "count", target: "binding.context.checked", item: { identity: "{{ inputs.context_backend }}" }, op: "eq", value: 1 }
+        - { assert: "absent", target: "binding.contexts.notice" }
+        - { assert: "enabled", target: "binding.save" }
+      report:
+        summary: "Selecting an Execution Context in the creation form does not make it specified"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.binding-create-execution-context"]
+    - id: "s09"
+      title: "Save Binding adds the Function Binding"
+      action: "click"
+      target: "binding.save"
+      capture: { name: "function_binding", target: "binding", mode: "new_item" }
+      expect:
+        - { assert: "count", target: "binding", op: "eq", value: 1 }
+      report:
+        summary: "Save Binding with a selected Execution Context does not add the Function Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.binding-create-execution-context", "editor.inspector-surface"]
+
+    # --- Designed step 3: select the new Function Binding -> specified, backend selected ---
+    - id: "s10"
+      title: "Open the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+        - { assert: "count", target: "node.functions", item: { identity: "{{ captures.function_binding }}" }, op: "eq", value: 1 }
+    - id: "s11"
+      title: "The new Function Binding has a specified Execution Context: backend only"
+      action: "click"
+      target: "node.functions"
+      item: { identity: "{{ captures.function_binding }}" }
+      expect:
+        - { assert: "attribute", target: "fb.contexts", name: "data-pae-state", op: "equals", value: "specified" }
+        - { assert: "visible", target: "fb.context", item: { identity: "{{ inputs.context_frontend }}" } }
+        - { assert: "visible", target: "fb.context", item: { identity: "{{ inputs.context_backend }}" } }
+        - { assert: "count", target: "fb.context.checked", op: "eq", value: 1 }
+        - { assert: "count", target: "fb.context.checked", item: { identity: "{{ inputs.context_backend }}" }, op: "eq", value: 1 }
+      report:
+        summary: "The Execution Context selected at creation is not stored in the Function Binding"
+        category: "inspector-binding"
+        suspected_bundles: ["editor.binding-create-execution-context"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Execution Context of the Function Binding creation form check failed"
+    category: "inspector-binding"
+    suspected_bundles: ["editor.binding-create-execution-context", "editor.inspector-surface"]

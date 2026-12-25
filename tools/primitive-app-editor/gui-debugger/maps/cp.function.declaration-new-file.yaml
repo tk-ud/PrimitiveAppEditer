@@ -1,0 +1,194 @@
+# Checkpoint: a newly created 0 byte functions/*.function.json is reported once as not filled in (Info) and not as a rejected
+# Declaration; it is registered once it is valid, and an invalid content is a rejection warning again
+# (App Editer.md §30 Function Definition Declaration (新規作成直後の空Declaration); GUI Debug Tool.md §17 designed
+# cp.function.declaration-new-file).
+# Write Checkpoint: functions/speed.function.json is created and edited in the Per-Checkpoint Working Directory copy.
+# Fixture declared-function-project: functions/linear.function.json (valid, registered at Project Open as 'Linear') and
+# functions/notes.ts (not a Declaration), so the Build Log has no warning before the Checkpoint.
+# Notes on the operations:
+#   - The file is created with the Code OSS Explorer New File (keybinding ControlOrMeta+Shift+E, path as one input event,
+#     Enter), as in cp.build.export-selection-persistence s04-s07b: the 0 byte file is on disk at once and its Editor is
+#     opened and focused.
+#   - The valid Declaration (executor Linear, no label: displayed as 'speed') is one line entered as one input event, so no
+#     auto-closing / auto-indent of the Code Editor takes part. Backspace at the end of the line removes the closing brace,
+#     which makes the content invalid JSON.
+#   - The Function Scan runs debounced after a change under functions/; every expectation waits within the step timeout.
+#   - The scan can run more than once per save and reports a rejection each time, so the warning count is not fixed (ge 1).
+#     The JSON parser part of the rejection message is not asserted.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.function.declaration-new-file"
+    title: "A newly created empty Function Declaration is information, not a rejection warning"
+    writes: "working-directory"
+    bundles:
+      - "function.declaration-new-file-notice"
+      - "function.declaration-scan-registration"
+    condition:
+      require:
+        - { bundle: "function.declaration-new-file-notice", status: ["implemented"] }
+        - { bundle: "function.declaration-scan-registration", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:declared-function-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    panel: { kind: "part", value: "workbench.parts.panel" }
+
+    view.build: { kind: "view", value: "workbench.view.primitiveAppEditor.build", within: "sidebar" }
+    node.build: { kind: "marker", value: "sidebar.node", within: "view.build" }
+    view.functions: { kind: "view", value: "workbench.view.primitiveAppEditor.functions", within: "sidebar" }
+    node.functions: { kind: "marker", value: "sidebar.node", within: "view.functions" }
+
+    view.panel: { kind: "view", value: "workbench.panel.primitiveAppEditor", within: "panel" }
+    build-log: { kind: "marker", value: "panel.build_log", within: "view.panel" }
+    build-log.entry: { kind: "marker", value: "panel.entry", within: "build-log" }
+    build-log.warning:
+      kind: "css"
+      value: "li.warning"
+      within: "build-log"
+      justification: >-
+        The Build Log severity is only the entry class (li.info / li.warning / li.error, browser/primitiveAppEditorViews.ts
+        PrimitiveAppEditorPanelView); there is no Marker or attribute for it.
+
+    # Code OSS Explorer (View Container id) and its New File action / inline file name input (role + accessible name).
+    view.explorer: { kind: "view", value: "workbench.view.explorer", within: "sidebar" }
+    explorer.new-file: { kind: "role", value: "button:New File...", within: "view.explorer" }
+    explorer.input: { kind: "role", value: "textbox:Type file name. Press Enter to confirm or Escape to cancel.", within: "view.explorer" }
+    tab.speed: { kind: "role", value: "tab:speed.function.json", within: "editor" }
+    code-editor.speed:
+      kind: "css"
+      value: ".monaco-editor[data-uri$=\"/functions/speed.function.json\"]"
+      within: "editor"
+      justification: >-
+        The Code OSS Code Editor element has no id / role / accessible name identifying its file (and no part / view /
+        status id or Marker); its data-uri attribute is the opened resource, which identifies the Editor of the new file.
+
+  inputs:
+    new_file: "functions/speed.function.json"
+    function_name: "speed"
+    empty_notice: "Function Declaration is empty and not registered yet: functions/speed.function.json"
+    rejected_warning: "Function Declaration rejected: functions/speed.function.json: Declaration is not JSON"
+    # The Declaration of gui-fixtures/fixtures.ts linearDeclarationDocument (executor Linear) with its own name.
+    declaration: '{"name":"speed","executor":"Linear","input":[{"name":"x","kind":"double"}],"constructor":[{"name":"subtract_b","kind":"bool","default":false}],"parameters":[{"name":"a","kind":"double","default":1},{"name":"b","kind":"double","default":0}],"output":{"kind":"double"}}'
+
+  steps:
+    # The Bottom Panel is opened through the Build view Build Log node and stays open.
+    - id: "s01"
+      title: "Open the Build view"
+      action: "command"
+      value: "View: Show Build"
+      expect:
+        - { assert: "visible", target: "view.build" }
+    - id: "s02"
+      title: "The Build Log has no warning"
+      action: "click"
+      target: "node.build"
+      item: { text: "Build Log" }
+      expect:
+        - { assert: "visible", target: "build-log" }
+        - { assert: "count", target: "build-log.warning", op: "eq", value: 0 }
+
+    # --- Designed step 1: Explorer New File (0 byte) -> information, no rejection warning ---
+    - id: "s03"
+      title: "Show the Code OSS Explorer (keybinding); its New File action is offered"
+      action: "press"
+      value: "ControlOrMeta+Shift+E"
+      expect:
+        - { assert: "visible", target: "view.explorer" }
+        - { assert: "visible", target: "explorer.new-file" }
+    - id: "s04"
+      title: "Explorer New File opens the inline file name input"
+      action: "click"
+      target: "explorer.new-file"
+      expect:
+        - { assert: "visible", target: "explorer.input" }
+    - id: "s05"
+      title: "Enter the file path functions/speed.function.json (one input event)"
+      action: "insert"
+      target: "explorer.input"
+      value: "{{ inputs.new_file }}"
+      expect:
+        - { assert: "text_equals", target: "explorer.input", source: "input_value", value: "{{ inputs.new_file }}" }
+    - id: "s06"
+      title: "Enter creates the empty file; Code OSS opens and focuses its Code Editor"
+      action: "press"
+      value: "Enter"
+      expect:
+        - { assert: "absent", target: "explorer.input" }
+        - { assert: "attribute", target: "tab.speed", name: "aria-selected", op: "equals", value: "true" }
+        - { assert: "focused", target: "code-editor.speed" }
+      report:
+        summary: "Code OSS Explorer New File does not create and open functions/speed.function.json"
+        category: "code-editor"
+        suspected_bundles: ["function.declaration-new-file-notice"]
+    - id: "s07"
+      title: "The Build Log reports the empty Declaration once as information and does not warn"
+      action: "wait"
+      expect:
+        - { assert: "count", target: "build-log.entry", item: { text: "{{ inputs.empty_notice }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.warning", op: "eq", value: 0 }
+      report:
+        summary: "A newly created empty Declaration is not reported as information or is reported as rejected"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-new-file-notice"]
+
+    # --- Designed step 2: valid Declaration saved -> Function 'speed' in the Side Bar ---
+    - id: "s08"
+      title: "Enter the valid Declaration (one input event)"
+      action: "insert"
+      target: "code-editor.speed"
+      value: "{{ inputs.declaration }}"
+      expect:
+        - { assert: "focused", target: "code-editor.speed" }
+    - id: "s09"
+      title: "Save the Declaration"
+      action: "press"
+      value: "ControlOrMeta+S"
+    - id: "s10"
+      title: "Function 'speed' is registered and listed in the Functions view"
+      action: "command"
+      value: "View: Show Functions"
+      expect:
+        - { assert: "visible", target: "view.functions" }
+        - { assert: "count", target: "node.functions", item: { text: "{{ inputs.function_name }}" }, op: "eq", value: 1 }
+        - { assert: "count", target: "build-log.warning", op: "eq", value: 0 }
+      report:
+        summary: "A Declaration filled in after its creation is not registered as a Function"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-scan-registration", "function.declaration-new-file-notice"]
+
+    # --- Designed step 3: invalid JSON saved -> rejection warning ---
+    - id: "s11"
+      title: "Return to the Code Editor"
+      action: "click"
+      target: "code-editor.speed"
+      expect:
+        - { assert: "focused", target: "code-editor.speed" }
+    - { id: "s12", title: "End of the line (after the closing brace)", action: "press", value: "End" }
+    - { id: "s13", title: "Remove the closing brace: the content is not JSON", action: "press", value: "Backspace" }
+    - id: "s14"
+      title: "Save: the Build Log warns that the Declaration is rejected"
+      action: "press"
+      value: "ControlOrMeta+S"
+      expect:
+        - { assert: "count", target: "build-log.warning", op: "ge", value: 1 }
+        - { assert: "text_contains", target: "build-log", value: "{{ inputs.rejected_warning }}" }
+      report:
+        summary: "An invalid Declaration is not reported as rejected after its creation notice"
+        category: "function-declaration"
+        suspected_bundles: ["function.declaration-new-file-notice", "function.declaration-scan-registration"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "New Function Declaration file check failed"
+    category: "function-declaration"
+    suspected_bundles: ["function.declaration-new-file-notice", "function.declaration-scan-registration"]

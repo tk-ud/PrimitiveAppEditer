@@ -2029,6 +2029,69 @@ designed:
     markers_to_add: ["editor.registry.column.label (+item)", "editor.registry.column.kind (+item)"]
     markers_as_implemented: ["editor.registry.column.label (+item column uuid)", "editor.registry.column.kind (+item column uuid、kindと属性を ' · ' で区切る)"]
 
+  # --- GUI Verification Cycle step 7 (Step 6 再検証 04ea8ee、Issue #399) の Bundle。designed_pending_step6_production_04ea8eeから移動 (tooling.gui-maps-step6-production-04ea8ee) ---
+  - id: "cp.debug-viewer.null-target-overwrite"
+    bundles: ["planned:runtime.target-merge-null-base", "editor.debug-viewer-surface", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "App Editer.md §21 Null Base State、§22 Runtime Contract"
+    fixture: "null-target-overwrite-project"
+    steps:
+      - "Debug Viewer -> Preview Step -> frame が確定し、エラー表示がない"
+      - "Bottom Panel Runtime State に 'Kana' = Seed Employee、'Score' = 2.5、'Active' = true が表示される"
+      - "Table 'Employee' の Data Grid -> 'Kana' / 'Score' / 'Active' は空のまま (Raw Data は不変)"
+    markers_to_add: []
+    markers_as_implemented: []
+    operation_note: "Runtime State の text 値は引用符付き ('Employee · Alice · Kana = \"Seed Employee\"')"
+
+  - id: "cp.debug-viewer.diagnostic-target-name"
+    bundles: ["planned:editor.diagnostic-target-display", "planned:runtime.target-merge-null-base", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "Editor UI.md §14 Diagnostic Target Display、App Editer.md §21 Null Base State (overlay は null を補完しない)"
+    fixture: "null-target-overlay-project"
+    steps:
+      - "Debug Viewer -> Preview Step -> frame が reject され、表示に Table 'Employee'・Column 'Score' の表示名と column UUID の両方が含まれる"
+      - "Bottom Panel Diagnostics に同じ対象の表示名と UUID が含まれる。Runtime State は不変"
+    markers_to_add: []
+    markers_as_implemented: []
+    operation_note: "UUID は Runtime Address (table / row / column uuid) として表示され、column UUID を含む。表示名は 'Employee · Alice · Score'。エラーの文言自体は照合しない"
+
+  - id: "cp.inspector.binding-create-context"
+    writes: "working-directory"
+    bundles: ["planned:editor.binding-create-execution-context", "editor.inspector-surface"]
+    spec: "Editor UI.md §11 Execution Context (新規作成)"
+    fixture: "seeded-project"
+    steps:
+      - "Table 'Player' の行を選択 -> Add Binding -> Function 'Linear' -> form に Execution Context の選択肢 frontend / backend (未選択) と、未指定では Build が reject される説明が表示される。Save は有効"
+      - "backend を選択 -> 説明が消える -> Save Binding -> Binding が追加される"
+      - "追加した Function Binding を選択 -> Execution Context が specified、backend が選択済み"
+    markers_to_add: ["inspector.binding.contexts", "inspector.binding.context (+item frontend / backend)"]
+    markers_as_implemented: ["inspector.binding.contexts (data-pae-state = specified | unspecified)", "inspector.binding.context (+item frontend / backend)"]
+    operation_note: "seeded-project の Function の表示名は 'linear' (executor Linear)。Checkbox の選択は :checked の件数で観測する (cp.inspector.function-binding-constructorと同じ)"
+
+  - id: "cp.inspector.bool-unset"
+    writes: "working-directory"
+    bundles: ["planned:editor.bool-unset-state", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
+    spec: "Editor UI.md §6 Unset Bool / Inline Validation / Data Grid Row Draft"
+    fixture: "required-bool-project"
+    steps:
+      - "Table 'Task' の Data Grid -> Add Row -> Row Draft。'Done' (bool、not_null) は state unset、未入力の text と false に設定する Icon Button を表示。'Title' を入力しても 'Done' の値が必須の Inline Message、Save disabled"
+      - "Icon Button を1回操作 -> state false、未入力の text と Icon Button が消える、Save enabled"
+      - "Save -> Grid に1行追加され、'Done' に false が表示される"
+      - "保存した行を選択 -> 'Done' は state false (unset ではない)"
+    markers_to_add: ["inspector.property.bool.unset (+item column uuid)", "inspector.property.bool.set-false (+item column uuid)"]
+    markers_as_implemented: ["markers_to_add のとおり (state は inspector.property.control の data-pae-state = unset | true | false)"]
+
+  - id: "cp.function.declaration-new-file"
+    writes: "working-directory"
+    bundles: ["planned:function.declaration-new-file-notice", "function.declaration-scan-registration"]
+    spec: "App Editer.md §30 Function Definition Declaration (新規作成直後の空Declaration)"
+    fixture: "declared-function-project"
+    steps:
+      - "Explorer で functions/ に 'speed.function.json' を新規作成 (0 byte) -> Build Log に未記入の情報が表示され、この file の拒否の警告は表示されない"
+      - "executor Linear の有効な Declaration を入力・保存 -> Function 'speed' が Side Bar に表示される"
+      - "内容を不正な JSON に変えて保存 -> Build Log に拒否の警告が表示される"
+    markers_to_add: []
+    markers_as_implemented: []
+    operation_note: "file の作成は Code OSS Explorer の New File、Declaration の入力は1回の input event。同じ保存で再Scanが複数回走ることがあるため、拒否の警告は1件以上で照合する"
+
 ```
 
 ```text
@@ -2110,60 +2173,10 @@ GUI Verification Cycle step 7 (Step 6 再検証 main 04ea8ee、Issue #399) で�
 
 GUI検証対象外 (単体 / 契約テストの責務): 全value kindと複数outputの組合せ (Runtime Conformance Vectors)、生成TypeScript / C# Runtimeの結果、Library versionとLedger、名称を解決できないUUIDの網羅、空Declarationの再Scan条件の網羅。
 
+tooling.gui-maps-step6-production-04ea8ee で全5件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 42)。既存のGUI Mapは変更していない (対象Bundleは既存Mapの操作と期待を変えない)。
+
 ```yaml
-designed_pending_step6_production_04ea8ee:
-  - id: "cp.debug-viewer.null-target-overwrite"
-    bundles: ["planned:runtime.target-merge-null-base", "editor.debug-viewer-surface", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
-    spec: "App Editer.md §21 Null Base State、§22 Runtime Contract"
-    fixture: "null-target-overwrite-project"
-    steps:
-      - "Debug Viewer -> Preview Step -> frame が確定し、エラー表示がない"
-      - "Bottom Panel Runtime State に 'Kana' = Seed Employee、'Score' = 2.5、'Active' = true が表示される"
-      - "Table 'Employee' の Data Grid -> 'Kana' / 'Score' / 'Active' は空のまま (Raw Data は不変)"
-    markers_to_add: []
-
-  - id: "cp.debug-viewer.diagnostic-target-name"
-    bundles: ["planned:editor.diagnostic-target-display", "planned:runtime.target-merge-null-base", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
-    spec: "Editor UI.md §14 Diagnostic Target Display、App Editer.md §21 Null Base State (overlay は null を補完しない)"
-    fixture: "null-target-overlay-project"
-    steps:
-      - "Debug Viewer -> Preview Step -> frame が reject され、表示に Table 'Employee'・Column 'Score' の表示名と column UUID の両方が含まれる"
-      - "Bottom Panel Diagnostics に同じ対象の表示名と UUID が含まれる。Runtime State は不変"
-    markers_to_add: []
-
-  - id: "cp.inspector.binding-create-context"
-    writes: "working-directory"
-    bundles: ["planned:editor.binding-create-execution-context", "editor.inspector-surface"]
-    spec: "Editor UI.md §11 Execution Context (新規作成)"
-    fixture: "seeded-project"
-    steps:
-      - "Table 'Player' の行を選択 -> Add Binding -> Function 'Linear' -> form に Execution Context の選択肢 frontend / backend (未選択) と、未指定では Build が reject される説明が表示される。Save は有効"
-      - "backend を選択 -> 説明が消える -> Save Binding -> Binding が追加される"
-      - "追加した Function Binding を選択 -> Execution Context が specified、backend が選択済み"
-    markers_to_add: ["inspector.binding.contexts", "inspector.binding.context (+item frontend / backend)"]
-
-  - id: "cp.inspector.bool-unset"
-    writes: "working-directory"
-    bundles: ["planned:editor.bool-unset-state", "editor.data-grid-structural", "planned:tooling.gui-fixtures-step6-production-04ea8ee"]
-    spec: "Editor UI.md §6 Unset Bool / Inline Validation / Data Grid Row Draft"
-    fixture: "required-bool-project"
-    steps:
-      - "Table 'Task' の Data Grid -> Add Row -> Row Draft。'Done' (bool、not_null) は state unset、未入力の text と false に設定する Icon Button を表示。'Title' を入力しても 'Done' の値が必須の Inline Message、Save disabled"
-      - "Icon Button を1回操作 -> state false、未入力の text と Icon Button が消える、Save enabled"
-      - "Save -> Grid に1行追加され、'Done' に false が表示される"
-      - "保存した行を選択 -> 'Done' は state false (unset ではない)"
-    markers_to_add: ["inspector.property.bool.unset (+item column uuid)", "inspector.property.bool.set-false (+item column uuid)"]
-
-  - id: "cp.function.declaration-new-file"
-    writes: "working-directory"
-    bundles: ["planned:function.declaration-new-file-notice", "function.declaration-scan-registration"]
-    spec: "App Editer.md §30 Function Definition Declaration (新規作成直後の空Declaration)"
-    fixture: "declared-function-project"
-    steps:
-      - "Explorer で functions/ に 'speed.function.json' を新規作成 (0 byte) -> Build Log に未記入の情報が表示され、この file の拒否の警告は表示されない"
-      - "executor Linear の有効な Declaration を入力・保存 -> Function 'speed' が Side Bar に表示される"
-      - "内容を不正な JSON に変えて保存 -> Build Log に拒否の警告が表示される"
-    markers_to_add: []
+designed_pending_step6_production_04ea8ee: []
 ```
 
 ### Verification Fixture

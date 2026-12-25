@@ -8,6 +8,7 @@ condition.require on registered bundles, writes, Fixture name) and that every Pr
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 
@@ -84,6 +85,15 @@ STEP6_PRODUCTION_CHECKPOINTS = (
 )
 
 
+STEP6_PRODUCTION_04EA8EE_CHECKPOINTS = (
+	"cp.debug-viewer.null-target-overwrite",
+	"cp.debug-viewer.diagnostic-target-name",
+	"cp.inspector.binding-create-context",
+	"cp.inspector.bool-unset",
+	"cp.function.declaration-new-file",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -116,6 +126,11 @@ def designed_pending_github_actions_template_checkpoints() -> list[dict]:
 def designed_pending_step6_production_checkpoints() -> list[dict]:
 	"""The `designed_pending_step6_production:` block (Issue #390 Checkpoints, tooling.gui-maps-step6-production-fixes)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再制作検証)", "designed_pending_step6_production")
+
+
+def designed_pending_step6_production_04ea8ee_checkpoints() -> list[dict]:
+	"""The `designed_pending_step6_production_04ea8ee:` block (Issue #399 Checkpoints, tooling.gui-maps-step6-production-04ea8ee)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 04ea8ee)", "designed_pending_step6_production_04ea8ee")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -167,8 +182,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 37)
-		self.assertEqual(len({d["id"] for d in self.designed}), 37)
+		self.assertEqual(len(self.designed), 42)
+		self.assertEqual(len({d["id"] for d in self.designed}), 42)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -215,6 +230,95 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_step6_production_04ea8ee_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-step6-production-04ea8ee: the Issue #399 Checkpoints are designed (with GUI Maps) and none stays pending."""
+		self.assertEqual(designed_pending_step6_production_04ea8ee_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in STEP6_PRODUCTION_04EA8EE_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_null_target_overwrite_commits_the_values_and_keeps_raw_data(self):
+		"""App Editer.md §21 Null Base State: one Preview Step commits the three overwritten values; the Raw Data row stays empty."""
+		gm = self.load("cp.debug-viewer.null-target-overwrite")
+		steps = {s["id"]: s for s in gm.steps}
+		self.assertEqual([s["id"] for s in gm.steps if s.get("target") == "preview.step"], ["s05"])
+		self.assertIn({"assert": "text_contains", "target": "frame", "value": "Frame 1 · time 1"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "frame.error", "value": ""}, steps["s05"]["expect"])
+		for name, text in (("entry_kana", 'Kana = "Seed Employee"'), ("entry_score", "Score = 2.5"), ("entry_active", "Active = true")):
+			self.assertEqual(gm.inputs[name], f"Employee · Alice · {text}")
+			self.assertIn({"assert": "count", "target": "entry.runtime-state", "item": {"text": f"{{{{ inputs.{name} }}}}"}, "op": "eq", "value": 1}, steps["s05"]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "grid.row", "item": {"identity": "{{ inputs.employee_row }}"}, "value": "{{ inputs.raw_row }}"}, steps["s07"]["expect"])
+		self.assertEqual(gm.inputs["raw_row"], "Alice")
+
+	def test_rejected_frame_names_its_target_in_the_debug_viewer_and_diagnostics(self):
+		"""Editor UI.md §14 Diagnostic Target Display: display names and UUIDs (column included) in both places, state unchanged."""
+		gm = self.load("cp.debug-viewer.diagnostic-target-name")
+		steps = {s["id"]: s for s in gm.steps}
+		self.assertEqual(gm.inputs["target_uuids"], "/".join(gm.inputs[k] for k in ("employee_table", "employee_row", "col_score")))
+		self.assertEqual(gm.inputs["target_names"], "Employee · Alice · Score")
+		for step_id, target in (("s05", "frame.error"), ("s05b", "panel.diagnostics")):
+			for value in ("target_uuids", "target_names"):
+				self.assertIn({"assert": "text_contains", "target": target, "value": f"{{{{ inputs.{value} }}}}"}, steps[step_id]["expect"])
+		self.assertIn({"assert": "text_contains", "target": "frame", "value": "Frame 0 · time 0"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "count", "target": "entry.runtime-state", "op": "eq", "value": 1}, steps["s05b"]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "manipulate", "item": {"identity": "{{ inputs.col_score }}"}, "source": "input_value", "value": ""}, steps["s05b"]["expect"])
+
+	def test_binding_create_context_is_unspecified_until_selected_and_stored(self):
+		"""Editor UI.md §11 Execution Context: unselected with the notice and Save enabled, then backend only, also when re-read."""
+		gm = self.load("cp.inspector.binding-create-context")
+		steps = {s["id"]: s for s in gm.steps}
+		backend = {"identity": "{{ inputs.context_backend }}"}
+		self.assertIn({"assert": "count", "target": "binding.context.checked", "op": "eq", "value": 0}, steps["s05"]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "binding.contexts.notice", "value": "{{ inputs.unspecified_notice }}"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "enabled", "target": "binding.save"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "absent", "target": "binding.contexts.notice"}, steps["s08"]["expect"])
+		self.assertEqual((steps["s08"]["action"], steps["s08"]["target"], steps["s08"]["item"]), ("click", "binding.context", backend))
+		self.assertEqual(steps["s11"]["item"], {"identity": "{{ captures.function_binding }}"})
+		for step_id, group, option in (("s08", "binding.contexts", "binding.context"), ("s11", "fb.contexts", "fb.context")):
+			self.assertIn({"assert": "attribute", "target": group, "name": "data-pae-state", "op": "equals", "value": "specified"}, steps[step_id]["expect"])
+			self.assertIn({"assert": "count", "target": f"{option}.checked", "op": "eq", "value": 1}, steps[step_id]["expect"])
+			self.assertIn({"assert": "count", "target": f"{option}.checked", "item": backend, "op": "eq", "value": 1}, steps[step_id]["expect"])
+		self.assertIn(gm.inputs["unspecified_notice"], (UI_CODE / "browser/primitiveAppEditorInspectorBinding.ts").read_text(encoding="utf-8"))
+
+	def test_bool_unset_blocks_save_and_one_operation_sets_false(self):
+		"""Editor UI.md §6 Unset Bool: unset is never false; the Icon Button is operated once; the stored false is not unset."""
+		gm = self.load("cp.inspector.bool-unset")
+		steps = {s["id"]: s for s in gm.steps}
+		done = {"identity": "{{ inputs.col_done }}"}
+		for step_id, state in (("s03", "unset"), ("s05", "unset"), ("s06", "false"), ("s09", "false")):
+			self.assertIn({"assert": "attribute", "target": "property.control", "item": done, "name": "data-pae-state", "op": "equals", "value": state}, steps[step_id]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "property.message", "item": done, "value": "{{ inputs.required_message }}"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "disabled", "target": "inspector.save"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "enabled", "target": "inspector.save"}, steps["s06"]["expect"])
+		self.assertEqual([s["id"] for s in gm.steps if s.get("target") == "bool.set-false"], ["s06"])
+		for alias in ("bool.unset", "bool.set-false"):
+			self.assertIn({"assert": "absent", "target": alias, "item": done}, steps["s06"]["expect"])
+			self.assertIn({"assert": "absent", "target": alias}, steps["s09"]["expect"])
+		self.assertEqual(gm.inputs["row_saved"], f"{gm.inputs['new_title']} false")
+
+	def test_new_declaration_file_is_information_until_its_content_is_invalid(self):
+		"""App Editer.md §30: the empty file is one Info entry without a warning, the valid one is registered, invalid JSON warns."""
+		gm = self.load("cp.function.declaration-new-file")
+		steps = {s["id"]: s for s in gm.steps}
+		no_warning = {"assert": "count", "target": "build-log.warning", "op": "eq", "value": 0}
+		for step_id in ("s02", "s07", "s10"):
+			self.assertIn(no_warning, steps[step_id]["expect"])
+		self.assertIn({"assert": "count", "target": "build-log.entry", "item": {"text": "{{ inputs.empty_notice }}"}, "op": "eq", "value": 1}, steps["s07"]["expect"])
+		self.assertIn({"assert": "count", "target": "build-log.warning", "op": "ge", "value": 1}, steps["s14"]["expect"])
+		self.assertIn({"assert": "text_contains", "target": "build-log", "value": "{{ inputs.rejected_warning }}"}, steps["s14"]["expect"])
+		for text in ("empty_notice", "rejected_warning"):
+			self.assertIn(gm.inputs["new_file"], gm.inputs[text])
+		declaration = gm.inputs["declaration"]
+		self.assertNotIn("\n", declaration)
+		document = json.loads(declaration)
+		self.assertEqual((document["name"], document["executor"]), (gm.inputs["function_name"], "Linear"))
+		# s13 removes the last character, which must leave invalid JSON.
+		self.assertEqual([steps[i]["value"] for i in ("s12", "s13")], ["End", "Backspace"])
+		with self.assertRaises(json.JSONDecodeError):
+			json.loads(declaration[:-1])
 
 	def test_runtime_readonly_columns_are_authored_validated_and_saved(self):
 		"""Editor UI.md §6 Read-only at Runtime Column: the writable=false Controls are enabled and explained, their missing

@@ -1,0 +1,184 @@
+# Checkpoint: a bool column without a value is presented as unset (never as false), blocks Save while it is required, and is
+# set to false by one operation (Editor UI.md §6 Unset Bool / Inline Validation / Data Grid Row Draft; GUI Debug Tool.md §17
+# designed cp.inspector.bool-unset).
+# Write Checkpoint: one row is added to table 'task' of the Per-Checkpoint Working Directory copy.
+# Fixture required-bool-project: table task (label 'Task') with title text / done bool, both not_null; no rows. UUIDs are
+# transcribed from gui-fixtures/fixtures.ts seedRequiredBool (fixture.manifest.json tables.task).
+# Locators (browser/primitiveAppEditorInspectorProperties.ts): the checkbox (inspector.property.control) of a Raw Data bool
+# column carries data-pae-state = unset | true | false; the text (inspector.property.bool.unset) and the Icon Button
+# (inspector.property.bool.set-false) exist only while the column is unset.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.bool-unset"
+    title: "A required bool without a value is unset, blocks Save and is set to false in one operation"
+    writes: "working-directory"
+    bundles:
+      - "editor.bool-unset-state"
+      - "editor.data-grid-structural"
+      - "tooling.gui-fixtures-step6-production-04ea8ee"
+    condition:
+      require:
+        - { bundle: "editor.bool-unset-state", status: ["implemented"] }
+        - { bundle: "editor.data-grid-structural", status: ["implemented"] }
+        - { bundle: "tooling.gui-fixtures-step6-production-04ea8ee", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:required-bool-project (disposable Per-Checkpoint copy; table task without rows; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    surface.data: { kind: "marker", value: "editor.data_editor", within: "editor" }
+    grid.add-row: { kind: "marker", value: "editor.grid.add-row", within: "surface.data" }
+    grid: { kind: "marker", value: "editor.grid", within: "surface.data" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.draft: { kind: "marker", value: "inspector.draft", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+    bool.unset: { kind: "marker", value: "inspector.property.bool.unset", within: "inspector" }
+    bool.set-false: { kind: "marker", value: "inspector.property.bool.set-false", within: "inspector" }
+
+  inputs:
+    task_table: "00000000-0000-4000-8000-000000001200"  # manifest tables.task.uuid
+    task_label: "Task"
+    col_title: "00000000-0000-4000-8000-000000001201"   # task.title (text, not_null)
+    col_done: "00000000-0000-4000-8000-000000001202"    # task.done (bool, not_null)
+    unset_text: "Not set"
+    set_false_label: "Set Done to false"
+    required_message: "A value is required."
+    new_title: "Report"
+    row_saved: "Report false"
+
+  steps:
+    # --- Designed step 1: Row Draft -> 'Done' unset with its text and Icon Button; 'Title' alone does not enable Save ---
+    - id: "s01"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    - id: "s02"
+      title: "Raw Data 'Task' opens the Data Grid without rows"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.task_table }}", text: "{{ inputs.task_label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 0 }
+    - id: "s03"
+      title: "Add Row opens a Row Draft whose 'Done' is unset, with the text and the set-to-false Icon Button"
+      action: "click"
+      target: "grid.add-row"
+      expect:
+        - { assert: "visible", target: "inspector.draft" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_done }}" }, name: "type", op: "equals", value: "checkbox" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_done }}" }, name: "data-pae-state", op: "equals", value: "unset" }
+        - { assert: "text_equals", target: "bool.unset", item: { identity: "{{ inputs.col_done }}" }, value: "{{ inputs.unset_text }}" }
+        - { assert: "enabled", target: "bool.set-false", item: { identity: "{{ inputs.col_done }}" } }
+        - { assert: "attribute", target: "bool.set-false", item: { identity: "{{ inputs.col_done }}" }, name: "aria-label", op: "equals", value: "{{ inputs.set_false_label }}" }
+      report:
+        summary: "A bool column without a value is not presented as unset in the Row Draft"
+        category: "inspector-property"
+        suspected_bundles: ["editor.bool-unset-state"]
+    - id: "s04"
+      title: "Enter 'Title'"
+      action: "type"
+      target: "property.control"
+      item: { identity: "{{ inputs.col_title }}" }
+      value: "{{ inputs.new_title }}"
+    - id: "s05"
+      title: "'Done' still requires a value: unset, Inline Message, Save disabled"
+      action: "press"
+      value: "Tab"
+      expect:
+        - { assert: "text_equals", target: "property.control", item: { identity: "{{ inputs.col_title }}" }, source: "input_value", value: "{{ inputs.new_title }}" }
+        - { assert: "absent", target: "property.message", item: { identity: "{{ inputs.col_title }}" } }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_done }}" }, name: "data-pae-state", op: "equals", value: "unset" }
+        - { assert: "text_equals", target: "property.message", item: { identity: "{{ inputs.col_done }}" }, value: "{{ inputs.required_message }}" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 0 }
+      report:
+        summary: "An unset required bool is not reported inline or does not block Save"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.bool-unset-state", "editor.data-grid-structural"]
+
+    # --- Designed step 2: Icon Button once -> state false, text and Icon Button removed, Save enabled ---
+    - id: "s06"
+      title: "Set 'Done' to false with one operation"
+      action: "click"
+      target: "bool.set-false"
+      item: { identity: "{{ inputs.col_done }}" }
+      expect:
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_done }}" }, name: "data-pae-state", op: "equals", value: "false" }
+        - { assert: "absent", target: "bool.unset", item: { identity: "{{ inputs.col_done }}" } }
+        - { assert: "absent", target: "bool.set-false", item: { identity: "{{ inputs.col_done }}" } }
+        - { assert: "absent", target: "property.message" }
+        - { assert: "enabled", target: "inspector.save" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 0 }
+      report:
+        summary: "One operation of the Icon Button does not set the unset bool to false"
+        category: "inspector-property"
+        suspected_bundles: ["editor.bool-unset-state"]
+
+    # --- Designed step 3: Save -> one row with false ---
+    - id: "s07"
+      title: "Save adds one row to the Data Grid"
+      action: "click"
+      target: "inspector.save"
+      capture: { name: "new_row", mode: "new_item", target: "grid.row" }
+      expect:
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+        - { assert: "absent", target: "inspector.draft" }
+      report:
+        summary: "Saving a Row Draft whose required bool was set to false does not add the row"
+        category: "structural-edit"
+        suspected_bundles: ["editor.bool-unset-state", "editor.data-grid-structural"]
+    # A capture is referenced from the step after the capturing step (§9 Validation).
+    - id: "s08"
+      title: "The new row shows false for 'Done'"
+      action: "wait"
+      expect:
+        - { assert: "text_equals", target: "grid.row", item: { identity: "{{ captures.new_row }}" }, value: "{{ inputs.row_saved }}" }
+      report:
+        summary: "The added row does not show the value false"
+        category: "structural-edit"
+        suspected_bundles: ["editor.bool-unset-state", "editor.data-grid-structural"]
+
+    # --- Designed step 4: saved row selected -> state false, not unset ---
+    - id: "s09"
+      title: "Select the saved row: 'Done' is false, not unset"
+      action: "click"
+      target: "grid.row"
+      item: { identity: "{{ captures.new_row }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.new_title }}" }
+        - { assert: "attribute", target: "property.control", item: { identity: "{{ inputs.col_done }}" }, name: "data-pae-state", op: "equals", value: "false" }
+        - { assert: "absent", target: "bool.unset" }
+        - { assert: "absent", target: "bool.set-false" }
+        - { assert: "disabled", target: "inspector.save" }
+      report:
+        summary: "A stored false is presented as unset"
+        category: "inspector-property"
+        suspected_bundles: ["editor.bool-unset-state"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Unset bool authoring check failed"
+    category: "inspector-property"
+    suspected_bundles: ["editor.bool-unset-state", "editor.data-grid-structural"]
