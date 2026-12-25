@@ -18,8 +18,13 @@ import { IEditorGroupsService } from '../../../../services/editor/common/editorG
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { IViewsService } from '../../../../services/views/common/viewsService.js';
 import { PrimitiveAppEditorService } from '../../browser/primitiveAppEditorService.js';
+import { BuildExportConfigurationModel } from '../../common/buildExportConfiguration.js';
+import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { ProjectOpenState } from '../../common/projectOpenSession.js';
 import { UnavailableProjectSqliteDatabaseFactory } from '../../common/projectSqliteService.js';
+import { LogicalNamespace } from '../../common/projectSqlite.js';
+import { IResolverServices } from '../../common/resolver.js';
+import { createTableRegistryEntry } from '../../common/tableRegistry.js';
 import { RuntimeLoop } from '../../common/runtimeLoop.js';
 import { createRuntimeState } from '../../common/runtimeState.js';
 import { IClipboardService } from '../../../../../platform/clipboard/common/clipboardService.js';
@@ -101,6 +106,34 @@ suite('PrimitiveAppEditor service - Bottom Panel runtime output connection', () 
 			service.dispose();
 		}
 	});
+	test('Build Log: a Build failure keeps its text and adds the display names from the Authoring Data; other lines and the thrown error are unchanged (editor.diagnostic-target-display)', async () => {
+		const service = createService();
+		try {
+			await service.session.open(URI.file('/projects/a'));
+			const ENEMY = 'a1000000-0000-4000-8000-000000000000';
+			const table = createTableRegistryEntry({ uuid: ENEMY, index: 0, schema: LogicalNamespace.Items, name: 'enemy', label: 'Enemy', columns: [] });
+			// The open Project's database without rows: only the Registry snapshot names anything.
+			const database = { transaction: () => Promise.resolve([]) };
+			Object.defineProperty(service.session, 'database', { get: () => database });
+			const reject = `Schema Release Validate: table '${ENEMY}' is rejected`;
+			service.getResolverServices = () => ({
+				database, rawData: { select: () => Promise.resolve([]) }, registry: { recordSchemaRelease: () => Promise.reject(new Error(reject)) },
+			}) as unknown as IResolverServices;
+			service.loadResolveContext = () => Promise.resolve({
+				tables: [table], enums: new EnumRegistryIndex([]), enumEntries: [], relations: [], functions: [], renderers: [], assets: [], functionBindings: [], rendererBindings: [],
+			});
+			const authoring = await service.loadBuildAuthoringData();
+			const configuration = new BuildExportConfigurationModel(authoring, service.getDeployTemplateRegistry()).configuration();
+			await assert.rejects(service.exportBuild([], configuration), new Error(reject));
+			await service.exportBuild([{ path: `build/app/${ENEMY}.txt`, content: 'x', scaffold: false }]);
+			const lines = service.output.get(BottomPanelView.BuildLog).map(entry => entry.text);
+			assert.strictEqual(lines[0], `${reject} (a1000000: Enemy)`);
+			assert.ok(lines.includes(`Output: build/app/${ENEMY}.txt`), lines.join('\n'));
+		} finally {
+			service.dispose();
+		}
+	});
+
 	test('Status Bar Runtime / Build status follow the connected loop and the Build / Export result; a Project switch resets them (workbench.status-bar-runtime-build)', async () => {
 		const service = createService();
 		try {

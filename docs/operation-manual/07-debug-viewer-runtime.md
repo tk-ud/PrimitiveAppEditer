@@ -104,7 +104,7 @@ Debug Viewer は Editor 内で Runtime (Function Binding と Renderer) を実行
 | 発生条件 | 例: `function_output` を使う引数に Dependency が保存されていない。 |
 | 操作結果・状態変化 | Tab 先頭に `Runtime Load rejected; Preview is unavailable: Primitive App Editor function_dependency: binding '<UUID>': input 'x' is 'function_output' without a function_dependency` が表示され、`Preview Step` が無効になる。 |
 | 解消手順 | Function Graph で Dependency を Connect すると Graph は `Executable` になる (確認済、[F-05](05-function-binding-graph.md#f-05-function-graph))。その後 Debug Viewer で Preview できるようになることは未確認。 |
-| 操作上の制約 | メッセージ中の Binding が UUID で示される ([11 §1 #3](11-findings.md#1-不具合仕様不整合))。 |
+| 操作上の制約 | メッセージは UUID を保持し、末尾に対象の表示名を `(<UUID の先頭>: <表示名>)` の形で併記する (Binding は束縛先 Function の名称、Target は `Table · Row · Column`)。解決できない UUID には併記しない。Load / frame / Renderer のエラーと Bottom Panel Diagnostics の frame reject に共通 (`common/diagnosticTargets.ts`、自動テストで確認。実機では未再確認で、上の画像は併記前のもの)。 |
 | 設計資料 | DOC `App Editer.md` §20, §22 Load |
 | 実装 | SRC `common/functionDependency.ts`, `common/runtimeExecutionPlan.ts` |
 

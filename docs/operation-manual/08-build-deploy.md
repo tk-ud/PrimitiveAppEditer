@@ -113,7 +113,7 @@ Build は Authoring Data (Registry / Raw Data / Function / Asset など) を本�
 | 項目 | 内容 |
 | --- | --- |
 | 操作結果・状態変化 | エラーがある間は `Build: Invalid` で `Build / Export / Scaffold` が無効。 |
-| 操作上の制約 | Runtime Address Validate のメッセージは UUID のみで、どの行かを人が判別しにくい ([11 §1 #3](11-findings.md#1-不具合仕様不整合))。 |
+| 操作上の制約 | メッセージは UUID を保持し、末尾に対象の表示名を `(<UUID の先頭>: <表示名>; …)` の形で併記する (Binding は束縛先 Function の名称、行は `Table · Row`)。Build Log の失敗も同じ。解決できない UUID には併記しない (`common/diagnosticTargets.ts`、自動テストで確認。実機では未再確認で、上の画像と表は併記前のもの)。 |
 | 設計資料 | DOC `App Editer.md` §31 Build / `Deploy Configuration.md` §7 Build Validation |
 | 実装 | SRC `common/buildValidation.ts` |
 
