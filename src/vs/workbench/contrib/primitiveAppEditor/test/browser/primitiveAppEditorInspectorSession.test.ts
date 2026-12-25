@@ -7,7 +7,7 @@ import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_DRAFT_MARKER } from '../../browser/primitiveAppEditorInspectorBinding.js';
 import { InspectorViewSession, renderInspectorView } from '../../browser/primitiveAppEditorInspectorSession.js';
-import { INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
+import { INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER, INSPECTOR_PROPERTY_BOOL_UNSET_MARKER, INSPECTOR_PROPERTY_CONTROL_MARKER, INSPECTOR_PROPERTY_MARKER, INSPECTOR_PROPERTY_MESSAGE_MARKER } from '../../browser/primitiveAppEditorInspectorProperties.js';
 import { DataEditorTabs } from '../../common/dataEditor.js';
 import { IDynamicResolveContext, IDynamicSelection } from '../../common/dynamicResolve.js';
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
@@ -302,6 +302,104 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		assert.strictEqual(control().parentElement!.getAttribute('data-pae-draft'), 'unsaved');
 		assert.strictEqual(save().disabled, false);
 		session.dispose();
+	});
+
+	suite('Unset Bool (Editor UI 6, editor.bool-unset-state)', () => {
+		const TASK = '00000000-0000-4000-8000-0000000000a4';
+		const DONE = '00000000-0000-4000-8000-0000000000c4';
+		const ACTIVE = '00000000-0000-4000-8000-0000000000c5';
+		const EMPTY = '00000000-0000-4000-8000-0000000000b3';
+		const STORED = '00000000-0000-4000-8000-0000000000b4';
+		const DRAFT = '00000000-0000-4000-8000-0000000000d3';
+		const task: ITableRegistryEntry = {
+			uuid: TASK, index: 0, schema: LogicalNamespace.Items, name: 'task', label: 'Task', created_at: '2026-11-29T00:00:00.000Z',
+			columns: [column(DONE, 0, 'done', TableColumnKind.Bool, true), column(ACTIVE, 1, 'active', TableColumnKind.Bool, false)],
+		};
+
+		let container: HTMLElement;
+		setup(() => { container = document.body.appendChild(document.createElement('div')); });
+		teardown(() => container.remove());
+
+		function createTaskView() {
+			const raw = createRawData();
+			raw.rows.clear();
+			raw.rows.set(EMPTY, { [DONE]: true, [ACTIVE]: null });
+			raw.rows.set(STORED, { [DONE]: false, [ACTIVE]: false });
+			const session = new InspectorViewSession({ loadResolveContext: async () => ({ ...context, tables: [task] }), tabs: new DataEditorTabs() }, () => raw.api);
+			const services = { database: { transaction: async () => { throw new Error('unused'); } } } as unknown as IResolverServices;
+			const render = async (uuid: string, draft = false) => {
+				const { view, model } = await session.resolve(services, { uuid, table_uuid: TASK, ...(draft ? { draft: true as const } : {}) });
+				renderInspectorView(container, view, model, { refresh: () => { }, open: () => { }, clearSelection: () => { }, changed: () => { }, select: () => { } });
+			};
+			const marked = <T extends HTMLElement>(marker: string, item: string) => container.querySelector<T>(`[data-pae-marker="${marker}"][data-pae-item="${item}"]`);
+			const box = (item: string) => marked<HTMLInputElement>(INSPECTOR_PROPERTY_CONTROL_MARKER, item)!;
+			const setFalse = (item: string) => marked<HTMLButtonElement>(INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER, item);
+			const save = () => container.querySelector<HTMLButtonElement>(`[data-pae-marker="${INSPECTOR_ACTION_SAVE_MARKER}"]`)!;
+			return {
+				raw, session, render, box, setFalse, save,
+				presented: (item: string) => ({
+					state: box(item).getAttribute('data-pae-state'), indeterminate: box(item).indeterminate, checked: box(item).checked,
+					text: marked(INSPECTOR_PROPERTY_BOOL_UNSET_MARKER, item)?.textContent, setFalse: setFalse(item) !== null,
+					valid: marked(INSPECTOR_PROPERTY_MARKER, item)!.getAttribute('data-pae-state'), message: marked(INSPECTOR_PROPERTY_MESSAGE_MARKER, item)?.textContent,
+				}),
+				saveNow: async () => {
+					save().click();
+					for (let i = 0; i < 5; i++) {
+						await new Promise(resolve => setTimeout(resolve, 0));
+					}
+				},
+			};
+		}
+		const unset = { state: 'unset', indeterminate: true, checked: false, text: 'Not set', setFalse: true, valid: 'valid', message: undefined };
+		const isFalse = { state: 'false', indeterminate: false, checked: false, text: undefined, setFalse: false, valid: 'valid', message: undefined };
+		const isTrue = { ...isFalse, state: 'true', checked: true };
+
+		test('Row Draft: a not_null bool is unset and required; one operation sets false, focus moves to the checkbox and Save INSERTs only the set value', async () => {
+			const view = createTaskView();
+			await view.render(DRAFT, true);
+			assert.deepStrictEqual([view.presented(DONE), view.presented(ACTIVE), view.save().disabled], [{ ...unset, valid: 'invalid', message: 'A value is required.' }, unset, true]);
+
+			const checkbox = view.box(DONE);
+			const button = view.setFalse(DONE)!;
+			assert.deepStrictEqual([button.title, button.getAttribute('aria-label')], ['Set done to false', 'Set done to false']);
+			button.focus();
+			button.click();
+			assert.deepStrictEqual({ done: view.presented(DONE), active: view.presented(ACTIVE), save: view.save().disabled, same: view.box(DONE) === checkbox, focused: document.activeElement === checkbox, inserts: view.raw.inserts },
+				{ done: isFalse, active: unset, save: false, same: true, focused: true, inserts: [] });
+
+			// the Edit Value survives a re-render as an explicit false; the untouched nullable bool is not completed
+			await view.render(DRAFT, true);
+			assert.deepStrictEqual([view.presented(DONE), view.presented(ACTIVE)], [isFalse, unset]);
+			await view.saveNow();
+			assert.deepStrictEqual(view.raw.inserts, [{ table: TASK, rowUuid: DRAFT, payload: { [DONE]: false } }]);
+			await view.render(DRAFT);
+			assert.deepStrictEqual([view.presented(DONE), view.presented(ACTIVE)], [isFalse, unset]);
+			view.session.dispose();
+		});
+
+		test('operating the unset checkbox commits true; a further operation commits false', async () => {
+			const view = createTaskView();
+			await view.render(DRAFT, true);
+			view.box(DONE).focus();
+			view.box(DONE).click();
+			assert.deepStrictEqual([view.presented(DONE), view.save().disabled, document.activeElement === view.box(DONE)], [isTrue, false, true]);
+			view.box(DONE).click();
+			assert.deepStrictEqual([view.presented(DONE), view.save().disabled], [isFalse, false]);
+			view.session.dispose();
+		});
+
+		test('stored null and stored false are presented differently; presenting saves nothing and null -> false is a change', async () => {
+			const view = createTaskView();
+			await view.render(STORED);
+			assert.deepStrictEqual([view.presented(DONE), view.presented(ACTIVE), view.save().disabled], [isFalse, isFalse, true]);
+			await view.render(EMPTY);
+			assert.deepStrictEqual([view.presented(DONE), view.presented(ACTIVE), view.save().disabled, view.raw.updates], [isTrue, unset, true, []]);
+			view.setFalse(ACTIVE)!.click();
+			assert.deepStrictEqual([view.presented(ACTIVE), view.save().disabled], [isFalse, false]);
+			await view.saveNow();
+			assert.deepStrictEqual(view.raw.updates, [{ [ACTIVE]: false }]);
+			view.session.dispose();
+		});
 	});
 
 	test('Edit Value Commit (editor.inspector-input-commit): input while the Control keeps focus enables Save, one click on Save saves the typed value, an invalid intermediate value is an Inline Message with Save disabled', async () => {

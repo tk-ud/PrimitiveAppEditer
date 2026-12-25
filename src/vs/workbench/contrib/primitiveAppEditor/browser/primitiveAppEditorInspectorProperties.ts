@@ -18,6 +18,12 @@ export const INSPECTOR_PROPERTY_MESSAGE_MARKER = 'inspector.property.message';
 export const INSPECTOR_PROPERTY_HELP_MARKER = 'inspector.property.help';
 /** Time zone indication of a datetime picker (Editor UI 6 Date / Timestamp Input): the display time zone its input is read in. */
 export const INSPECTOR_PROPERTY_TIME_ZONE_MARKER = 'inspector.property.timezone';
+/**
+ * Unset Bool (Editor UI 6): the text shown while a Raw Data bool column has no value, and the Icon Button that sets `false`.
+ * The checkbox (`inspector.property.control`) carries `data-pae-state` = unset / true / false; valid / invalid stays on its property row.
+ */
+export const INSPECTOR_PROPERTY_BOOL_UNSET_MARKER = 'inspector.property.bool.unset';
+export const INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER = 'inspector.property.bool.set-false';
 /** array editor (Editor UI 6 Component Dispatch): element List, element row / control / actions, Add Element. */
 export const INSPECTOR_ARRAY_MARKERS = Object.freeze({
 	elements: 'inspector.property.array.elements',
@@ -165,12 +171,45 @@ function appendInspectorProperty(parent: HTMLElement, component: IInspectorPrope
 		}
 	};
 
+	// Unset Bool (Editor UI 6): an absent bool is indeterminate, never presented as `false`; presenting it commits nothing.
+	let unset: HTMLElement | undefined;
+	const updateBool = (checkbox: HTMLInputElement, value: unknown): void => {
+		const absent = value === null || value === undefined;
+		checkbox.indeterminate = absent;
+		checkbox.setAttribute('data-pae-state', absent ? 'unset' : String(value === true));
+		if (!absent) {
+			unset?.remove();
+			unset = undefined;
+			checkbox.removeAttribute('aria-description');
+		} else if (!unset) {
+			unset = append(row, $('.pae-property-unset'));
+			const text = append(unset, $('span', { 'data-pae-marker': INSPECTOR_PROPERTY_BOOL_UNSET_MARKER, 'data-pae-item': item }, localize('primitiveAppEditor.inspector.property.bool.unset', "Not set")));
+			checkbox.setAttribute('aria-description', text.textContent ?? '');
+			const setFalse = localize('primitiveAppEditor.inspector.property.bool.setFalse', "Set {0} to false", control.label);
+			const button = append(unset, $('button.pae-icon-button.codicon.codicon-circle-slash', {
+				type: 'button', title: setFalse, 'aria-label': setFalse, 'data-pae-marker': INSPECTOR_PROPERTY_BOOL_SET_FALSE_MARKER, 'data-pae-item': item,
+			}));
+			button.addEventListener('click', () => {
+				const next = edit(item, false);
+				if (next) {
+					// The button disappears with the unset state: the keyboard continues on the checkbox.
+					checkbox.focus();
+					update(next);
+				}
+			});
+		}
+	};
+
 	let message: HTMLElement | undefined;
 	const update = (current: IInspectorPropertyComponent): void => {
 		const state = current.state.invalid ? 'invalid' : 'valid';
 		updateZone(current.state.value);
 		row.setAttribute('data-pae-state', state);
-		element.setAttribute('data-pae-state', state);
+		if (control.presentsUnset && isHTMLInputElement(element)) {
+			updateBool(element, current.state.value);
+		} else {
+			element.setAttribute('data-pae-state', state);
+		}
 		// An Edit Value the Registry Service rejected on Save stays an unsaved draft, never presented as stored.
 		if (current.state.rejected) {
 			row.setAttribute('data-pae-draft', 'rejected');

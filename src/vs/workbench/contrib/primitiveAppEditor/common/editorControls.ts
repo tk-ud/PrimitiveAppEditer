@@ -134,6 +134,8 @@ export interface IEditorControl {
 	readonly displayValue?: string;
 	/** `number_field`: integers only. */
 	readonly integer?: boolean;
+	/** `checkbox` of a Raw Data column: an absent value is presented as unset, distinct from `false` (Editor UI 6 Unset Bool). */
+	readonly presentsUnset?: boolean;
 	/** `select` / `relation/select` options. */
 	readonly options?: readonly IEditorControlOption[];
 	/** `array_editor`: the Component of every element. */
@@ -328,6 +330,7 @@ export async function createEditorControl(column: ITableRegistryColumn, value: u
 		value: stored,
 		...(displayValue === undefined ? {} : { displayValue }),
 		...(control === EditorControlType.NumberField ? { integer: column.kind === TableColumnKind.Int } : {}),
+		...(control === EditorControlType.Checkbox ? { presentsUnset: true } : {}),
 		...(options === undefined ? {} : { options }),
 		...(element === undefined ? {} : { element }),
 		explanation: explain(column, control, label, message),
