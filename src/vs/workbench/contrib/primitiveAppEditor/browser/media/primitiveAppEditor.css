@@ -79,8 +79,10 @@
 .pae-inline-message { font-size: 0.9em; color: var(--vscode-errorForeground); }
 .pae-inspector .pae-binding-argument > .pae-description { overflow-wrap: anywhere; }
 /* Function Binding execution.contexts multi-select (Editor UI 11 Execution Context): one row spanning the component grid. */
-.pae-inspector .pae-execution-contexts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 2px 0; padding: 0; border: 0; min-width: 0; }
-.pae-inspector .pae-execution-contexts > legend { float: left; padding: 0; margin-right: 8px; }
+.pae-inspector .pae-execution-contexts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 2px 0; padding: 0; border: 0; min-width: 0; }
+.pae-inspector .pae-execution-contexts > legend { float: left; padding: 0; margin-right: 2px; }
+/* The checkbox and the label of one option stay on one line; the group wraps between options. */
+.pae-inspector .pae-execution-contexts > .pae-execution-context { display: flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; }
 .pae-inspector .pae-execution-contexts > .pae-inline-message { flex-basis: 100%; }
 .pae-inspector .pae-inline-message.pae-warning { color: var(--vscode-editorWarning-foreground); }
 .pae-editor .pae-grid-actions { display: flex; gap: 4px; margin: 0 0 4px; }

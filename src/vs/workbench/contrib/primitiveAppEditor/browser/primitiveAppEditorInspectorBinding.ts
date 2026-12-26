@@ -192,15 +192,19 @@ interface IExecutionContextControls {
 	read(): readonly string[];
 }
 
-/** One checkbox per option (`frontend` / `backend`) in a labelled group; `changed` runs after a selection change. */
+/**
+ * One checkbox per option (`frontend` / `backend`) in a labelled group; `changed` runs after a selection change. The
+ * checkbox and the label of an option are one item, so that a narrow Inspector wraps whole options only.
+ */
 function appendExecutionContextOptions(parent: HTMLElement, options: readonly string[], values: readonly string[], markers: { readonly group: string; readonly option: string }, attributes: Record<string, string>, changed: () => void): IExecutionContextControls {
 	const group = append(parent, $('fieldset.pae-execution-contexts', { 'data-pae-marker': markers.group, ...attributes }));
 	append(group, $('legend', undefined, localize('primitiveAppEditor.inspector.functionBinding.contexts', "Execution Context")));
 	const boxes = options.map(option => {
 		const id = nextId('context');
-		const box = append(group, $('input.pae-property-control', { id, type: 'checkbox', value: option, 'data-pae-marker': markers.option, 'data-pae-item': option })) as HTMLInputElement;
+		const item = append(group, $('.pae-execution-context'));
+		const box = append(item, $('input.pae-property-control', { id, type: 'checkbox', value: option, 'data-pae-marker': markers.option, 'data-pae-item': option })) as HTMLInputElement;
 		box.checked = values.includes(option);
-		append(group, $('label', { for: id }, option));
+		append(item, $('label', { for: id }, option));
 		box.addEventListener('change', changed);
 		return box;
 	});
