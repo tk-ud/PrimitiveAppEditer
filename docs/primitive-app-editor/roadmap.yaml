@@ -6945,16 +6945,8 @@ section:
           - "editor.registry-save-rejection-target"
           - "editor.registry-editor-enum-value-display"
           - "editor.registry-editor-relation-inline-validation"
-        status: "implemented"
-        evidence:
-          - "common/registryEditor.ts: every Enum value edit (add / remove / move) keeps its rejection for the value list (enumValuesMessage) and throws EnumValuesNotSavedError; a saved edit clears it. The rejection is kept before the names are read, and a late name replaces only the message it belongs to. Raw Data rejections reuse describeRegistrySaveRejection / unnamedRegistrySaveRejection of editor.registry-save-rejection-target (not duplicated, not changed); other rejections use describeRegistryDefinitionRejection with definitions by display text, no UUID and no physical table name"
-          - "browser/primitiveAppEditorRegistryEditor.ts: Inline Message next to the value list (marker editor.registry.enum-values.message, data-pae-state valid / invalid, role alert, aria-invalid on the list); Diagnostics gets the same final wording. The join list message uses the same helper with unchanged behavior"
-          - "Registry Service, migration, error types and messages, Inspector message, column operations and definition Delete are unchanged; no earlier producer bundle needed an integration fix"
-          - "test/common/registryEditorEnumValueRejection.test.ts: message lifetime, failed name lookup, late name after a later success / rejection, rejections not caused by Raw Data"
-          - "test/node/registryEditor.test.ts on project.sqlite: removing a value used by an enum column and by an array of enum is rejected with Table / Row / Column named and Registry / Raw Data / physical schema unchanged; an unused value is removed"
-          - "test/browser/primitiveAppEditorRegistryEditor.test.ts (Chromium): message next to the list, state while the names are read and after, Diagnostics wording, cleared after a success; the existing Relation join message tests pass"
-          - "Primitive App Editor unit tests on Node 24: test/common 688 passing, test/node 479 passing (92 + 170 + 217), test/browser 80 passing, 0 failing. eslint on the changed files: no finding. tsc of src: no error in Primitive App Editor files (Electron type package not installed in the environment, so its missing-type errors remain elsewhere)"
-          - "docs/operation-manual/02-registry.md R-04 describes the rejection. Not verified on a running Workbench (README GUI Verification Cycle)"
+        status: "not started"
+        evidence: []
         remaining: []
 
       - id: "tooling.gui-maps-registry-editor-enum-value-rejection"
