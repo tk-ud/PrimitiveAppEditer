@@ -2106,6 +2106,20 @@ designed:
     markers_as_implemented: []
     operation_note: "draft は inspector.property の data-pae-draft = unsaved | rejected で観測する。Checkbox の選択は :checked の件数で観測する (cp.inspector.function-binding-constructorと同じ)。再選択は Table 'Employee' を選択してから行い、Selection の変更を確定させる"
 
+  # --- PR #412 監査の別論点 (Issue #413) の Bundle。designed_pending_issue_413から移動 (tooling.gui-maps-registry-editor-enum-value-rejection) ---
+  - id: "cp.registry.enum-value-rejection"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-editor-enum-value-rejection", "editor.registry-editor"]
+    spec: "Editor UI.md §6 Registry Save Rejection Target / §9 Enum、App Editer.md §6 Transaction"
+    fixture: "seeded-project"
+    steps:
+      - "Enum 'Job' の Registry Editor Tab -> 値は 'Warrior' / 'Mage' の2件、Inline Message なし"
+      - "'Warrior' の Remove -> 値一覧の近傍の Inline Message に 'Player · Alice · Job' が表示され、値は2件のまま ('Warrior' が残る)"
+      - "Add Value -> 値が3件になり、Inline Message が消える"
+    markers_to_add: ["editor.registry.enum-values.message (data-pae-state valid | invalid)"]
+    markers_as_implemented: ["editor.registry.enum-values.message"]
+    operation_note: "Enum の値は UUID を持たず、Remove の Icon Button に data-pae-item がないため、値一覧内の accessible name 'Remove Warrior' で特定する。追加される値は 'value_1'"
+
 ```
 
 ```text
@@ -2211,18 +2225,10 @@ PR #412 監査の別論点 (Issue #413) で設計したCheckpointの待機block�
 
 GUI検証対象外 (単体 / 統合 / browserテストの責務): 行の表示名が重なる場合の位置の補足、解決できない対象、表示名を読み取れない場合、Raw Data以外が原因のreject、読み取り中の次の操作、Bottom Panelの文言、文言にPhysical名とUUIDを含まないことの網羅。
 
+tooling.gui-maps-registry-editor-enum-value-rejection で1件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 44)。既存のGUI Mapは変更していない (対象Bundleは既存Mapの操作と期待を変えない)。
+
 ```yaml
-designed_pending_issue_413:
-  - id: "cp.registry.enum-value-rejection"
-    writes: "working-directory"
-    bundles: ["planned:editor.registry-editor-enum-value-rejection", "editor.registry-editor"]
-    spec: "Editor UI.md §6 Registry Save Rejection Target / §9 Enum、App Editer.md §6 Transaction"
-    fixture: "seeded-project"
-    steps:
-      - "Enum 'Job' の Registry Editor Tab -> 値は 'Warrior' / 'Mage' の2件、Inline Message なし"
-      - "'Warrior' の Remove -> 値一覧の近傍の Inline Message に 'Player · Alice · Job' が表示され、値は2件のまま ('Warrior' が残る)"
-      - "Add Value -> 値が3件になり、Inline Message が消える"
-    markers_to_add: ["editor.registry.enum-values.message (data-pae-state valid | invalid)"]
+designed_pending_issue_413: []
 ```
 
 ### Verification Fixture
