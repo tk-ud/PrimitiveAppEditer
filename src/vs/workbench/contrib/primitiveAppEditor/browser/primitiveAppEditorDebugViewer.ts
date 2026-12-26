@@ -11,7 +11,7 @@ import {
 	cameraStateText, DEBUG_VIEWER_MARKERS, IDebugCanvas, debugCameraPanStep, debugCameraZoomStep, debugCanvasViewport, DebugViewer,
 	IRuntimeStateEntityView, IRuntimeStatePropertyView, isManipulableKind, layoutDebugCanvas, parseManipulationValue,
 } from '../common/debugViewer.js';
-import { formatRuntimeValue } from '../common/runtimeOutput.js';
+import { formatRuntimeValue } from '../common/runtimeValueText.js';
 import { TableColumnKind } from '../common/tableRegistry.js';
 
 /** Workbench callbacks of a rendered Debug Viewer. */
