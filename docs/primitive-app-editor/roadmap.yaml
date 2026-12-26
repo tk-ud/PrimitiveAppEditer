@@ -6813,6 +6813,91 @@ section:
           - "Verification: gui-debugger unittest 205 run, OK with 37 skipped (optional dependencies not available locally); gui-fixtures generate.test.ts 40 passed. The committed values, the reject text with display names, the validity of the entered Declaration and the not-JSON message were read from the compiled Runtime / diagnosticTargets / Function Scan code on the generated fixtures. The maps were not executed on the Workbench (README GUI Verification Cycle step 4)"
         remaining: []
 
+  - name: "Step 6 Production Re-verification Fixes (4637c82)"
+    # GUI Verification Cycle step 7 (owner_triage) after the Step 6 production re-verification on main 4637c82
+    # (docs/verification/step6-production-4637c82, PR #409; Issue #410). Added by design_change.
+    # Usability fixes within the existing contracts only (../../README.md GUI Verification Cycle owner_decision_boundary).
+    bundle:
+      - id: "editor.registry-save-rejection-target"
+        title: "Cause of a Registry definition Save rejected by existing Raw Data (Editor UI.md §6 Registry Save Rejection Target): the Inline Message names the Table, Row and Column (and a referenced Enum) by their display names, resolved from the identities of the rejection in the Registry and the stored Raw Data, never inferred from the wording; the Row follows the Bottom Panel Output row rule and gets its Data Grid position when that text does not tell it apart; the value and the violated condition stay; a unique duplicate shows Table, Column, value and count without a guessed row; no UUID and no physical table name; an existing object is never called unresolved, only an unresolvable one is, without a substitute; a failed name lookup hides neither the rejection nor the draft. Registry Service validation / reject decision, error type and message, migration, rollback, draft handling, Raw Data, physical schema and the Preview / Build Validation diagnostics unchanged. Tests: unit (label / name, rows sharing a name, row without text, missing table / row / column, enum, unique, failed lookup), integration on project.sqlite (not null, kind change, enum value removal affecting another Table, unique: message, draft kept, Registry / Raw Data / physical schema unchanged), browser (Inline Message of the Inspector), regression of the existing name and collision messages"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Registry Save Rejection Target"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Inline Validation"
+              - "§14 Bottom Panel Output"
+              - "§14 Diagnostic Target Display"
+              - "§19 Item Identity"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Transaction"
+              - "§6 Column"
+              - "§7 UUID Identity"
+        depends_on:
+          - "editor.inspector-inline-validation"
+          - "editor.diagnostic-target-display"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "editor.execution-context-option-layout"
+        title: "Execution Context options as units (Editor UI.md §11 Execution Context, Layout): the checkbox and the label of each option are one item that never breaks inside, and a narrow Inspector wraps whole options; the same in the Function Binding creation form and in the component of an existing Function Binding; selection, unspecified state, Inline Message, Save conditions, label click, keyboard operation, persistence and UI Markers / Item Identity unchanged. Tests: browser with the Editor stylesheet loaded (checkbox and label measured on the same line for both options in both forms, at the width that reproduces the finding, at a width that wraps between the options and at a wide width; label click, keyboard, Save payload)"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§11 Execution Context"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Component Dispatch"
+              - "§19 UI Marker Regulation"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§19 Execution Context"
+        depends_on:
+          - "editor.binding-create-execution-context"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-step6-production-4637c82"
+        title: "GUI Map YAML for the Step 6 re-verification (4637c82) designed_pending Checkpoint (GUI Debug Tool.md §17): cp.inspector.registry-save-rejection-target on the existing Fixture null-target-overwrite-project, moved into the §17 designed block once its map exists; existing maps changed only where an implemented bundle of this section changes the operation, never weakening an expectation; the map valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended, the pending block emptied); GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 4637c82)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "editor.registry-save-rejection-target"
+          - "editor.execution-context-option-layout"
+          - "tooling.gui-fixtures-step6-production-04ea8ee"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"

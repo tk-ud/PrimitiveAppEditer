@@ -405,6 +405,38 @@ Inspectorの値検証結果は、対象Controlの近傍に表示する。Validat
 - rejectされた入力値はdraftとして表示を維持するか破棄するかを明示し、永続状態と異なる値を保存済みのように表示しない。
 - unique列 (App Editer.md §8 Unique) の重複値は、Save前にInline Messageを表示しSaveをdisabledにする。
 
+### Registry Save Rejection Target
+
+Raw Dataの既存値が原因でRegistry定義 (Column / Enum等) のSaveがrejectされた場合 (App Editer.md §6 Transaction の Invalid existing data -> migration reject)、対象ControlのInline Messageは原因のTable・行・列を表示名で示す。
+
+```text
+表示
+  = 原因の Table · Row · Column を表示名で示す (§14 Diagnostic Target Display の Target と同じ表示規則)
+      Table / Column -> name / label (App Editer.md §7)
+      Row            -> Bottom Panel Output と同じ行の表示規則
+                        (最初の空でない text 列の値。無い場合は Table の表示名)
+  = 行の表示名が同じ Table の他の行と重なる場合、または行に text の値が無い場合
+      -> Data Grid の表示順での位置 (1 始まり) を補足する。位置は表示時の補助情報であり、Identity として保存・参照しない
+  = 参照している Enum も name / label で示す
+  = 原因の値と、満たさない条件 (kind / not null / Enum の値) を示す
+  = unique の重複は reject が行を特定しない。Table・Column・重複値・件数を示し、行を推測しない
+  = Physical名 (items__<name>) と UUID を表示しない
+
+解決
+  = reject の対象の uuid (Table / Row / Column / Enum) から、表示時の Registry / Raw Data で解決する
+    文言中の name や値から対象を推測しない
+  = rollback 後の保存済み Raw Data を読む。未保存の draft の値で行を表さない
+  = 実在する対象を "unresolved" と表示しない
+  = 解決できない対象だけを、従来どおり UUID を出さずに未解決と示す。別の対象の名称で代替しない
+  = 対象の表示名を読み取れない場合も、reject 自体の表示と draft の保持を妨げない
+
+変更しない
+  = Registry Service の validation / reject の判定・error の種別と文言、migration、ROLLBACK
+    (reject が対象の uuid を付加情報として持つことは妨げない)
+  = reject された入力値を未保存の draft として維持する規則 (§6 Inline Validation)
+  = Raw Data、物理Schema、§14 Diagnostic Target Display (Preview / Build Validation は UUID を保持して表示名を併記する)
+```
+
 ### Date / Timestamp Input
 
 timestampはServer Side / Storageで UTC (App Editer.md §8 Date / Timestamp) とし、Editor UIが入力時・表示時のタイムゾーン変換を担当する。
@@ -780,6 +812,10 @@ Execution Contextの編集
     = 作成後の編集は本節の Control で行う。作成 form で選択をすべて外した状態は未指定であり、空集合を保存しない
   Preview
     = contexts は Debug Viewer Preview の実行対象・順序・結果を変更しない
+  Layout (新規作成 form / 既存 Binding の編集で共通)
+    = 各選択肢の checkbox と label を一体の項目として表示し、項目の途中で改行しない
+    = 幅が不足する場合は項目単位で折り返す (checkbox だけ、label だけが別の行に分かれない)
+    = 選択・未指定・Inline Message・Save 条件、label の click による選択、keyboard 操作、UI Marker / Item Identity (§19) は変更しない
   言語・実装参照
     = Inspector は Primitive Library Registry を編集しない。実装 language / path の表示は任意 (read-only)
 ```
