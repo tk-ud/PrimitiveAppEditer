@@ -95,7 +95,7 @@ suite('Primitive App Editor - unique / array column and Enum group_tags authorin
 				functionBindings: await readFunctionBindings(storage.database), rendererBindings: await readRendererBindings(storage.database),
 			};
 		};
-		const editor = async () => new RegistryEditorModel(resolver, await loadContext());
+		const editor = async () => new RegistryEditorModel(resolver, await loadContext(), loadContext);
 		const selection = new DataEditorSelection();
 		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
 		disposables.add({ dispose: () => inspector.dispose() });

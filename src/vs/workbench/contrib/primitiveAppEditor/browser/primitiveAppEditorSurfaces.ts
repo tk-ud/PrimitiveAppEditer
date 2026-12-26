@@ -108,7 +108,7 @@ function renderRegistryEditor(parent: HTMLElement, input: PrimitiveAppEditorInpu
 		append(parent, $('.pae-error', undefined, localize('primitiveAppEditor.missingDefinition', "The definition no longer exists in the Registry.")));
 		return;
 	}
-	appendRegistryEditor(parent, context, view, new RegistryEditorModel(new Resolver(services), context), {
+	appendRegistryEditor(parent, context, view, new RegistryEditorModel(new Resolver(services), context, () => appEditor.loadResolveContext()), {
 		selection: appEditor.views.selection,
 		pick: (title, choices) => appEditor.pickRegistryEditorChoice(title, choices),
 		confirmDelete: (kindLabel, label) => appEditor.confirmDeleteRegistryDefinition(kindLabel, label),
