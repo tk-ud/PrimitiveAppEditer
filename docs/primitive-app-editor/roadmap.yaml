@@ -6906,8 +6906,13 @@ section:
           - "editor.registry-save-rejection-target"
           - "editor.execution-context-option-layout"
           - "tooling.gui-fixtures-step6-production-04ea8ee"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.inspector.registry-save-rejection-target.yaml (new): 'Not null' of column 'Kana' is turned on and saved; the Inline Message names 'Employee · Alice · Kana' with the violated condition and the unsaved draft notice, the property stays checked as a rejected draft and Save is disabled; the Data Grid row still shows only 'Alice'; after selecting Table 'Employee' the reselected 'Kana' is not checked and has neither message nor draft, its kind text stays 'text'; Fixture null-target-overwrite-project, writes working-directory"
+          - "Existing GUI Maps are unchanged: no implemented bundle of this section changes their operations or expectations"
+          - "GUI Debug Tool.md §17: the Checkpoint moved from designed_pending_step6_production_4637c82 (now empty) to designed, with markers_as_implemented"
+          - "tests/test_designed_maps.py: designed count 42 -> 43, pending block empty, one new test for the map; existing tests check bundles / writes / Fixture against the design and every Marker against the UI code"
+          - "Verification: gui-debugger unittest 207 run, OK with 37 skipped (optional dependencies not available locally); gui-fixtures generate.test.ts 40 passed. The message, draft state, column kind text, Raw Data and reselected state were read from the compiled Inspector / Registry Service code on the generated fixture. The map was not executed on the Workbench (README GUI Verification Cycle step 4)"
         remaining: []
 
   - name: "Registry Editor Enum Value Rejection (Issue #413)"
