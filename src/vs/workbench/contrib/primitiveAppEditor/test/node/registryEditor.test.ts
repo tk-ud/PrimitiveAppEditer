@@ -26,7 +26,7 @@ import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDir
 import { listPhysicalTables, ProjectSqliteStorage } from '../../common/projectSqlite.js';
 import { RawDataService } from '../../common/rawData.js';
 import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
-import { RegistryService } from '../../common/registryService.js';
+import { RegistryMigrationRejectedError, RegistryService } from '../../common/registryService.js';
 import { readRelationRegistry } from '../../common/relationRegistry.js';
 import { createRendererEditorView, RendererEditorModel } from '../../common/rendererEditor.js';
 import { readRendererBindings, readRendererRegistry, RendererBindingService } from '../../common/rendererRegistry.js';
@@ -624,5 +624,69 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		assert.match(message!, /^The join was not saved: /);
 		noUuid(message);
 		assert.strictEqual(stale.relationJoinMessage(relation), undefined);
+	});
+
+	test('Registry Save Rejection Target (editor.registry-save-rejection-target): existing Raw Data that rejects a definition Save is named by Table / Row / Column; the draft is kept and Registry / Raw Data / physical schema are unchanged', async () => {
+		const { editor, inspector, selection, loadContext, storage } = await open();
+		const registry = new RegistryService(storage.database);
+		const rawData = new RawDataService(storage.database);
+		const rowIds = [1, 2, 3].map(n => `00000000-0000-4000-8000-0000000000b${n}`);
+		const rank = await (await editor()).create(RegistryDefinitionKind.Enum);
+		await registry.alterEnum({ uuid: rank, index: 0, name: 'rank', label: 'Rank', values: [{ value: 'junior' }, { value: 'senior' }] });
+		const created = await registry.create({
+			index: 0, schema: 'items', name: 'employees', label: 'Employees', columns: [
+				{ index: 0, name: 'name', label: 'Name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: true },
+				{ index: 1, name: 'kana', label: 'Kana', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: true },
+				{ index: 2, name: 'rank', kind: TableColumnKind.Enum, enum: rank, not_null: false, writable: true, searchable: true },
+			],
+		});
+		const table = created.entry!;
+		const [name, kana, rankColumn] = table.columns.map(column => column.uuid);
+		await rawData.insert(table.uuid, { uuid: rowIds[0], [name]: 'Aoi', [kana]: 'aoi', [rankColumn]: 'junior' });
+		await rawData.insert(table.uuid, { uuid: rowIds[1], [name]: 'Sato', [kana]: 'sato', [rankColumn]: 'senior' });
+		await rawData.insert(table.uuid, { uuid: rowIds[2], [name]: 'Sato' });
+
+		const snapshot = async () => ({
+			registry: await readTableRegistry(storage.database), enums: await readEnumRegistry(storage.database),
+			rows: await storage.database.all('SELECT * FROM "items__employees" ORDER BY "uuid"'),
+			schema: await storage.database.all('SELECT "name", "sql" FROM sqlite_master ORDER BY "name"'),
+		});
+		const before = await snapshot();
+		/** Edits and saves; returns the Inline Message of the property after the rejection. */
+		const rejectSave = async (uuid: string, key: string, value: string | boolean) => {
+			selection.select({ uuid });
+			await inspector.refresh();
+			// the rejected draft of a previous Save belongs to the same Selection and would keep Save disabled
+			inspector.discardPropertyEdits();
+			const edited = content(inspector.editProperty(key, value));
+			assert.strictEqual(edited.properties!.components.find(candidate => candidate.control.columnUuid === key)!.state.message, undefined, 'not decidable before Save');
+			let thrown: Error | undefined;
+			await inspector.save().catch(error => { thrown = error; });
+			const state = content(inspector.view).properties!.components.find(candidate => candidate.control.columnUuid === key)!.state;
+			assert.deepStrictEqual([state.value, state.dirty, state.invalid, state.rejected], [value, true, true, true], 'the edited value is a rejected unsaved draft');
+			assert.ok(thrown?.message.endsWith(state.message!));
+			assert.ok(!/items__|[0-9a-f]{8}-[0-9a-f]{4}-/i.test(state.message!), state.message);
+			assert.deepStrictEqual(await snapshot(), before, 'Registry, Raw Data and physical schema are unchanged');
+			return state.message!.replace(/^Not saved: /, '').replace(/ The edited value is kept as an unsaved draft\.$/, '');
+		};
+
+		assert.deepStrictEqual([
+			await rejectSave(kana, 'not_null', true),
+			await rejectSave(name, 'kind', TableColumnKind.Int),
+			await rejectSave(name, 'unique', true),
+			// the old text of the renamed enum value is removed while a Row of another definition (the Table) stores it
+			await rejectSave(rank, 'value:1', 'lead'),
+		], [
+			`Employees · Sato (row 3) · Kana: null does not satisfy 'Not null'.`,
+			`Employees · Aoi · Name: "Aoi" (text) is not a value of kind 'int'.`,
+			`Employees · Name cannot be unique: "Sato" is held by 2 rows.`,
+			`Employees · Sato (row 2) · rank: "senior" (enum) is not a value of enum 'Rank'.`,
+		]);
+
+		// the error of the Registry Service itself keeps its type and wording
+		const [stored] = (await loadContext()).tables;
+		await assert.rejects(registry.alter({ ...stored, columns: stored.columns.map(column => column.uuid === kana ? { ...column, not_null: true } : column) }),
+			(error: Error) => error instanceof RegistryMigrationRejectedError
+				&& error.message === `Primitive App Editor Registry Service: migration rejected: table 'items__employees' row '${rowIds[2]}' column 'kana': null (text) is not a value of kind 'text' not_null`);
 	});
 });

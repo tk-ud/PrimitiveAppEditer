@@ -64,9 +64,10 @@ Inspector は選択中の 1 件 (Registry 定義 / Column / Raw Data の行 / Bi
 | --- | --- |
 | 操作手順 | 入力欄を不正な値にする (例: 必須の Name を空にする)。 |
 | 操作結果・状態変化 | 欄の下に理由 (`A value is required.`、int 列に小数を入れた場合 `Not a valid int value.` など) が表示され、Save が無効になる。Save のツールチップは `Save (correct the invalid value first)`。 |
+| 保存の拒否 (既存の Raw Data) | Column の `Not null` / `Kind` / `Unique` / `Enum` や Enum の `Value N` の変更は、保存済みの値が新しい定義に合わないと保存時に拒否される。欄の下に原因の Table · 行 · Column と値、満たさない条件が表示され (例 `Not saved: Employees · Aoi · Kana: null does not satisfy 'Not null'. The edited value is kept as an unsaved draft.`)、入力値は未保存の下書きとして残る。行は最初の空でない text 列の値で示し、それで区別できない場合は Data Grid での位置を `(row 3)` のように補う。`Unique` の拒否は行を特定せず、Column・重複値・件数を示す (例 `Employees · Name cannot be unique: "Sato" is held by 2 rows.`)。自動テストで確認済、実際の Workbench の画面では未確認。 |
 | 操作上の制約 | 【設計】空入力は `not_null` に従って正規化される (DOC `Editor UI.md` §6)。not_null の列を空にすると拒否されることは確認済。 |
 | 設計資料 | DOC `Editor UI.md` §6 |
-| 実装 | SRC `common/editorControls.ts`, `browser/primitiveAppEditorInspectorProperties.ts` |
+| 実装 | SRC `common/editorControls.ts`, `common/registrySaveRejection.ts`, `browser/primitiveAppEditorInspectorProperties.ts` |
 
 ---
 

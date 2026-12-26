@@ -447,9 +447,11 @@ export function describeRegistryDefinitionRejection(error: unknown): string {
 	return reason.length > 0 ? reason : 'The Registry rejected the change.';
 }
 
-/** Rejection message of a Save the Registry Service refused: the reason, and that the edited value is an unsaved draft. */
-export function formatRegistryDefinitionSaveRejection(error: unknown): string {
-	const reason = describeRegistryDefinitionRejection(error);
+/**
+ * Rejection message of a Save the Registry Service refused: the reason, and that the edited value is an unsaved draft.
+ * `reason` is given when the rejection names existing Raw Data (Editor UI 6 Registry Save Rejection Target).
+ */
+export function formatRegistryDefinitionSaveRejection(error: unknown, reason: string = describeRegistryDefinitionRejection(error)): string {
 	return `Not saved: ${/[.!?]$/.test(reason) ? reason : `${reason}.`} The edited value is kept as an unsaved draft.`;
 }
 
