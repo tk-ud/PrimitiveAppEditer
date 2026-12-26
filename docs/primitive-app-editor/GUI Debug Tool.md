@@ -2199,6 +2199,26 @@ designed_pending_step6_production_4637c82:
     markers_to_add: []
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Issue #413)
+
+PR #412 監査の別論点 (Issue #413) で設計したCheckpointの待機block。`planned:`は roadmap.yaml section "Registry Editor Enum Value Rejection (Issue #413)" の未実装Bundle。GUI Map YAMLは対象Bundleの実装後に tooling.gui-maps-registry-editor-enum-value-rejection が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。Fixtureは既存の seeded-project を使用し、追加しない。
+
+GUI検証対象外 (単体 / 統合 / browserテストの責務): 行の表示名が重なる場合の位置の補足、解決できない対象、表示名を読み取れない場合、Raw Data以外が原因のreject、読み取り中の次の操作、Bottom Panelの文言、文言にPhysical名とUUIDを含まないことの網羅。
+
+```yaml
+designed_pending_issue_413:
+  - id: "cp.registry.enum-value-rejection"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-editor-enum-value-rejection", "editor.registry-editor"]
+    spec: "Editor UI.md §6 Registry Save Rejection Target / §9 Enum、App Editer.md §6 Transaction"
+    fixture: "seeded-project"
+    steps:
+      - "Enum 'Job' の Registry Editor Tab -> 値は 'Warrior' / 'Mage' の2件、Inline Message なし"
+      - "'Warrior' の Remove -> 値一覧の近傍の Inline Message に 'Player · Alice · Job' が表示され、値は2件のまま ('Warrior' が残る)"
+      - "Add Value -> 値が3件になり、Inline Message が消える"
+    markers_to_add: ["editor.registry.enum-values.message (data-pae-state valid | invalid)"]
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -2944,6 +2964,25 @@ U2 Execution Context の checkbox と label が別の行に分かれる
   原因 = appendExecutionContextOptions が checkbox と label を折り返しのある flex container の別々の項目として並べる
   -> Editor UI.md §11 Execution Context (Layout)。editor.execution-context-option-layout
 検証設計 -> §17 designed_pending (Step 6 再検証 4637c82) 1件。Verification Fixtureの追加なし
+
+diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない
+```
+
+### 解決済み: Registry Editor Tab の Enum 値の reject 表示の設計反映 (設計変更, Issue #413 / PR #412 監査の別論点)
+
+```text
+PR #412 監査の非blocking論点。Registry Editor Tab からの Enum 値の削除が既存 Raw Data により reject された場合の表示先と文言を扱う。
+根拠 = Editor UI.md §6 Inline Validation / Registry Save Rejection Target、§9 Relation (join 一覧の Inline Message)、§19。
+       既存契約の範囲内の操作性改善であり、個別のOwner判断を要する論点なし (README.md owner_decision_boundary)
+
+原因 = primitiveAppEditorRegistryEditor.ts の値の操作は、失敗時に host.report で error.message を Bottom Panel Diagnostics へ出すだけで、
+       値一覧に Inline Message を持たない。文言は Registry Service の元の文言で、Physical名 (items__<name>)・行UUID・Enum UUID を含む
+       (コードの照合による。Workbench では再現していない)
+  -> Editor UI.md §6 Registry Save Rejection Target (Registry Editor Tab の Enum値の操作) / §9 Enum。
+     editor.registry-editor-enum-value-rejection
+検証設計 -> §17 designed_pending (Issue #413) 1件。Verification Fixtureの追加なし
+対象外 = 列の削除・並べ替え、定義の削除 (Raw Data の既存値による reject ではない。Issue #413 の範囲外)、Relation の join (既存の Inline Message を変更しない)
 
 diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
 Code OSS本体 = 改変しない

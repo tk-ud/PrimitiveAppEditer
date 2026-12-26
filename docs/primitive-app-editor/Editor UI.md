@@ -437,6 +437,24 @@ Raw Dataの既存値が原因でRegistry定義 (Column / Enum等) のSaveがreje
   = Raw Data、物理Schema、§14 Diagnostic Target Display (Preview / Build Validation は UUID を保持して表示名を併記する)
 ```
 
+Registry Editor TabのEnum値の操作 (値の追加・削除・並べ替え) がRegistry Serviceにrejectされた場合は、Tabの値一覧を対象Controlとする (§9 Enum)。
+
+```text
+表示先
+  = 値一覧の近傍の Inline Message。変更が保存されなかったことと理由を示す
+  = Bottom Panel Diagnostics への出力は残してよいが、唯一の表示手段にしない
+    残す場合も Inline Message と同じ利用者向けの文言とし、Physical名・UUID を含む元の文言を出さない
+
+文言
+  = Raw Data の既存値が原因の reject -> 上記「表示」「解決」の規則をそのまま適用する (値の削除では原因の Table · Row · Column・値・Enum を示す)
+  = それ以外の reject -> 利用者向けの理由を示す (§6 Inline Validation、§19 により UUID を表示しない)
+
+状態
+  = 構造編集は draft を持たない。reject 後の値一覧は保存済みの Enum のままとし、「未保存の draft を保持した」と表示しない
+  = 表示名の読み取り中も reject を表示する。読み取り後の文言で、その後の操作の結果を上書きしない
+  = 次の値の操作の成功、または Registry / Raw Data の変更による Tab の再描画で、前回の理由を消す
+```
+
 ### Date / Timestamp Input
 
 timestampはServer Side / Storageで UTC (App Editer.md §8 Date / Timestamp) とし、Editor UIが入力時・表示時のタイムゾーン変換を担当する。
@@ -644,6 +662,8 @@ Enum
   = Inspector Property: name / label / values / group_tags
   = Registry Editor の値一覧: 各値の label と value を区別できる表示にする (label と value を連結した1語に見せない)
       value は label と異なる場合のみ表示する
+  = 値の追加・削除・並べ替えが Registry Service に reject された場合は、理由を値一覧の近傍に Inline Message で表示する
+      (Registry Editor Tab の値一覧を対象Controlとする。表示・文言・状態は §6 Registry Save Rejection Target)
 
 Renderer
   = Primitive Renderer Catalog (App Editer.md §27) のexecutorを選択して新規作成できる
