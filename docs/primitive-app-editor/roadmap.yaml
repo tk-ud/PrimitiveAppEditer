@@ -6841,8 +6841,14 @@ section:
         depends_on:
           - "editor.inspector-inline-validation"
           - "editor.diagnostic-target-display"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "common/registryService.ts: RegistryMigrationRejectedError carries the identities of the rejecting data (table / row / column uuid, value, OLD and NEW column; for unique: table / column uuid, value, count) next to its unchanged wording. Validation, reject decision, error type, migration and ROLLBACK are unchanged"
+          - "common/registrySaveRejection.ts: Table · Row · Column and the referenced Enum are resolved by uuid from the Registry and the stored Raw Data re-read after the ROLLBACK. Row = Bottom Panel Output rule (common/runtimeOutput.ts), with the 1-based Data Grid position when the text is shared or absent. unique shows Table, Column, value and count without a row. The value of a uuid column with a Relation is shown by the related row label. Only an object that does not exist is 'an unresolved item'; a failed lookup is stated as unreadable and keeps the value and the violated condition"
+          - "common/inspector.ts: the rejected draft is kept before the names are read and only its message is replaced afterwards; a value edited meanwhile is not overwritten"
+          - "Tests: test/common/registrySaveRejection.test.ts (label / name, rows sharing a name, row without text, missing table / row / column / enum, enum, unique, Relation value, failed lookup, identities not read from the wording), test/node/registryEditor.test.ts on project.sqlite (not null, kind change, unique, enum value text replaced while a Table row stores the old one: message, draft kept, Registry / Raw Data / physical schema unchanged, Registry Service wording unchanged), test/browser/primitiveAppEditorInspectorSession.test.ts (Inline Message of the Inspector, edit during the lookup). The existing name and collision message tests pass unchanged"
+          - "Verification: Chromium test/browser 78 passing; Node 24.18.0 test/node 476 passing and test/common 684 passing; eslint and hygiene of the changed files and the operation manual check reported no error; tsc reports no error in primitiveAppEditor (370 errors in other sources because the local container has no Electron types; left to CI)"
+          - "Operation manual 03 I-03 updated (not verified in a running Workbench, stated there). No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "editor.execution-context-option-layout"
