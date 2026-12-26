@@ -25,7 +25,7 @@ import { IInspectorViewContent, InspectorCommand, isInspectorEmpty, RegistryDriv
 import { openProjectDirectory, ProjectOpenStatus } from '../../common/projectDirectory.js';
 import { listPhysicalTables, ProjectSqliteStorage } from '../../common/projectSqlite.js';
 import { RawDataService } from '../../common/rawData.js';
-import { createRegistryEditorView, creatableRegistryDefinitionKinds, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
+import { createRegistryEditorView, creatableRegistryDefinitionKinds, EnumValuesNotSavedError, nextRegistryName, RegistryDefinitionKind, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
 import { RegistryMigrationRejectedError, RegistryService } from '../../common/registryService.js';
 import { readRelationRegistry } from '../../common/relationRegistry.js';
 import { createRendererEditorView, RendererEditorModel } from '../../common/rendererEditor.js';
@@ -102,7 +102,7 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 			};
 		};
 		/** The model of the current Registry snapshot (the Registry is re-read after every Mutation). */
-		const editor = async () => new RegistryEditorModel(resolver, await loadContext());
+		const editor = async () => new RegistryEditorModel(resolver, await loadContext(), loadContext);
 		const selection = new DataEditorSelection();
 		const inspector = new RegistryDrivenInspector(resolver, loadContext, selection, new DataEditorTabs());
 		return { storage, resolver, loadContext, editor, selection, inspector };
@@ -616,7 +616,7 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		const other = await (await editor()).create(RegistryDefinitionKind.Table);
 		const staleChoices = (await editor()).joinChoices(relation);
 		assert.ok(staleChoices.tables.some(table => table.uuid === other));
-		const staleModel = new RegistryEditorModel(resolver, { ...(await loadContext()) });
+		const staleModel = new RegistryEditorModel(resolver, { ...(await loadContext()) }, loadContext);
 		await (await editor()).delete(other);
 		await assert.rejects(staleModel.addRelationJoin(relation, { joinTable: other, mainColumn: target, joinColumn: ROW_IDENTITY_JOIN_CHOICE, relationType: 'inner' }));
 		assert.strictEqual((await joins()).length, 1, 'the stored join list is kept');
@@ -688,5 +688,47 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		await assert.rejects(registry.alter({ ...stored, columns: stored.columns.map(column => column.uuid === kana ? { ...column, not_null: true } : column) }),
 			(error: Error) => error instanceof RegistryMigrationRejectedError
 				&& error.message === `Primitive App Editor Registry Service: migration rejected: table 'items__employees' row '${rowIds[2]}' column 'kana': null (text) is not a value of kind 'text' not_null`);
+	});
+
+	test('Enum value edit rejected in the Registry Editor Tab (editor.registry-editor-enum-value-rejection): a value in use by an enum column / an array of enum is not removed and its Table / Row / Column is named; an unused value is removed', async () => {
+		const { editor, loadContext, storage } = await open();
+		const registry = new RegistryService(storage.database);
+		const rawData = new RawDataService(storage.database);
+		const rank = await (await editor()).create(RegistryDefinitionKind.Enum);
+		await registry.alterEnum({ uuid: rank, index: 0, name: 'rank', label: 'Rank', values: [{ value: 'junior' }, { value: 'senior' }, { value: 'lead' }] });
+		const table = (await registry.create({
+			index: 0, schema: 'items', name: 'employees', label: 'Employees', columns: [
+				{ index: 0, name: 'name', label: 'Name', kind: TableColumnKind.Text, not_null: false, writable: true, searchable: true },
+				{ index: 1, name: 'rank', label: 'Grade', kind: TableColumnKind.Enum, enum: rank, not_null: false, writable: true, searchable: true },
+				{ index: 2, name: 'history', label: 'History', kind: TableColumnKind.Array, element_kind: TableColumnKind.Enum, enum: rank, not_null: false, writable: true, searchable: false },
+			],
+		})).entry!;
+		const [name, grade, history] = table.columns.map(column => column.uuid);
+		await rawData.insert(table.uuid, { uuid: '00000000-0000-4000-8000-0000000000b1', [name]: 'Aoi', [grade]: 'junior' });
+		await rawData.insert(table.uuid, { uuid: '00000000-0000-4000-8000-0000000000b2', [name]: 'Sato', [history]: ['senior'] });
+		const snapshot = async () => ({
+			tables: await readTableRegistry(storage.database), enums: await readEnumRegistry(storage.database),
+			rows: await storage.database.all('SELECT * FROM "items__employees" ORDER BY "uuid"'),
+			schema: await storage.database.all('SELECT "name", "sql" FROM sqlite_master ORDER BY "name"'),
+		});
+		const before = await snapshot();
+		const model = await editor();
+		const rejectRemove = async (position: number) => {
+			let thrown: unknown;
+			await model.removeEnumValue(rank, position).catch(error => { thrown = error; });
+			assert.ok(thrown instanceof EnumValuesNotSavedError);
+			const described = await thrown.described;
+			assert.strictEqual(model.enumValuesMessage(rank), described);
+			assert.ok(!/items__|[0-9a-f]{8}-[0-9a-f]{4}-|draft/i.test(`${thrown.message} ${described}`), described);
+			assert.deepStrictEqual(await snapshot(), before, 'Registry, Raw Data and physical schema are unchanged');
+			return described;
+		};
+		assert.deepStrictEqual([await rejectRemove(0), await rejectRemove(1)], [
+			`The change was not saved: Employees · Aoi · Grade: "junior" (enum) is not a value of enum 'Rank'.`,
+			`The change was not saved: Employees · Sato · History: ["senior"] (array<enum>) is not a value of enum 'Rank'.`,
+		]);
+		await model.removeEnumValue(rank, 2);
+		assert.strictEqual(model.enumValuesMessage(rank), undefined);
+		assert.deepStrictEqual((await loadContext()).enumEntries[0].values.map(value => value.value), ['junior', 'senior']);
 	});
 });

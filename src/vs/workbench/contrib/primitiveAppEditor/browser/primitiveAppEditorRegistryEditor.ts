@@ -8,7 +8,7 @@ import { $, append } from '../../../../base/browser/dom.js';
 import { localize } from '../../../../nls.js';
 import { DataEditorSelection } from '../common/dataEditor.js';
 import { IDynamicResolveContext } from '../common/dynamicResolve.js';
-import { IRegistryEditorView, IRelationJoinColumnChoice, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
+import { EnumValuesNotSavedError, IRegistryEditorView, IRelationJoinColumnChoice, RegistryDefinitionKind, registryDefinitionKindLabel, RegistryEditorModel } from '../common/registryEditor.js';
 import { relationTypes } from '../common/relationRegistry.js';
 import { getRegistryDisplayText } from '../common/registryIdentity.js';
 import { TableColumnElementKind, tableColumnElementKinds, TableColumnKind, tableColumnKinds } from '../common/tableRegistry.js';
@@ -24,6 +24,8 @@ export const REGISTRY_EDITOR_MARKERS = Object.freeze({
 	removeColumn: 'editor.registry.remove-column',
 	moveColumn: 'editor.registry.move-column',
 	enumValues: 'editor.registry.enum-values',
+	/** Inline reason of a value edit that was not saved, next to the value list (Editor UI 9 / 6 Registry Save Rejection Target). */
+	enumValuesMessage: 'editor.registry.enum-values.message',
 	enumValue: 'editor.registry.enum-value',
 	/** The label / value of one enum value as separate elements (Editor UI 9 Enum); `data-pae-item` is the enum value (unique in the enum). */
 	enumValueLabel: 'editor.registry.enum-value.label',
@@ -65,6 +67,27 @@ function iconButton(parent: HTMLElement, icon: string, label: string, marker: st
 }
 
 /**
+ * Inline Message next to a structural list (Editor UI 6 Inline Validation): why its last edit was not saved; no UUID.
+ * Returns the function that shows the current reason (`undefined` = none).
+ */
+function appendListMessage(parent: HTMLElement, list: HTMLElement, marker: string, read: () => string | undefined): () => void {
+	const message = append(parent, $('.pae-inline-message', { role: 'alert', 'data-pae-marker': marker }));
+	const show = () => {
+		const text = read();
+		message.textContent = text ?? '';
+		message.hidden = text === undefined;
+		message.setAttribute('data-pae-state', text === undefined ? 'valid' : 'invalid');
+		if (text === undefined) {
+			list.removeAttribute('aria-invalid');
+		} else {
+			list.setAttribute('aria-invalid', 'true');
+		}
+	};
+	show();
+	return show;
+}
+
+/**
  * Renders the Registry Editor Tab of one definition (App Editer 39): the structure of the definition — Table columns,
  * Enum values, Relation joins — with add / remove / reorder Icon Buttons and the destructive Delete of the definition.
  * Individual properties (name / label / kind / not_null / ...) are not edited here: selecting the definition or a
@@ -75,7 +98,8 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 	const title = append(parent, $('h2', { tabIndex: 0 }, view.label));
 	title.addEventListener('click', () => host.selection.select(Object.freeze({ uuid: view.uuid })));
 
-	const run = async (button: HTMLButtonElement | undefined, work: () => Promise<unknown>) => {
+	const report = (error: unknown) => host.report(error instanceof Error ? error.message : String(error));
+	const run = async (button: HTMLButtonElement | undefined, work: () => Promise<unknown>, rejected: (error: unknown) => void | Promise<void> = report) => {
 		if (button?.disabled) {
 			return;
 		}
@@ -88,7 +112,7 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 			if (button) {
 				button.disabled = false;
 			}
-			host.report(error instanceof Error ? error.message : String(error));
+			await rejected(error);
 			return;
 		}
 		host.changed();
@@ -142,8 +166,21 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 		case RegistryDefinitionKind.Enum: {
 			const addLabel = localize('primitiveAppEditor.registryEditor.addValue', "Add Value");
 			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addEnumValue);
-			add.addEventListener('click', () => void run(add, () => model.addEnumValue(view.uuid)));
 			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.enumValues }));
+			const showMessage = appendListMessage(parent, list, REGISTRY_EDITOR_MARKERS.enumValuesMessage, () => model.enumValuesMessage(view.uuid));
+			const runValues: Run = async (button, work) => {
+				await run(button, work, async error => {
+					// The rejection is visible while the names of its Raw Data are read; Diagnostics gets the same final wording.
+					showMessage();
+					if (error instanceof EnumValuesNotSavedError) {
+						host.report(await error.described);
+					} else {
+						report(error);
+					}
+				});
+				showMessage();
+			};
+			add.addEventListener('click', () => void runValues(add, () => model.addEnumValue(view.uuid)));
 			for (const value of view.values) {
 				// Label and value are distinguishable elements, never one concatenated word (Editor UI 9 Enum):
 				// the value is a separate monospace element, shown only when it differs from the label.
@@ -156,9 +193,9 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 				const up = iconButton(actions, 'arrow-up', localize('primitiveAppEditor.registryEditor.moveUp', "Move {0} up", value.label), REGISTRY_EDITOR_MARKERS.moveEnumValue, undefined, { disabled: value.first });
 				const down = iconButton(actions, 'arrow-down', localize('primitiveAppEditor.registryEditor.moveDown', "Move {0} down", value.label), REGISTRY_EDITOR_MARKERS.moveEnumValue, undefined, { disabled: value.last });
 				const remove = iconButton(actions, 'trash', localize('primitiveAppEditor.registryEditor.removeValue', "Remove {0}", value.label), REGISTRY_EDITOR_MARKERS.removeEnumValue, undefined, { destructive: true });
-				up.addEventListener('click', () => void run(up, () => model.moveEnumValue(view.uuid, value.position, -1)));
-				down.addEventListener('click', () => void run(down, () => model.moveEnumValue(view.uuid, value.position, 1)));
-				remove.addEventListener('click', () => void run(remove, () => model.removeEnumValue(view.uuid, value.position)));
+				up.addEventListener('click', () => void runValues(up, () => model.moveEnumValue(view.uuid, value.position, -1)));
+				down.addEventListener('click', () => void runValues(down, () => model.moveEnumValue(view.uuid, value.position, 1)));
+				remove.addEventListener('click', () => void runValues(remove, () => model.removeEnumValue(view.uuid, value.position)));
 			}
 			break;
 		}
@@ -167,19 +204,7 @@ export function appendRegistryEditor(parent: HTMLElement, context: IDynamicResol
 			const add = iconButton(toolbar, 'add', addLabel, REGISTRY_EDITOR_MARKERS.addRelationJoin);
 			const list = append(parent, $('ul', { role: 'list', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoins }));
 			// Inline Validation of the join list (Editor UI 9 / 6): why the last join edit was not saved; no UUID.
-			const message = append(parent, $('.pae-inline-message', { role: 'alert', 'data-pae-marker': REGISTRY_EDITOR_MARKERS.relationJoinsMessage }));
-			const showMessage = () => {
-				const text = model.relationJoinMessage(view.uuid);
-				message.textContent = text ?? '';
-				message.hidden = text === undefined;
-				message.setAttribute('data-pae-state', text === undefined ? 'valid' : 'invalid');
-				if (text === undefined) {
-					list.removeAttribute('aria-invalid');
-				} else {
-					list.setAttribute('aria-invalid', 'true');
-				}
-			};
-			showMessage();
+			const showMessage = appendListMessage(parent, list, REGISTRY_EDITOR_MARKERS.relationJoinsMessage, () => model.relationJoinMessage(view.uuid));
 			const runJoin: Run = async (button, work) => {
 				await run(button, work);
 				showMessage();

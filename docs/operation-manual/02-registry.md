@@ -115,6 +115,7 @@ Registry はアプリケーションのデータ構造と振る舞い・表示�
 | --- | --- |
 | 操作手順 | 1. `Enum` グループの `New Enum`。2. 開いた Tab で `Add Value` を必要な数だけクリック。3. 値の名前と表示ラベルは Inspector の `Value N` / `Value N label` 欄に表示される (編集・保存は未確認)。 |
 | 操作結果・状態変化 | `enum_1` が作成され、値 `value_1`, `value_2` … が追加される。 |
+| 値の操作の拒否 | 値の追加・削除・並べ替えが拒否されると、値一覧のすぐ下に理由が表示され、値一覧は保存済みのまま変わらない。使用中の値の削除では原因の Table · 行 · Column と値を示す (例 `The change was not saved: Employees · Aoi · Grade: "junior" (enum) is not a value of enum 'Rank'.`)。同じ文言が Bottom Panel の Diagnostics にも出る。次の値の操作が成功すると消える。自動テストで確認済、実際の Workbench の画面では未確認。 |
 | 他機能との関係 | Column の kind `enum` ([R-03](#r-03-column-の追加並べ替え削除))。Raw Data では select で選ぶ ([I-05](03-inspector.md#i-05-kind-別の入力-control))。 |
 | 設計資料 | DOC `App Editer.md` §11 enum_registry |
 | 実装 | SRC `common/enumRegistry.ts`, `browser/primitiveAppEditorRegistryEditor.ts` |

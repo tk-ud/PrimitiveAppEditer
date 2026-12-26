@@ -11,7 +11,8 @@ import { IFunctionBindingAddress } from './functionBinding.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
 import { IRuntimeFrameEvent, IRuntimePersistenceResult, RuntimeLoop } from './runtimeLoop.js';
 import { IRuntimeState } from './runtimeState.js';
-import { ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
+import { formatRuntimeValue, runtimeRowText } from './runtimeValueText.js';
+import { ITableRegistryEntry } from './tableRegistry.js';
 import { targetMergeKey } from './targetMerge.js';
 import { BottomPanelSeverity, BottomPanelView } from './workbenchViews.js';
 
@@ -49,25 +50,6 @@ export interface IRuntimeOutputLine {
 	readonly text: string;
 }
 
-const maxValueLength = 200;
-
-/** Display text of a runtime value (JSON where possible), bounded in length. */
-export function formatRuntimeValue(value: unknown): string {
-	let text: string;
-	if (value === undefined) {
-		text = 'undefined';
-	} else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
-		text = String(value);
-	} else {
-		try {
-			text = JSON.stringify(value) ?? String(value);
-		} catch {
-			text = String(value);
-		}
-	}
-	return text.length > maxValueLength ? `${text.slice(0, maxValueLength - 1)}…` : text;
-}
-
 function eventText(event: unknown): string {
 	if (typeof event === 'string') {
 		return event;
@@ -81,22 +63,6 @@ function eventText(event: unknown): string {
 
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
-}
-
-/** The first non-empty text property of a Row; `undefined` when it has none. */
-export function runtimeRowOwnText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string | undefined {
-	for (const column of table.columns) {
-		const value = valueOf(column.uuid);
-		if (column.kind === TableColumnKind.Text && typeof value === 'string' && value !== '') {
-			return value;
-		}
-	}
-	return undefined;
-}
-
-/** Display text of a Row: its first non-empty text property, else its Table. */
-export function runtimeRowText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string {
-	return runtimeRowOwnText(table, valueOf) ?? getRegistryDisplayText(table);
 }
 
 /** Resolves the human display text of Runtime State addresses from the Registry snapshot. */

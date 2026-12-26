@@ -10,7 +10,7 @@ import { createRelationSource, resolveRelationOptionLabel } from './editorContro
 import { getRegistryDisplayText, IRegistryIdentity } from './registryIdentity.js';
 import { RegistryMigrationRejectedError, RegistryMigrationRejection } from './registryService.js';
 import { IAppEditorApi } from './resolver.js';
-import { formatRuntimeValue, runtimeRowOwnText, runtimeRowText } from './runtimeOutput.js';
+import { formatRuntimeValue, runtimeRowOwnText, runtimeRowText } from './runtimeValueText.js';
 import { isEnumRegistryColumn, ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from './tableRegistry.js';
 
 /** An object the Registry / Raw Data does not have: shown without its UUID and without a substitute name. */

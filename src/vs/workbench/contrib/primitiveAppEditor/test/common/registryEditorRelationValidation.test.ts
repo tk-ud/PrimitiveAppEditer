@@ -55,7 +55,7 @@ function model(reject?: Error) {
 		return { operation, kind: String(request.target.kind), result: {} };
 	};
 	const ctx = context();
-	return { requests, ctx, model: new RegistryEditorModel({ create: record(ResolverOperation.Create), alter: record(ResolverOperation.Alter), drop: record(ResolverOperation.Drop) }, ctx) };
+	return { requests, ctx, model: new RegistryEditorModel({ select: record(ResolverOperation.Select), create: record(ResolverOperation.Create), alter: record(ResolverOperation.Alter), drop: record(ResolverOperation.Drop) }, ctx, async () => ctx) };
 }
 
 function assertNoUuid(text: string | undefined): void {

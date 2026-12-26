@@ -9,7 +9,7 @@ import { IDynamicResolveContext } from './dynamicResolve.js';
 import { IFunctionBindingEntry } from './functionBinding.js';
 import { getRegistryDisplayText, IRegistryIdentity } from './registryIdentity.js';
 import { IRendererBindingEntry } from './rendererRegistry.js';
-import { runtimeRowText } from './runtimeOutput.js';
+import { runtimeRowText } from './runtimeValueText.js';
 import { IRuntimeState } from './runtimeState.js';
 import { ITableRegistryEntry } from './tableRegistry.js';
 

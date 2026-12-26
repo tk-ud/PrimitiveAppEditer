@@ -727,7 +727,7 @@ export class PrimitiveAppEditorService extends Disposable implements IPrimitiveA
 				}
 				options = { mainTable };
 			}
-			const uuid = await new RegistryEditorModel(new Resolver(services), context).create(kind, options);
+			const uuid = await new RegistryEditorModel(new Resolver(services), context, () => this.loadResolveContext()).create(kind, options);
 			this.output.append(BottomPanelView.Diagnostics, localize('primitiveAppEditor.registry.created', "{0} definition was created.", registryDefinitionKindLabel(kind)));
 			this.notifyAuthoringDataChanged();
 			// Selection + Registry Editor tab of the new definition (its name / label are edited in the Inspector).

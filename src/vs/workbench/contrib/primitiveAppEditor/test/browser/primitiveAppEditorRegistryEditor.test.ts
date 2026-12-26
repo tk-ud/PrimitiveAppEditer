@@ -13,6 +13,7 @@ import { IDynamicResolveContext } from '../../common/dynamicResolve.js';
 import { createEnumRegistryEntry, EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { createFunctionRegistryEntry } from '../../common/functionRegistry.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
+import { RegistryMigrationRejectedError } from '../../common/registryService.js';
 import { createRegistryEditorView, RegistryEditorModel, ROW_IDENTITY_JOIN_CHOICE } from '../../common/registryEditor.js';
 import { createRelationRegistryEntry } from '../../common/relationRegistry.js';
 import { IResolverOperationRequest, ResolverOperation } from '../../common/resolver.js';
@@ -46,18 +47,20 @@ function context(): IDynamicResolveContext {
 suite('PrimitiveAppEditor Registry Editor Tab', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean; readonly reject?: Error; readonly context?: IDynamicResolveContext } = {}) {
+	function render(uuid: string, options: { readonly picks?: (string | undefined)[]; readonly confirm?: boolean; readonly reject?: () => Error | undefined; readonly select?: () => Promise<unknown>; readonly context?: IDynamicResolveContext } = {}) {
 		const ctx = options.context ?? context();
 		const requests: { readonly operation: string; readonly request: IResolverOperationRequest }[] = [];
 		const record = (operation: ResolverOperation) => async (request: IResolverOperationRequest) => {
 			requests.push({ operation, request });
-			if (options.reject) {
-				throw options.reject;
+			const rejection = options.reject?.();
+			if (rejection) {
+				throw rejection;
 			}
 			const created = request.target.kind === 'column' ? { entry: { ...ctx.tables[0], columns: [...ctx.tables[0].columns, { ...col('00000000-0000-4000-8000-0000000000c9', 2, 'column_3', TableColumnKind.Int) }] } } : { entry: { uuid: '00000000-0000-4000-8000-0000000000aa' } };
 			return { operation, kind: String(request.target.kind), result: created };
 		};
-		const model = new RegistryEditorModel({ create: record(ResolverOperation.Create), alter: record(ResolverOperation.Alter), drop: record(ResolverOperation.Drop) }, ctx);
+		const select = async () => ({ operation: ResolverOperation.Select, kind: 'raw', result: await options.select?.() ?? [] });
+		const model = new RegistryEditorModel({ select, create: record(ResolverOperation.Create), alter: record(ResolverOperation.Alter), drop: record(ResolverOperation.Drop) }, ctx, async () => ctx);
 		const selection = new DataEditorSelection();
 		const container = document.createElement('div');
 		const picks = [...(options.picks ?? [])];
@@ -282,7 +285,7 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 	});
 
 	test('Add Join rejected by the Registry Service on Save: the reason is shown next to the join list without UUID; Diagnostics also get it', async () => {
-		const tab = render(RELATION, { picks: [TEAM, ROW_IDENTITY_JOIN_CHOICE, TEAM_ID, 'left'], reject: new Error(`Primitive App Editor relation_registry: relation '${RELATION}' relations[1]: join_table '${TEAM}' does not exist in table_registry`) });
+		const tab = render(RELATION, { picks: [TEAM, ROW_IDENTITY_JOIN_CHOICE, TEAM_ID, 'left'], reject: () => new Error(`Primitive App Editor relation_registry: relation '${RELATION}' relations[1]: join_table '${TEAM}' does not exist in table_registry`) });
 		tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].click();
 		await tab.settle();
 		assert.strictEqual(tab.requests.length, 1);
@@ -292,5 +295,46 @@ suite('PrimitiveAppEditor Registry Editor Tab', () => {
 		assert.strictEqual(tab.reports.length, 1, 'Diagnostics output remains');
 		assert.strictEqual(tab.changes.length, 0);
 		assert.ok(!tab.all(REGISTRY_EDITOR_MARKERS.addRelationJoin)[0].disabled, 'the Add Join button is enabled again');
+	});
+
+	test('Enum value edit rejected by existing Raw Data: the Inline Message next to the value list is shown while the names are read, then names Table / Row / Column; Diagnostics gets the same wording; a success clears it (editor.registry-editor-enum-value-rejection)', async () => {
+		const ROW = '00000000-0000-4000-8000-0000000000b1';
+		const base = context();
+		const elementColumn = { ...col(HP, 1, 'element', TableColumnKind.Enum, 'Element'), enum: ELEMENT };
+		const player = createTableRegistryEntry({ uuid: PLAYER, index: 0, schema: LogicalNamespace.Items, name: 'player', label: 'Player', columns: [col(NAME, 0, 'name', TableColumnKind.Text, 'Name'), elementColumn] }, undefined, now);
+		const to = player.columns[1];
+		let reject = true;
+		let release!: (rows: unknown) => void;
+		const rows = new Promise<unknown>(resolve => { release = resolve; });
+		const tab = render(ELEMENT, {
+			context: { ...base, tables: [player], relations: [] },
+			reject: () => reject ? new RegistryMigrationRejectedError(`table 'items__player' row '${ROW}' column 'element': "fire" (enum) is not a value of kind 'enum' (enum_registry '${ELEMENT}')`,
+				{ kind: 'value', table_uuid: PLAYER, row_uuid: ROW, column_uuid: HP, value: 'fire', from: to, to }) : undefined,
+			select: () => rows,
+		});
+		const list = tab.all(REGISTRY_EDITOR_MARKERS.enumValues)[0];
+		const message = tab.all('editor.registry.enum-values.message')[0];
+		assert.strictEqual(list.nextElementSibling, message, 'next to the value list');
+		assert.deepStrictEqual([message.hidden, message.getAttribute('data-pae-state'), message.getAttribute('role')], [true, 'valid', 'alert']);
+
+		const remove = tab.all(REGISTRY_EDITOR_MARKERS.removeEnumValue)[0];
+		remove.click();
+		await tab.settle();
+		assert.deepStrictEqual([message.hidden, message.getAttribute('data-pae-state'), list.getAttribute('aria-invalid'), remove.disabled], [false, 'invalid', 'true', false]);
+		assert.match(message.textContent!, /^The change was not saved: .*"fire" \(enum\) is not a value of the referenced enum\.$/);
+
+		release([{ uuid: ROW, values: { [NAME]: 'Aoi', [HP]: 'fire' } }]);
+		await tab.settle();
+		const named = `The change was not saved: Player · Aoi · Element: "fire" (enum) is not a value of enum 'element'.`;
+		assert.strictEqual(message.textContent, named);
+		assert.deepStrictEqual(tab.reports, [named]);
+		assert.deepStrictEqual(tab.all(REGISTRY_EDITOR_MARKERS.enumValueLabel).map(element => element.textContent), ['Fire', 'water'], 'the stored values stay');
+		assert.strictEqual(tab.changes.length, 0);
+
+		reject = false;
+		tab.all(REGISTRY_EDITOR_MARKERS.addEnumValue)[0].click();
+		await tab.settle();
+		assert.deepStrictEqual([message.hidden, message.textContent, message.getAttribute('data-pae-state'), list.hasAttribute('aria-invalid')], [true, '', 'valid', false]);
+		assert.deepStrictEqual([tab.changes.length, tab.reports.length], [1, 1]);
 	});
 });

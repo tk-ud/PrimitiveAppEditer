@@ -6,8 +6,10 @@
 
 import { IDynamicResolveContext, IDynamicSelection } from './dynamicResolve.js';
 import { IEnumRegistryEntry, IEnumRegistryValue } from './enumRegistry.js';
-import { findRegistryColumn } from './registryDefinitionProperty.js';
+import { describeRegistryDefinitionRejection, findRegistryColumn } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, nextRegistryName, normalizeRegistryUuid } from './registryIdentity.js';
+import { resolveRegistryPhysicalTable } from './registryPhysicalExpansion.js';
+import { describeRegistrySaveRejection, registrySaveRejectionOf, unnamedRegistrySaveRejection } from './registrySaveRejection.js';
 import { IRelationColumnReference, IRelationJoinColumnViolation, IRelationRegistryEntry, IRelationRegistryJoinInput, isRelationType, isResolvedRowIdentity, isRowIdentityReference, RELATION_DEFAULT_NAME_PREFIX, RelationJoinColumnRule, RelationType, relationTypes, ResolvedRelationColumn, resolvedRowIdentityColumn, validateRelationJoinColumns } from './relationRegistry.js';
 import { IRendererPrimitiveDefinition, primitiveRendererDefinitions } from './rendererPrimitive.js';
 import { IAppEditorApi, IResolverResult } from './resolver.js';
@@ -36,6 +38,18 @@ export class RegistryEditorError extends Error {
 	constructor(message: string) {
 		super(`Primitive App Editor registry editor: ${message}`);
 		this.name = 'RegistryEditorError';
+	}
+}
+
+/**
+ * An Enum value edit that was not saved (Editor UI 6 Registry Save Rejection Target). `message` is the user-facing
+ * reason available at once; `described` is the final one, with the display names of the Raw Data that caused it read
+ * from the project (the same as `message` for any other reason). `described` never rejects.
+ */
+export class EnumValuesNotSavedError extends Error {
+	constructor(message: string, readonly described: Promise<string>) {
+		super(message);
+		this.name = 'EnumValuesNotSavedError';
 	}
 }
 
@@ -243,6 +257,21 @@ export function registryRejectReason(context: Pick<IDynamicResolveContext, 'tabl
 	});
 }
 
+/**
+ * User-facing reason of an Enum value edit rejected for another cause than existing Raw Data: the wording of the
+ * Inspector for the same rule, definitions by their display text, and neither a UUID nor a physical table name.
+ */
+function enumValuesRejectReason(context: Pick<IDynamicResolveContext, 'tables' | 'relations' | 'enumEntries'>, error: unknown): string {
+	return describeRegistryDefinitionRejection(registryRejectReason(context, error)).replace(/\b(?:items|logs)__\w+/g, physical => {
+		const table = context.tables.find(candidate => resolveRegistryPhysicalTable(candidate) === physical);
+		return table ? getRegistryDisplayText(table) : 'a missing definition';
+	});
+}
+
+function enumValuesNotSaved(reason: string): string {
+	return `The change was not saved: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}`;
+}
+
 function sortedColumns(table: ITableRegistryEntry): ITableRegistryColumn[] {
 	return [...table.columns].sort(compareTableRegistryOrder);
 }
@@ -315,7 +344,7 @@ function enumText(entries: readonly IEnumRegistryEntry[], uuid: string): string 
 
 // #region Model
 
-type RegistryEditorApi = Pick<IAppEditorApi, 'create' | 'alter' | 'drop'>;
+type RegistryEditorApi = Pick<IAppEditorApi, 'select' | 'create' | 'alter' | 'drop'>;
 
 /** The new column of a Table structural edit (its other properties are edited in the Inspector afterwards). */
 export interface IRegistryColumnCreate {
@@ -336,9 +365,14 @@ export class RegistryEditorModel {
 	/** Inline reason of the last rejected join edit per Relation (Editor UI 9 / 6 Inline Validation; no UUID). */
 	private readonly joinMessages = new Map<string, string>();
 
+	/** Inline reason of the last rejected value edit per Enum (Editor UI 6 Registry Save Rejection Target). */
+	private readonly enumMessages = new Map<string, { readonly text: string }>();
+
+	/** `loadContext` reads the Registry as stored when a rejection is described (Editor UI 6), not the snapshot of the Tab. */
 	constructor(
 		private readonly api: RegistryEditorApi,
 		private readonly context: IDynamicResolveContext,
+		private readonly loadContext: () => Promise<IDynamicResolveContext>,
 	) { }
 
 	// #region Creation
@@ -499,27 +533,61 @@ export class RegistryEditorModel {
 		return entry;
 	}
 
-	private alterValues(entry: IEnumRegistryEntry, values: readonly IEnumRegistryValue[]): Promise<IResolverResult> {
-		return this.api.alter({ target: { kind: 'enum', uuid: entry.uuid }, payload: { values: values.map(value => ({ ...value })) } });
+	/**
+	 * The value list edit through `enum alter`. An edit that is not saved keeps the stored values, leaves its reason for
+	 * the value list and throws {@link EnumValuesNotSavedError}; a saved edit clears the reason. The rejection is kept
+	 * before the names of its Raw Data are read, and names read late replace only the reason they belong to.
+	 */
+	private async editValues(enumUuid: string, edit: (values: readonly IEnumRegistryValue[]) => readonly IEnumRegistryValue[]): Promise<void> {
+		const key = normalizeRegistryUuid(enumUuid);
+		try {
+			const entry = this.enumEntry(enumUuid);
+			await this.api.alter({ target: { kind: 'enum', uuid: entry.uuid }, payload: { values: edit(entry.values).map(value => ({ ...value })) } });
+		} catch (error) {
+			const rejection = registrySaveRejectionOf(error);
+			const message = Object.freeze({ text: enumValuesNotSaved(rejection ? unnamedRegistrySaveRejection(rejection) : enumValuesRejectReason(this.context, error)) });
+			this.enumMessages.set(key, message);
+			const describe = async () => {
+				if (!rejection) {
+					return message.text;
+				}
+				const text = enumValuesNotSaved(await describeRegistrySaveRejection(rejection, this.api, this.loadContext));
+				if (this.enumMessages.get(key) === message) {
+					this.enumMessages.set(key, Object.freeze({ text }));
+				}
+				return text;
+			};
+			throw new EnumValuesNotSavedError(message.text, describe());
+		}
+		this.enumMessages.delete(key);
+	}
+
+	/**
+	 * The user-facing reason shown next to the value list of the Enum (marker `editor.registry.enum-values.message`):
+	 * why the last value edit was not saved, `undefined` when there is none. No UUID and no physical table name.
+	 */
+	enumValuesMessage(enumUuid: string): string | undefined {
+		return this.enumMessages.get(normalizeRegistryUuid(enumUuid))?.text;
 	}
 
 	/** Add Value: a new value with an unused snake case text (its text / label are edited in the Inspector). */
 	async addEnumValue(enumUuid: string): Promise<void> {
-		const entry = this.enumEntry(enumUuid);
-		await this.alterValues(entry, [...entry.values, { value: nextRegistryName('value', entry.values.map(value => value.value)) }]);
+		await this.editValues(enumUuid, values => [...values, { value: nextRegistryName('value', values.map(value => value.value)) }]);
 	}
 
 	/** Remove Value: rejected by the Registry while Raw Data stores the value. */
 	async removeEnumValue(enumUuid: string, position: number): Promise<void> {
-		const entry = this.enumEntry(enumUuid);
-		requirePosition(entry.values, position, 'value');
-		await this.alterValues(entry, entry.values.filter((_value, index) => index !== position));
+		await this.editValues(enumUuid, values => {
+			requirePosition(values, position, 'value');
+			return values.filter((_value, index) => index !== position);
+		});
 	}
 
 	async moveEnumValue(enumUuid: string, position: number, delta: number): Promise<void> {
-		const entry = this.enumEntry(enumUuid);
-		requirePosition(entry.values, position, 'value');
-		await this.alterValues(entry, move(entry.values, position, delta));
+		await this.editValues(enumUuid, values => {
+			requirePosition(values, position, 'value');
+			return move(values, position, delta);
+		});
 	}
 
 	// #endregion
