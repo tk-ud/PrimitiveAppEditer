@@ -1,0 +1,18 @@
+# Operator-owned override: the generated compose passes none of these Application settings
+services:
+  api:
+    environment:
+      Auth__SigningKey: "${APP_SIGNING_KEY:?}"
+      Auth__Issuer: "business-app"
+      Auth__Audience: "business-app"
+      Ui__Origin: "http://localhost:3000"
+      Bootstrap__AdminName: "admin"
+      Bootstrap__AdminPasswordFile: "/run/operator/admin-password"
+      Deploy__AllowDropTables: "${DEPLOY_ALLOW_DROP_TABLES:-false}"
+      Registry__MetadataFile: "/run/operator/application.registry-metadata.json"
+    volumes:
+      - E:/User/AppEditer/pae-step6-r5/deploy/secrets/admin-password:/run/operator/admin-password:ro
+      - E:/User/AppEditer/pae-step6-r5/projects/business-management-app/build/output/application/config/application.registry-metadata.json:/run/operator/application.registry-metadata.json:ro
+  database:
+    ports:
+      - "127.0.0.1:55433:5432"

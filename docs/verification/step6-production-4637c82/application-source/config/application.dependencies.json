@@ -1,0 +1,21 @@
+{
+	"nuget": {
+		"BCrypt.Net-Next": "4.0.3",
+		"Microsoft.AspNetCore.Authentication.JwtBearer": "8.0.11",
+		"Npgsql.EntityFrameworkCore.PostgreSQL": "8.0.4"
+	},
+	"npm": {
+		"dependencies": {
+			"@emotion/react": "11.14.0",
+			"@emotion/styled": "11.14.1",
+			"@mui/icons-material": "6.5.0",
+			"@mui/material": "6.5.0",
+			"react-markdown": "9.1.0"
+		},
+		"devDependencies": {
+			"autoprefixer": "10.7.1",
+			"postcss": "8.5.35",
+			"tailwindcss": "3.4.19"
+		}
+	}
+}

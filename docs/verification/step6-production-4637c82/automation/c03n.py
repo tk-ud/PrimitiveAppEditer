@@ -1,0 +1,6 @@
+exec(open('cfg.py', encoding='utf-8').read())
+print(page.title()); table('Employees'); select_column('Kana'); set_check('Not null', True); page.keyboard.press('Tab'); time.sleep(.3)
+b = page.locator('.part.auxiliarybar [data-pae-marker="inspector.action.save"]').first; print('save disabled', b.is_disabled(), inline_messages())
+if not b.is_disabled(): b.click(); time.sleep(1)
+print(props2().replace(NL, '; '), inline_messages(), notifications())
+shot('60b-c03-not-null-rejected')

@@ -1,0 +1,63 @@
+{
+ "target": "http://127.0.0.1:8100",
+ "run": "5c73c0",
+ "results": [
+  {
+   "tc": "TC-BA-04-10",
+   "title": "physical runtime change of an Editor column, then renamed back",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('kana',)",
+     "observed": "migrate: failed: the database does not match release 2; nothing was changed:\n  column items.employees.kana is missing\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the repeated update succeeds",
+     "observed": "migrate --apply: release 3 (5e87f409-440f-41b2-bc42-9c704a702f47) 3.sql\nmigrate --apply: the database is at release 3.\n",
+     "ok": true
+    },
+    {
+     "check": "the new API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the data is kept",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "a second apply changes nothing",
+     "observed": "migrate --apply: the database is at the latest release 3; nothing to apply.\n",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

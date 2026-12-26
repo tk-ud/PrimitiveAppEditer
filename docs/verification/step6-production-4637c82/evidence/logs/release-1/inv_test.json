@@ -1,0 +1,418 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "ef39fd",
+ "results": [
+  {
+   "tc": "TC-INV-01-02",
+   "title": "generic CRUD forbidden",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "POST / PATCH / DELETE of 8 tables 403",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-02-01",
+   "title": "mode change",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "open item 409, stock 409, empty 200",
+     "observed": "(409 management_mode_locked, 409 management_mode_locked, 200)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-02-02",
+   "title": "duplicate product_id",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409",
+     "observed": "409 unique_violation",
+     "ok": true
+    },
+    {
+     "check": "staff 403",
+     "observed": "403 forbidden",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-03-01",
+   "title": "tracked order and receipt",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "3 await stock, current 0",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "buyed with buying_date, current 3",
+     "observed": "3.0",
+     "ok": true
+    },
+    {
+     "check": "purchase.items set",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-03-02",
+   "title": "quantity managed",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "no items, 2.5 then 2.0",
+     "observed": "2.0",
+     "ok": true
+    },
+    {
+     "check": "items 400",
+     "observed": "400 validation_failed",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-03-03",
+   "title": "receive twice",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-04-01",
+   "title": "FIFO and explicit",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "explicit + oldest",
+     "observed": "['sold', 'buyed', 'buyed', 'sold']",
+     "ok": true
+    },
+    {
+     "check": "sales log and items linked",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "sold item 409",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-04-02",
+   "title": "shortage",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, nothing changed",
+     "observed": "(409 insufficient_stock, 409 insufficient_stock)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-04-03",
+   "title": "maintenance",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "used with used_date and bringout_user",
+     "observed": "used",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-01",
+   "title": "decrease approve",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "pending leaves the stock",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "requested + FIFO lost, current 1",
+     "observed": "(['lost', 'buyed', 'lost'], -2.0)",
+     "ok": true
+    },
+    {
+     "check": "all rows written by one transaction",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "increase issues items",
+     "observed": "[UUID('e53ddaf6-08e6-4a1d-b15b-5c4755040973'), UUID('6c584bcb-eac3-41c9-83a6-847703e7dcf6')]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-02",
+   "title": "reject / pending",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "second pending 409",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    },
+    {
+     "check": "no stock change",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "decided 409",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-03",
+   "title": "await stock loss",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "staff 403",
+     "observed": "403 forbidden",
+     "ok": true
+    },
+    {
+     "check": "reject: unchanged",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "approve: lost, current unchanged",
+     "observed": "['lost', 'await stock']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-04",
+   "title": "book changed",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, nothing changed",
+     "observed": "409 stock_changed_since_request",
+     "ok": true
+    },
+    {
+     "check": "reject 200, new request 201",
+     "observed": "(200, 201)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-05",
+   "title": "request selection validation",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "codes of the contract, nothing created",
+     "observed": "[400 validation_failed, 400 validation_failed, 400 validation_failed, 400 validation_failed, 409 invalid_state_transition, 400 validation_failed, 409 invalid_state_transition, 400 validation_failed]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-06",
+   "title": "self-approval",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "admin (staff) 403",
+     "observed": "403 forbidden",
+     "ok": true
+    },
+    {
+     "check": "recorded",
+     "observed": "200",
+     "ok": true
+    },
+    {
+     "check": "own reject",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-07",
+   "title": "stored selection no longer usable",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, nothing changed",
+     "observed": "409 invalid_state_transition",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-05-08",
+   "title": "notifications",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "approval_request to every active manager",
+     "observed": "4",
+     "ok": true
+    },
+    {
+     "check": "approval_result to the requester",
+     "observed": "1",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-01",
+   "title": "reserve and release",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "statuses, current unchanged",
+     "observed": "['buyed', 'reserved', 'buyed']",
+     "ok": true
+    },
+    {
+     "check": "mutations",
+     "observed": "['inventory.reserve', 'inventory.release']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-02",
+   "title": "invalid transition",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, no item changed",
+     "observed": "(409 invalid_state_transition, 409 invalid_state_transition)",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-03",
+   "title": "quantity managed product",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400",
+     "observed": "400 validation_failed",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-04",
+   "title": "item validation",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "400 errors.items",
+     "observed": "[400 validation_failed, 400 validation_failed, 400 validation_failed, 400 validation_failed]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-05",
+   "title": "concurrent reserve",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "one 200, one 409",
+     "observed": "[409 invalid_state_transition, 200]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-07-06",
+   "title": "reserved items stay usable",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "FIFO over reserved items",
+     "observed": "['sold', 'lost', 'reserved']",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "OBS-INV-LOCK",
+   "title": "parallel sales of one product",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "3 sold, 3 insufficient",
+     "observed": "[201, 201, 201, 409 insufficient_stock, 409 insufficient_stock, 409 insufficient_stock]",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-06-01",
+   "title": "cleanup",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "only the older removed",
+     "observed": "{'databank': ['b4f2e024-85b4-4bb5-b50d-a7a1b3135fb6', '45b3d0c4-e46b-4391-866b-9a4b1d4d7715'], 'archived': 2, 'removed': 3}",
+     "ok": true
+    },
+    {
+     "check": "databank per month",
+     "observed": "[{'uuid': UUID('45b3d0c4-e46b-4391-866b-9a4b1d4d7715'), 'product_id': 'P027-ef39fd', 'stock_config': UUID('ff204751-be61-47e8-8860-e9796ee18e1a'), 'term_start': datetime.date(2025, 11, 1), 'term_end': datetime.date(2025, 11, 30), 'sold_count': 1, 'used_count': 1, 'lost_count': 0, 'archived_count': 2, 'removed_count': 2, 'book_current': 1.0, 'current_items': 1, 'created_at': datetime.datetime(2026, 12, 26, 2, 1, 8, 623669, tzinfo=datetime.timezone.utc)}, {'uuid': UUID('b4f2e024-85b4-4bb5-b50d-a7a1b3135fb6'), 'product_id': 'P028-ef39fd', 'stock_config': UUID('f9c7843c-661f-4a1b-a762-09c83e4ee1f2",
+     "ok": true
+    },
+    {
+     "check": "archive only for audit_archive, logs unchanged",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-INV-06-02",
+   "title": "integrity failure (the mismatch is made directly in the test database)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "409, nothing changed",
+     "observed": "{'type': 'about:blank', 'status': 409, 'code': 'integrity_check_failed', 'title': 'The stock integrity check failed.', 'detail': 'The book stock differs from the items: P029-ef39fd (current 7, items 1).', 'traceId': '336621ee387fa5224d7a704e44278909'}",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

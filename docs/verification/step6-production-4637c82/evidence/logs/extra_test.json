@@ -1,0 +1,45 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "bd968e",
+ "results": [
+  {
+   "tc": "EXTRA-APPLY-CONCURRENT",
+   "title": "three concurrent migrate --apply run the DDL once",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "release 3 recorded once",
+     "observed": "[{'seq': 1, 'mode': 'init'}, {'seq': 2, 'mode': 'migrate'}, {'seq': 3, 'mode': 'migrate'}]",
+     "ok": true
+    },
+    {
+     "check": "exactly one process ran 3.sql",
+     "observed": "['migrate --apply: the database is at the latest release 3; nothing to apply.\\n', 'migrate --apply: the database is at the latest release 3; nothing to apply.\\n', 'migrate --apply: release 3 (5e87f409-440f-41b2-bc42-9c704a702f47) 3.sql\\nmigrate --apply: the database is at release 3.\\n']",
+     "ok": true
+    },
+    {
+     "check": "only departments and schema_history changed",
+     "observed": "{'items.departments', 'primitive_app.schema_history', 'physical'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "EXTRA-BACKUP",
+   "title": "the pg_dump taken before the update restores the Release 1 state",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "pg_restore",
+     "observed": "b''",
+     "ok": true
+    },
+    {
+     "check": "digest of every table, column and index equals the one before the update",
+     "observed": "set()",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "f9b2da",
+ "results": [
+  {
+   "tc": "TC-BA-04-03",
+   "title": "redeploy failure: not_null on a column with null rows",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "null rows exist",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('kana',)",
+     "observed": "migrate --apply: release 3 (745b6f61-da0b-4a08-91a0-dea225176d6a) 3.sql\nmigrate: failed: column \"kana\" of relation \"employees\" contains null values (SQLSTATE 23502)\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the plan (no data check) succeeds",
+     "observed": "0",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

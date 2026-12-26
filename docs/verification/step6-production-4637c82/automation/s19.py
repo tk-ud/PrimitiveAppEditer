@@ -1,0 +1,1 @@
+page.locator('.editor-group-container.active').get_by_text('Build / Export / Scaffold', exact=True).first.click(); time.sleep(6); print(status()); print(notifications()[:600]); shot('34-exported-release-2')

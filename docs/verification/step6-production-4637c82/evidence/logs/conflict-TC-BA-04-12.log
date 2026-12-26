@@ -1,0 +1,38 @@
+## start step6r5-api:r2: answers
+## migrate --plan (exit 1)
+migrate --plan: the database is at release 2; this Application needs release 3.
+--- release 3 (a8f20618-0f16-447b-8fb3-a66b4b9959dc) 3.sql sha256 5e4522db756615faae9848a9a5653dc7b7eebeab1de778d49f0fd6cbb55cb87c
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 2 snapshot a43355cc82c30c1002e16eee54fc5e49a04e3ca7dbdfac2f77bfb30acade12d1
+-- to snapshot bd00a4d4e6eb64bb2d2bcd683e59aa90d143eb48a92cbd17f0e1b0602595adba
+
+DO $pae_check$
+DECLARE violations bigint;
+BEGIN
+	SELECT COUNT(*) INTO violations FROM "items"."employees" WHERE "department" IS NOT NULL AND NOT ("department" = ANY (ARRAY['a', 'b']::TEXT[]));
+	IF violations > 0 THEN
+		RAISE EXCEPTION 'Schema Migration: %.% has % row(s) %', 'items.employees', 'department', violations, 'with a value outside the enum value set';
+	END IF;
+END
+$pae_check$;
+
+DO $pae_check$
+DECLARE violations bigint;
+BEGIN
+	SELECT COUNT(*) INTO violations FROM "items"."departments" WHERE "kind" IS NOT NULL AND NOT ("kind" = ANY (ARRAY['a', 'b']::TEXT[]));
+	IF violations > 0 THEN
+		RAISE EXCEPTION 'Schema Migration: %.% has % row(s) %', 'items.departments', 'kind', violations, 'with a value outside the enum value set';
+	END IF;
+END
+$pae_check$;
+The Application rejects this Migration; --apply will refuse. The database was not changed:
+  BusinessApp.BusinessModule: table 'employees' columns.runtime_kind: existing rows hold a value that is removed from the enum 'department_kind'
+
+## migrate --apply (exit 1)
+migrate: failed: the Application rejects this Migration; nothing was changed:
+  BusinessApp.BusinessModule: table 'employees' columns.runtime_kind: existing rows hold a value that is removed from the enum 'department_kind'
+
+## start step6r5-api:c12 (exit 1)
+Schema Version Check: the database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+
+## start step6r5-api:r2: answers

@@ -1,0 +1,8 @@
+exec(open('bind.py', encoding='utf-8').read())
+def bsave(): page.locator('.part.auxiliarybar [data-pae-marker="inspector.binding.save"]').first.click(); time.sleep(1.2)
+ctl('Target').select_option(label='Kana'); time.sleep(.3); ctl('value column').select_option(label='Name'); time.sleep(.3); bsave(); print(aux()[-200:])
+add_binding('Employee Text'); print(forms()); ctl('value').select_option(label='Column: Kana'); bsave(); print(aux()[-200:]); shot('20-employee-bindings')
+open_raw('Stock Config'); row_click('SEED-001'); add_binding('Stock Gauge'); print(forms()); ctl('value').select_option(label='Column: Current'); bsave(); print(aux()[-200:])
+view('App Debug'); page.locator('.part.sidebar').get_by_text('Debug Viewer', exact=True).last.click(); time.sleep(1.5); print(editor_text()[:900]); shot('21-debug-viewer')
+editor_click('editor.debug.preview.step'); print(editor_text()[:900], status()); shot('22-preview-step')
+open_raw('Employees'); print(editor_text()[:300])

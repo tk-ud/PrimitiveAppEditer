@@ -1,0 +1,9 @@
+{
+	"name": "set_kana",
+	"label": "Set Kana",
+	"executor": "Set",
+	"input": [{ "name": "value", "kind": "text" }],
+	"constructor": [],
+	"parameters": [],
+	"output": { "kind": "text" }
+}

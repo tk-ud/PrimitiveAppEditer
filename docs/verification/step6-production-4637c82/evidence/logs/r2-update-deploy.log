@@ -1,0 +1,258 @@
+## build
+ Image step6r5-api Building 
+ Image step6r5-ui Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.22kB 0.0s done
+#1 DONE 0.0s
+
+#2 [ui internal] load build definition from Dockerfile
+#2 transferring dockerfile: 424B done
+#2 DONE 0.0s
+
+#3 [ui internal] load metadata for docker.io/library/node:20.15-alpine
+#3 DONE 0.0s
+
+#4 [api internal] load build definition from Dockerfile
+#4 transferring dockerfile: 502B done
+#4 DONE 0.0s
+
+#5 [ui internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [api internal] load metadata for mcr.microsoft.com/dotnet/sdk:8.0
+#6 DONE 0.0s
+
+#7 [ui build 1/6] FROM docker.io/library/node:20.15-alpine
+#7 DONE 0.0s
+
+#8 [ui internal] load build context
+#8 transferring context: 306.89kB 0.0s done
+#8 DONE 0.0s
+
+#9 [ui build 2/6] WORKDIR /app
+#9 CACHED
+
+#10 [ui build 3/6] COPY package.json ./
+#10 CACHED
+
+#11 [ui build 4/6] RUN npm install
+#11 CACHED
+
+#12 [ui build 5/6] COPY . .
+#12 DONE 0.1s
+
+#13 [api internal] load metadata for mcr.microsoft.com/dotnet/aspnet:8.0
+#13 DONE 0.2s
+
+#14 [api internal] load .dockerignore
+#14 transferring context: 2B done
+#14 DONE 0.0s
+
+#15 [api stage-1 1/3] FROM mcr.microsoft.com/dotnet/aspnet:8.0@sha256:dccacae9e0e103b5d3ba5fbe442dd8d3316b990cd8f2ec9be0a0ec9db0c0e520
+#15 DONE 0.0s
+
+#16 [api build 1/5] FROM mcr.microsoft.com/dotnet/sdk:8.0
+#16 DONE 0.0s
+
+#17 [api internal] load build context
+#17 transferring context: 244.76kB 0.0s done
+#17 DONE 0.1s
+
+#18 [api build 2/5] WORKDIR /src
+#18 CACHED
+
+#19 [api build 3/5] COPY application.definition.json ./
+#19 DONE 0.0s
+
+#20 [api build 4/5] COPY api/ api/
+#20 DONE 0.1s
+
+#21 [ui build 6/6] RUN npm run build
+#21 0.387 
+#21 0.387 > build
+#21 0.387 > next build
+#21 0.387 
+#21 1.222 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#21 1.222 This information is used to shape Next.js' roadmap and prioritize features.
+#21 1.222 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#21 1.222 https://nextjs.org/telemetry
+#21 1.222 
+#21 1.306   ▲ Next.js 14.2.5
+#21 1.306 
+#21 1.412    Creating an optimized production build ...
+#21 ...
+
+#22 [api build 5/5] RUN dotnet publish api/PrimitiveApplication.Api.csproj -c Release -o /app/publish
+#22 1.077   Determining projects to restore...
+#22 5.147   Restored /src/api/PrimitiveApplication.Api.csproj (in 3.59 sec).
+#22 10.18   PrimitiveApplication.Api -> /src/api/bin/Release/net8.0/PrimitiveApplication.Api.dll
+#22 10.25   PrimitiveApplication.Api -> /app/publish/
+#22 DONE 10.4s
+
+#21 [ui build 6/6] RUN npm run build
+#21 ...
+
+#23 [api stage-1 2/3] WORKDIR /app
+#23 CACHED
+
+#24 [api stage-1 3/3] COPY --from=build /app/publish ./
+#24 DONE 0.1s
+
+#25 [api] exporting to image
+#25 exporting layers
+#25 exporting layers 0.1s done
+#25 writing image sha256:3cac5631ce51f5b1735064d95d67ef8f20ecafc034afa31ab1da05d93c76827d done
+#25 naming to docker.io/library/step6r5-api done
+#25 DONE 0.1s
+
+#26 [api] resolving provenance for metadata file
+#26 DONE 0.0s
+
+#21 [ui build 6/6] RUN npm run build
+#21 18.66  ✓ Compiled successfully
+#21 18.66    Linting and checking validity of types ...
+#21 18.95 
+#21 18.95    We detected TypeScript in your project and reconfigured your tsconfig.json file for you. Strict-mode is set to false by default.
+#21 18.95    The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+#21 18.95 
+#21 18.95    	- allowJs was set to true
+#21 18.95    	- include was updated to add '.next/types/**/*.ts'
+#21 18.95 
+#21 24.07    Collecting page data ...
+#21 25.27    Generating static pages (0/17) ...
+#21 25.73    Generating static pages (4/17) 
+#21 25.74    Generating static pages (8/17) 
+#21 25.85    Generating static pages (12/17) 
+#21 25.89  ✓ Generating static pages (17/17)
+#21 26.12    Finalizing page optimization ...
+#21 26.12    Collecting build traces ...
+#21 30.96 
+#21 30.97 Route (app)                              Size     First Load JS
+#21 30.97 ┌ ○ /                                    28.6 kB         116 kB
+#21 30.97 ├ ○ /_not-found                          871 B            88 kB
+#21 30.97 ├ ○ /admin/registry                      11.8 kB         183 kB
+#21 30.97 ├ ○ /admin/users                         6.2 kB          177 kB
+#21 30.97 ├ ○ /aggregate                           3.45 kB         174 kB
+#21 30.97 ├ ○ /auth                                3.11 kB         156 kB
+#21 30.97 ├ ○ /calendar                            3.2 kB          169 kB
+#21 30.97 ├ ○ /dashboard                           40.3 kB         206 kB
+#21 30.97 ├ ○ /details                             4.29 kB         170 kB
+#21 30.97 ├ ○ /inventory                           7.99 kB         183 kB
+#21 30.97 ├ ○ /inventory/product                   7.68 kB         176 kB
+#21 30.97 ├ ○ /inventory/verifications             6.31 kB         174 kB
+#21 30.97 ├ ○ /notifications                       3.22 kB         186 kB
+#21 30.97 ├ ○ /search                              9.71 kB         178 kB
+#21 30.97 └ ○ /todo                                1.86 kB         171 kB
+#21 30.97 + First Load JS shared by all            87.1 kB
+#21 30.97   ├ chunks/23-a2c60d6543daa16e.js        31.5 kB
+#21 30.97   ├ chunks/fd9d1056-d32ffbfb8be5b785.js  53.6 kB
+#21 30.97   └ other shared chunks (total)          1.96 kB
+#21 30.97 
+#21 30.97 
+#21 30.97 ƒ Middleware                             27 kB
+#21 30.97 
+#21 30.97 ○  (Static)  prerendered as static content
+#21 30.97 
+#21 DONE 31.4s
+
+#9 [ui build 2/6] WORKDIR /app
+#9 CACHED
+
+#27 [ui stage-1 3/3] COPY --from=build /app ./
+#27 DONE 6.3s
+
+#28 [ui] exporting to image
+#28 exporting layers
+#28 exporting layers 5.7s done
+#28 writing image sha256:02d40fee77dfb0f75fa45be8d4f93badb0fc95eaf334afd40b1e4e9044fcfc09 done
+#28 naming to docker.io/library/step6r5-ui done
+#28 DONE 5.7s
+
+#29 [ui] resolving provenance for metadata file
+#29 DONE 0.0s
+ Image step6r5-api Built 
+ Image step6r5-ui Built 
+
+real	0m48.017s
+user	0m0.015s
+sys	0m0.091s
+## stop, snapshot, backup
+ Container step6r5-ui-1 Stopping 
+ Container step6r5-ui-1 Stopped 
+ Container step6r5-api-1 Stopping 
+ Container step6r5-api-1 Stopped 
+1986 rows 5013e43444894389 049d0e7bab506801
+CREATE DATABASE
+-rw-r--r-- 1 <user> 197609 257065 Dec 26 11:04 deploy/secrets/backup-r1.dump
+## 0: the new API refuses to start before the migration
+ Container step6r5-database-1 Running 
+ Container step6r5-api-1 Recreate 
+ Container step6r5-api-1 Recreated 
+ Container step6r5-database-1 Waiting 
+ Container step6r5-database-1 Healthy 
+ Container step6r5-api-1 Starting 
+ Container step6r5-api-1 Started 
+Schema Version Check: the database is at release 1; this Application needs release 2. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+exit 1 running false
+ Container step6r5-api-1 Stopping 
+ Container step6r5-api-1 Stopped 
+## plan
+ Container step6r5-database-1 Running 
+ Container step6r5-database-1 Waiting 
+ Container step6r5-database-1 Healthy 
+ Container step6r5-api-run-7e596ca55de8 Creating 
+ Container step6r5-api-run-7e596ca55de8 Created 
+migrate --plan: the database is at release 1; this Application needs release 2.
+--- release 2 (b52158ab-d59a-4421-903d-c57fcc2da80e) 2.sql sha256 7d43470fbce01662b47182e5f578dd2d5a65adb6205517306c54c5c65263957e
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 1 snapshot 687171e8bc099ba607dd0ec3af3cd6521ad397851832b55d968d8ce8a68a5cc6
+-- to snapshot a43355cc82c30c1002e16eee54fc5e49a04e3ca7dbdfac2f77bfb30acade12d1
+
+CREATE TABLE "items"."departments" (
+	"uuid" UUID NOT NULL,
+	"name" TEXT NOT NULL,
+	"kind" TEXT
+);
+
+ALTER TABLE "items"."departments" ADD CONSTRAINT "pk_f6d02516abf14f8692048d61f33a8732" PRIMARY KEY ("uuid");
+
+ALTER TABLE "items"."departments" ADD CONSTRAINT "uq_63ickfvl6fhyneqervq7gouhgisjzqefq7juquuqg6gehvpjpsqa" UNIQUE ("name");
+
+CREATE INDEX "idx_63ickfvl6fhyneqervq7gouhgisjzqefq7juquuqg6gehvpjpsqa" ON "items"."departments" ("name");
+
+ALTER TABLE "items"."employees" ADD COLUMN "department" TEXT;
+The database was not changed. Back up the database (e.g. pg_dump), then run 'migrate --apply'.
+exit 0
+1986 rows 5013e43444894389 049d0e7bab506801
+plan changed nothing
+## apply
+ Container step6r5-database-1 Running 
+ Container step6r5-database-1 Waiting 
+ Container step6r5-database-1 Healthy 
+ Container step6r5-api-run-505e00102f53 Creating 
+ Container step6r5-api-run-505e00102f53 Created 
+migrate --apply: release 2 (b52158ab-d59a-4421-903d-c57fcc2da80e) 2.sql
+migrate --apply: the database is at release 2.
+exit 0
+1987 rows b9d8fd51ebd8fdf6 b32d6f927b77bfe7
+## apply again
+ Container step6r5-database-1 Running 
+ Container step6r5-database-1 Waiting 
+ Container step6r5-database-1 Healthy 
+ Container step6r5-api-run-739094084b99 Creating 
+ Container step6r5-api-run-739094084b99 Created 
+migrate --apply: the database is at the latest release 2; nothing to apply.
+exit 0
+1987 rows b9d8fd51ebd8fdf6 b32d6f927b77bfe7
+second apply changed nothing
+## up
+ Container step6r5-database-1 Running 
+ Container step6r5-ui-1 Recreate 
+ Container step6r5-ui-1 Recreated 
+ Container step6r5-database-1 Waiting 
+ Container step6r5-database-1 Healthy 
+ Container step6r5-api-1 Starting 
+ Container step6r5-api-1 Started 
+ Container step6r5-ui-1 Starting 
+ Container step6r5-ui-1 Started 
