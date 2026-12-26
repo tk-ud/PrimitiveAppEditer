@@ -6869,8 +6869,14 @@ section:
               - "§19 Execution Context"
         depends_on:
           - "editor.binding-create-execution-context"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "browser/primitiveAppEditorInspectorBinding.ts appendExecutionContextOptions (shared by the creation form and the component of an existing Function Binding): the checkbox and the label of each option are wrapped in one item (.pae-execution-context); the label association, UI Markers, Item Identity and change handling are unchanged"
+          - "browser/media/primitiveAppEditor.css: the item does not shrink or break inside (flex: none, white-space: nowrap); the group wraps between items. The gap between options is 12px, the gap between a checkbox and its label stays 6px"
+          - "Tests: test/browser/primitiveAppEditorInspectorBinding.test.ts with the Editor stylesheet loaded, for both forms: checkbox and label measured on the same line at a wide width, at the width where the previous layout separated the backend checkbox from its label, at a width with room for one option per line, and at every 1px step from there to 100px above the finding width; label click, focusable checkbox and activation, INSERT / UPDATE payload. With the previous product code the test fails at the finding width (backend checkbox and label on different lines)"
+          - "Keyboard: the unit test uses focus and activation only, because a test script cannot send trusted keys; Space and Tab were checked once with real key input in Chromium on a static page with the same markup and the Editor stylesheet (not an automated test in the repository)"
+          - "Verification: Chromium test/browser 79 passing; Node 24.18.0 test/node 476 passing and test/common 684 passing, 0 failing; eslint, hygiene and the operation manual check reported no error; tsc reports no error in primitiveAppEditor (370 errors in other sources because the local container has no Electron types; left to CI)"
+          - "Not checked in a running Workbench. No earlier producer bundle needed an integration fix"
         remaining: []
 
       - id: "tooling.gui-maps-step6-production-4637c82"

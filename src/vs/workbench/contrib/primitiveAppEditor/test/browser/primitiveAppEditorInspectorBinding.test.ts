@@ -4,7 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { mainWindow } from '../../../../../base/browser/window.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import '../../browser/media/primitiveAppEditor.css';
 import {
 	INSPECTOR_ACTION_DELETE_MARKER, INSPECTOR_ACTION_SAVE_MARKER, INSPECTOR_BINDING_ADD_MARKER, INSPECTOR_BINDING_CANDIDATE_MARKER,
 	INSPECTOR_BINDING_CONTEXT_MARKER, INSPECTOR_BINDING_CONTEXTS_MARKER, INSPECTOR_BINDING_DELETE_MARKER, INSPECTOR_BINDING_MARKER, INSPECTOR_BINDING_SAVE_MARKER, INSPECTOR_FUNCTION_BINDING_CONSTRUCTOR_MARKER,
@@ -564,5 +566,85 @@ suite('PrimitiveAppEditor Inspector shell and Binding Section', () => {
 		open(`renderer:${REND}`);
 		assert.deepStrictEqual([group(), save().disabled], [null, false]);
 		view.model.dispose();
+	});
+
+	test('Execution Context options are units in both forms: a narrow Inspector wraps whole options, label click / keyboard activation / Save are unchanged (editor.execution-context-option-layout)', async () => {
+		const view = createView();
+		view.container.classList.add('pae-inspector');
+		document.body.appendChild(view.container);
+		try {
+			const checkLayout = (groupMarker: string, optionMarker: string) => {
+				const group = view.marker(groupMarker)!;
+				const boxes = view.all(optionMarker) as HTMLInputElement[];
+				assert.deepStrictEqual(boxes.map(box => box.getAttribute('data-pae-item')), ['frontend', 'backend']);
+				const labels = boxes.map(box => box.labels![0]);
+				/** Per option: the lines of its checkbox and its label, as the vertical center. */
+				const lines = (width: number) => {
+					group.style.width = `${width}px`;
+					return boxes.map((box, index) => [box, labels[index]].map(element => {
+						const { top, height } = element.getBoundingClientRect();
+						return top + height / 2;
+					}));
+				};
+				const isUnit = (width: number) => {
+					const measured = lines(width);
+					for (const [index, [box, label]] of measured.entries()) {
+						assert.ok(Math.abs(box - label) < 5, `${groupMarker} ${labels[index].textContent} at ${width}px: checkbox ${box}, label ${label}`);
+						assert.strictEqual(labels[index].getClientRects().length, 1);
+						assert.ok(boxes[index].getBoundingClientRect().right <= labels[index].getBoundingClientRect().left, 'the label follows its checkbox');
+					}
+					return measured[1][0] - measured[0][0] > 5; // backend is below frontend
+				};
+
+				// Wide: both options on one line
+				const wide = 1000;
+				assert.strictEqual(mainWindow.getComputedStyle(group).display, 'flex', 'the Editor stylesheet is loaded');
+				assert.strictEqual(isUnit(wide), false);
+				// The finding: the line has room for the backend checkbox, not for its label -> the whole option wraps
+				const left = group.getBoundingClientRect().left;
+				const backend = labels[1].getBoundingClientRect();
+				const finding = Math.round((backend.left + backend.right) / 2 - left);
+				const narrowest = Math.ceil(Math.max(...boxes.map((box, index) => labels[index].getBoundingClientRect().right - box.getBoundingClientRect().left)));
+				assert.strictEqual(isUnit(finding), true);
+				// Room for one option per line, and every width in between
+				assert.strictEqual(isUnit(narrowest), true);
+				for (let width = narrowest; width <= finding + 100; width++) {
+					isUnit(width);
+				}
+				group.style.width = '';
+			};
+			/** A label click selects the option; the checkbox is a focusable native Control that toggles by activation (Space). */
+			const checkOperation = (optionMarker: string) => {
+				const box = (value: string) => view.marker<HTMLInputElement>(optionMarker, value)!;
+				box('backend').labels![0].click();
+				assert.deepStrictEqual([box('frontend').checked, box('backend').checked], [false, true]);
+				box('frontend').focus();
+				assert.deepStrictEqual([document.activeElement === box('frontend'), box('frontend').tabIndex, box('frontend').disabled], [true, 0, false]);
+				box('frontend').click();
+				assert.deepStrictEqual([box('frontend').checked, box('backend').checked], [true, true]);
+			};
+
+			// Creation form
+			await view.show(ROW, PLAYER);
+			view.marker<HTMLButtonElement>(INSPECTOR_BINDING_ADD_MARKER)!.click();
+			view.choose(view.marker<HTMLSelectElement>(INSPECTOR_BINDING_CANDIDATE_MARKER)!, `function:${FN}`);
+			checkLayout(INSPECTOR_BINDING_CONTEXTS_MARKER, INSPECTOR_BINDING_CONTEXT_MARKER);
+			checkOperation(INSPECTOR_BINDING_CONTEXT_MARKER);
+			view.marker<HTMLButtonElement>(INSPECTOR_BINDING_SAVE_MARKER)!.click();
+			await view.settle();
+			assert.deepStrictEqual(view.project.functionBindings().map(entry => entry.execution), [{ kind: 'tick', contexts: ['frontend', 'backend'] }]);
+
+			// Component of an existing Function Binding (created unspecified)
+			const bindingUuid = await view.model.insertFunctionBinding({ functionUuid: FN, columnUuid: FATIGUE, inputs: { x: { source: 'time' } } });
+			await view.show(bindingUuid);
+			checkLayout(INSPECTOR_FUNCTION_BINDING_CONTEXTS_MARKER, INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER);
+			checkOperation(INSPECTOR_FUNCTION_BINDING_CONTEXT_MARKER);
+			view.marker<HTMLButtonElement>(INSPECTOR_ACTION_SAVE_MARKER)!.click();
+			await view.settle();
+			assert.deepStrictEqual(view.project.requests.filter(r => r.operation === 'update').map(r => r.request.payload), [{ execution: { contexts: ['frontend', 'backend'] } }]);
+		} finally {
+			view.container.remove();
+			view.model.dispose();
+		}
 	});
 });
