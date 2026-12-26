@@ -2092,6 +2092,20 @@ designed:
     markers_as_implemented: []
     operation_note: "file の作成は Code OSS Explorer の New File、Declaration の入力は1回の input event。同じ保存で再Scanが複数回走ることがあるため、拒否の警告は1件以上で照合する"
 
+  # --- GUI Verification Cycle step 7 (Step 6 再検証 4637c82、Issue #410) の Bundle。designed_pending_step6_production_4637c82から移動 (tooling.gui-maps-step6-production-4637c82) ---
+  - id: "cp.inspector.registry-save-rejection-target"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-save-rejection-target", "editor.inspector-inline-validation"]
+    spec: "Editor UI.md §6 Registry Save Rejection Target / Inline Validation、App Editer.md §6 Transaction"
+    fixture: "null-target-overwrite-project"
+    steps:
+      - "Registry の Table 'Employee' の列 'Kana' を選択 -> 'Not null' を有効にして Save -> 'Not null' の Inline Message に 'Employee · Alice · Kana' が表示され、未保存の draft であることが示される"
+      - "Table 'Employee' の Data Grid -> 行 'Alice' の 'Kana' は空のまま (Raw Data は不変)"
+      - "列 'Kana' を再選択 -> 'Not null' は無効、Inline Message なし (Registry は不変、draft は Selection 変更で破棄)"
+    markers_to_add: []
+    markers_as_implemented: []
+    operation_note: "draft は inspector.property の data-pae-draft = unsaved | rejected で観測する。Checkbox の選択は :checked の件数で観測する (cp.inspector.function-binding-constructorと同じ)。再選択は Table 'Employee' を選択してから行い、Selection の変更を確定させる"
+
 ```
 
 ```text
@@ -2185,18 +2199,10 @@ GUI Verification Cycle step 7 (Step 6 再検証 main 4637c82、Issue #410) で�
 
 GUI検証対象外 (単体 / 統合 / browserテストの責務): 行の表示名が重なる場合の位置の補足、解決できない対象、Enum・unique・kind変更のreject、文言にPhysical名とUUIDを含まないことの網羅。Execution Contextの選択肢の折り返し (Editor UI.md §11 Layout) は§9 Expectationが位置・寸法の種別を持たないため、browserテストで狭幅・広幅の配置を実測する。選択操作の回帰は既存の cp.inspector.binding-create-context / cp.inspector.function-binding-constructor が、期待を変更せずに確認する。
 
+tooling.gui-maps-step6-production-4637c82 で1件のGUI Map YAMLを作成し、「設計済み (designed)」blockへ移した (tests/test_designed_maps.py の designed 件数 43)。既存のGUI Mapは変更していない (対象Bundleは既存Mapの操作と期待を変えない)。
+
 ```yaml
-designed_pending_step6_production_4637c82:
-  - id: "cp.inspector.registry-save-rejection-target"
-    writes: "working-directory"
-    bundles: ["planned:editor.registry-save-rejection-target", "editor.inspector-inline-validation"]
-    spec: "Editor UI.md §6 Registry Save Rejection Target / Inline Validation、App Editer.md §6 Transaction"
-    fixture: "null-target-overwrite-project"
-    steps:
-      - "Registry の Table 'Employee' の列 'Kana' を選択 -> 'Not null' を有効にして Save -> 'Not null' の Inline Message に 'Employee · Alice · Kana' が表示され、未保存の draft であることが示される"
-      - "Table 'Employee' の Data Grid -> 行 'Alice' の 'Kana' は空のまま (Raw Data は不変)"
-      - "列 'Kana' を再選択 -> 'Not null' は無効、Inline Message なし (Registry は不変、draft は Selection 変更で破棄)"
-    markers_to_add: []
+designed_pending_step6_production_4637c82: []
 ```
 
 ### 設計済み・GUI Map未作成 (designed_pending, Issue #413)

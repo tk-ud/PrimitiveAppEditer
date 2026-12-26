@@ -94,6 +94,11 @@ STEP6_PRODUCTION_04EA8EE_CHECKPOINTS = (
 )
 
 
+STEP6_PRODUCTION_4637C82_CHECKPOINTS = (
+	"cp.inspector.registry-save-rejection-target",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -131,6 +136,11 @@ def designed_pending_step6_production_checkpoints() -> list[dict]:
 def designed_pending_step6_production_04ea8ee_checkpoints() -> list[dict]:
 	"""The `designed_pending_step6_production_04ea8ee:` block (Issue #399 Checkpoints, tooling.gui-maps-step6-production-04ea8ee)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 04ea8ee)", "designed_pending_step6_production_04ea8ee")
+
+
+def designed_pending_step6_production_4637c82_checkpoints() -> list[dict]:
+	"""The `designed_pending_step6_production_4637c82:` block (Issue #410 Checkpoints, tooling.gui-maps-step6-production-4637c82)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 4637c82)", "designed_pending_step6_production_4637c82")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -182,8 +192,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 42)
-		self.assertEqual(len({d["id"] for d in self.designed}), 42)
+		self.assertEqual(len(self.designed), 43)
+		self.assertEqual(len({d["id"] for d in self.designed}), 43)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -239,6 +249,34 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			with self.subTest(checkpoint=checkpoint_id):
 				self.assertIn(checkpoint_id, ids)
 				self.load(checkpoint_id)
+
+	def test_step6_production_4637c82_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-step6-production-4637c82: the Issue #410 Checkpoint is designed (with a GUI Map) and none stays pending."""
+		self.assertEqual(designed_pending_step6_production_4637c82_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in STEP6_PRODUCTION_4637C82_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_registry_save_rejection_names_its_target_and_changes_nothing(self):
+		"""Editor UI.md §6 Registry Save Rejection Target: the message names Table · Row · Column, the value stays a rejected
+		draft; Raw Data and Registry are unchanged and the reselected column has neither the draft nor the message."""
+		gm = self.load("cp.inspector.registry-save-rejection-target")
+		steps = {s["id"]: s for s in gm.steps}
+		not_null = {"identity": "{{ inputs.prop_not_null }}"}
+		self.assertEqual([s["id"] for s in gm.steps if s.get("target") == "inspector.save"], ["s05"])
+		self.assertEqual(gm.inputs["rejection_target"], f"{gm.inputs['employee_label']} · {gm.inputs['raw_row']} · {gm.inputs['kana_label']}")
+		for name in ("rejection_target", "rejection_cause", "draft_notice"):
+			self.assertIn({"assert": "text_contains", "target": "property.message", "item": not_null, "value": f"{{{{ inputs.{name} }}}}"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "attribute", "target": "property", "item": not_null, "name": "data-pae-draft", "op": "equals", "value": "rejected"}, steps["s05"]["expect"])
+		self.assertIn({"assert": "text_equals", "target": "grid.row", "item": {"identity": "{{ inputs.employee_row }}"}, "value": "{{ inputs.raw_row }}"}, steps["s07"]["expect"])
+		self.assertIn({"assert": "absent", "target": "property.message"}, steps["s10"]["expect"])
+		self.assertIn({"assert": "attribute", "target": "property", "item": not_null, "name": "data-pae-draft", "op": "absent"}, steps["s10"]["expect"])
+		for step_id, checked in (("s03", 0), ("s05", 1), ("s10", 0)):
+			self.assertIn({"assert": "count", "target": "property.control.checked", "item": not_null, "op": "eq", "value": checked}, steps[step_id]["expect"])
+		for step_id in ("s05", "s10"):
+			self.assertIn({"assert": "text_equals", "target": "registry.column.kind", "item": {"identity": "{{ inputs.col_kana }}"}, "value": "{{ inputs.kana_kind }}"}, steps[step_id]["expect"])
 
 	def test_null_target_overwrite_commits_the_values_and_keeps_raw_data(self):
 		"""App Editer.md §21 Null Base State: one Preview Step commits the three overwritten values; the Raw Data row stays empty."""

@@ -1,0 +1,195 @@
+# Checkpoint: a Registry definition Save rejected by existing Raw Data names the Table / Row / Column that caused it and keeps
+# the edited value as an unsaved draft; Raw Data and Registry are unchanged (Editor UI.md §6 Registry Save Rejection Target /
+# Inline Validation, App Editer.md §6 Transaction; GUI Debug Tool.md §17 designed cp.inspector.registry-save-rejection-target).
+# Fixture null-target-overwrite-project: table employee (label 'Employee': name text not_null / kana text / score double /
+# active bool) with one row that sets only name = 'Alice', so 'Not null' of 'Kana' is rejected by that row. UUIDs are
+# transcribed from gui-fixtures/fixtures.ts `N` (fixture.manifest.json).
+# The Save under test is rolled back, but it is a write operation on project.sqlite: a write Checkpoint on its own copy.
+# Notes on the implemented UI:
+#   - Registry definition properties carry the fixed Registry field key as Item Identity (registryDefinitionProperty.ts):
+#     not_null.
+#   - The rejection is shown at once and its names are read afterwards (common/inspector.ts save); the expectations are
+#     about the message with the names.
+#   - The Row is shown by its first non-empty text property ('Alice'), as in the Bottom Panel Output.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.inspector.registry-save-rejection-target"
+    title: "A definition Save rejected by existing Raw Data names its Table, Row and Column and keeps the draft"
+    writes: "working-directory"
+    bundles:
+      - "editor.registry-save-rejection-target"
+      - "editor.inspector-inline-validation"
+    condition:
+      require:
+        - { bundle: "editor.registry-save-rejection-target", status: ["implemented"] }
+        - { bundle: "editor.inspector-inline-validation", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:null-target-overwrite-project (disposable Per-Checkpoint copy; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+    auxiliarybar: { kind: "part", value: "workbench.parts.auxiliarybar" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+    view.data: { kind: "view", value: "workbench.view.primitiveAppEditor.data", within: "sidebar" }
+    node.data: { kind: "marker", value: "sidebar.node", within: "view.data" }
+
+    # Registry Editor Tab (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.column: { kind: "marker", value: "editor.registry.column", within: "surface.registry" }
+    registry.column.kind: { kind: "marker", value: "editor.registry.column.kind", within: "surface.registry" }
+
+    grid: { kind: "marker", value: "editor.grid", within: "editor" }
+    grid.row: { kind: "marker", value: "editor.grid.row", within: "grid" }
+
+    inspector: { kind: "marker", value: "inspector.root", within: "auxiliarybar" }
+    inspector.header: { kind: "marker", value: "inspector.header", within: "inspector" }
+    inspector.save: { kind: "marker", value: "inspector.action.save", within: "inspector" }
+    property: { kind: "marker", value: "inspector.property", within: "inspector" }
+    property.control: { kind: "marker", value: "inspector.property.control", within: "inspector" }
+    property.message: { kind: "marker", value: "inspector.property.message", within: "inspector" }
+    property.control.checked:
+      kind: "css"
+      value: "[data-pae-marker=\"inspector.property.control\"]:checked"
+      within: "inspector"
+      justification: >-
+        The selection of a definition property checkbox is the DOM `checked` property (no attribute) and no §9 Expectation
+        kind reads it; `:checked` on its Marker (+ item = property key) observes it without a positional selector.
+
+  inputs:
+    employee_table: "00000000-0000-4000-8000-000000001100"  # manifest tables.employee.uuid
+    employee_label: "Employee"
+    col_kana: "00000000-0000-4000-8000-000000001102"        # manifest tables.employee.columns.kana
+    kana_label: "Kana"
+    kana_kind: "text"                                       # 'text · not null' if the rejected change were stored
+    employee_row: "00000000-0000-4000-8000-000000001110"    # manifest tables.employee.rows[0]
+    raw_row: "Alice"
+    prop_not_null: "not_null"
+    rejection_target: "Employee · Alice · Kana"
+    rejection_cause: "null does not satisfy 'Not null'"
+    draft_notice: "The edited value is kept as an unsaved draft."
+
+  steps:
+    # --- Designed step 1: column 'Kana' -> 'Not null' on -> Save -> Inline Message with the target, unsaved draft ---
+    - id: "s01"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    - id: "s02"
+      title: "Open the Registry Editor tab of Table 'Employee'"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.employee_table }}", text: "{{ inputs.employee_label }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "registry.column", op: "eq", value: 4 }
+    - id: "s03"
+      title: "Select column 'Kana': 'Not null' is off without an Inline Message"
+      action: "click"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_kana }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.kana_label }}" }
+        - { assert: "visible", target: "property.control", item: { identity: "{{ inputs.prop_not_null }}" } }
+        - { assert: "count", target: "property.control.checked", item: { identity: "{{ inputs.prop_not_null }}" }, op: "eq", value: 0 }
+        - { assert: "absent", target: "property.message" }
+        - { assert: "disabled", target: "inspector.save" }
+    - id: "s04"
+      title: "Turn 'Not null' on: an unsaved Edit Value that can be saved"
+      action: "click"
+      target: "property.control"
+      item: { identity: "{{ inputs.prop_not_null }}" }
+      expect:
+        - { assert: "count", target: "property.control.checked", item: { identity: "{{ inputs.prop_not_null }}" }, op: "eq", value: 1 }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_not_null }}" }, name: "data-pae-draft", op: "equals", value: "unsaved" }
+        - { assert: "absent", target: "property.message" }
+        - { assert: "enabled", target: "inspector.save" }
+    - id: "s05"
+      title: "Save is rejected: the Inline Message names 'Employee · Alice · Kana' and 'Not null' stays an unsaved draft"
+      action: "click"
+      target: "inspector.save"
+      expect:
+        - { assert: "text_contains", target: "property.message", item: { identity: "{{ inputs.prop_not_null }}" }, value: "{{ inputs.rejection_target }}" }
+        - { assert: "text_contains", target: "property.message", item: { identity: "{{ inputs.prop_not_null }}" }, value: "{{ inputs.rejection_cause }}" }
+        - { assert: "text_contains", target: "property.message", item: { identity: "{{ inputs.prop_not_null }}" }, value: "{{ inputs.draft_notice }}" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_not_null }}" }, name: "data-pae-draft", op: "equals", value: "rejected" }
+        - { assert: "count", target: "property.control.checked", item: { identity: "{{ inputs.prop_not_null }}" }, op: "eq", value: 1 }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_equals", target: "registry.column.kind", item: { identity: "{{ inputs.col_kana }}" }, value: "{{ inputs.kana_kind }}" }
+      report:
+        summary: "The Inline Message of a definition Save rejected by Raw Data does not name its Table, Row and Column, or the draft is lost"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.registry-save-rejection-target"]
+
+    # --- Designed step 2: Raw Data is unchanged ---
+    - id: "s06"
+      title: "Open the Data view"
+      action: "command"
+      value: "View: Show Data"
+      expect:
+        - { assert: "visible", target: "view.data" }
+    # The row text is exactly 'Alice': the cells of the null columns ('Kana' included) are empty.
+    - id: "s07"
+      title: "Raw Data 'Employee' is unchanged: 'Kana' of row 'Alice' is still empty"
+      action: "click"
+      target: "node.data"
+      item: { identity: "{{ inputs.employee_table }}", text: "{{ inputs.employee_label }}" }
+      expect:
+        - { assert: "visible", target: "grid" }
+        - { assert: "count", target: "grid.row", op: "eq", value: 1 }
+        - { assert: "text_equals", target: "grid.row", item: { identity: "{{ inputs.employee_row }}" }, value: "{{ inputs.raw_row }}" }
+      report:
+        summary: "The rejected definition Save changed the Raw Data"
+        category: "registry-transaction"
+        suspected_bundles: ["editor.registry-save-rejection-target"]
+
+    # --- Designed step 3: the Registry is unchanged and the draft was discarded with the Selection ---
+    - id: "s08"
+      title: "Open the Registry view"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+    - id: "s09"
+      title: "Select Table 'Employee': the Selection is no longer column 'Kana'"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.employee_table }}", text: "{{ inputs.employee_label }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.employee_label }}" }
+    - id: "s10"
+      title: "Reselect column 'Kana': 'Not null' is off, without an Inline Message or a draft"
+      action: "click"
+      target: "registry.column"
+      item: { identity: "{{ inputs.col_kana }}" }
+      expect:
+        - { assert: "text_equals", target: "inspector.header", value: "{{ inputs.kana_label }}" }
+        - { assert: "visible", target: "property.control", item: { identity: "{{ inputs.prop_not_null }}" } }
+        - { assert: "count", target: "property.control.checked", item: { identity: "{{ inputs.prop_not_null }}" }, op: "eq", value: 0 }
+        - { assert: "absent", target: "property.message" }
+        - { assert: "attribute", target: "property", item: { identity: "{{ inputs.prop_not_null }}" }, name: "data-pae-draft", op: "absent" }
+        - { assert: "disabled", target: "inspector.save" }
+        - { assert: "text_equals", target: "registry.column.kind", item: { identity: "{{ inputs.col_kana }}" }, value: "{{ inputs.kana_kind }}" }
+      report:
+        summary: "The rejected 'Not null' is stored, or its draft / Inline Message outlives the Selection"
+        category: "inspector-validation"
+        suspected_bundles: ["editor.registry-save-rejection-target", "editor.inspector-inline-validation"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Registry definition Save rejection target check failed"
+    category: "inspector"
+    suspected_bundles: ["editor.registry-save-rejection-target", "editor.inspector-inline-validation"]
