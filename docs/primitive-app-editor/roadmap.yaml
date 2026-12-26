@@ -6904,6 +6904,70 @@ section:
         evidence: []
         remaining: []
 
+  - name: "Registry Editor Enum Value Rejection (Issue #413)"
+    # Issue #413 (PR #412 audit, non-blocking separate point). Added by design_change (Editor UI.md §6 / §9).
+    # Usability fix within the existing contracts only (../../README.md GUI Verification Cycle owner_decision_boundary).
+    bundle:
+      - id: "editor.registry-editor-enum-value-rejection"
+        title: "Rejected Enum value operation in the Registry Editor Tab (Editor UI.md §6 Registry Save Rejection Target, §9 Enum): when the Registry Service rejects adding, removing or moving a value, an Inline Message next to the value list (marker editor.registry.enum-values.message, data-pae-state valid / invalid) says the change was not saved and why; a rejection by existing Raw Data names Table, Row, Column, value and Enum with the rules and resolution of editor.registry-save-rejection-target (reused, not duplicated); any other rejection has a user-facing reason; no UUID and no physical table name, also in the Bottom Panel Diagnostics, which is never the only place; the value list stays as stored and no unsaved draft is claimed; the rejection is visible while the names are read and a late name never overwrites the result of a later operation; the next successful value operation or a re-render after a Registry / Raw Data change clears it. Registry Service validation / reject decision, error type and message, migration, rollback, the Inspector message, the Relation join message, column operations and definition Delete unchanged. Tests: unit (message lifetime, failed name lookup, late name, non Raw Data rejection), integration on project.sqlite (removing a value in use by an enum column and by an array of enum: message, Registry / Raw Data unchanged; unused value removed), browser (Inline Message next to the list, state, Diagnostics wording, cleared after success), regression of the Relation join message"
+        reference:
+          - source: "./Editor UI.md"
+            role: "implementation"
+            sections:
+              - "§6 Registry Save Rejection Target"
+              - "§9 Registry Definition Creation"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§6 Inline Validation"
+              - "§6 Structural / Property Responsibility"
+              - "§14 Bottom Panel Output"
+              - "§19 UI Marker Regulation"
+              - "§19 Item Identity"
+          - source: "./App Editer.md"
+            role: "boundary"
+            sections:
+              - "§6 Transaction"
+              - "§7 UUID Identity"
+              - "§39 Registry Editor Tab"
+        depends_on:
+          - "editor.registry-save-rejection-target"
+          - "editor.registry-editor-enum-value-display"
+          - "editor.registry-editor-relation-inline-validation"
+        status: "not started"
+        evidence: []
+        remaining: []
+
+      - id: "tooling.gui-maps-registry-editor-enum-value-rejection"
+        title: "GUI Map YAML for the Issue #413 designed_pending Checkpoint (GUI Debug Tool.md §17): cp.registry.enum-value-rejection on the existing Fixture seeded-project, moved into the §17 designed block once its map exists; existing maps unchanged; the map valid under the GUI Map loader (§9 Validation) and covered by tests/test_designed_maps.py (designed count extended, the pending block emptied); GUI execution belongs to the GUI Verification Cycle step 4 and is not a completion condition"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§17 設計済み・GUI Map未作成 (designed_pending, Issue #413)"
+              - "§17 設計済み (designed)"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§8 UI Marker Resolution"
+              - "§9 GUI Map YAML"
+              - "§9 Validation"
+              - "§17 Verification Fixture"
+          - source: "./Editor UI.md"
+            role: "boundary"
+            sections:
+              - "§19 UI Marker Regulation"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "GUI Verification Cycle"
+        depends_on:
+          - "editor.registry-editor-enum-value-rejection"
+          - "tooling.gui-maps-step6-production-4637c82"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
