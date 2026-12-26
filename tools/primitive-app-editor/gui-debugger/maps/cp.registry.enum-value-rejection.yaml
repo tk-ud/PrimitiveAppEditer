@@ -1,0 +1,134 @@
+# Checkpoint: removing an Enum value that existing Raw Data uses is rejected; the Inline Message next to the value list names
+# the Table / Row / Column that caused it, the value list stays as stored, and the next saved value edit clears the message
+# (Editor UI.md §6 Registry Save Rejection Target / §9 Enum, App Editer.md §6 Transaction;
+# GUI Debug Tool.md §17 designed cp.registry.enum-value-rejection).
+# Writes the Working Directory (project.sqlite enum_registry): a fixture directory generated for this run only.
+# Fixture seeded-project: enum job (label 'Job') with values warrior ('Warrior') / mage ('Mage'), used by column 'Job' of
+# Table 'Player'; the rows Alice and Carol hold warrior, and the rejection names the first one, Alice.
+# UUIDs are transcribed from gui-fixtures/fixtures.ts `S` (fixture.manifest.json enums.job).
+# Notes on the implemented UI (primitiveAppEditorRegistryEditor.ts):
+#   - Enum values have no UUID, so the Remove Icon Buttons (marker editor.registry.remove-enum-value) have no Item Identity:
+#     the one of 'Warrior' is resolved by its accessible name 'Remove Warrior' inside the value list.
+#   - The rejection is shown at once and its names are read afterwards; the expectations are about the message with the names.
+#   - Without a rejection the message element stays in the tab, hidden, with data-pae-state valid.
+#   - Add Value appends the next free name 'value_1'. It has no label, so its label element shows the value.
+gui_map:
+  version: 1
+  checkpoint:
+    id: "cp.registry.enum-value-rejection"
+    title: "A rejected Enum value removal names its Table, Row and Column next to the value list and changes nothing"
+    writes: "working-directory"
+    bundles:
+      - "editor.registry-editor-enum-value-rejection"
+      - "editor.registry-editor"
+    condition:
+      require:
+        - { bundle: "editor.registry-editor-enum-value-rejection", status: ["implemented"] }
+        - { bundle: "editor.registry-editor", status: ["implemented"] }
+    regression: true
+
+  preconditions:
+    window: "workbench/workbench"  # matches workbench.html (packaged) and workbench-dev.html (scripts/code.*)
+    locale: "en"
+    workspace: "fixture:seeded-project (disposable Per-Checkpoint copy; enum job: warrior / mage; open it in the running editor and wait for Project: Ready before the run)"
+    markers:
+      - "sidebar"
+      - "editor"
+
+  markers:
+    sidebar: { kind: "part", value: "workbench.parts.sidebar" }
+    editor: { kind: "part", value: "workbench.parts.editor" }
+
+    view.registry: { kind: "view", value: "workbench.view.primitiveAppEditor.registry", within: "sidebar" }
+    node.registry: { kind: "marker", value: "sidebar.node", within: "view.registry" }
+
+    # Registry Editor Tab of the Enum (surface Marker `editor.${tabKind}` = editor.registry_editor).
+    surface.registry: { kind: "marker", value: "editor.registry_editor", within: "editor" }
+    registry.add-enum-value: { kind: "marker", value: "editor.registry.add-enum-value", within: "surface.registry" }
+    registry.enum-values: { kind: "marker", value: "editor.registry.enum-values", within: "surface.registry" }
+    registry.enum-value: { kind: "marker", value: "editor.registry.enum-value", within: "registry.enum-values" }
+    registry.enum-value.label: { kind: "marker", value: "editor.registry.enum-value.label", within: "registry.enum-values" }
+    registry.enum-values.message: { kind: "marker", value: "editor.registry.enum-values.message", within: "surface.registry" }
+    remove.warrior: { kind: "role", value: "button:Remove Warrior", within: "registry.enum-values" }
+
+  inputs:
+    enum_job: "00000000-0000-4000-8000-000000000300"  # manifest enums.job
+    enum_label: "Job"
+    value_warrior: "warrior"
+    label_warrior: "Warrior"
+    value_mage: "mage"
+    label_mage: "Mage"
+    value_added: "value_1"
+    not_saved: "The change was not saved"
+    rejection_target: "Player · Alice · Job"
+    rejection_cause: "\"warrior\" (enum) is not a value of enum 'Job'"
+
+  steps:
+    # --- Designed step 1: the values 'Warrior' / 'Mage', no Inline Message ---
+    - id: "s01"
+      title: "Open the Registry view; Enum 'Job' is listed"
+      action: "command"
+      value: "View: Show Registry"
+      expect:
+        - { assert: "visible", target: "view.registry" }
+        - { assert: "text_contains", target: "node.registry", item: { identity: "{{ inputs.enum_job }}" }, value: "{{ inputs.enum_label }}" }
+    - id: "s02"
+      title: "Open Enum 'Job': its Registry Editor Tab lists 'Warrior' / 'Mage' without an Inline Message"
+      action: "click"
+      target: "node.registry"
+      item: { identity: "{{ inputs.enum_job }}" }
+      expect:
+        - { assert: "visible", target: "surface.registry" }
+        - { assert: "count", target: "registry.enum-value", op: "eq", value: 2 }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" }, value: "{{ inputs.label_warrior }}" }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_mage }}" }, value: "{{ inputs.label_mage }}" }
+        - { assert: "hidden", target: "registry.enum-values.message" }
+        - { assert: "attribute", target: "registry.enum-values.message", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "attribute", target: "registry.enum-values", name: "aria-invalid", op: "absent" }
+      report:
+        summary: "The Registry Editor Tab of the Enum does not show its value list / hidden Inline Message"
+        category: "registry-editor"
+        suspected_bundles: ["editor.registry-editor"]
+
+    # --- Designed step 2: Remove 'Warrior' is rejected, named next to the list, and the values stay as stored ---
+    - id: "s03"
+      title: "Remove 'Warrior' is rejected: the Inline Message names 'Player · Alice · Job' and both values stay"
+      action: "click"
+      target: "remove.warrior"
+      expect:
+        - { assert: "visible", target: "registry.enum-values.message" }
+        - { assert: "text_contains", target: "registry.enum-values.message", value: "{{ inputs.not_saved }}" }
+        - { assert: "text_contains", target: "registry.enum-values.message", value: "{{ inputs.rejection_target }}" }
+        - { assert: "text_contains", target: "registry.enum-values.message", value: "{{ inputs.rejection_cause }}" }
+        - { assert: "attribute", target: "registry.enum-values.message", name: "data-pae-state", op: "equals", value: "invalid" }
+        - { assert: "attribute", target: "registry.enum-values", name: "aria-invalid", op: "equals", value: "true" }
+        - { assert: "count", target: "registry.enum-value", op: "eq", value: 2 }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" }, value: "{{ inputs.label_warrior }}" }
+      report:
+        summary: "A rejected Enum value removal is not named next to the value list, or the value list changed"
+        category: "registry-validation"
+        suspected_bundles: ["editor.registry-editor-enum-value-rejection"]
+
+    # --- Designed step 3: a saved value edit clears the Inline Message ---
+    # The tab is rendered again from the stored Registry: 'Warrior' in the list is the stored value.
+    - id: "s04"
+      title: "Add Value: the list has three values, 'Warrior' included, and the Inline Message is cleared"
+      action: "click"
+      target: "registry.add-enum-value"
+      expect:
+        - { assert: "count", target: "registry.enum-value", op: "eq", value: 3 }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_warrior }}" }, value: "{{ inputs.label_warrior }}" }
+        - { assert: "text_equals", target: "registry.enum-value.label", item: { identity: "{{ inputs.value_added }}" }, value: "{{ inputs.value_added }}" }
+        - { assert: "hidden", target: "registry.enum-values.message" }
+        - { assert: "attribute", target: "registry.enum-values.message", name: "data-pae-state", op: "equals", value: "valid" }
+        - { assert: "attribute", target: "registry.enum-values", name: "aria-invalid", op: "absent" }
+      report:
+        summary: "A saved Enum value edit after a rejection does not add the value or keeps the Inline Message"
+        category: "registry-validation"
+        suspected_bundles: ["editor.registry-editor-enum-value-rejection", "editor.registry-editor"]
+
+  report:
+    destination: "roadmap.diagnostics"
+    summary: "Rejected Enum value edit check failed"
+    category: "registry"
+    suspected_bundles: ["editor.registry-editor-enum-value-rejection", "editor.registry-editor"]

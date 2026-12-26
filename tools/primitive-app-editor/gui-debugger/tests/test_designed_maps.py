@@ -99,6 +99,11 @@ STEP6_PRODUCTION_4637C82_CHECKPOINTS = (
 )
 
 
+ISSUE_413_CHECKPOINTS = (
+	"cp.registry.enum-value-rejection",
+)
+
+
 def pending_block(heading: str, key: str) -> list[dict]:
 	"""A designed_pending YAML block of GUI Debug Tool.md §17 (Checkpoints whose GUI Maps are not created yet)."""
 	text = GUI_DEBUG_TOOL_MD.read_text(encoding="utf-8")
@@ -141,6 +146,11 @@ def designed_pending_step6_production_04ea8ee_checkpoints() -> list[dict]:
 def designed_pending_step6_production_4637c82_checkpoints() -> list[dict]:
 	"""The `designed_pending_step6_production_4637c82:` block (Issue #410 Checkpoints, tooling.gui-maps-step6-production-4637c82)."""
 	return pending_block("設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 4637c82)", "designed_pending_step6_production_4637c82")
+
+
+def designed_pending_issue_413_checkpoints() -> list[dict]:
+	"""The `designed_pending_issue_413:` block (Issue #413 Checkpoints, tooling.gui-maps-registry-editor-enum-value-rejection)."""
+	return pending_block("設計済み・GUI Map未作成 (designed_pending, Issue #413)", "designed_pending_issue_413")
 
 
 def ui_code_strings() -> tuple[set[str], list[re.Pattern[str]]]:
@@ -192,8 +202,8 @@ class DesignedCheckpointMaps(unittest.TestCase):
 		return entry.gui_map
 
 	def test_all_designed_checkpoints_are_listed(self):
-		self.assertEqual(len(self.designed), 43)
-		self.assertEqual(len({d["id"] for d in self.designed}), 43)
+		self.assertEqual(len(self.designed), 44)
+		self.assertEqual(len({d["id"] for d in self.designed}), 44)
 
 	def test_step7_checkpoints_moved_from_designed_pending(self):
 		"""tooling.gui-maps-production-fixes: the step 7 Checkpoints are designed (with GUI Maps) and none stays pending."""
@@ -277,6 +287,36 @@ class DesignedCheckpointMaps(unittest.TestCase):
 			self.assertIn({"assert": "count", "target": "property.control.checked", "item": not_null, "op": "eq", "value": checked}, steps[step_id]["expect"])
 		for step_id in ("s05", "s10"):
 			self.assertIn({"assert": "text_equals", "target": "registry.column.kind", "item": {"identity": "{{ inputs.col_kana }}"}, "value": "{{ inputs.kana_kind }}"}, steps[step_id]["expect"])
+
+	def test_issue_413_checkpoints_moved_from_designed_pending(self):
+		"""tooling.gui-maps-registry-editor-enum-value-rejection: the Issue #413 Checkpoint is designed (with a GUI Map) and none stays pending."""
+		self.assertEqual(designed_pending_issue_413_checkpoints(), [])
+		ids = {d["id"] for d in self.designed}
+		for checkpoint_id in ISSUE_413_CHECKPOINTS:
+			with self.subTest(checkpoint=checkpoint_id):
+				self.assertIn(checkpoint_id, ids)
+				self.load(checkpoint_id)
+
+	def test_enum_value_rejection_is_named_next_to_the_list_and_cleared_by_a_saved_edit(self):
+		"""Editor UI.md §6 Registry Save Rejection Target / §9 Enum: the message names Table · Row · Column, the values stay as
+		stored, and the next saved value edit clears the message."""
+		gm = self.load("cp.registry.enum-value-rejection")
+		steps = {s["id"]: s for s in gm.steps}
+		message = "registry.enum-values.message"
+		warrior = {"assert": "text_equals", "target": "registry.enum-value.label", "item": {"identity": "{{ inputs.value_warrior }}"}, "value": "{{ inputs.label_warrior }}"}
+		self.assertEqual(steps["s03"]["target"], "remove.warrior")
+		self.assertEqual(gm.markers["remove.warrior"]["value"], f"button:Remove {gm.inputs['label_warrior']}")
+		self.assertEqual(steps["s04"]["target"], "registry.add-enum-value")
+		self.assertEqual(gm.inputs["rejection_target"], "Player · Alice · Job")
+		for name in ("not_saved", "rejection_target", "rejection_cause"):
+			self.assertIn({"assert": "text_contains", "target": message, "value": f"{{{{ inputs.{name} }}}}"}, steps["s03"]["expect"])
+		for step_id, count, shown, state in (("s02", 2, "hidden", "valid"), ("s03", 2, "visible", "invalid"), ("s04", 3, "hidden", "valid")):
+			with self.subTest(step=step_id):
+				expect = steps[step_id]["expect"]
+				self.assertIn({"assert": "count", "target": "registry.enum-value", "op": "eq", "value": count}, expect)
+				self.assertIn({"assert": shown, "target": message}, expect)
+				self.assertIn({"assert": "attribute", "target": message, "name": "data-pae-state", "op": "equals", "value": state}, expect)
+				self.assertIn(warrior, expect)
 
 	def test_null_target_overwrite_commits_the_values_and_keeps_raw_data(self):
 		"""App Editer.md §21 Null Base State: one Preview Step commits the three overwritten values; the Raw Data row stays empty."""
