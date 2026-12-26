@@ -1,0 +1,58 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 502B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:8.0
+#2 DONE 0.0s
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/aspnet:8.0
+#3 DONE 0.1s
+
+#4 [stage-1 1/3] FROM mcr.microsoft.com/dotnet/aspnet:8.0@sha256:dccacae9e0e103b5d3ba5fbe442dd8d3316b990cd8f2ec9be0a0ec9db0c0e520
+#4 DONE 0.0s
+
+#5 [build 1/5] FROM mcr.microsoft.com/dotnet/sdk:8.0
+#5 DONE 0.0s
+
+#6 [build 2/5] WORKDIR /src
+#6 CACHED
+
+#7 [internal] load .dockerignore
+#7 transferring context: 2B done
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 465.66kB 0.1s done
+#8 DONE 0.1s
+
+#9 [build 3/5] COPY application.definition.json ./
+#9 DONE 0.1s
+
+#10 [build 4/5] COPY api/ api/
+#10 DONE 0.1s
+
+#11 [build 5/5] RUN dotnet publish api/PrimitiveApplication.Api.csproj -c Release -o /app/publish
+#11 1.517   Determining projects to restore...
+#11 7.314   Restored /src/api/PrimitiveApplication.Api.csproj (in 4.78 sec).
+#11 ...
+
+#12 [stage-1 2/3] WORKDIR /app
+#12 CACHED
+
+#11 [build 5/5] RUN dotnet publish api/PrimitiveApplication.Api.csproj -c Release -o /app/publish
+#11 14.63   PrimitiveApplication.Api -> /src/api/bin/Release/net8.0/PrimitiveApplication.Api.dll
+#11 14.70   PrimitiveApplication.Api -> /app/publish/
+#11 DONE 14.8s
+
+#13 [stage-1 3/3] COPY --from=build /app/publish ./
+#13 DONE 0.1s
+
+#14 exporting to image
+#14 exporting layers 0.1s done
+#14 writing image sha256:9a297012f519f18ccdd05316c5857f4f7e336834ad571cf05a04a16344a29835 done
+#14 naming to docker.io/library/step6r5-api:c13 done
+#14 DONE 0.1s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/tnvlci0ojybwzhfmivk8p88a6

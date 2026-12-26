@@ -1,0 +1,53 @@
+{
+ "target": "http://127.0.0.1:8094",
+ "run": "1e8858",
+ "results": [
+  {
+   "tc": "TC-BA-04-04",
+   "title": "conflict with a runtime change (same label, plus a new Editor column)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('employees', 'kana', 'label')",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.kana.label: the field was changed at runtime\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "migrate --plan rejects too",
+     "observed": "(1, 'pshot a43355cc82c30c1002e16eee54fc5e49a04e3ca7dbdfac2f77bfb30acade12d1\\n-- to snapshot 271a028c6b6cde1ba18c61d56c2fb3f4d9ed7cb294d94e68905b130456ebe4d4\\n\\nALTER TABLE \"items\".\"employees\" ADD COLUMN \"memo\" TEXT;\\nThe Application rejects this Migration; --apply will refuse. The database was not changed:\\n  BusinessApp.BusinessModule: table \\'employees\\' columns.kana.label: the field was changed at runtime\\n')",
+     "ok": true
+    },
+    {
+     "check": "no DDL ran",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

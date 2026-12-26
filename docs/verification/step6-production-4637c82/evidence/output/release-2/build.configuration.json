@@ -1,0 +1,112 @@
+{
+	"build_configuration": {
+		"build_target": "PostgreSQL Web Application Output",
+		"runtime_storage_target": "ASP.NET Core API + Next.js UI / PostgreSQL",
+		"seed_data": {
+			"include": true,
+			"raw_data": {
+				"tables": [
+					"13a5b045-02c8-5b54-950e-9d9ab93d2327",
+					"47deab6a-f435-5da1-8a73-34eba07f6aa2",
+					"54945c2c-e69f-5c6e-bec6-ae83c907bb45",
+					"67f93c6a-7177-53c3-8ed1-18a39c149ba3",
+					"71c73288-60cd-5a11-abdf-3db12523749f",
+					"736428a2-8351-5f17-8f1b-6f6c13e68649",
+					"75095bf0-c128-5240-bc94-4bd22697cf9d",
+					"7a7f4b3c-4931-5a4f-bc08-405d5163ffab",
+					"93973718-5e42-5f43-a08a-ca7c63117830",
+					"96203aff-191a-5a4b-9179-076931e0ea2a",
+					"bbf3fe09-0548-5ff2-8cc9-2f872743fb2a",
+					"bdbe3eb4-83fb-515d-94f2-29f60a97b485",
+					"bf8b950a-73fc-59f3-8838-d44a0ecf72e5",
+					"d32e919f-9afe-570e-a590-b378e24bbf85",
+					"e779c387-4770-5535-a182-33c67fdaa5b2",
+					"f498daf4-1fd1-537d-9c38-26d73b60c2cc",
+					"f84c8f6c-fe74-5dfc-b9d4-babb68c5145b",
+					"fb5b9bea-7673-5abf-b96d-d95659c89913"
+				],
+				"excluded_tables": [
+					"f6d02516-abf1-4f86-9204-8d61f33a8732"
+				],
+				"exclude_rows": []
+			}
+		},
+		"include": {
+			"assets": [],
+			"functions": [
+				"functions/BusinessApp/Aggregates.cs",
+				"functions/BusinessApp/Auth.cs",
+				"functions/BusinessApp/Communication.cs",
+				"functions/BusinessApp/Crud.cs",
+				"functions/BusinessApp/Deploy.cs",
+				"functions/BusinessApp/Errors.cs",
+				"functions/BusinessApp/Inventory.cs",
+				"functions/BusinessApp/Module.cs",
+				"functions/BusinessApp/Mutations.cs",
+				"functions/BusinessApp/Query.cs",
+				"functions/BusinessApp/RegMigration.cs",
+				"functions/BusinessApp/RegistryApi.cs",
+				"functions/BusinessApp/RegistryIds.cs",
+				"functions/BusinessApp/RegistryModel.cs",
+				"functions/BusinessApp/RegistryRules.cs",
+				"functions/BusinessApp/Rows.cs",
+				"functions/BusinessApp/UsersApi.cs",
+				"functions/kana.function.json",
+				"functions/ui/app/(private)/admin/registry/page.tsx",
+				"functions/ui/app/(private)/admin/users/page.tsx",
+				"functions/ui/app/(private)/aggregate/page.tsx",
+				"functions/ui/app/(private)/calendar/page.tsx",
+				"functions/ui/app/(private)/dashboard/page.tsx",
+				"functions/ui/app/(private)/details/page.tsx",
+				"functions/ui/app/(private)/inventory/page.tsx",
+				"functions/ui/app/(private)/inventory/product/page.tsx",
+				"functions/ui/app/(private)/inventory/verifications/page.tsx",
+				"functions/ui/app/(private)/layout.tsx",
+				"functions/ui/app/(private)/notifications/page.tsx",
+				"functions/ui/app/(private)/search/page.tsx",
+				"functions/ui/app/(private)/todo/page.tsx",
+				"functions/ui/app/auth/page.tsx",
+				"functions/ui/application/client.ts",
+				"functions/ui/application/dialogs.tsx",
+				"functions/ui/application/fields.tsx",
+				"functions/ui/application/globals.css",
+				"functions/ui/application/inventory.ts",
+				"functions/ui/application/registry.ts",
+				"functions/ui/application/registryForms.tsx",
+				"functions/ui/application/registryIds.ts",
+				"functions/ui/application/row.tsx",
+				"functions/ui/application/schedule.ts",
+				"functions/ui/application/scheduleSelect.tsx",
+				"functions/ui/application/session.tsx",
+				"functions/ui/application/shell.tsx",
+				"functions/ui/application/specEditor.tsx",
+				"functions/ui/middleware.ts",
+				"functions/ui/postcss.config.js",
+				"functions/ui/tailwind.config.js"
+			],
+			"scripts": [],
+			"config": [
+				"config/application.dependencies.json",
+				"config/application.registry-metadata.json",
+				"config/business-app.registry.json"
+			]
+		},
+		"exclude": {
+			"assets": [],
+			"functions": [],
+			"scripts": [],
+			"config": []
+		},
+		"output_path": "build/output",
+		"default_items": [
+			{
+				"kind": "raw_data_table",
+				"ref": "f6d02516-abf1-4f86-9204-8d61f33a8732"
+			}
+		],
+		"deploy": {
+			"template_id": "docker-compose-default",
+			"host": "windows_wsl2"
+		}
+	}
+}

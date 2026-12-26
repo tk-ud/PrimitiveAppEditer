@@ -1,0 +1,1 @@
+view('Build'); page.locator('.part.sidebar').get_by_text('Build Log', exact=True).last.click(); time.sleep(1.2); print('BUILD LOG', page.inner_text('.part.panel')[:2500]); shot('08b-new-declaration-notice')

@@ -1,0 +1,33 @@
+{
+ "target": "http://127.0.0.1:8103",
+ "run": "0cefb4",
+ "results": [
+  {
+   "tc": "TC-BA-04-13",
+   "title": "conflict without a schema change",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "the new API exits non-zero",
+     "observed": "nsions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)\n   at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.RunAsync(IHost host, CancellationToken token)\n   at Microsoft.Extensions.Hosting.HostingAbstractionsHostExtensions.Run(IHost host)\n   at Program.<Main>$(String[] args) in /src/api/Program.cs:line 133\n   at Program.<Main>(String[] args)\n",
+     "ok": true
+    },
+    {
+     "check": "deploy_state failed naming the field",
+     "observed": "{\"errors\": [{\"field\": \"columns.kana.label\", \"entity\": \"table 'employees'\", \"reason\": \"the field was changed at runtime\"}]}",
+     "ok": true
+    },
+    {
+     "check": "reg and data unchanged",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

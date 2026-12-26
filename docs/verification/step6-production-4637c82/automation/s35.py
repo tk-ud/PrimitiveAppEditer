@@ -1,0 +1,7 @@
+exec(open('bind.py', encoding='utf-8').read())
+def dbg(): view('App Debug'); page.locator('.part.sidebar').get_by_text('Debug Viewer', exact=True).last.click(); time.sleep(1.2)
+def vals(): return page.evaluate("() => [...document.querySelectorAll('.editor-group-container.active .editor-container input')].map(e => e.value || ('(placeholder) ' + e.placeholder)).join(' | ')")
+row_click('Seed Employee'); set_prop('Kana', 'initial'); page.keyboard.press('Tab'); save(); print(editor_text()[:300])
+dbg(); print(editor_text()[:200], '||', vals()); editor_click('editor.debug.preview.step'); editor_click('editor.debug.preview.step'); print(editor_text()[:260], '||', vals(), status()); shot('23-preview-step-with-value')
+open_raw('Employees'); print('raw data unchanged by the preview:', editor_text()[:300])
+view('Build'); page.locator('.part.sidebar').get_by_text('Build / Export Configuration', exact=True).last.click(); time.sleep(1.5); print(editor_text()[:6000]); shot('24-build-config')

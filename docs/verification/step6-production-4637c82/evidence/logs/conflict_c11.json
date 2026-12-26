@@ -1,0 +1,48 @@
+{
+ "target": "http://127.0.0.1:8101",
+ "run": "4ebc17",
+ "results": [
+  {
+   "tc": "TC-BA-04-11",
+   "title": "same column name added on both sides",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "migrate --apply exits non-zero",
+     "observed": "1",
+     "ok": true
+    },
+    {
+     "check": "the message names ('memo',)",
+     "observed": "migrate: failed: the Application rejects this Migration; nothing was changed:\n  BusinessApp.BusinessModule: table 'employees' columns.memo: a column with the same name already exists\n",
+     "ok": true
+    },
+    {
+     "check": "data, reg, schema_history, physical columns and indexes unchanged after plan / apply",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the new API refuses to start",
+     "observed": "database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.\n",
+     "ok": true
+    },
+    {
+     "check": "unchanged after the refused start",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the old API starts",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "the admin column and its data are kept",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

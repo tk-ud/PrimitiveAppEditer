@@ -1,0 +1,20 @@
+## start step6r5-api:r2: answers
+## migrate --plan (exit 1)
+migrate --plan: the database is at release 2; this Application needs release 3.
+--- release 3 (ef4c1589-cc71-474d-abc7-fb531d8269c5) 3.sql sha256 f25ce933a260a2665eab5c2886df00b3f3464e135ceeb7c602cab4c1e3d0abc3
+-- Primitive App Editor Schema Migration (App Editer.md 31. PostgreSQL Schema Migration)
+-- from release 2 snapshot a43355cc82c30c1002e16eee54fc5e49a04e3ca7dbdfac2f77bfb30acade12d1
+-- to snapshot 271a028c6b6cde1ba18c61d56c2fb3f4d9ed7cb294d94e68905b130456ebe4d4
+
+ALTER TABLE "items"."employees" ADD COLUMN "memo" TEXT;
+The Application rejects this Migration; --apply will refuse. The database was not changed:
+  BusinessApp.BusinessModule: table 'employees' columns.memo: a column with the same name already exists
+
+## migrate --apply (exit 1)
+migrate: failed: the Application rejects this Migration; nothing was changed:
+  BusinessApp.BusinessModule: table 'employees' columns.memo: a column with the same name already exists
+
+## start step6r5-api:c04 (exit 1)
+Schema Version Check: the database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+
+## start step6r5-api:r2: answers

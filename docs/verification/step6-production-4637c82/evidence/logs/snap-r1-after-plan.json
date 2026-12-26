@@ -1,0 +1,136 @@
+{
+ "items.auth_sessions": [
+  96,
+  "decb894d397f8926"
+ ],
+ "items.big_4eaf40": [
+  1,
+  "f3a30fa334ea8e9b"
+ ],
+ "items.employees": [
+  35,
+  "6795442b18e9fa29"
+ ],
+ "items.rt_4eaf40": [
+  0,
+  "e3b0c44298fc1c14"
+ ],
+ "items.runtime_notes": [
+  3,
+  "0204016917fd4583"
+ ],
+ "items.stock_config": [
+  34,
+  "e1d68074a9e29d81"
+ ],
+ "items.typed_4eaf40": [
+  1,
+  "0249b5d27db686c6"
+ ],
+ "items.users": [
+  28,
+  "5b6ca30e9235f55b"
+ ],
+ "logs.aggregated": [
+  4,
+  "c58b7c5da9b1f7a9"
+ ],
+ "logs.auth": [
+  136,
+  "fc66e70ac7647ad7"
+ ],
+ "logs.dashboard": [
+  3,
+  "cf3b561e9ec742fe"
+ ],
+ "logs.items_data": [
+  749,
+  "4cc8016934dbcf75"
+ ],
+ "logs.items_status": [
+  108,
+  "3988083d95764594"
+ ],
+ "logs.maintenance": [
+  2,
+  "1bd5b68ea60746ec"
+ ],
+ "logs.mutations": [
+  444,
+  "076c5be4da600b99"
+ ],
+ "logs.notifications": [
+  118,
+  "ff35a1a976c1d030"
+ ],
+ "logs.plan_4eaf40": [
+  4,
+  "03ac20915e294907"
+ ],
+ "logs.plan_cef2be": [
+  2,
+  "97366757f7b86ff2"
+ ],
+ "logs.plan_e7280f": [
+  2,
+  "22467be951627597"
+ ],
+ "logs.purchase": [
+  35,
+  "f175b9a0339dd5e6"
+ ],
+ "logs.sales": [
+  14,
+  "a564f22d28da194d"
+ ],
+ "logs.savedata": [
+  0,
+  "e3b0c44298fc1c14"
+ ],
+ "logs.stock_databank": [
+  2,
+  "8b88c39de65559c9"
+ ],
+ "logs.stocks_verification": [
+  14,
+  "94ffdea483dd7125"
+ ],
+ "logs.trade_unique_item": [
+  65,
+  "1835c7409e3bbc02"
+ ],
+ "logs.trade_unique_item_archive": [
+  2,
+  "230d1b2edd8cee1c"
+ ],
+ "primitive_app.schema_history": [
+  1,
+  "8fc8691ad78ac0ea"
+ ],
+ "reg.aggregate_registry": [
+  1,
+  "360affc0aa59053f"
+ ],
+ "reg.deploy_state": [
+  3,
+  "0f652afdac962254"
+ ],
+ "reg.dto_registry": [
+  3,
+  "6a39d0ecc1001936"
+ ],
+ "reg.enum_registry": [
+  9,
+  "7e6277ffaa8819e5"
+ ],
+ "reg.registry_history": [
+  42,
+  "ae31c4542f3dd27d"
+ ],
+ "reg.table_registry": [
+  25,
+  "fa57247e1ccb332b"
+ ],
+ "physical": "5013e43444894389",
+ "indexes": "049d0e7bab506801"
+}

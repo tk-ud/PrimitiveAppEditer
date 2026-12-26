@@ -1,0 +1,8 @@
+exec(open('bind.py', encoding='utf-8').read())
+def bsave(): page.locator('.part.auxiliarybar [data-pae-marker="inspector.binding.save"]').first.click(); time.sleep(1.2)
+def ctx(): return page.evaluate(r"""() => { const g = document.querySelector('.part.auxiliarybar [data-pae-marker="inspector.binding.contexts"]'); return g && [g.getAttribute('data-pae-state'), [...g.querySelectorAll('input')].map(i => i.getAttribute('data-pae-item') + '=' + i.checked), (g.querySelector('.pae-inline-message')||{}).innerText]; }""")
+def cfg(): view('Build'); page.locator('.part.sidebar').get_by_text('Build / Export Configuration', exact=True).last.click(); time.sleep(1.5); return editor_text()
+print('form contexts', ctx()); shot('19-function-binding-form')
+ctl('Target').select_option(label='Kana'); time.sleep(.3); ctl('value column').select_option(label='Name'); time.sleep(.3); bsave(); print('saved unspecified:', aux()[-250:])
+x = cfg(); i = x.find('Validation'); print('BUILD VALIDATION:', [l for l in x.split(NL) if 'ontext' in l or 'binding' in l.lower()][:12]); page.locator('.editor-group-container.active').get_by_text('Validation', exact=True).first.scroll_into_view_if_needed(); shot('20-build-validation-names')
+open_raw('Employees'); row_click('Seed Employee'); print([b.get_attribute('aria-label') for b in page.locator('.part.auxiliarybar button, .part.auxiliarybar a.action-label').all()]); print(markers('.part.auxiliarybar')[-900:])

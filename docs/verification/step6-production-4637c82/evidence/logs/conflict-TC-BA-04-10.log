@@ -1,0 +1,21 @@
+## start step6r5-api:r2: answers
+## migrate --plan (exit 1)
+migrate --plan: the database is at release 2; this Application needs release 3.
+catalog: column items.employees.kana is missing
+The database does not match release 2; --apply will refuse.
+
+## migrate --apply (exit 1)
+migrate: failed: the database does not match release 2; nothing was changed:
+  column items.employees.kana is missing
+
+## start step6r5-api:c10 (exit 1)
+Schema Version Check: the database is at release 2; this Application needs release 3. Stop the API and run 'docker compose -f <compose file> run --rm api migrate --plan', then 'migrate --apply' (Deploy Configuration.md 5. Update Deploy); a database deployed before Schema Migration is registered with 'migrate --adopt <seq>'.
+
+## start step6r5-api:r2: answers
+## migrate --apply (exit 0)
+migrate --apply: release 3 (5e87f409-440f-41b2-bc42-9c704a702f47) 3.sql
+migrate --apply: the database is at release 3.
+
+## start step6r5-api:c10: answers
+## migrate --apply (exit 0)
+migrate --apply: the database is at the latest release 3; nothing to apply.

@@ -1,0 +1,74 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "5498c2",
+ "results": [
+  {
+   "tc": "TC-BA-00-01",
+   "title": "contract test",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "exit 0",
+     "observed": "requirements 143, units 38, test cases 148, decisions 27\nPASS (structural only: not a verification of implementation or runtime behavior)\n",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-00-02",
+   "title": "no unresolved behavior issued",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "no draft unit, no open decision",
+     "observed": "38",
+     "ok": true
+    },
+    {
+     "check": "spec §18 lists none",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-00-03",
+   "title": "no route, table, enum value or error code outside the contract",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "error codes used = codes of §15 and inventory",
+     "observed": "23",
+     "ok": true
+    },
+    {
+     "check": "51 mapped routes: paths not literally in the documents",
+     "observed": "[]",
+     "ok": true
+    },
+    {
+     "check": "tables",
+     "observed": "18",
+     "ok": true
+    },
+    {
+     "check": "enum values",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "TC-BA-28-01",
+   "title": "every code of §15 and inventory was observed as a response",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "23 codes; not observed in the recorded responses",
+     "observed": "[]",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}
