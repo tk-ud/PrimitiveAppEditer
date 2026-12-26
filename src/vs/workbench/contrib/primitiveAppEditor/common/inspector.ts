@@ -29,6 +29,7 @@ import { functionPrimitiveConstructorValuesOf, functionPrimitiveDefaultOf, requi
 import { IFunctionRegistryArgument, IFunctionRegistryEntry } from './functionRegistry.js';
 import { createRegistryDefinitionAlterRequest, findRegistryColumn, formatRegistryDefinitionSaveRejection, RegistryDefinitionTargetKind, validateRegistryColumnEdits, validateRegistryDefinitionEdits, validateRegistryDefinitionProperty } from './registryDefinitionProperty.js';
 import { getRegistryDisplayText, normalizeRegistryUuid } from './registryIdentity.js';
+import { describeRegistrySaveRejection, registrySaveRejectionOf, unnamedRegistrySaveRejection } from './registrySaveRejection.js';
 import { IAppEditorApi } from './resolver.js';
 import { compareTableRegistryOrder, ITableRegistryColumn } from './tableRegistry.js';
 
@@ -1100,19 +1101,39 @@ export class RegistryDrivenInspector {
 			// A rule not checkable before Save (e.g. a physical table outside the Registry, Raw Data a migration
 			// cannot convert): the reason is the Inline Message of every edited property, whose Edit Value stays an
 			// unsaved draft (dirty, never presented as stored) until it is edited again or discarded.
-			const message = formatRegistryDefinitionSaveRejection(error);
+			const rejection = registrySaveRejectionOf(error);
+			const message = formatRegistryDefinitionSaveRejection(error, rejection && unnamedRegistrySaveRejection(rejection));
 			if (this.context && !isInspectorEmpty(this.current)) {
 				for (const [key, value] of edits) {
 					this.drafts.set(key, Object.freeze({ value, message, rejected: true }));
 				}
 				this.current = this.present(this.current.inspector, this.context);
 			}
-			throw new InspectorError(message);
+			if (!rejection) {
+				throw new InspectorError(message);
+			}
+			// Existing Raw Data caused it: the draft is already kept, then its message names the Table / Row / Column.
+			const named = formatRegistryDefinitionSaveRejection(error, await describeRegistrySaveRejection(rejection, this.api, this.loadContext));
+			this.replaceRejectionMessage(edits.keys(), message, named);
+			throw new InspectorError(named);
 		}
 		for (const key of edits.keys()) {
 			this.drafts.delete(key);
 		}
 		await this.refresh();
+	}
+
+	/** Replaces the message of the drafts that still carry this rejection: one edited, discarded or left meanwhile is not touched. */
+	private replaceRejectionMessage(keys: Iterable<string>, message: string, next: string): void {
+		for (const key of keys) {
+			const draft = this.drafts.get(key);
+			if (draft?.rejected && draft.message === message) {
+				this.drafts.set(key, Object.freeze({ ...draft, message: next }));
+			}
+		}
+		if (this.context && !isInspectorEmpty(this.current)) {
+			this.current = this.present(this.current.inspector, this.context);
+		}
 	}
 
 	/** Properties Section Save: the generic `update` of one column of the Selected Row (`alter` of a Selected Registry definition). */

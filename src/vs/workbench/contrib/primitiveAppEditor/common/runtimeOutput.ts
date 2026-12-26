@@ -83,15 +83,20 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-/** Display text of a Row: its first non-empty text property, else its Table. */
-export function runtimeRowText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string {
+/** The first non-empty text property of a Row; `undefined` when it has none. */
+export function runtimeRowOwnText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string | undefined {
 	for (const column of table.columns) {
 		const value = valueOf(column.uuid);
 		if (column.kind === TableColumnKind.Text && typeof value === 'string' && value !== '') {
 			return value;
 		}
 	}
-	return getRegistryDisplayText(table);
+	return undefined;
+}
+
+/** Display text of a Row: its first non-empty text property, else its Table. */
+export function runtimeRowText(table: ITableRegistryEntry, valueOf: (columnUuid: string) => unknown): string {
+	return runtimeRowOwnText(table, valueOf) ?? getRegistryDisplayText(table);
 }
 
 /** Resolves the human display text of Runtime State addresses from the Registry snapshot. */

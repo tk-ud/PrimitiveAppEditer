@@ -13,6 +13,7 @@ import { IDynamicResolveContext, IDynamicSelection } from '../../common/dynamicR
 import { EnumRegistryIndex } from '../../common/enumRegistry.js';
 import { IInspectorView, IInspectorViewContent, isInspectorEmpty, RegistryDrivenInspector } from '../../common/inspector.js';
 import { LogicalNamespace } from '../../common/projectSqlite.js';
+import { RegistryMigrationRejectedError } from '../../common/registryService.js';
 import { IResolverOperationRequest, IResolverServices, ResolverOperation } from '../../common/resolver.js';
 import { ITableRegistryColumn, ITableRegistryEntry, TableColumnKind } from '../../common/tableRegistry.js';
 
@@ -302,6 +303,56 @@ suite('PrimitiveAppEditor Inspector view wiring and Empty Value', () => {
 		assert.strictEqual(control().parentElement!.getAttribute('data-pae-draft'), 'unsaved');
 		assert.strictEqual(save().disabled, false);
 		session.dispose();
+	});
+
+	test('Registry Save Rejection Target (editor.registry-save-rejection-target): the Inline Message names the Table, Row and Column; a value edited while the names are read is not overwritten', async () => {
+		const raw = createRawData();
+		const lookup: { pending?: Promise<void> } = {};
+		const api = {
+			...raw.api,
+			select: async (request: IResolverOperationRequest) => { await lookup.pending; return raw.api.select(request); },
+			alter: async () => {
+				const target = table.columns[1];
+				throw new RegistryMigrationRejectedError(`table 'items__player' row '${ALICE}' column 'note': null (text) is not a value of kind 'text' not_null`,
+					{ kind: 'value', table_uuid: PLAYER, row_uuid: ALICE, column_uuid: NOTE, value: null, from: target, to: { ...target, not_null: true } });
+			},
+		};
+		const session = new InspectorViewSession({ loadResolveContext: async () => context, tabs: new DataEditorTabs() }, () => api);
+		const services = { database: { transaction: async () => { throw new Error('unused'); } } } as unknown as IResolverServices;
+		const container = document.body.appendChild(document.createElement('div'));
+		const resolved = await session.resolve(services, { uuid: NOTE });
+		renderInspectorView(container, resolved.view, resolved.model, { refresh: () => { }, open: () => { }, clearSelection: () => { }, changed: () => { }, select: () => { } });
+		const control = () => container.querySelector<HTMLInputElement>(`[data-pae-marker="${INSPECTOR_PROPERTY_CONTROL_MARKER}"][data-pae-item="not_null"]`)!;
+		const row = () => control().closest(`[data-pae-marker="${INSPECTOR_PROPERTY_MARKER}"]`)!;
+		const message = () => row().querySelector(`[data-pae-marker="${INSPECTOR_PROPERTY_MESSAGE_MARKER}"]`)?.textContent ?? undefined;
+
+		control().click();
+		container.querySelector<HTMLButtonElement>(`[data-pae-marker="${INSPECTOR_ACTION_SAVE_MARKER}"]`)!.click();
+		for (let i = 0; i < 20 && !message(); i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
+		assert.strictEqual(message(), `Not saved: Player · Alice · note: null does not satisfy 'Not null'. The edited value is kept as an unsaved draft.`);
+		assert.strictEqual(control().checked, true, 'the rejected value is presented as the draft');
+		assert.strictEqual(row().getAttribute('data-pae-draft'), 'rejected');
+		assert.ok(!container.textContent!.includes(ALICE) && !container.textContent!.includes('items__'));
+
+		// while the names are read the draft is already kept; a value edited meanwhile keeps its own state
+		resolved.model.discardPropertyEdits();
+		let release = () => { };
+		lookup.pending = new Promise(resolve => release = resolve);
+		const state = () => (resolved.model.view as IInspectorViewContent).properties!.components.find(component => component.control.columnUuid === 'not_null')!.state;
+		resolved.model.editProperty('not_null', true);
+		const saving = resolved.model.save().then(() => undefined, (error: Error) => error);
+		for (let i = 0; i < 20 && !state().rejected; i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
+		assert.deepStrictEqual([state().value, state().rejected], [true, true]);
+		resolved.model.editProperty('not_null', false);
+		release();
+		assert.match((await saving)!.message, /Player · Alice · note/);
+		assert.deepStrictEqual([state().value, state().rejected, state().message], [false, undefined, undefined]);
+		session.dispose();
+		container.remove();
 	});
 
 	suite('Unset Bool (Editor UI 6, editor.bool-unset-state)', () => {
