@@ -6984,8 +6984,14 @@ section:
         depends_on:
           - "editor.registry-editor-enum-value-rejection"
           - "tooling.gui-maps-step6-production-4637c82"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "tools/primitive-app-editor/gui-debugger/maps/cp.registry.enum-value-rejection.yaml (new): Enum 'Job' lists 'Warrior' / 'Mage' without an Inline Message; Remove 'Warrior' is rejected, the Inline Message next to the value list names 'Player · Alice · Job' with the violated condition (data-pae-state invalid, list aria-invalid) and both values stay; Add Value gives three values, 'Warrior' included, and clears the message; Fixture seeded-project, writes working-directory"
+          - "The Remove Icon Button of an Enum value has no Item Identity (Enum values have no UUID): it is resolved by role + accessible name 'Remove Warrior' within the value list, as existing maps do for Move buttons"
+          - "Existing GUI Maps, Fixtures and Editor code are unchanged"
+          - "GUI Debug Tool.md §17: the Checkpoint moved from designed_pending_issue_413 (now empty) to designed, with markers_as_implemented and operation_note"
+          - "tests/test_designed_maps.py: designed count 43 -> 44, pending block empty, one new test for the map; existing tests check bundles / writes / Fixture against the design and every Marker against the UI code"
+          - "Verification: gui-debugger unittest 209 run, OK with 37 skipped (optional dependencies not available locally); gui-fixtures generate.test.ts 40 passed. The value list, the message text, its clearing and the added value 'value_1' were read from the compiled RegistryEditorModel / Registry Service on the generated fixture and equal the expectations of the map. The map was not executed on the Workbench (README GUI Verification Cycle step 4)"
         remaining: []
 
 future:
