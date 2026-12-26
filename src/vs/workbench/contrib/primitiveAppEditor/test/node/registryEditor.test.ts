@@ -656,6 +656,8 @@ suite('Primitive App Editor - Registry Editor on project.sqlite (editor.registry
 		const rejectSave = async (uuid: string, key: string, value: string | boolean) => {
 			selection.select({ uuid });
 			await inspector.refresh();
+			// the rejected draft of a previous Save belongs to the same Selection and would keep Save disabled
+			inspector.discardPropertyEdits();
 			const edited = content(inspector.editProperty(key, value));
 			assert.strictEqual(edited.properties!.components.find(candidate => candidate.control.columnUuid === key)!.state.message, undefined, 'not decidable before Save');
 			let thrown: Error | undefined;
