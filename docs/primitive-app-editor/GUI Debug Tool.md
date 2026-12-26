@@ -2179,6 +2179,26 @@ tooling.gui-maps-step6-production-04ea8ee で全5件のGUI Map YAMLを作成し�
 designed_pending_step6_production_04ea8ee: []
 ```
 
+### 設計済み・GUI Map未作成 (designed_pending, Step 6 再検証 4637c82)
+
+GUI Verification Cycle step 7 (Step 6 再検証 main 4637c82、Issue #410) で設計したCheckpointの待機block。`planned:`は roadmap.yaml section "Step 6 Production Re-verification Fixes (4637c82)" の未実装Bundle。GUI Map YAMLは対象Bundleの実装後に tooling.gui-maps-step6-production-4637c82 が作成し、そのときに本blockの項目を「設計済み (designed)」blockへ移す (tests/test_designed_maps.py の designed 件数と本blockの空検証をその時点で拡張する)。Fixtureは既存の null-target-overwrite-project を使用し、追加しない。
+
+GUI検証対象外 (単体 / 統合 / browserテストの責務): 行の表示名が重なる場合の位置の補足、解決できない対象、Enum・unique・kind変更のreject、文言にPhysical名とUUIDを含まないことの網羅。Execution Contextの選択肢の折り返し (Editor UI.md §11 Layout) は§9 Expectationが位置・寸法の種別を持たないため、browserテストで狭幅・広幅の配置を実測する。選択操作の回帰は既存の cp.inspector.binding-create-context / cp.inspector.function-binding-constructor が、期待を変更せずに確認する。
+
+```yaml
+designed_pending_step6_production_4637c82:
+  - id: "cp.inspector.registry-save-rejection-target"
+    writes: "working-directory"
+    bundles: ["planned:editor.registry-save-rejection-target", "editor.inspector-inline-validation"]
+    spec: "Editor UI.md §6 Registry Save Rejection Target / Inline Validation、App Editer.md §6 Transaction"
+    fixture: "null-target-overwrite-project"
+    steps:
+      - "Registry の Table 'Employee' の列 'Kana' を選択 -> 'Not null' を有効にして Save -> 'Not null' の Inline Message に 'Employee · Alice · Kana' が表示され、未保存の draft であることが示される"
+      - "Table 'Employee' の Data Grid -> 行 'Alice' の 'Kana' は空のまま (Raw Data は不変)"
+      - "列 'Kana' を再選択 -> 'Not null' は無効、Inline Message なし (Registry は不変、draft は Selection 変更で破棄)"
+    markers_to_add: []
+```
+
 ### Verification Fixture
 
 GD-GAP-10の具体化。検証用Working Directory fixtureは既存Serviceで生成する。
@@ -2905,6 +2925,26 @@ Execution Context の指定漏れ -> Editor UI.md §11。editor.binding-create-e
 検証設計                   -> §17 designed_pending (Step 6 再検証 04ea8ee)、Verification Fixture 3件
 
 変更しない: 同名 Table / 列の削除と追加を同一 Deploy で行う場合の拒否、Seed の履歴、AWS 実環境検証の延期
+diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
+Code OSS本体 = 改変しない
+```
+
+### 解決済み: Step 6 再検証 (main 4637c82) の設計反映 (設計変更, GUI Verification Cycle step 7 / Issue #410)
+
+```text
+Step 6 再検証 (docs/verification/step6-production-4637c82 §5、PR #409) の操作性の観測 U1 / U2 を扱う。
+根拠 = README.md owner_decision_boundary (既存契約の範囲内の操作性改善、Issue #399 Owner方針)。個別のOwner判断を要する論点なし
+修正Bundleは roadmap.yaml section "Step 6 Production Re-verification Fixes (4637c82)" に追加した (status not started)
+
+U1 列の保存拒否から原因の行を特定できない
+  原因 = registryDefinitionProperty.ts describeRegistryDefinitionRejection が文言中の UUID を一律に 'an unresolved item' へ置換し、
+         Physical Table名をそのまま表示する。Registry / Raw Data による解決を行わない
+  -> Editor UI.md §6 Registry Save Rejection Target。editor.registry-save-rejection-target
+U2 Execution Context の checkbox と label が別の行に分かれる
+  原因 = appendExecutionContextOptions が checkbox と label を折り返しのある flex container の別々の項目として並べる
+  -> Editor UI.md §11 Execution Context (Layout)。editor.execution-context-option-layout
+検証設計 -> §17 designed_pending (Step 6 再検証 4637c82) 1件。Verification Fixtureの追加なし
+
 diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
 Code OSS本体 = 改変しない
 ```
