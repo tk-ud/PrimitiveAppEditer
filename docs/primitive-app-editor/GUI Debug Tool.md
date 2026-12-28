@@ -1412,6 +1412,17 @@ audit_input:
   rule: "auditのgap項目を実装時の点検対象とし、confirmed / to_verifyの区別を維持する"
 ```
 
+### Test Text Encoding
+
+```text
+Tool本体 = roadmap.yaml / GUI Map / Run Artifactを UTF-8 として読み書きする (OSの既定文字コードに依存しない)
+
+自動test
+  = 結果がOSの既定文字コード (例: 日本語Windowsの cp932) に依存しない
+  = Toolが読むファイルをtestが書くとき、Toolが書いたファイルをtestが読むときは、ASCII以外の文字を含みうる場合に encoding="utf-8" を明示する
+  = 実行者に PYTHONUTF8 等の環境変数の設定を要求しない
+```
+
 ### Dependency
 
 ```text
@@ -2250,7 +2261,7 @@ Fixture Generator (tooling.gui-fixtures)
   = Windows / macOS / Linuxの各OSで同じ引数で実行できる (repository TypeScriptの起動はOSのshell shimに依存しない)
 
 Fixture Plan (Regression Run 1回分のFixture一式)
-  = GUI Debug Tool CLI: python -m gui_debugger.cli --fixture-plan <file>
+  = GUI Debug Tool CLI: python -m gui_debugger --fixture-plan <file>
       GUI Map (maps/) を読み、Checkpointごとの専用Fixture (下記Per-Checkpoint Workspace配置規約) の一覧をJSONで書く
       (Window / CDP接続を開始しない。Run / Checkpoint選択の操作UIではない)
   = Fixture Generator: generate.ts --plan <file> <new-empty-root>
@@ -2998,4 +3009,22 @@ PR #412 監査の非blocking論点。Registry Editor Tab からの Enum 値の�
 
 diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
 Code OSS本体 = 改変しない
+```
+
+### 解決済み: GUI Debug Tool の Fixture Plan コマンドと自動testの文字コード (設計変更, Issue #419)
+
+```text
+Step 4 GUI再検証 (main f31a000、PR #420) の準備中に確認した不一致 2件を扱う。製品とGUI検証の結果には影響しない。
+根拠 = README.md owner_decision_boundary (既存SSOTと実装の不整合の修正)。個別のOwner判断を要する論点なし
+
+1 Fixture Plan のコマンドが何もせずに exit 0 で終わる
+  原因 = §17 Verification Fixture が python -m gui_debugger.cli と記載していた。入口は gui_debugger/__main__.py だけにある
+  -> §17 Verification Fixture を、実装と gui-debugger / gui-fixtures の README と同じ python -m gui_debugger に直した。
+     実装の変更は不要 (修正Bundleなし)
+2 日本語Windows (cp932) で tests/test_controller.py の16件が UnicodeDecodeError になる
+  原因 = testが roadmap.yaml を encoding の指定なしで書き、Toolが UTF-8 で読む。test用roadmapは '§' を含む (tests/helpers.py)
+  -> §15 Test Text Encoding。tooling.gui-debugger-test-encoding
+
+diagnostics.gui_debug / 既存Bundleの status / evidence / remaining / depends_on = 変更しない
+Tool本体の動作 / GUI Map / Fixture / Code OSS本体 = 変更しない
 ```
