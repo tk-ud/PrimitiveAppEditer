@@ -1,0 +1,13 @@
+{
+	"status": "deferred",
+	"message": "No executable roadmap bundle remains, but deferred bundles are still unimplemented.",
+	"deferred": [
+		{
+			"id": "library.aws-lambda-dynamodb-real-environment",
+			"status": "partial",
+			"issue": "#382",
+			"reason": "Owner decision: GUI re-verification (GUI Verification Cycle step 4) and Application production verification (step 6) take priority over the real AWS verification; no AWS verification environment is prepared or used for now.",
+			"resume_condition": "The Owner designates the AWS verification environment (account / region / GitHub OIDC role / cost limit / cleanup policy, AWS Lambda DynamoDB Library.md §11) and permits the execution; the deferral is then removed by a design_change PR."
+		}
+	]
+}

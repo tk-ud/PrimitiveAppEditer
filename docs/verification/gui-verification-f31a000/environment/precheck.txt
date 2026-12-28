@@ -1,0 +1,33 @@
+checked 2026-12-28T09:23:04Z
+f31a00089a32becc41f7b13483265a24d87d5d1d	refs/heads/main
+open PRs:
+[]
+open issues:
+[{"number":311,"title":"将来拡張候補（Owner起票承認）: その他クラウド・デスクトップ向けLibrary対応"},{"number":310,"title":"将来拡張候補（Owner起票承認）: Flutter / Dart・SQLite向けLibrary対応"}]
+main workflow runs:
+[{"conclusion":"success","name":"CodeQL","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/52020213356"},{"conclusion":"success","name":"Monaco Editor checks","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51939059544"},{"conclusion":"success","name":"CodeQL","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51939059551"},{"conclusion":"success","name":"Component Fixtures","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51939059547"},{"conclusion":"success","name":"Code OSS","status":"completed","url":"https://github.com/tk-ud/PrimitiveAppEditer/actions/runs/51939059541"}]
+
+check runs:
+completed	success	Analyze (javascript-typescript)
+completed	success	Analyze (rust)
+completed	success	Screenshots & Tests
+completed	success	Linux / Electron-Unit
+completed	success	Linux / Electron-Smoke
+completed	success	Linux / Electron
+completed	success	Linux / Remote
+completed	success	Linux / Browser
+completed	success	Screenshots
+completed	success	Compile & Hygiene
+completed	success	Playwright Fixture Tests
+completed	success	Analyze (rust)
+completed	success	Monaco Editor checks
+completed	success	Analyze (javascript-typescript)
+
+bundles 192 {'implemented': 191, 'partial': 1} ['library.aws-lambda-dynamodb-real-environment']
+diagnostics 26 {'resolved': 19, 'wontfix': 7}
+maps 48 steps 699
+None 44 
+invalid-template 1 ['cp.build.deploy-template-registrar']
+clean 1 ['cp.build.github-actions-scaffold']
+invalid-github-actions-template 1 ['cp.build.github-actions-template-registrar']
+timezone-tokyo 1 ['cp.data.value-display']
