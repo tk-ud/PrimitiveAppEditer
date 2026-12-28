@@ -1,0 +1,1 @@
+view('Registry'); print('DEP', page.evaluate("() => [...document.querySelectorAll('.part.sidebar [data-pae-item]')].filter(e => e.innerText.trim() === 'Departments').map(e => e.getAttribute('data-pae-item'))"))

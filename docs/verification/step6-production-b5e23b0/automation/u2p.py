@@ -1,0 +1,1 @@
+print(page.evaluate("""() => { const a = document.querySelector('.part.auxiliarybar').getBoundingClientRect(); return [innerWidth, innerHeight, [a.left,a.top,a.width,a.height], [...document.querySelectorAll('.monaco-sash.vertical')].map(s => { const r = s.getBoundingClientRect(); return [s.className, r.left, r.top, r.width, r.height]; }).filter(x => x[4] > 100)]; }"""))

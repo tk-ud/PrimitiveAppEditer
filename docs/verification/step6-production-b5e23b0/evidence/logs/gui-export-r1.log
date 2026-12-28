@@ -1,0 +1,55 @@
+Project: Ready | Runtime: Paused | Build: Exported | 0 
+ 0
+
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\26-exported.png
+Problems
+Output
+Debug Console
+App Editor
+Console
+Project ready: business-management-app
+Build Log
+Function Declaration is empty and not registered yet: functions/kana.function.json
+Function Scan: 1 function(s) registered, 0 updated.
+Schema Release 1 (baseline) recorded: snapshot 687171e8bc099ba607dd0ec3af3cd6521ad397851832b55d968d8ce8a68a5cc6.
+Build / Export: writing 106 files
+Scaffold: build/output/.env.example
+Output: build/output/001_init_postgresql.sql
+Output: build/output/002_seed_data.sql
+Application code: functions/BusinessApp/Aggregates.cs -> build/output/api/Application/BusinessApp/Aggregates.cs
+Application code: functions/BusinessApp/Auth.cs -> build/output/api/Application/BusinessApp/Auth.cs
+Application code: functions/BusinessApp/Communication.cs -> build/output/api/Application/BusinessApp/Communication.cs
+Application code: functions/BusinessApp/Crud.cs -> build/output/api/Application/BusinessApp/Crud.cs
+Application code: functions/BusinessApp/Deploy.cs -> build/output/api/Application/BusinessApp/Deploy.cs
+Application code: functions/BusinessApp/Errors.cs -> build/output/api/Application/BusinessApp/Errors.cs
+Application code: functions/BusinessApp/Inventory.cs -> build/output/api/Application/BusinessApp/Inventory.cs
+Application code: functions/BusinessApp/Module.cs -> build/output/api/Application/BusinessApp/Module.cs
+Application code: functions/BusinessApp/Mutations.cs -> build/output/api/Application/BusinessApp/Mutations.cs
+Application code: functions/BusinessApp/Query.cs -> build/output/api/Application/BusinessApp/Query.cs
+Application code: functions/BusinessApp/RegMigration.cs -> build/output/api/Application/BusinessApp/RegMigration.cs
+Application code: functions/BusinessApp/RegistryApi.cs -> build/output/api/Application/BusinessApp/RegistryApi.cs
+Application code: functions/BusinessApp/RegistryIds.cs -> build/output/api/Application/BusinessApp/RegistryIds.cs
+Application code: functions/BusinessApp/RegistryModel.cs -> build/output/api/Application/BusinessApp/RegistryModel.cs
+Application code: functions/BusinessApp/RegistryRules.cs -> build/output/api/Application/BusinessApp/RegistryRules.cs
+Application code: functions/BusinessApp/Rows.cs -> build/output/api/Application/BusinessApp/Rows.cs
+Application code: functions/BusinessApp/UsersApi.cs -> build/output/api/Application/BusinessApp/UsersApi.cs
+Output: build/output/api/ApplicationDefinition.cs
+Output: build/output/api/ApplicationModule.cs
+Output: build/output/api/AssetResolver.cs
+Output: build/output/api/Assets/asset-manifest.json
+Scaffold: build/output/api/Dockerfile
+Output: build/output/api/FunctionRuntime.cs
+Output: build/output/api/Migrations/1.snapshot.json
+Output: build/output/api/Migrations/manifest.json
+Output: build/output/api/PrimitiveApplication.Api.csproj
+Output: build/output/api/Program.cs
+Output: build/output/api/RequestValidation.cs
+Output: build/output/api/SchemaMigration.cs
+Output: build/output/api/TableRuntime.cs
+Output: build/output/api/appsettings.json
+Output: build/output/application.definition.json
+Application code: config/application.dependencies.json -> build/output/application/config/application.dependencies.json
+Application code: config/application.registry-metadata.json -> build/output/application/config/application.registry-metadata.json
+Application code: config/business-app.registry.json -> build/output/application/config/business-app.registry.json
+Application code: functions/kana.function.json -> build/output/application/functions/kana.funct
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\27-build-log.png

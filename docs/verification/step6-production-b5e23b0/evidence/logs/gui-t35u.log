@@ -1,0 +1,164 @@
+dialog None
+bindings after delete 0
+form ['specified', ['frontend=true', 'backend=false'], None]
+default inspector width 292
+[
+ {
+  "width": 265,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     1038,
+     418,
+     13,
+     13
+    ],
+    "text": [
+     1060,
+     415,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 1110,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     921,
+     439,
+     13,
+     13
+    ],
+    "text": [
+     943,
+     436,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 992,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-default.png
+narrow inspector width 292
+[
+ {
+  "width": 265,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     1038,
+     418,
+     13,
+     13
+    ],
+    "text": [
+     1060,
+     415,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 1110,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     921,
+     439,
+     13,
+     13
+    ],
+    "text": [
+     943,
+     436,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 992,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-narrow.png
+wide inspector width 292
+[
+ {
+  "width": 265,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     1038,
+     418,
+     13,
+     13
+    ],
+    "text": [
+     1060,
+     415,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 1110,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     921,
+     439,
+     13,
+     13
+    ],
+    "text": [
+     943,
+     436,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 992,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-wide.png
+restored 292
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19b-binding-form-frontend.png
+tor
+Seed Employee
+User
+Name
+Kana
+Others
+Current Status
+Active
+Deleted
+Created At
+Asia/Tokyo UTC+09:00
+Bindings
+Set Kana → Employees > Kana
+Binding
+Set Kana
+Stock Gauge
+Employee Text
+Open Seed Employee

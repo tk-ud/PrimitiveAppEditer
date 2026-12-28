@@ -1,0 +1,30 @@
+--- stock_config (no writable column)
+Binding <inspector.binding.candidate> = function:f7a676dc-7b5e-4e73-a819-0c524f6f409f options: , Set Kana
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\17-binding-no-writable-target.png
+New Renderer: select the Primitive Renderer Catalog executor
+3 Results
+Gauge (value)
+Sprite (position_x, position_y, scale, visible, asset)
+Text (value)
+Name = gauge_1 [valid]
+Label =  [valid]
+Stock Gauge
+Executor
+Gauge
+Input
+value (double)
+Employee Text
+Executor
+Text
+Input
+value (text)
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\18-renderer.png
+--- employees
+Binding <inspector.binding.candidate> = function:f7a676dc-7b5e-4e73-a819-0c524f6f409f options: , Set Kana, Stock Gauge, Employee Text
+Target <null> = 0c19b405-0f34-59c2-acc3-7f0f28a8bb78 options: User, Name, Kana, Others
+Execution <null> = tick options: tick, event, input
+frontend <inspector.binding.context> = frontend
+backend <inspector.binding.context> = backend
+Merge <null> = overwrite options: overwrite, overlay
+value <null> = state options: constant, state, input, time, progress, event, function_output
+value column <null> = 0c19b405-0f34-59c2-acc3-7f0f28a8bb78 options: User, Name, Kana, Others, Current Status, Created At

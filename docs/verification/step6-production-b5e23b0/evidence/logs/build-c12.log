@@ -1,0 +1,51 @@
+--- c12 c12
+c12 - Code - OSS Dev
+Department Kind
+A
+a
+B
+b
+C
+c
+editor.registry_editor editor.registry.add-enum-value editor.registry.delete editor.registry.enum-values editor.registry.enum-value editor.registry.enum-value.label editor.registry.enum-value.value editor.registry.move-enum-value editor.registry.move-enum-value editor.registry.remove-enum-value editor.registry.enum-value editor.registry.enum-value.label editor.registry.enum-value.value editor.registry.move-enum-value editor.registry.move-enum-value editor.registry.remove-enum-value editor.registry.enum-value editor.registry.enum-value.label editor.registry.enum-value.value editor.registry.move
+['Close (Ctrl+F4)', 'Split Editor Right (Ctrl+\\)\n[Alt] Split Editor Down', 'More Actions...', 'Add Value', 'Delete Enum Department Kind', 'Move A up', 'Move A down', 'Remove A', 'Move B up', 'Move B down', 'Remove B', 'Move C up', 'Move C down', 'Remove C']
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\63-c12-enum.png
+--- c12 c12b
+Department Kind - c12 - Code - OSS Dev
+dialog None
+Department Kind
+A
+a
+B
+b
+Schema Migration Plan
+
+The Registry differs from Schema Release 2. Migration Plan:
+
+Conditional Employees (items.employees) · Department (department) — enum values removed: c  accept (existing data is verified when migrated)
+Conditional Departments (items.departments) · Kind (kind) — enum values removed: c  accept (existing data is verified when migrated)
+
+column.enum_values items.employees.department: choose 'accept'
+
+column.enum_values items.departments.kind: choose 'accept'
+
+Build is disabled
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\63-c12-plan.png
+[('build.export.schema-accept', 'INPUT:checkbox', False), ('build.export.schema-accept', 'INPUT:checkbox', False)]
+Schema Migration Plan
+
+The Registry matches Schema Release 3. Nothing to record.
+
+Validation
+
+Valid.
+
+.env-002.example (.env.example)
+api/Dockerfile-002 (api/Dockerfile)
+compose-002.yml (compose.yml)
+ui/Dockerfile-002 (ui/Dockerfile)
+
+To start (run it yourself; the Editor does not execute it):
+
+dock
+Project: Ready | Runtime: Stopped | Build: Exported | 0   0 

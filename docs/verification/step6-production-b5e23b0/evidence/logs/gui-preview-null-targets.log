@@ -1,0 +1,53 @@
+--- nullk
+score True
+flag True
+Name = score [valid]; Label = Score [valid]; Kind 
+Name = flag [valid]; Label = Flag [valid]; Kind = 
+--- nullk2
+Binding <inspector.binding.candidate> = function:3f13ce8f-7a26-4fb6-9d18-e1633e42f67d options: , Set Kana, Set Score, Set Flag, Stock Gauge, Employee Text
+Target <null> = 1e4d6d75-c95d-4b68-9897-1ab95d548671 options: User, Name, Kana, Others, Department, Score, Flag
+Execution <null> = tick options: tick, event, input
+frontend <inspector.binding.context> = frontend
+backend <inspector.binding.context> = backend
+Merge <null> = overwrite options: overwrite, overlay
+value <null> = constant options: constant, state, input, time, progress, event, function_output
+value value <null> = 
+MSG ctor | Seed Employee | User | Name | Kana | Others | Current Status | Active | Deleted | Created At | Asia/Tokyo UTC+09:00 | Department | A | B | C | Score | Flag | Not set | Bindings | Set Kana → Employees > Kana | Set Score → Employees > Score | Employee Text | Binding | Set Kana | Set Score | Set Flag | Stock Gauge | Employee Text | Open Seed Employee
+Binding <inspector.binding.candidate> = function:752be6f7-32e8-4f52-83c6-9fef88601c55 options: , Set Kana, Set Score, Set Flag, Stock Gauge, Employee Text
+Target <null> = 94ee53ca-e33e-4a7d-9125-3614be2a5d19 options: User, Name, Kana, Others, Department, Score, Flag
+Execution <null> = tick options: tick, event, input
+frontend <inspector.binding.context> = frontend
+backend <inspector.binding.context> = backend
+Merge <null> = overwrite options: overwrite, overlay
+value <null> = constant options: constant, state, input, time, progress, event, function_output
+value value <null> = 
+MSG  | Kana | Others | Current Status | Active | Deleted | Created At | Asia/Tokyo UTC+09:00 | Department | A | B | C | Score | Flag | Not set | Bindings | Set Kana → Employees > Kana | Set Score → Employees > Score | Set Flag → Employees > Flag | Employee Text | Binding | Set Kana | Set Score | Set Flag | Stock Gauge | Employee Text | Open Seed Employee
+OVERWRITE Debug Viewer | Frame 1 · time 1 · progress 0 | Seed Employee | 10 | Runtime State | Employees · Seed Employee | User | null | Name | Kana | Others | null | Current Status | "active" | Created At | "2026-12-25T00:00:00Z" | Department | null | Score | Flag | Stock Config · SEED-001 | Product Id | "SEED-001" | Name | "Seed Product" | Details | null | Current | 10 | Individual Tracking | fal || ERROR= ''
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\67-null-double-bool.png
+Runtime State
+Frame 1: time 1, progress 0, 3 target(s) written
+Employees · Seed Employee · Kana = "Seed Employee"
+Employees · Seed Employee · Score = 2.5
+Employees · Seed Employee · Flag = true
+Event Log
+Frame 1: no input or event
+Function Output
+Frame 1: Set Kana -> "Seed Employee"
+Frame 1: Set Score -> 2.5
+Frame 1: Set Flag -> true
+Diagnostics
+No output.
+RAW Employees | User	Name	Kana	Others	Current Status	Created At	Department	Score	Flag	 | 	Seed Employee			Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)				
+--- nullk3
+0
+Binding <inspector.binding.candidate> = function:3f13ce8f-7a26-4fb6-9d18-e1633e42f67d options: , Set Kana, Set Score, Set Flag, Stock Gauge, Employee Text
+Target <null> = 1e4d6d75-c95d-4b68-9897-1ab95d548671 options: User, Name, Kana, Others, Department, Score, Flag
+Execution <null> = tick options: tick, event, input
+frontend <inspector.binding.context> = frontend
+backend <inspector.binding.context> = backend
+Merge <null> = overlay options: overwrite, overlay
+value <null> = constant options: constant, state, input, time, progress, event, function_output
+value value <null> = 
+MSG  | Kana | Others | Current Status | Active | Deleted | Created At | Asia/Tokyo UTC+09:00 | Department | A | B | C | Score | Flag | Not set | Bindings | Set Kana → Employees > Kana | Set Flag → Employees > Flag | Set Score → Employees > Score | Employee Text | Binding | Set Kana | Set Score | Set Flag | Stock Gauge | Employee Text | Open Seed Employee
+OVERLAY ON NULL Debug Viewer | Frame 0 · time 0 · progress 0 | Primitive App Editor target merge: target 93973718-5e42-5f43-a08a-ca7c63117830/64759b5f-ed28-4ea3-8996-1a5d43549fc9/1e4d6d75-c95d-4b68-9897-1ab95d548671 base || ERROR= 'Primitive App Editor target merge: target 93973718-5e42-5f43-a08a-ca7c63117830/64759b5f-ed28-4ea3-8996-1a5d43549fc9/1e4d6d75-c95d-4b68-9897-1ab95d548671 base: double must be a finite number (93973718/64759b5f/1e4d6d75: Employees · Seed Employee · Score)' Project: Ready | Runtime: Paused | Build: Not Built | 0   0
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\68-preview-reject-names.png

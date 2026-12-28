@@ -1,0 +1,99 @@
+{
+ "target": "http://127.0.0.1:8080",
+ "run": "697694",
+ "results": [
+  {
+   "tc": "TC-BA-04-02",
+   "title": "redeploy applies the diff only (real Update Deploy)",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "only the three Editor changes are applied to reg",
+     "observed": "[('insert', \"enum 'department_kind'\", []), ('update', \"table 'employees'\", ['columns.department']), ('insert', \"table 'departments'\", [])]",
+     "ok": true
+    },
+    {
+     "check": "registry_history",
+     "observed": "[{'actor': 'deploy', 'registry': 'enum', 'action': 'insert'}, {'actor': 'deploy', 'registry': 'table', 'action': 'insert'}, {'actor': 'deploy', 'registry': 'table', 'action': 'update'}]",
+     "ok": true
+    },
+    {
+     "check": "schema_history 1 init, 2 migrate",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "runtime table and its rows are kept",
+     "observed": "3",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "REDEPLOY-DATA",
+   "title": "existing rows are kept, the seed is not applied again",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "digest of every table before / after migrate --apply: only employees (new null column) and schema_history differ",
+     "observed": "{'items.employees': ([35, '2417f546b7b1d684'], [35, '7b6a6c4a1d3d53a0']), 'primitive_app.schema_history': ([1, '8b2f690689132bf8'], [2, 'bc67cdae9f2c9429'])}",
+     "ok": true
+    },
+    {
+     "check": "one seed row each",
+     "observed": "None",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "REDEPLOY-HISTORY",
+   "title": "state before the redeploy is reconstructed and restored after it",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "history identical to the one before the redeploy",
+     "observed": "3",
+     "ok": true
+    },
+    {
+     "check": "state at the first update",
+     "observed": "{'uuid': '5c2cc732-f10d-455e-969c-3cf3b1dc20c2', 'name': 'History 1', 'kana': 'v1', 'current_status': 'active', 'created_at': '2026-12-28T10:42:15.690899Z'}",
+     "ok": true
+    },
+    {
+     "check": "new column written",
+     "observed": "None",
+     "ok": true
+    },
+    {
+     "check": "restored; the column added later is not changed (9.2)",
+     "observed": "{'uuid': '5c2cc732-f10d-455e-969c-3cf3b1dc20c2', 'user': None, 'name': 'History 1', 'kana': 'v1', 'others': None, 'current_status': 'active', 'created_at': '2026-12-28T10:42:15.690899Z', 'ui_5382b1': None, 'department': 'b'}",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "tc": "REDEPLOY-NEW-DEFINITION",
+   "title": "the new table, column and enum are usable",
+   "status": "pass",
+   "observations": [
+    {
+     "check": "row in the new table",
+     "observed": "201",
+     "ok": true
+    },
+    {
+     "check": "UNIQUE of the new column",
+     "observed": "409 unique_violation",
+     "ok": true
+    },
+    {
+     "check": "enum validated",
+     "observed": "{'type': 'about:blank', 'status': 400, 'code': 'validation_failed', 'title': 'Validation failed.', 'detail': 'The request has invalid fields.', 'errors': {'kind': ['Must be one of the enum values: a, b, c.']}, 'traceId': 'b5a06a9ae1a33a6ced5705b7a1c77dbd'}",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

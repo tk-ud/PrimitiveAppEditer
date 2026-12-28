@@ -1,0 +1,5 @@
+signed-out http://localhost:3000/auth | Sign In / Name / Name / Password / Password / SIGN IN / NEW ACCOUNT
+   [('POST', 'api/auth/refresh', 401)]
+after sign in http://localhost:3000/search
+signed-in http://localhost:3000/search | SEARCH / CALENDAR / TODO / DASHBOARD / AGGREGATE / INVENTORY / REGISTRY / USERS / NOTIFICATIONS / 4 / admin / SIGN OUT / USERS / EMPLOYEES / STOCK CONFIG / MUTATIONS / AUTH / ITEMS STATUS / ITEMS DATA / DASHBOARD / AGGREGATED / PURCHASE / SALES / MAINTENANCE / STOCKS VERIFICATION / TRADE UNIQUE ITEM / STOCK DATABANK / TRADE UNIQUE ITEM ARCHIVE / DEPARTMENTS / BIG_F87BB6 / TYPED_F87BB6 / PLAN_7E0AA2 / PLAN_F87BB6 / TYPED_7E0AA2 / BIG_7E0AA2 / PLAN_7CF6BA / RUNTIME NOTES / PLAN_5E649D / PLAN_174DDE / PLAN_F3856E / Text / Text / Created / Start / Start / End / End / Include deleted / SEARCH / u
+   [('POST', 'api/auth/refresh', 200), ('GET', 'api/registry/enums', 200), ('GET', 'api/registry/dtos', 200), ('GET', 'api/registry/tables', 200), ('GET', 'api/notifications/unread-count', 200), ('GET', 'api/crud/search?table_id=7a7f4b3c-4931-5a4f-bc08-405d5163ffab&limit=50&offset=0', 200)]

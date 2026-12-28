@@ -1,0 +1,142 @@
+default inspector width 292
+[
+ {
+  "width": 265,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     1038,
+     458,
+     13,
+     13
+    ],
+    "text": [
+     1060,
+     455,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 1110,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     921,
+     479,
+     13,
+     13
+    ],
+    "text": [
+     943,
+     476,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 992,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-default.png
+narrow inspector width 232
+[
+ {
+  "width": 205,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     1098,
+     492,
+     13,
+     13
+    ],
+    "text": [
+     1120,
+     490,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 1170,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     981,
+     513,
+     13,
+     13
+    ],
+    "text": [
+     1003,
+     511,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 1052,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-narrow.png
+wide inspector width 460
+[
+ {
+  "width": 433,
+  "options": [
+   {
+    "item": "frontend",
+    "label": "frontend",
+    "box": [
+     870,
+     458,
+     13,
+     13
+    ],
+    "text": [
+     892,
+     455,
+     50,
+     17
+    ],
+    "sameLine": true,
+    "right": 942,
+    "panelRight": 1182
+   },
+   {
+    "item": "backend",
+    "label": "backend",
+    "box": [
+     958,
+     458,
+     13,
+     13
+    ],
+    "text": [
+     980,
+     455,
+     49,
+     17
+    ],
+    "sameLine": true,
+    "right": 1029,
+    "panelRight": 1182
+   }
+  ]
+ }
+]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-u2-wide.png
+restored 292

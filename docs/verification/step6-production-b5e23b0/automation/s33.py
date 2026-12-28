@@ -1,0 +1,5 @@
+exec(open('bind.py', encoding='utf-8').read())
+add_binding('Set Kana') ; print('--- stock_config (no writable column)'); print(forms()); shot('17-binding-no-writable-target')
+view('Registry'); new_def('Renderer'); print(quick_pick()); pick('Gauge'); print(props2()); set_prop('Name', 'stock_gauge'); set_prop('Label', 'Stock Gauge'); page.keyboard.press('Tab'); save(); print(editor_text()[:300])
+view('Registry'); new_def('Renderer'); pick('Text'); set_prop('Name', 'employee_text'); set_prop('Label', 'Employee Text'); page.keyboard.press('Tab'); save(); print(editor_text()[:300]); shot('18-renderer')
+open_raw('Employees'); row_click('Seed Employee'); add_binding('Set Kana'); print('--- employees'); print(forms()); shot('19-function-binding-form')

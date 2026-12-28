@@ -1,0 +1,6 @@
+exec(open('cfg.py', encoding='utf-8').read())
+print(page.title()); view('Registry'); page.locator('.part.sidebar').get_by_text('Department Kind', exact=True).last.click(); time.sleep(1)
+page.locator('.editor-group-container.active [aria-label="Remove C"]').first.click(); time.sleep(1)
+d = page.locator('.monaco-dialog-box'); print('dialog', d.inner_text() if d.count() else None)
+if d.count(): d.get_by_role('button').first.click(); time.sleep(1)
+print(editor_text()[:120]); cfg(); print(plan(500)); shot('63-c12-plan'); release()

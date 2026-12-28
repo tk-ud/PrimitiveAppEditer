@@ -1,0 +1,25 @@
+form contexts ['unspecified', ['frontend=false', 'backend=false'], 'Unspecified: Build rejects this binding until an Execution Context is selected (Preview still runs it).']
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\19-function-binding-form.png
+saved unspecified: Chat
+Inspector
+Seed Employee
+User
+Name
+Kana
+Others
+Current Status
+Active
+Deleted
+Created At
+Asia/Tokyo UTC+09:00
+Bindings
+Set Kana → Employees > Kana
+Binding
+Set Kana
+Stock Gauge
+Employee Text
+Open Seed Employee
+BUILD VALIDATION: []
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\20-build-validation-names.png
+['Chat (Ctrl+Alt+I)', 'Inspector', 'Maximize Secondary Side Bar', 'Hide Secondary Side Bar (Ctrl+Alt+B)', 'Save', 'User: uuid (related row) (unique). Show details', 'Name: text (required). Show details', 'Kana: text. Show details', 'Others: json. Show details', 'Current Status: enum (select) (required, read-only at runtime). Show details', 'Created At: timestamp (required, read-only at runtime). Show details', 'Add Binding', 'Remove Set Kana → Employees > Kana', 'Save Binding', 'Open Seed Employee']
+inspector.root inspector.header inspector.action.save inspector.properties inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property=valid inspector.property.control=valid inspector.property.help inspector.property.timezone inspector.binding.add inspector.bindings inspector.binding inspector.binding.delete inspector.binding.candidate inspector.binding.save inspector.open

@@ -1,0 +1,239 @@
+{
+	"format": "primitive-app-editor.registry",
+	"version": 1,
+	"enum_registry": [
+		{
+			"uuid": "4a443bcb-fa68-4b8e-8e23-16bc67651b07",
+			"name": "mutation_status",
+			"label": "Mutation Status",
+			"values": [
+				{
+					"value": "success",
+					"label": "Success"
+				},
+				{
+					"value": "failure",
+					"label": "Failure"
+				}
+			],
+			"group_tags": [
+				"log"
+			]
+		}
+	],
+	"table_registry": [
+		{
+			"uuid": "647ab8c5-d609-448e-a9a5-e8e64e9c5a49",
+			"schema": "items",
+			"name": "every_kind",
+			"label": "Every Kind",
+			"columns": [
+				{
+					"uuid": "ee169bfa-4dc7-439a-b9e5-18a0574b7747",
+					"name": "v_uuid",
+					"label": "v_uuid",
+					"kind": "uuid",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "3bb7f886-1498-40cf-b0b1-5a2d35eb9afa",
+					"name": "v_text",
+					"label": "v_text",
+					"kind": "text",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "0868c647-7288-4be9-bbd0-f961dec0e251",
+					"name": "v_int",
+					"label": "v_int",
+					"kind": "int",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "15daef49-ee24-408a-a3b4-5acdba0e33d9",
+					"name": "v_double",
+					"label": "v_double",
+					"kind": "double",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "12c889e0-48a8-40fd-9d84-da3ad9397b1c",
+					"name": "v_bool",
+					"label": "v_bool",
+					"kind": "bool",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "0399b403-a2f2-4b4f-b6ce-91ffe2126f72",
+					"name": "v_date",
+					"label": "v_date",
+					"kind": "date",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "6d210341-5a1d-4f96-86c0-e39318606edc",
+					"name": "v_timestamp",
+					"label": "v_timestamp",
+					"kind": "timestamp",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "c473325c-9715-47ad-bb0d-4566c266f976",
+					"name": "v_enum",
+					"label": "v_enum",
+					"kind": "enum",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": "4a443bcb-fa68-4b8e-8e23-16bc67651b07",
+					"element_kind": null
+				},
+				{
+					"uuid": "f8742f39-0204-4940-9c8b-84ac8cd94d54",
+					"name": "v_json",
+					"label": "v_json",
+					"kind": "json",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": null
+				},
+				{
+					"uuid": "021cad36-d917-4228-9a39-f083b475f1b1",
+					"name": "l_uuid",
+					"label": "l_uuid",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "uuid"
+				},
+				{
+					"uuid": "b4c26eb6-eb7d-456e-b202-5fb4c9d96242",
+					"name": "l_text",
+					"label": "l_text",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "text"
+				},
+				{
+					"uuid": "b12f3b6d-3baa-45ea-a084-7ee831878580",
+					"name": "l_int",
+					"label": "l_int",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "int"
+				},
+				{
+					"uuid": "5e0ddd9a-1d4e-429e-a73c-3b67b75a1c39",
+					"name": "l_double",
+					"label": "l_double",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "double"
+				},
+				{
+					"uuid": "4cd2f6f9-842c-4d85-b959-a95f0415fc41",
+					"name": "l_bool",
+					"label": "l_bool",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "bool"
+				},
+				{
+					"uuid": "ec6bce19-857c-48f3-8df5-33d2d615b6c9",
+					"name": "l_date",
+					"label": "l_date",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "date"
+				},
+				{
+					"uuid": "fb75b574-a53e-4568-b65e-00d28c5fd5a1",
+					"name": "l_timestamp",
+					"label": "l_timestamp",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": null,
+					"element_kind": "timestamp"
+				},
+				{
+					"uuid": "51d16929-c809-4ce7-acf8-f9037184531c",
+					"name": "l_enum",
+					"label": "l_enum",
+					"kind": "array",
+					"not_null": false,
+					"unique": false,
+					"writable": true,
+					"searchable": false,
+					"enum": "4a443bcb-fa68-4b8e-8e23-16bc67651b07",
+					"element_kind": "enum"
+				}
+			]
+		}
+	],
+	"relation_registry": []
+}

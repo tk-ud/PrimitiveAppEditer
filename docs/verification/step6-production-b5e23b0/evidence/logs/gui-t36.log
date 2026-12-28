@@ -1,0 +1,138 @@
+RAW before Employees | User	Name	Kana	Others	Current Status	Created At	 | 	Seed Employee			Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)	
+N1 step 1: Debug Viewer | Frame 1 · time 1 · progress 0 | Runtime State | Employees · Seed Employee | User | null | Name | Kana | Others | null | Current Status | "active" | Created At | "2026-12-25T00:00:00Z" | Stock Config · SEED-001 | Product Id | "SEED-001" | Name | "Seed Product" | Details | null | Current | 10 | Individual Tracking | false | Audit Archi || ERROR= '' Project: Ready | Runtime: Paused | Build: Invalid | 0   0
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\22-preview-step-null-target.png
+step 2: Debug Viewer | Frame 2 · time 2 · progress 0 | Runtime State | Employees · Seed Employee | User | null | Name | Kana | Others | null | Current Status | "active" | Created At | "2026-12-25T00:00:00Z" | Stock Config · SEED-001 | Product Id | "SEED-001" | Name | "Seed Product" | Details | null | Current | 10 | Individual Tracking | false | Audit Archi || ERROR= ''
+PANEL Problems
+Output
+Debug Console
+App Editor
+Console
+Project ready: business-management-app
+Build Log
+Function Declaration is empty and not registered yet: functions/kana.function.json
+Function Scan: 1 function(s) registered, 0 updated.
+Runtime State
+Frame 1: time 1, progress 0, 1 target(s) written
+Employees · Seed Employee · Kana = "Seed Employee"
+Frame 2: time 2, progress 0, 1 target(s) written
+Employees · Seed Employee · Kana = "Seed Employee"
+Event Log
+Frame 1: no input or event
+Frame 2: no input or event
+Function Output
+Frame 1: Set Kana -> "Seed Employee"
+Frame 2: Set Kana -> "Seed Employee"
+Diagnostics
+Imported config/business-app.registry.json into the Registry: 18 Tables (users, employees, auth_sessions, stock_config, mutations, auth, items_status, items_data, dashboard, notifications, aggregated, purchase, sales, maintenance, stocks_verification, trade_unique_item, stock_databank, trade_unique_item_archive), 9 Enums (action, mutation_status, auth_status, items_status, auth_role, business_role, notification_kind, stock_decision, trade_item_status), 1 Relation (employee_user).
+Renderer definition was created.
+Renderer definition was created.
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\23-preview-runtime-state.png
+RAW after Employees | User	Name	Kana	Others	Current Status	Created At	 | 	Seed Employee			Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)	
+Binding <inspector.binding.candidate> = renderer:e4ca7c16-42a8-43f9-a8cd-4f60da37d207 options: , Set Kana, Stock Gauge, Employee Text
+value <null> =  options: Not bound, Column: User, Column: Name, Column: Kana, Column: Others, Column: Current Status, Column: Created At
+yee
+User
+Name
+Kana
+Others
+Current Status
+Active
+Deleted
+Created At
+Asia/Tokyo UTC+09:00
+Bindings
+Set Kana → Employees > Kana
+Employee Text
+Binding
+Set Kana
+Stock Gauge
+Employee Text
+Open Seed Employee
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\20-employee-bindings.png
+Binding <inspector.binding.candidate> = renderer:aaedfd6b-dd08-4561-a448-b21ab237da56 options: , Set Kana, Stock Gauge, Employee Text
+value <null> =  options: Not bound, Column: Product Id, Column: Name, Column: Details, Column: Current, Column: Individual Tracking, Column: Audit Archive, Column: Current Status, Column: Created At
+ct Id
+Name
+Details
+Current
+Individual Tracking
+Audit Archive
+Current Status
+Active
+Deleted
+Created At
+Asia/Tokyo UTC+09:00
+Bindings
+Stock Gauge
+Binding
+Set Kana
+Stock Gauge
+Employee Text
+Open SEED-001
+with renderers Debug Viewer
+Frame 0 · time 0 · progress 0
+Employee Text
+10
+Runtime State
+Employees · Seed Employee
+User
+null
+Name
+Kana
+Others
+null
+Current Status
+"active"
+Created At
+"2026-12-25T00:00:00Z"
+Stock Config · SEED-001
+Product Id
+"SEED-001"
+Name
+"Seed Product"
+Details
+null
+Current
+10
+Individual Tracking
+false
+Audit Archive
+false
+Current Status
+"active"
+Created At
+"2026-12-25T00:00:00Z" ERROR ''
+Debug Viewer
+Frame 1 · time 1 · progress 0
+Seed Employee
+10
+Runtime State
+Employees · Seed Employee
+User
+null
+Name
+Kana
+Others
+null
+Current Status
+"active"
+Created At
+"2026-12-25T00:00:00Z"
+Stock Config · SEED-001
+Product Id
+"SEED-001"
+Name
+"Seed Product"
+Details
+null
+Current
+10
+Individual Tracking
+false
+Audit Archive
+false
+Current Status
+"active"
+Created At
+"2026-12-25T00:00:00Z" ERROR ''
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\24-preview-renderers.png

@@ -1,0 +1,22 @@
+--- c10 c10
+c10 - Code - OSS Dev
+Name = floor [valid]; Label = Floor [valid]; Kind = int [val
+Schema Migration Plan
+
+The Registry differs from Schema Release 2. Migration Plan:
+
+Safe Departments (items.departments) · Floor (floor) — add column BIGINT
+Record Schema Release
+Validation
+
+Valid.
+
+.env-002.example (.env.example)
+api/Dockerfile-002 (api/Dockerfile)
+compose-002.yml (compose.yml)
+ui/Dockerfile-002 (ui/Dockerfile)
+
+To start (run it yourself; the Editor does not execute it):
+
+docker 
+Project: Ready | Runtime: Stopped | Build: Exported | 0   0 

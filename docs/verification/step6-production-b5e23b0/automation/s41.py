@@ -1,0 +1,5 @@
+view('Explorer (Ctrl+Shift+E)')
+r = page.locator('.part.sidebar .monaco-list-row', has_text='kinds.registry.json')
+if r.count() == 0: page.locator('.part.sidebar .monaco-list-row[aria-level="1"][aria-label="config"]').first.click(); time.sleep(1)
+r.first.click(button='right'); time.sleep(1); shot('40-import-context-menu')
+page.evaluate("() => 1"); m = page.get_by_text('Import into Registry', exact=False); print(m.count()); m.first.click(); time.sleep(2); shot('40-import-confirmation'); print(page.locator('.monaco-dialog-box').inner_text())

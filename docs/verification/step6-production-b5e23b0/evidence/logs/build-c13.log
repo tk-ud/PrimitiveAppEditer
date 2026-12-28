@@ -1,0 +1,15 @@
+--- c13 c13
+c13 - Code - OSS Dev
+Schema Migration Plan
+
+The Registry matches Schema Release 2. Nothing to record.
+
+Validation
+
+Valid.
+
+.env-002.example (.env.example)
+api/Dockerfile-002 (api/Dockerfile)
+compose-002.yml (compose.yml)
+
+Project: Ready | Runtime: Stopped | Build: Exported | 0   0 

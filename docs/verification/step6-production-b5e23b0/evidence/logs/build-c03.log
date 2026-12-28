@@ -1,0 +1,45 @@
+--- c03 c03a
+Employees
+User	Name	Kana	Others	Current Status	Created At	Department	
+	Seed Employee	initial		Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)		
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\60a-c03-kana-value.png
+--- c03 c03
+Employees - c03 - Code - OSS Dev
+save disabled False 
+Name = kana [valid]; Label = Kana [valid]; Kind = text [valid]; Element kind =  [valid]; Enum =  [valid]; Not null = true [valid]; Unique = false [valid]; Writable = true [valid]; Searchable = true [valid]  
+Schema Migration Plan
+
+The Registry differs from Schema Release 2. Migration Plan:
+
+Conditional Employees (items.employees) · Kana (kana) — not_null: false → true  accept (existing data is verified when migrated)
+
+column.not_null items.employees.kana: choose 'accept'
+
+Build is disabled: record the Schema Release with a Decision for every Conditional / Destructive operation first.
+
+Record Schema Release
+Validation
+Primitive App Editor build (Schema Release Validate): Primitive App Editor Schema Release: the Registry differs from Schema Release 2 by operations the Build command does not record (record the release with Decisions; Rejected operations need a Registry change) - conditional: column
+[('build.export.host', 'windows_wsl2', 'linux,windows_wsl2,macos'), ('build.export.template', 'docker-compose-default', '(no Deploy Template),Docker Compose (default) · builtin')]
+ependencies=integrated build.export.dependency=generated build.export.dependency=declared build.export.dependency=declared build.export.dependency=declared build.export.dependency=generated build.export.dependency=generated build.export.dependency=generated build.export.dependency=declared build.export.dependency=declared build.export.dependency=declared build.export.dependency=declared build.export.dependency=declared build.export.dependency=generated build.export.dependency=generated build.export.dependency=generated build.export.dependency=declared build.export.dependency=declared build.export.dependency=declared build.export.libraries=lock-not-selected build.export.library build.export.library build.export.library build.export.library build.export.library build.export.library build.export.library build.export.library build.export.library build.export.update-deploy build.export.action
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\60-c03-plan.png
+--- c03 c03b
+[('build.export.schema-accept', 'INPUT:checkbox', False)]
+Schema Migration Plan
+
+The Registry matches Schema Release 3. Nothing to record.
+
+Validation
+
+Valid.
+
+.env-002.example (.env.example)
+api/Dockerfile-002 (api/Dockerfile)
+compose-002.yml (compose.yml)
+ui/Dockerfile-002 (ui/Dockerfile)
+
+To start (run it yourself; the Editor does not execute it):
+
+dock
+Project: Ready | Runtime: Stopped | Build: Exported | 0   0 
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\61-c03-exported.png
