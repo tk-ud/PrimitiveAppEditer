@@ -7017,8 +7017,14 @@ section:
               - "Tool First"
         depends_on:
           - "tooling.gui-debugger"
-        status: "not started"
-        evidence: []
+        status: "implemented"
+        evidence:
+          - "Code commit 8e73916da9dda0403fe5b06c06245a4de8887836: tests/test_controller.py writes roadmap.yaml / GUI Maps and reads roadmap.yaml / result.yaml / run.jsonl with encoding=\"utf-8\"; test cases and assertions unchanged, none removed or skipped; gui_debugger/, maps/ and gui-fixtures unchanged"
+          - "Same rule applied where the full-suite cp932 run or the §15 rule required it: tests/test_playwright_driver.py (3 writes of the shipped GUI Map cp.workbench.project-open.yaml, which contains non-ASCII text), and the roadmap.yaml / result.yaml reads of tests/test_checkpoint_isolation.py, test_step_reload.py, test_step_reload_driver.py. Remaining calls without encoding handle ASCII-only content (yaml.safe_dump / json.dumps escaped output, ASCII literals)"
+          - "How cp932 was applied: Linux emulation, not Japanese Windows. A ja_JP.WINDOWS-31J locale generated with localedef (LOCPATH, LC_ALL=ja_JP.WINDOWS-31J, PYTHONUTF8=0), Python 3.13.18; locale.getencoding() = WINDOWS-31J (Python codec cp932), sys.flags.utf8_mode = 0. PYTHONUTF8=0 only keeps the emulation off UTF-8 mode; the tests need no environment setting"
+          - "Before the fix, cp932: tests.test_controller 16 tests, errors=16 (UnicodeDecodeError: 'utf-8' codec can't decode byte 0x81); full suite 209 tests, errors=20 failures=2 (the 16 above and 6 in tests.test_playwright_driver StandInWorkbench / StandInDevWorkbench), skipped=1. UTF-8 default: 209 tests OK, skipped=1"
+          - "After the fix: all 209 tests pass with cp932 and with the UTF-8 default (49 real Chromium driver tests + 160 others per encoding); tests.test_app_smoke, first skipped because PySide6 could not load libEGL, was rerun after installing libegl1 and passes with both encodings, so no test is left unverified. PyYAML 6.0.3, PySide6 6.8.1, playwright 1.49.1"
+          - "No earlier producer bundle required an integration fix"
         remaining: []
 
 future:
