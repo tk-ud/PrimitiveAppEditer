@@ -24,9 +24,9 @@ class ControllerBase(unittest.TestCase):
 		data["gui_map"]["checkpoint"]["regression"] = regression
 		maps = self.root / "maps"
 		maps.mkdir(exist_ok=True)
-		(maps / "cp.test.sample.yaml").write_text(yaml.safe_dump(data))
+		(maps / "cp.test.sample.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
 		self.roadmap = self.root / "roadmap.yaml"
-		self.roadmap.write_text(minimal_roadmap({"b.one": "implemented"}))
+		self.roadmap.write_text(minimal_roadmap({"b.one": "implemented"}), encoding="utf-8")
 		self.session = Session(Config(str(self.roadmap), str(maps), artifacts_dir=str(self.root / "runs")), driver)
 		self.session.reload()
 		self.ctl = RunController(self.session)
@@ -34,10 +34,10 @@ class ControllerBase(unittest.TestCase):
 		return self.ctl
 
 	def records(self):
-		return yaml.safe_load(self.roadmap.read_text())["diagnostics"]["gui_debug"]["records"]
+		return yaml.safe_load(self.roadmap.read_text(encoding="utf-8"))["diagnostics"]["gui_debug"]["records"]
 
 	def result_file(self):
-		return yaml.safe_load((self.session.artifacts.root / "result.yaml").read_text())["checkpoints"]
+		return yaml.safe_load((self.session.artifacts.root / "result.yaml").read_text(encoding="utf-8"))["checkpoints"]
 
 
 def click(step_id, **kw):
@@ -153,7 +153,7 @@ class ResultFiles(ControllerBase):
 		data["gui_map"]["checkpoint"]["id"] = cid
 		data["gui_map"]["steps"] = [click("s01")]
 		data["gui_map"]["preconditions"]["markers"] = []
-		(self.root / "maps" / "cp.test.other.yaml").write_text(yaml.safe_dump(data))
+		(self.root / "maps" / "cp.test.other.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
 		self.session.reload()
 
 	def run_single(self, cid):
@@ -180,7 +180,7 @@ class ResultFiles(ControllerBase):
 		self.run_single("cp.test.sample").stop()
 		res = {r["checkpoint"]: r["result"] for r in self.result_file()}
 		self.assertEqual(res, {"cp.test.sample": "failed", "cp.test.other": "passed"})
-		log = (self.session.artifacts.root / "run.jsonl").read_text()
+		log = (self.session.artifacts.root / "run.jsonl").read_text(encoding="utf-8")
 		self.assertGreaterEqual(log.count("cp.test.sample"), 2)
 		import json
 		replaced = [json.loads(l) for l in log.splitlines() if '"checkpoint_result_replaced"' in l]
@@ -203,7 +203,7 @@ class ResultFiles(ControllerBase):
 		self.run_single("cp.test.sample")
 		res = {r["checkpoint"]: r["result"] for r in self.result_file()}
 		self.assertEqual(res, {"cp.test.other": "passed", "cp.test.sample": "passed"})
-		log = (self.session.artifacts.root / "run.jsonl").read_text()
+		log = (self.session.artifacts.root / "run.jsonl").read_text(encoding="utf-8")
 		replaced = [json.loads(l) for l in log.splitlines() if '"checkpoint_result_replaced"' in l]
 		self.assertEqual(len(replaced), 1)
 		self.assertEqual((replaced[0]["checkpoint"], replaced[0]["result"]), ("cp.test.sample", old_result))

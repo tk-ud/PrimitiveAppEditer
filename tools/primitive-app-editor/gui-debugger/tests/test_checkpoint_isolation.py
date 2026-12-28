@@ -85,8 +85,8 @@ class IsolationRegression(unittest.TestCase):
 			if seen:
 				return
 			seen["log"] = events(s)
-			seen["result"] = yaml.safe_load((s.artifacts.root / "result.yaml").read_text())["checkpoints"]
-			seen["records"] = yaml.safe_load(self.roadmap.read_text())["diagnostics"]["gui_debug"]["records"]
+			seen["result"] = yaml.safe_load((s.artifacts.root / "result.yaml").read_text(encoding="utf-8"))["checkpoints"]
+			seen["records"] = yaml.safe_load(self.roadmap.read_text(encoding="utf-8"))["diagnostics"]["gui_debug"]["records"]
 			seen["failure_png"] = (s.artifacts.root / "screenshots/cp.test.a/s01.png").read_bytes()
 			seen["isolation_png"] = (s.artifacts.root / "screenshots/cp.test.a/isolation-dirty.png").exists()
 		self.on_revert = snapshot
@@ -108,9 +108,9 @@ class IsolationRegression(unittest.TestCase):
 						 [("cp.test.a", "cp.test.b", ["notes.txt"], "detected")])
 		# ... and unchanged by it
 		self.assertEqual((s.artifacts.root / "screenshots/cp.test.a/s01.png").read_bytes(), seen["failure_png"])
-		final = yaml.safe_load((s.artifacts.root / "result.yaml").read_text())["checkpoints"]
+		final = yaml.safe_load((s.artifacts.root / "result.yaml").read_text(encoding="utf-8"))["checkpoints"]
 		self.assertEqual(final[0], seen["result"][0])
-		records = yaml.safe_load(self.roadmap.read_text())["diagnostics"]["gui_debug"]["records"]
+		records = yaml.safe_load(self.roadmap.read_text(encoding="utf-8"))["diagnostics"]["gui_debug"]["records"]
 		self.assertEqual(records, seen["records"])
 		self.assertEqual(events(s)[:len(seen["log"])], seen["log"])
 		isolation = [(e["result"], e.get("cause")) for e in events(s) if e["event"] == "workspace_isolation"]
@@ -156,7 +156,7 @@ class IsolationRegression(unittest.TestCase):
 		self.assertTrue(all(cause in e["cause"] for e in failed))
 		pre = [e for e in events(s) if e["event"] == "workspace_precondition" and e["checkpoint"] == "cp.test.b"]
 		self.assertTrue(pre[0]["problem"].startswith("workspace isolation failed"))
-		self.assertEqual(len(yaml.safe_load(self.roadmap.read_text())["diagnostics"]["gui_debug"]["records"]), 1)  # cp.test.a only
+		self.assertEqual(len(yaml.safe_load(self.roadmap.read_text(encoding="utf-8"))["diagnostics"]["gui_debug"]["records"]), 1)  # cp.test.a only
 		return s
 
 	def test_untitled_dirty_editor_is_kept_and_the_next_checkpoint_is_precondition_failed(self):

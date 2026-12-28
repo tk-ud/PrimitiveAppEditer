@@ -108,7 +108,7 @@ class StandInStepReload(unittest.TestCase):
 		self.assertTrue((s.artifacts.root / results[0].steps[0].screenshot).is_file())
 		self.assertIn("reloaded=1", s.driver.page.url)
 		self.assertNotEqual(s.driver.document_token(), before)
-		written = yaml.safe_load((s.artifacts.root / "result.yaml").read_text())["checkpoints"]
+		written = yaml.safe_load((s.artifacts.root / "result.yaml").read_text(encoding="utf-8"))["checkpoints"]
 		self.assertEqual([(c["checkpoint"], c["result"]) for c in written], [("cp.test.a", "failed"), ("cp.test.b", "passed")])
 		events = [json.loads(line)["event"] for line in (s.artifacts.root / "run.jsonl").read_text(encoding="utf-8").splitlines()]
 		self.assertIn("step_reloaded", events)
