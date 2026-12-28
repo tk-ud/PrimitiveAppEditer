@@ -1,0 +1,366 @@
+[
+ {
+  "t": "18:24:14",
+  "kind": "status",
+  "v": [
+   "roadmap: E:\\User\\AppEditer\\PrimitiveAppEditer\\docs\\primitive-app-editor\\roadmap.yaml | maps: E:\\User\\AppEditer\\PrimitiveAppEditer\\tools\\primitive-app-editor\\gui-debugger\\maps | diagnostics: idle"
+  ]
+ },
+ {
+  "t": "18:24:16",
+  "kind": "log",
+  "v": [
+   "connected 127.0.0.1:9370"
+  ]
+ },
+ {
+  "t": "18:24:16",
+  "kind": "status",
+  "v": [
+   "connection: connected"
+  ]
+ },
+ {
+  "t": "18:24:38",
+  "kind": "log",
+  "v": [
+   "regression cp.build.application-dependencies: passed"
+  ]
+ },
+ {
+  "t": "18:24:53",
+  "kind": "log",
+  "v": [
+   "regression cp.build.deploy-template-registrar: passed"
+  ]
+ },
+ {
+  "t": "18:25:08",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-checklists: passed"
+  ]
+ },
+ {
+  "t": "18:25:21",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-configuration: passed"
+  ]
+ },
+ {
+  "t": "18:25:36",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-scaffold: passed"
+  ]
+ },
+ {
+  "t": "18:26:17",
+  "kind": "log",
+  "v": [
+   "regression cp.build.export-selection-persistence: passed"
+  ]
+ },
+ {
+  "t": "18:26:17",
+  "kind": "log",
+  "v": [
+   "regression cp.build.github-actions-scaffold: precondition_failed (connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-f31a000-run1\\\\empty-project+invalid-template.user-data' is not the 'clean' profile E:\\tmp\\pae-gui-verify-f31a000-run1\\empty-project+clean.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-f31a000-run1\\empty-project+clean.user-data))"
+  ]
+ },
+ {
+  "t": "18:26:18",
+  "kind": "log",
+  "v": [
+   "regression cp.build.github-actions-template-registrar: precondition_failed (connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-f31a000-run1\\\\empty-project+invalid-template.user-data' is not the 'invalid-github-actions-template' profile E:\\tmp\\pae-gui-verify-f31a000-run1\\empty-project+invalid-github-actions-template.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-f31a000-run1\\empty-project+invalid-github-actions-template.user-data))"
+  ]
+ },
+ {
+  "t": "18:26:36",
+  "kind": "log",
+  "v": [
+   "regression cp.completion.authoring-flow: passed"
+  ]
+ },
+ {
+  "t": "18:26:49",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-selection: passed"
+  ]
+ },
+ {
+  "t": "18:27:03",
+  "kind": "log",
+  "v": [
+   "regression cp.data.grid-structural-edit: passed"
+  ]
+ },
+ {
+  "t": "18:27:17",
+  "kind": "log",
+  "v": [
+   "regression cp.data.runtime-readonly-column-authoring: passed"
+  ]
+ },
+ {
+  "t": "18:27:31",
+  "kind": "log",
+  "v": [
+   "regression cp.data.uuid-column-input: passed"
+  ]
+ },
+ {
+  "t": "18:27:32",
+  "kind": "log",
+  "v": [
+   "regression cp.data.value-display: precondition_failed (connected Workbench user-data-dir 'E:\\\\tmp\\\\pae-gui-verify-f31a000-run1\\\\empty-project+invalid-template.user-data' is not the 'timezone-tokyo' profile E:\\tmp\\pae-gui-verify-f31a000-run1\\seeded-project+timezone-tokyo.user-data (start the Workbench with --user-data-dir E:\\tmp\\pae-gui-verify-f31a000-run1\\seeded-project+timezone-tokyo.user-data))"
+  ]
+ },
+ {
+  "t": "18:27:47",
+  "kind": "log",
+  "v": [
+   "regression cp.debug-viewer.canvas-preview: passed"
+  ]
+ },
+ {
+  "t": "18:28:01",
+  "kind": "log",
+  "v": [
+   "regression cp.debug-viewer.diagnostic-target-name: passed"
+  ]
+ },
+ {
+  "t": "18:28:15",
+  "kind": "log",
+  "v": [
+   "regression cp.debug-viewer.null-target-overwrite: passed"
+  ]
+ },
+ {
+  "t": "18:28:29",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces-content: passed"
+  ]
+ },
+ {
+  "t": "18:28:43",
+  "kind": "log",
+  "v": [
+   "regression cp.editor.surfaces: passed"
+  ]
+ },
+ {
+  "t": "18:28:56",
+  "kind": "log",
+  "v": [
+   "regression cp.function-graph.edge-edit: passed"
+  ]
+ },
+ {
+  "t": "18:29:12",
+  "kind": "log",
+  "v": [
+   "regression cp.function.declaration-new-file: passed"
+  ]
+ },
+ {
+  "t": "18:29:25",
+  "kind": "log",
+  "v": [
+   "regression cp.function.declaration-registration: passed"
+  ]
+ },
+ {
+  "t": "18:29:39",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.binding-create-context: passed"
+  ]
+ },
+ {
+  "t": "18:29:55",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.binding-section: passed"
+  ]
+ },
+ {
+  "t": "18:30:08",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.bool-unset: passed"
+  ]
+ },
+ {
+  "t": "18:30:23",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.function-binding-component: passed"
+  ]
+ },
+ {
+  "t": "18:30:38",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.function-binding-constructor: passed"
+  ]
+ },
+ {
+  "t": "18:30:53",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.property-edit: passed"
+  ]
+ },
+ {
+  "t": "18:31:07",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.registry-name-validation: passed"
+  ]
+ },
+ {
+  "t": "18:31:22",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.registry-save-rejection-target: passed"
+  ]
+ },
+ {
+  "t": "18:31:36",
+  "kind": "log",
+  "v": [
+   "regression cp.inspector.save-pointer: passed"
+  ]
+ },
+ {
+  "t": "18:31:49",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.column-display: passed"
+  ]
+ },
+ {
+  "t": "18:32:07",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.column-unique-array: passed"
+  ]
+ },
+ {
+  "t": "18:32:25",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.definition-edit: passed"
+  ]
+ },
+ {
+  "t": "18:32:39",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.duplicate-name-selection: passed"
+  ]
+ },
+ {
+  "t": "18:32:51",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.enum-value-display: passed"
+  ]
+ },
+ {
+  "t": "18:33:05",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.enum-value-rejection: passed"
+  ]
+ },
+ {
+  "t": "18:33:22",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.json-import: passed"
+  ]
+ },
+ {
+  "t": "18:33:40",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.relation-identity: passed"
+  ]
+ },
+ {
+  "t": "18:33:55",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.relation-join-validation: passed"
+  ]
+ },
+ {
+  "t": "18:34:11",
+  "kind": "log",
+  "v": [
+   "regression cp.registry.table-namespace: passed"
+  ]
+ },
+ {
+  "t": "18:34:24",
+  "kind": "log",
+  "v": [
+   "regression cp.renderer.asset-navigation: passed"
+  ]
+ },
+ {
+  "t": "18:34:37",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.app-explorer-programs: passed"
+  ]
+ },
+ {
+  "t": "18:34:49",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-open: passed"
+  ]
+ },
+ {
+  "t": "18:35:15",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.project-switch: passed"
+  ]
+ },
+ {
+  "t": "18:35:30",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.status-bar: passed"
+  ]
+ },
+ {
+  "t": "18:35:44",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.tab-title-rename: passed"
+  ]
+ },
+ {
+  "t": "18:35:58",
+  "kind": "log",
+  "v": [
+   "regression cp.workbench.views: passed"
+  ]
+ },
+ {
+  "t": "18:35:58",
+  "kind": "status",
+  "v": [
+   "diagnostics: nothing to write"
+  ]
+ }
+]

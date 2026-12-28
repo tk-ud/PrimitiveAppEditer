@@ -1,0 +1,22 @@
+s01 | Open the Build view with the GitHub Actions Templates group | passed
+s02 | Open the Bottom Panel (Diagnostics receives the Registrar results) | passed
+s03 | The built-in Template opens read-only without Save / Delete | passed
+s04 | New GitHub Actions Template starts as an invalid draft with Save disabled | passed
+s05 | Type the id | passed
+s06 | Type the label: the draft with the default Workflow is valid | passed
+s07 | Focus the Workflow | passed
+s08 | Select the Workflow text | passed
+s09 | Delete the Workflow text | passed
+s10 | A Workflow without permissions is rejected with its Key Path and Save disabled | passed
+s11 | Focus the rejected Workflow | passed
+s12 | Select the rejected Workflow text | passed
+s13 | Delete the rejected Workflow text | passed
+s14 | The Workflow with permissions validates and Save is enabled | passed
+s15 | Save registers the user Template: Side Bar User item and Diagnostics entry | passed
+s16 | Duplicate asks for the new id in the Quick Input | passed
+s17 | Accepting the id creates the copy as a user Template and opens it | passed
+s18 | Delete asks for confirmation | passed
+s19 | Confirming removes the Template from the list and keeps the other user Template | passed
+s20 | The Invalid user Template offers Delete only in the Side Bar | passed
+s21 | The Invalid user Template opens with its Key Path and Delete only | passed
+s22 | The Scaffold offers the Valid built-in and user Templates but not the Invalid one | passed
