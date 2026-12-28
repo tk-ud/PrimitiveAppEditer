@@ -6994,6 +6994,33 @@ section:
           - "Verification: gui-debugger unittest 209 run, OK with 37 skipped (optional dependencies not available locally); gui-fixtures generate.test.ts 40 passed. The value list, the message text, its clearing and the added value 'value_1' were read from the compiled RegistryEditorModel / Registry Service on the generated fixture and equal the expectations of the map. The map was not executed on the Workbench (README GUI Verification Cycle step 4)"
         remaining: []
 
+  - name: "GUI Debug Tool Test Encoding (Issue #419)"
+    # Issue #419 (found while preparing the GUI Verification Cycle step 4 on main f31a000). Added by design_change (GUI Debug Tool.md §15).
+    # Correction of a mismatch between the existing SSOT and the implementation (../../README.md GUI Verification Cycle owner_decision_boundary).
+    bundle:
+      - id: "tooling.gui-debugger-test-encoding"
+        title: "GUI Debug Tool tests independent of the OS default text encoding (GUI Debug Tool.md §15 Test Text Encoding): tests/test_controller.py writes and reads the files it shares with the Tool (roadmap.yaml, GUI Map, result.yaml, run.jsonl) with encoding utf-8, so its 16 tests no longer fail with UnicodeDecodeError on Japanese Windows (cp932); no PYTHONUTF8 or other environment setting required; test cases and assertions unchanged, none removed or skipped; Tool code (gui_debugger/), GUI Maps and Fixtures unchanged. Tests: every module of the gui-debugger suite passes with cp932 as the default text encoding (Japanese Windows, or an emulation with the Python UTF-8 mode off that reproduces the 16 errors before the fix) and with the UTF-8 default; tests skipped for missing optional dependencies are reported as not verified. Completion: the rules above hold in the tests. Evidence: test names / results before and after the fix, how cp932 was applied, commit"
+        reference:
+          - source: "./GUI Debug Tool.md"
+            role: "implementation"
+            sections:
+              - "§15 Test Text Encoding"
+          - source: "./GUI Debug Tool.md"
+            role: "boundary"
+            sections:
+              - "§12 Write Rule"
+              - "§13 Run Artifacts"
+              - "§14 Boundary"
+          - source: "../../README.md"
+            role: "boundary"
+            sections:
+              - "Tool First"
+        depends_on:
+          - "tooling.gui-debugger"
+        status: "not started"
+        evidence: []
+        remaining: []
+
 future:
   excluded_from_current_loop:
     - title: "Multiplayer"
