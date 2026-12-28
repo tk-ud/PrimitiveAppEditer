@@ -1,0 +1,5 @@
+exec(open('cfg.py', encoding='utf-8').read())
+print(page.title()); table('Departments'); page.locator('.editor-group-container.active [data-pae-marker="editor.registry.delete"]').first.click(); time.sleep(1)
+d = page.locator('.monaco-dialog-box'); print('dialog', d.inner_text() if d.count() else None)
+if d.count(): d.get_by_role('button').first.click(); time.sleep(1)
+cfg(); print(plan(500)); shot('64-c09-plan'); release()

@@ -1,0 +1,122 @@
+{
+ "runtime_table": "a5112a68-233a-422b-8967-25c45017e01a",
+ "rows": [
+  "6278e11b-4ebe-400d-96ec-965477ae9a3e",
+  "11346b3b-94b2-4d1b-984a-3f75b851a5fc",
+  "bea64b30-f281-4f91-94a3-ce43f368471e"
+ ],
+ "employee": "5c2cc732-f10d-455e-969c-3cf3b1dc20c2",
+ "mutations": [
+  "3eecbc63-4048-4113-a702-6a542ba2c379",
+  "25c49a4b-6c2e-402b-a550-bd5e4db87e87"
+ ],
+ "history": {
+  "data": [
+   {
+    "mutation_uuid": "80cb1d59-7065-4c34-b344-92523e5842d0",
+    "action": "insert",
+    "operation": "crud.insert",
+    "user": "3a203fbe-aa07-4f10-986d-5517e79293d7",
+    "created_at": "2026-12-28T10:42:15.685594Z",
+    "completed_at": "2026-12-28T10:42:15.694304Z",
+    "changes": [
+     {
+      "column_uuid": "e46a487d-f075-5f25-af52-18da3e62e56d",
+      "column_name": "name",
+      "value": {
+       "kind": "text",
+       "value": "History Employee",
+       "element_kind": null
+      }
+     },
+     {
+      "column_uuid": "6084650c-b33b-5ec8-887c-f2a6275d8854",
+      "column_name": "kana",
+      "value": {
+       "kind": "text",
+       "value": "v0",
+       "element_kind": null
+      }
+     },
+     {
+      "column_uuid": "3d1f4074-f80d-5619-968a-e79db51ea65b",
+      "column_name": "current_status",
+      "value": {
+       "kind": "enum",
+       "value": "active",
+       "element_kind": null
+      }
+     },
+     {
+      "column_uuid": "7b3f27aa-44f8-5eca-b3bd-475da8b6af3a",
+      "column_name": "created_at",
+      "value": {
+       "kind": "timestamp",
+       "value": "2026-12-28T10:42:15.690899Z",
+       "element_kind": null
+      }
+     }
+    ],
+    "status": "active"
+   },
+   {
+    "mutation_uuid": "3eecbc63-4048-4113-a702-6a542ba2c379",
+    "action": "update",
+    "operation": "crud.update",
+    "user": "3a203fbe-aa07-4f10-986d-5517e79293d7",
+    "created_at": "2026-12-28T10:42:15.70683Z",
+    "completed_at": "2026-12-28T10:42:15.719556Z",
+    "changes": [
+     {
+      "column_uuid": "e46a487d-f075-5f25-af52-18da3e62e56d",
+      "column_name": "name",
+      "value": {
+       "kind": "text",
+       "value": "History 1",
+       "element_kind": null
+      }
+     },
+     {
+      "column_uuid": "6084650c-b33b-5ec8-887c-f2a6275d8854",
+      "column_name": "kana",
+      "value": {
+       "kind": "text",
+       "value": "v1",
+       "element_kind": null
+      }
+     }
+    ],
+    "status": null
+   },
+   {
+    "mutation_uuid": "25c49a4b-6c2e-402b-a550-bd5e4db87e87",
+    "action": "update",
+    "operation": "crud.update",
+    "user": "3a203fbe-aa07-4f10-986d-5517e79293d7",
+    "created_at": "2026-12-28T10:42:15.731344Z",
+    "completed_at": "2026-12-28T10:42:15.738604Z",
+    "changes": [
+     {
+      "column_uuid": "e46a487d-f075-5f25-af52-18da3e62e56d",
+      "column_name": "name",
+      "value": {
+       "kind": "text",
+       "value": "History 2",
+       "element_kind": null
+      }
+     },
+     {
+      "column_uuid": "6084650c-b33b-5ec8-887c-f2a6275d8854",
+      "column_name": "kana",
+      "value": {
+       "kind": "text",
+       "value": "v2",
+       "element_kind": null
+      }
+     }
+    ],
+    "status": null
+   }
+  ]
+ }
+}

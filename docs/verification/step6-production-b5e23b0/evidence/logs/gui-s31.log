@@ -1,0 +1,36 @@
+User =  [valid]
+Name = Seed Employee [valid]
+Kana =  [valid]
+Others =  [valid]
+Current Status = active [valid]
+Created At = 2026-12-25T09:00 [valid]
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\16-raw-data-saved.png
+Employees
+User	Name	Kana	Others	Current Status	Created At	
+	Seed Employee			Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)	
+Product Id =  [invalid]
+Name =  [invalid]
+Details =  [valid]
+Current =  [invalid]
+Individual Tracking = false [invalid]
+Audit Archive = false [invalid]
+Current Status =  [invalid]
+Created At =  [invalid]
+Product Id = SEED-001 [valid]
+Name = Seed Product [valid]
+Details =  [valid]
+Current = 10 [valid]
+Individual Tracking = false [invalid]
+Audit Archive = false [invalid]
+Current Status = active [valid]
+Created At = 2026-12-25T09:00 [valid]
+INPUT text Product Id: text (required, unique, read-only at runtime)
+INPUT text Name: text (required, read-only at runtime)
+TEXTAREA textarea Details: json (read-only at runtime)
+INPUT number Current: double (required, read-only at runtime)
+INPUT checkbox Individual Tracking: bool (required, read-only at runtime)
+INPUT checkbox Audit Archive: bool (required, read-only at runtime)
+SELECT select-one Current Status: enum (select) (required, read-only at runtime)
+INPUT datetime-local Created At: timestamp (required, read-only at runtime)
+A value is required. / A value is required. save disabled True
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\16b-stock-config-row.png

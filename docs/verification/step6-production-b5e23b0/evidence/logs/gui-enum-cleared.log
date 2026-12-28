@@ -1,0 +1,5 @@
+c03n - Code - OSS Dev
+before {'message': '', 'shown': False, 'state': 'valid', 'invalid': None, 'values': ['Active', 'Deleted'], 'gap': -172}
+rejected {'message': 'The change was not saved: Employees · Seed Employee · Current Status: "active" (enum) is not a value of enum \'Items Status\'.', 'shown': True, 'state': 'invalid', 'invalid': 'true', 'values': ['Active', 'Deleted'], 'gap': 0}
+after saved add {'message': '', 'shown': False, 'state': 'valid', 'invalid': None, 'values': ['Active', 'Deleted', 'value_1'], 'gap': -194}
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\66b-enum-message-cleared.png

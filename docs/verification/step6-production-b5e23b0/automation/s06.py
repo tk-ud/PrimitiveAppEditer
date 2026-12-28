@@ -1,0 +1,1 @@
+page.keyboard.press('Control+Shift+P'); time.sleep(1); page.keyboard.insert_text('Primitive App Editor: '); time.sleep(1.5); print(quick_pick() if 'quick_pick' in globals() else page.inner_text('.quick-input-widget')); page.keyboard.press('Escape')

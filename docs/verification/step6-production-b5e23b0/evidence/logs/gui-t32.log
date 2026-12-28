@@ -1,0 +1,16 @@
+unset ['Individual Tracking state=unset indeterminate=true text=Not set set-false=Set Individual Tracking to false', 'Audit Archive state=unset indeterminate=true text=Not set set-false=Set Audit Archive to false'] save disabled True
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\16a-bool-unset.png
+1 click ['Individual Tracking state=false indeterminate=false text=null set-false=null', 'Audit Archive state=unset indeterminate=true text=Not set set-false=Set Audit Archive to false'] save disabled True
+1 click ['Individual Tracking state=false indeterminate=false text=null set-false=null', 'Audit Archive state=false indeterminate=false text=null set-false=null'] save disabled False
+Product Id = SEED-001 [valid]
+Name = Seed Product [valid]
+Details =  [valid]
+Current = 10 [valid]
+Individual Tracking = false [valid]
+Audit Archive = false [valid]
+Current Status = active [valid]
+Created At = 2026-12-25T09:00 [valid]
+Stock Config
+Product Id	Name	Details	Current	Individual Tracking	Audit Archive	Current Status	Created At	
+SEED-001	Seed Product		10	false	false	Active	2026-12-25 09:00:00 (Asia/Tokyo UTC+09:00)	
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\16c-stock-config-saved.png

@@ -1,0 +1,2 @@
+page.locator('.editor-group-container.active').get_by_text('Build / Export / Scaffold', exact=True).first.click(); time.sleep(6); print(status()); print(notifications()[:1500]); shot('26-exported')
+view('Build'); page.locator('.part.sidebar').get_by_text('Build Log', exact=True).last.click(); time.sleep(1.5); print(page.inner_text('.part.panel')[:3500] if page.locator('.part.panel').count() else ''); shot('27-build-log')

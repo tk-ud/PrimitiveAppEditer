@@ -1,0 +1,201 @@
+ Image step6r6-api Building 
+ Image step6r6-ui Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.22kB 0.1s done
+#1 DONE 0.1s
+
+#2 [ui internal] load build definition from Dockerfile
+#2 transferring dockerfile: 424B done
+#2 DONE 0.0s
+
+#3 [api internal] load build definition from Dockerfile
+#3 transferring dockerfile: 502B done
+#3 DONE 0.0s
+
+#4 [ui internal] load metadata for docker.io/library/node:20.15-alpine
+#4 DONE 0.0s
+
+#5 [api internal] load metadata for mcr.microsoft.com/dotnet/sdk:8.0
+#5 DONE 0.0s
+
+#6 [ui internal] load .dockerignore
+#6 transferring context: 2B done
+#6 DONE 0.0s
+
+#7 [api internal] load metadata for mcr.microsoft.com/dotnet/aspnet:8.0
+#7 ...
+
+#8 [ui build 1/6] FROM docker.io/library/node:20.15-alpine
+#8 DONE 0.0s
+
+#9 [ui internal] load build context
+#9 transferring context: 438.52kB 0.1s done
+#9 DONE 0.1s
+
+#10 [ui build 2/6] WORKDIR /app
+#10 CACHED
+
+#11 [ui build 3/6] COPY package.json ./
+#11 CACHED
+
+#12 [ui build 4/6] RUN npm install
+#12 CACHED
+
+#13 [ui build 5/6] COPY . .
+#13 DONE 0.1s
+
+#7 [api internal] load metadata for mcr.microsoft.com/dotnet/aspnet:8.0
+#7 DONE 0.4s
+
+#14 [api internal] load .dockerignore
+#14 transferring context: 2B done
+#14 DONE 0.0s
+
+#15 [api stage-1 1/3] FROM mcr.microsoft.com/dotnet/aspnet:8.0@sha256:dccacae9e0e103b5d3ba5fbe442dd8d3316b990cd8f2ec9be0a0ec9db0c0e520
+#15 DONE 0.0s
+
+#16 [api build 1/5] FROM mcr.microsoft.com/dotnet/sdk:8.0
+#16 DONE 0.0s
+
+#17 [api internal] load build context
+#17 transferring context: 429.54kB 0.0s done
+#17 DONE 0.1s
+
+#18 [api build 2/5] WORKDIR /src
+#18 CACHED
+
+#19 [api build 3/5] COPY application.definition.json ./
+#19 DONE 0.1s
+
+#20 [ui build 6/6] RUN npm run build
+#20 ...
+
+#21 [api build 4/5] COPY api/ api/
+#21 DONE 0.1s
+
+#22 [api build 5/5] RUN dotnet publish api/PrimitiveApplication.Api.csproj -c Release -o /app/publish
+#22 4.172   Determining projects to restore...
+#22 ...
+
+#20 [ui build 6/6] RUN npm run build
+#20 1.785 
+#20 1.785 > build
+#20 1.785 > next build
+#20 1.785 
+#20 4.728 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#20 4.729 This information is used to shape Next.js' roadmap and prioritize features.
+#20 4.729 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#20 4.729 https://nextjs.org/telemetry
+#20 4.729 
+#20 4.836   ▲ Next.js 14.2.5
+#20 4.836 
+#20 4.964    Creating an optimized production build ...
+#20 ...
+
+#22 [api build 5/5] RUN dotnet publish api/PrimitiveApplication.Api.csproj -c Release -o /app/publish
+#22 10.05   Restored /src/api/PrimitiveApplication.Api.csproj (in 5.18 sec).
+#22 15.62   PrimitiveApplication.Api -> /src/api/bin/Release/net8.0/PrimitiveApplication.Api.dll
+#22 15.68   PrimitiveApplication.Api -> /app/publish/
+#22 DONE 15.9s
+
+#20 [ui build 6/6] RUN npm run build
+#20 ...
+
+#23 [api stage-1 2/3] WORKDIR /app
+#23 CACHED
+
+#24 [api stage-1 3/3] COPY --from=build /app/publish ./
+#24 DONE 0.1s
+
+#25 [api] exporting to image
+#25 exporting layers 0.1s done
+#25 writing image sha256:c76d4521c2ded9eb1ee95927d7f339c2929e100d01dfbd4db9e9e46cc5677fa8 done
+#25 naming to docker.io/library/step6r6-api done
+#25 DONE 0.1s
+
+#26 [api] resolving provenance for metadata file
+#26 DONE 0.0s
+
+#20 [ui build 6/6] RUN npm run build
+#20 24.41  ✓ Compiled successfully
+#20 24.41    Linting and checking validity of types ...
+#20 24.70 
+#20 24.70    We detected TypeScript in your project and reconfigured your tsconfig.json file for you. Strict-mode is set to false by default.
+#20 24.70    The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+#20 24.70 
+#20 24.70    	- allowJs was set to true
+#20 24.70    	- include was updated to add '.next/types/**/*.ts'
+#20 24.70 
+#20 29.99    Collecting page data ...
+#20 31.17    Generating static pages (0/17) ...
+#20 31.63    Generating static pages (4/17) 
+#20 31.64    Generating static pages (8/17) 
+#20 31.75    Generating static pages (12/17) 
+#20 31.79  ✓ Generating static pages (17/17)
+#20 32.02    Finalizing page optimization ...
+#20 32.02    Collecting build traces ...
+#20 36.82 
+#20 36.82 Route (app)                              Size     First Load JS
+#20 36.82 ┌ ○ /                                    28.2 kB         115 kB
+#20 36.82 ├ ○ /_not-found                          871 B            88 kB
+#20 36.82 ├ ○ /admin/registry                      11.8 kB         183 kB
+#20 36.82 ├ ○ /admin/users                         6.2 kB          177 kB
+#20 36.82 ├ ○ /aggregate                           3.45 kB         174 kB
+#20 36.82 ├ ○ /auth                                3.11 kB         156 kB
+#20 36.82 ├ ○ /calendar                            3.2 kB          169 kB
+#20 36.82 ├ ○ /dashboard                           40.3 kB         206 kB
+#20 36.82 ├ ○ /details                             4.29 kB         170 kB
+#20 36.82 ├ ○ /inventory                           7.99 kB         183 kB
+#20 36.82 ├ ○ /inventory/product                   7.68 kB         176 kB
+#20 36.82 ├ ○ /inventory/verifications             6.31 kB         174 kB
+#20 36.82 ├ ○ /notifications                       3.22 kB         186 kB
+#20 36.82 ├ ○ /search                              9.71 kB         178 kB
+#20 36.82 └ ○ /todo                                1.86 kB         171 kB
+#20 36.82 + First Load JS shared by all            87.1 kB
+#20 36.82   ├ chunks/23-a2c60d6543daa16e.js        31.5 kB
+#20 36.82   ├ chunks/fd9d1056-d32ffbfb8be5b785.js  53.6 kB
+#20 36.82   └ other shared chunks (total)          1.96 kB
+#20 36.82 
+#20 36.82 
+#20 36.82 ƒ Middleware                             27 kB
+#20 36.82 
+#20 36.82 ○  (Static)  prerendered as static content
+#20 36.82 
+#20 DONE 37.1s
+
+#10 [ui build 2/6] WORKDIR /app
+#10 CACHED
+
+#27 [ui stage-1 3/3] COPY --from=build /app ./
+#27 DONE 6.8s
+
+#28 [ui] exporting to image
+#28 exporting layers
+#28 exporting layers 5.7s done
+#28 writing image sha256:e32777412339b2353bc643c617f9c5ed8a677bb98cb1b927fec394af4f4e6ad4 done
+#28 naming to docker.io/library/step6r6-ui done
+#28 DONE 5.7s
+
+#29 [ui] resolving provenance for metadata file
+#29 DONE 0.0s
+ Image step6r6-api Built 
+ Image step6r6-ui Built 
+ Network step6r6_default Creating 
+ Network step6r6_default Created 
+ Volume step6r6_application-db Creating 
+ Volume step6r6_application-db Created 
+ Container step6r6-database-1 Creating 
+ Container step6r6-database-1 Created 
+ Container step6r6-api-1 Creating 
+ Container step6r6-api-1 Created 
+ Container step6r6-ui-1 Creating 
+ Container step6r6-ui-1 Created 
+ Container step6r6-database-1 Starting 
+ Container step6r6-database-1 Started 
+ Container step6r6-database-1 Waiting 
+ Container step6r6-database-1 Healthy 
+ Container step6r6-api-1 Starting 
+ Container step6r6-api-1 Started 
+ Container step6r6-ui-1 Starting 
+ Container step6r6-ui-1 Started 
+exit 0

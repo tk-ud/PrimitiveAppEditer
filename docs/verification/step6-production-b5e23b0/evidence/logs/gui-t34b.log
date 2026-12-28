@@ -1,0 +1,65 @@
+seed checkbox 1 True
+[('build.export.host', 'linux,windows_wsl2,macos'), ('build.export.template', '(no Deploy Template),Docker Compose (default) · builtin')]
+Output Path
+Deploy Environment
+linux
+windows_wsl2
+macos
+(no Deploy Template)
+Docker Compose (default) · builtin
+Docker Compose (default)
+Description
+ASP.NET Core API + Next.js UI + PostgreSQL
+API port
+8080 → 8080
+UI port
+3000 → 3000
+Database
+postgres:16.4 · application-db
+Schema Migration Plan
+
+No Schema Release yet. Build records the baseline (release 1, the whole schema).
+
+Record Schema Release
+Validation
+Primitive App Editor build (Function Executor Validate): binding '1d79fed0-778e-4bc3-bc06-3db59bfc5d57' executor 'Set': execution context undefined (declare execution.contexts; no Context is assigned implicitly) (1d79fed0: Set Kana)
+Dependencies
+nuget · Npgsql 8.0.3 · generated
+nuget · BCrypt.Net-Next 4.0.3 · declared
+nuget · Microsoft.AspNetCore.Authentication.JwtBearer 8.0.11 · declared
+nuget · Npgsql.EntityFrameworkCore.PostgreSQL 8.0.4 · declared
+npm · dependencies · next 14.2.5 ·
+Project: Ready | Runtime: Stopped | Build: Invalid | 0 
+ 0
+BUILD VALIDATION Validation
+Primitive App Editor build (Function Executor Validate): binding '1d79fed0-778e-4bc3-bc06-3db59bfc5d57' executor 'Set': execution context undefined (declare execution.contexts; no Context is assigned implicitly) (1d79fed0: Set Kana)
+Dependencies
+nuget · Npgsql 8.0.3 · generated
+nuget · BCrypt.Net-Next 4.0.3 · declared
+nuget · Microsoft.AspNetCore.Authentication.JwtBearer 8.0.11 · declared
+nuget · Npgsql.EntityFrameworkCore.PostgreSQL 8.0.4 · declared
+npm · dependencies · next 14.2.5 · generated
+npm · dependencies · react 18.3.1 · generated
+npm · dependencies · react-dom 18.3.1 · generated
+npm · dependencies · @emotion/react 11.14.0 · declared
+npm · dependencies · @emotion/styled 11.14.1 · declared
+npm · dependencies · @mui/icons-material 6.5.0 · declared
+npm · dependencies · @mui/material 6.5.0 · declared
+npm · dependencies · react-markdown 9.1.0 · declared
+npm · devDependencies · @types/node 20.14.10 · generated
+npm · devDependencies · @types/react 18.3.3 · generated
+npm · devDependencies · typescript 5.5.3 · generated
+npm · devDependencies · autoprefixer 10.7.1 · declared
+npm · devDependencies · postcss 8.5.35 · declared
+npm · devDependencies · tailwindcss 3.4.19 · declared
+Libraries
+
+The Library Lock (config/library.lock.json) is not selected (the bundled versions are used).
+
+renderer-contract 1.0.0
+renderer-projection-typescript 1.0.0
+renderer-react 1.0.0
+Update Deploy (existing database)
+
+Run these yourself; the Editor never runs a migration. A failed migratio
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\20-build-validation-names.png

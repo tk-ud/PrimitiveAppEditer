@@ -1,0 +1,4 @@
+c03n - Code - OSS Dev
+save disabled False 
+Name = kana [valid]; Label = Kana [valid]; Kind = text [valid]; Element kind =  [valid]; Enum =  [valid]; Not null = true [invalid]; Unique = false [valid]; Writable = true [valid]; Searchable = true [valid] Not saved: Employees · Seed Employee · Kana: null does not satisfy 'Not null'. The edited value is kept as an unsaved draft. 
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\60b-c03-not-null-rejected.png

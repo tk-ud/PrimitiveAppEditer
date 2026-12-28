@@ -1,0 +1,23 @@
+--- c04 c04
+c04 - Code - OSS Dev
+Name = memo [valid]; Label = Memo [valid]; Kind = text [vali
+Schema Migration Plan
+
+The Registry differs from Schema Release 2. Migration Plan:
+
+Safe Employees (items.employees) · Memo (memo) — add column TEXT
+Record Schema Release
+Validation
+
+Valid.
+
+.env-002.example (.env.example)
+api/Dockerfile-002 (api/Dockerfile)
+compose-002.yml (compose.yml)
+ui/Dockerfile-002 (ui/Dockerfile)
+
+To start (run it yourself; the Editor does not execute it):
+
+docker compose 
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\62-c04-plan.png
+Project: Ready | Runtime: Stopped | Build: Exported | 0   0 

@@ -1,0 +1,16 @@
+Validation
+
+Valid.
+
+.env.example
+api/Dockerfile
+compose.yml
+ui/Dockerfile
+
+To start (run it yourself; the Editor does not execute it):
+
+docker compose -f compose.yml up -d
+Dependencies
+nuget · Npgsql  Project: Ready | Runtime: Paused | Build: Not Built | 0 
+ 0
+screenshot: E:\User\AppEditer\pae-step6-r6\evidence\screenshots\25-build-valid.png

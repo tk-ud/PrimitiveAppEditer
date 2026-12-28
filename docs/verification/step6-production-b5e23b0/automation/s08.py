@@ -1,0 +1,2 @@
+view('App Debug'); page.locator('.part.sidebar').get_by_text('Debug Viewer', exact=True).last.click(); time.sleep(2); print(editor_text()[:1500]); print(markers('.editor-group-container.active')); shot('12-debug-viewer')
+b = page.locator('.editor-group-container.active').get_by_text('Preview Step', exact=True); print(b.count()); b.first.click(); time.sleep(1.5); print(status()); print(editor_text()[:1500]); shot('13-preview-step-no-data')
