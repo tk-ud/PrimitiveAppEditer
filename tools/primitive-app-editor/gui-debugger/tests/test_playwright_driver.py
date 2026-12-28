@@ -93,7 +93,7 @@ class StandInWorkbench(unittest.TestCase):
 	def test_shipped_project_open_checkpoint_passes_on_stand_in(self):
 		shipped = Path(__file__).resolve().parent.parent / "maps" / "cp.workbench.project-open.yaml"
 		data = yaml.safe_load(shipped.read_text(encoding="utf-8"))
-		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"))
+		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
 		s = self.session()
 		rows = s.reload()
 		self.assertEqual([(r.id, r.applicability) for r in rows], [("cp.workbench.project-open", "runnable")])
@@ -151,7 +151,7 @@ class StandInWorkbench(unittest.TestCase):
 
 	def test_connection_loss_is_reported_not_recorded(self):
 		shipped = Path(__file__).resolve().parent.parent / "maps" / "cp.workbench.project-open.yaml"
-		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"))
+		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
 		s = self.session()
 		s.reload()
 		self.stop_browser()
@@ -162,7 +162,7 @@ class StandInWorkbench(unittest.TestCase):
 
 	def test_reload_keeps_attach_and_rerun_passes(self):
 		shipped = Path(__file__).resolve().parent.parent / "maps" / "cp.workbench.project-open.yaml"
-		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"))
+		(self.maps / shipped.name).write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
 		s = self.session()
 		s.reload()
 		self.assertEqual(s.prepare("cp.workbench.project-open").run().result, "passed")

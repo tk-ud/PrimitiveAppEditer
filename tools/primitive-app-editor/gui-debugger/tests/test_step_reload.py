@@ -241,10 +241,10 @@ class RegressionContinues(unittest.TestCase):
 							 [("cp.test.a", "failed"), ("cp.test.b", "passed"), ("cp.test.c", "passed")])
 			self.assertEqual(results[0].steps[1].kind, "operation_error")
 			self.assertIn(("wait_navigation", "2", 900), d.calls)
-			written = yaml.safe_load((s.artifacts.root / "result.yaml").read_text())["checkpoints"]
+			written = yaml.safe_load((s.artifacts.root / "result.yaml").read_text(encoding="utf-8"))["checkpoints"]
 			self.assertEqual([(c["checkpoint"], c["result"]) for c in written],
 							 [("cp.test.a", "failed"), ("cp.test.b", "passed"), ("cp.test.c", "passed")])
-			records = yaml.safe_load((tmp / "roadmap.yaml").read_text())["diagnostics"]["gui_debug"]["records"]
+			records = yaml.safe_load((tmp / "roadmap.yaml").read_text(encoding="utf-8"))["diagnostics"]["gui_debug"]["records"]
 			self.assertEqual([(r["checkpoint"], r["kind"]) for r in records], [("cp.test.a", "operation_error")])
 
 
